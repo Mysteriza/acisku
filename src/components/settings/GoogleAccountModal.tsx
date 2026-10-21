@@ -20,8 +20,8 @@ import {
   ensureGoogleAccessToken,
   loadGoogleClientId,
   loadGoogleSession,
+  refreshGoogleSession,
   saveGoogleClientId,
-  signInWithGoogle,
   signOutGoogle
 } from '../../services/googleAuth';
 import { downloadBackupFromDrive, uploadBackupToDrive } from '../../services/googleDrive';
@@ -77,7 +77,7 @@ export const GoogleAccountModal: React.FC<GoogleAccountModalProps> = ({ onClose 
       }
       await saveGoogleClientId(clientId);
       setClientId(await loadGoogleClientId());
-      const next = await signInWithGoogle();
+      const next = await refreshGoogleSession();
       setSession(next);
       setFeedback({ kind: 'success', text: `Terhubung sebagai ${next.email}.` });
     } catch (error) {

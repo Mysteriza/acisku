@@ -9,6 +9,7 @@ const DEFAULT_GOOGLE_CLIENT_ID =
 
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const LOGIN_SCOPES = ['openid', 'email', 'profile', DRIVE_SCOPE];
+const TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
 
 export const GOOGLE_SESSION_EVENT = 'acisku:google-session-changed';
 
@@ -80,7 +81,9 @@ function parseExpiry(expires: string | undefined): number {
   return Number.isNaN(value) ? Date.now() + 50 * 60 * 1000 : value;
 }
 
-export async function signInWithGoogle(): Promise<GoogleSession> {
+export async function signInWithGoogle(
+  options: { silent?: boolean } = {}
+): Promise<GoogleSession> {
   const clientId = await loadGoogleClientId();
   if (!clientId) {
     throw new Error('Isi Web Client ID Google terlebih dahulu.');
@@ -91,7 +94,9 @@ export async function signInWithGoogle(): Promise<GoogleSession> {
     provider: 'google',
     options: {
       scopes: LOGIN_SCOPES,
-      forceRefreshToken: true
+      forceRefreshToken: true,
+      style: options.silent ? 'bottom' : 'standard',
+      autoSelectEnabled: options.silent === true
     }
   });
 
@@ -119,13 +124,31 @@ export async function signInWithGoogle(): Promise<GoogleSession> {
   return session;
 }
 
+export async function refreshGoogleSession(): Promise<GoogleSession> {
+  const session = await loadGoogleSession();
+  if (!session) return signInWithGoogle();
+
+  try {
+    return await signInWithGoogle({ silent: true });
+  } catch {
+    return signInWithGoogle();
+  }
+}
+
 export async function ensureGoogleAccessToken(): Promise<string> {
   const session = await loadGoogleSession();
-  if (session && session.expiresAt - 60_000 > Date.now()) {
+  if (!session) {
+    return (await signInWithGoogle()).accessToken;
+  }
+  if (session.expiresAt - TOKEN_REFRESH_WINDOW_MS > Date.now()) {
     return session.accessToken;
   }
-  const refreshed = await signInWithGoogle();
-  return refreshed.accessToken;
+
+  try {
+    return (await signInWithGoogle({ silent: true })).accessToken;
+  } catch {
+    return (await signInWithGoogle()).accessToken;
+  }
 }
 
 export async function signOutGoogle(): Promise<void> {
