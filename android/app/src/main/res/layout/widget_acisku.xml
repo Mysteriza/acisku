@@ -13,15 +13,12 @@
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
-        <TextView
+        <ImageView
             android:layout_width="26dp"
             android:layout_height="26dp"
             android:background="@drawable/widget_logo_bg"
-            android:gravity="center"
-            android:text="A"
-            android:textColor="#FFFFFF"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/widget_logo" />
 
         <LinearLayout
             android:layout_width="0dp"

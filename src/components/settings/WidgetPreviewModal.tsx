@@ -4,6 +4,7 @@ import { X, Mic, Sparkles, Plus, Minus, Layers, Smartphone, Check } from 'lucide
 import { useFinance } from '../../context/FinanceContext';
 import { formatRupiah } from '../../db/storage';
 import { requestPinWidget } from '../../services/widget';
+import { BrandMark } from '../common/BrandMark';
 
 interface WidgetPreviewModalProps {
   onClose: () => void;
@@ -59,8 +60,8 @@ export const WidgetPreviewModal: React.FC<WidgetPreviewModalProps> = ({ onClose,
 
           {/* Top row: Brand & Date */}
           <div className="flex items-center space-x-2.5 mb-2.5">
-            <div className="w-6 h-6 rounded-lg bg-emerald-500 flex items-center justify-center text-white font-black text-xs shadow-xs">
-              A
+            <div className="w-6 h-6 rounded-lg bg-emerald-500 flex items-center justify-center shadow-xs">
+              <BrandMark className="w-4 h-4" variant="mono" />
             </div>
             <div>
               <h4 className="text-xs font-bold text-white tracking-tight">Acisku</h4>

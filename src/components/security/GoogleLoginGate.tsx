@@ -8,6 +8,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { signInWithGoogle, type GoogleSession } from '../../services/googleAuth';
+import { BrandMark } from '../common/BrandMark';
 
 interface GoogleLoginGateProps {
   onAuthenticated: (session: GoogleSession) => void;
@@ -54,8 +55,8 @@ export const GoogleLoginGate: React.FC<GoogleLoginGateProps> = ({ onAuthenticate
     <div className="h-[100dvh] w-full overflow-y-auto bg-[#F7FBF9]">
       <div className="safe-top safe-bottom min-h-full flex flex-col px-6 py-8">
         <div className="flex items-center space-x-2.5">
-          <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
-            <span className="text-lg font-black">A</span>
+          <div className="w-10 h-10 rounded-2xl bg-emerald-600 flex items-center justify-center shadow-sm">
+            <BrandMark className="w-6 h-6" variant="mono" />
           </div>
           <div>
             <p className="text-lg font-extrabold tracking-tight text-slate-900">Acisku</p>

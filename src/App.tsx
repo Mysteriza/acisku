@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Loader2 } from 'lucide-react';
 import { FinanceProvider, useFinance } from './context/FinanceContext';
+import { BrandMark } from './components/common/BrandMark';
 import { DeviceFrame } from './components/layout/DeviceFrame';
 import { BottomNav } from './components/layout/BottomNav';
 import { HomeScreen } from './components/dashboard/HomeScreen';
@@ -23,8 +24,8 @@ const PIN_SETUP_FLAG = 'acisku_pin_setup_done';
 
 const BootSplash: React.FC = () => (
   <div className="h-[100dvh] w-full bg-[#F7FBF9] flex flex-col items-center justify-center space-y-4">
-    <div className="w-14 h-14 rounded-3xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
-      <span className="text-2xl font-black">A</span>
+    <div className="w-14 h-14 rounded-3xl bg-emerald-600 flex items-center justify-center shadow-sm">
+      <BrandMark className="w-9 h-9" variant="mono" />
     </div>
     <Loader2 className="w-5 h-5 text-emerald-600 animate-spin" />
   </div>
