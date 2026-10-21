@@ -1,28 +1,19 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { 
-  User, 
-  Cloud, 
-  RefreshCw, 
-  LogOut, 
-  Trash2, 
   Wallet, 
   PieChart, 
   Target, 
   Shield, 
-  Sun, 
-  Moon, 
-  Smartphone, 
   KeyRound, 
   Bell, 
-  Sparkles, 
   ChevronRight, 
-  Code2, 
   Check, 
-  AlertCircle,
-  Eye,
-  EyeOff,
-  Layers,
-  Lock
+  Layers, 
+  Lock,
+  Tag,
+  Trash2,
+  Download,
+  Upload
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { SecurityModal } from './SecurityModal';
@@ -33,13 +24,13 @@ import { AccountsManagerModal } from './AccountsManagerModal';
 import { BudgetsManagerModal } from './BudgetsManagerModal';
 import { GoalsManagerModal } from './GoalsManagerModal';
 import { NotificationManagerModal } from './NotificationManagerModal';
-import { FlutterCodeExporterModal } from './FlutterCodeExporterModal';
+import { CategoriesManagerModal } from './CategoriesManagerModal';
+import { FinanceStorage } from '../../db/storage';
 
 export const SettingsScreen: React.FC = () => {
   const { 
     settings, 
     updateSettings, 
-    triggerPullToRefresh, 
     lockApp, 
     restoreFactoryDefaults, 
     setActiveTab 
@@ -47,35 +38,58 @@ export const SettingsScreen: React.FC = () => {
 
   // Modals state
   const [activeModal, setActiveModal] = useState<
-    'security' | 'widget' | 'reset' | 'assets' | 'accounts' | 'budgets' | 'goals' | 'notifications' | 'flutter' | null
+    | 'security'
+    | 'widget'
+    | 'reset'
+    | 'assets'
+    | 'accounts'
+    | 'categories'
+    | 'budgets'
+    | 'goals'
+    | 'notifications'
+    | null
   >(null);
 
-  // Gemini API Key state
-  const [apiKeyInput, setApiKeyInput] = useState(settings.geminiApiKey || '');
-  const [showApiKey, setShowApiKey] = useState(false);
-  const [apiTestStatus, setApiTestStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle');
   const [toastMsg, setToastMsg] = useState('');
+  const [isBusy, setIsBusy] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(''), 3000);
   };
 
-  const handleSaveApiKey = () => {
-    updateSettings({ geminiApiKey: apiKeyInput.trim() });
-    showToast('Google AI API Key berhasil disimpan.');
+  const handleExportBackup = async () => {
+    setIsBusy(true);
+    try {
+      const backup = await FinanceStorage.exportFullBackup();
+      const blob = new Blob([backup], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `acisku-backup-${new Date().toISOString().split('T')[0]}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      updateSettings({ lastBackupDate: new Date().toISOString().split('T')[0] });
+      showToast('Cadangan berhasil diunduh.');
+    } catch {
+      showToast('Cadangan gagal dibuat.');
+    } finally {
+      setIsBusy(false);
+    }
   };
 
-  const handleTestApiKey = () => {
-    setApiTestStatus('testing');
-    setTimeout(() => {
-      if (apiKeyInput.trim().length > 10) {
-        setApiTestStatus('success');
-        updateSettings({ geminiApiKey: apiKeyInput.trim() });
-      } else {
-        setApiTestStatus('error');
-      }
-    }, 1200);
+  const handleImportBackup = async (file: File) => {
+    setIsBusy(true);
+    try {
+      const text = await file.text();
+      const ok = await FinanceStorage.importFullBackup(text);
+      showToast(ok ? 'Cadangan berhasil dipulihkan. Muat ulang aplikasi.' : 'File cadangan tidak valid.');
+    } catch {
+      showToast('File cadangan tidak dapat dibaca.');
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   const handleWidgetAction = (action: 'income' | 'expense' | 'voice' | 'assistant') => {
@@ -92,7 +106,7 @@ export const SettingsScreen: React.FC = () => {
       <div className="px-5 py-3.5 flex items-center justify-between border-b border-slate-100 bg-white/80 backdrop-blur-md">
         <h2 className="text-base font-bold text-slate-900 tracking-tight">Pengaturan</h2>
         <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
-          v1.0.0
+          v1.1.0
         </span>
       </div>
 
@@ -106,55 +120,6 @@ export const SettingsScreen: React.FC = () => {
       {/* Settings list */}
       <div className="flex-1 px-4 pt-4 pb-20 overflow-y-auto space-y-4">
         
-        {/* SECTION 1: AKUN & PROFIL */}
-        <div className="space-y-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 px-2">
-            AKUN & PROFIL
-          </span>
-          <div className="bg-white rounded-3xl p-1.5 border border-slate-100 shadow-2xs divide-y divide-slate-100/80">
-            
-            {/* Google Account info */}
-            <div className="p-3 flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <div className="w-9 h-9 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm">
-                  {settings.googleAccount?.displayName?.charAt(0) || 'K'}
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-800">
-                    {settings.googleAccount?.displayName || 'Keuangan Pribadi'}
-                  </h4>
-                  <p className="text-[11px] text-slate-400">
-                    {settings.googleAccount?.email || 'rifqifachriza24@gmail.com'}
-                  </p>
-                </div>
-              </div>
-              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                Terhubung
-              </span>
-            </div>
-
-            {/* Cloud Sync Manual */}
-            <div 
-              onClick={triggerPullToRefresh}
-              className="p-3 flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-colors"
-            >
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600">
-                  <Cloud className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-800">Sinkronisasi Awan</h4>
-                  <p className="text-[10px] text-slate-400">
-                    Status: {settings.syncStatus === 'synced' ? 'Tersinkron' : 'Menyinkronkan...'}
-                  </p>
-                </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-slate-300" />
-            </div>
-
-          </div>
-        </div>
-
         {/* SECTION 2: PENGELOLAAN KEUANGAN */}
         <div className="space-y-1">
           <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 px-2">
@@ -174,6 +139,23 @@ export const SettingsScreen: React.FC = () => {
                 <div>
                   <h4 className="text-xs font-bold text-slate-800">Kelola Dompet & Rekening</h4>
                   <p className="text-[10px] text-slate-400">Atur bank, e-wallet, tunai dan saldo awal</p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-300" />
+            </div>
+
+            {/* Kelola Kategori */}
+            <div 
+              onClick={() => setActiveModal('categories')}
+              className="p-3 flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-colors"
+            >
+              <div className="flex items-center space-x-3">
+                <div className="w-8 h-8 rounded-xl bg-sky-50 flex items-center justify-center text-sky-600">
+                  <Tag className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-800">Kelola Kategori</h4>
+                  <p className="text-[10px] text-slate-400">Tambah, ubah, atau hapus kategori & ikonnya</p>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-slate-300" />
@@ -313,7 +295,9 @@ export const SettingsScreen: React.FC = () => {
                 <div>
                   <h4 className="text-xs font-bold text-slate-800">PIN & Sidik Jari</h4>
                   <p className="text-[10px] text-slate-400">
-                    {settings.isPinActive ? 'PIN Aktif • Sidik Jari Aktif' : 'Belum Terkunci'}
+                    {settings.isPinActive
+                      ? `PIN Aktif${settings.isBiometricEnabled ? ' • Biometrik Aktif' : ''}`
+                      : 'Belum Terkunci'}
                   </p>
                 </div>
               </div>
@@ -357,74 +341,46 @@ export const SettingsScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* SECTION 6: TINGKAT LANJUT & FLUTTER */}
+        {/* SECTION 6: CADANGAN & DATA */}
         <div className="space-y-1">
           <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 px-2">
-            TINGKAT LANJUT
+            CADANGAN & DATA
           </span>
           <div className="bg-white rounded-3xl p-4 border border-slate-100 shadow-2xs space-y-3">
-            
-            {/* Google AI API Key Input */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-bold text-slate-800 flex items-center space-x-1">
-                  <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>Google AI API Key (Opsional)</span>
-                </label>
-                <button
-                  onClick={() => setShowApiKey(!showApiKey)}
-                  className="text-slate-400 hover:text-slate-600 text-xs"
-                >
-                  {showApiKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-              <p className="text-[10px] text-slate-400 mb-2">
-                Digunakan untuk input suara multimodal dan analisis Asisten tingkat lanjut. Aplikasi dasar tetap berfungsi tanpa API key.
-              </p>
+            <p className="text-[10px] text-slate-400">
+              Cadangan berisi seluruh transaksi, dompet, anggaran, dan pengaturan. PIN serta data biometrik tidak ikut diekspor.
+            </p>
 
-              <div className="flex items-center space-x-2">
-                <input
-                  type={showApiKey ? 'text' : 'password'}
-                  value={apiKeyInput}
-                  onChange={e => setApiKeyInput(e.target.value)}
-                  placeholder="AIzaSy..."
-                  className="flex-1 text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono focus:outline-none focus:border-indigo-500"
-                />
-                <button
-                  onClick={handleTestApiKey}
-                  disabled={apiTestStatus === 'testing' || !apiKeyInput.trim()}
-                  className="px-3 py-2.5 bg-indigo-600 text-white text-xs font-bold rounded-xl hover:bg-indigo-700 disabled:opacity-50 transition-colors"
-                >
-                  {apiTestStatus === 'testing' ? 'Menguji...' : 'Uji & Simpan'}
-                </button>
-              </div>
-
-              {apiTestStatus === 'success' && (
-                <div className="mt-2 text-[11px] font-bold text-emerald-600 flex items-center space-x-1">
-                  <Check className="w-3.5 h-3.5" />
-                  <span>Koneksi Google AI Berhasil!</span>
-                </div>
-              )}
-              {apiTestStatus === 'error' && (
-                <div className="mt-2 text-[11px] font-bold text-rose-500 flex items-center space-x-1">
-                  <AlertCircle className="w-3.5 h-3.5" />
-                  <span>Format API key tidak valid atau koneksi gagal.</span>
-                </div>
-              )}
-            </div>
-
-            {/* Flutter Code Explorer */}
-            <div className="pt-3 border-t border-slate-100">
+            <div className="grid grid-cols-2 gap-2">
               <button
-                onClick={() => setActiveModal('flutter')}
-                className="w-full py-2.5 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center space-x-2 transition-colors"
+                onClick={() => void handleExportBackup()}
+                disabled={isBusy}
+                className="py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center space-x-1.5 transition-colors disabled:opacity-50"
               >
-                <Code2 className="w-4 h-4" />
-                <span>Lihat & Unduh Source Code Flutter (Drift SQLite)</span>
+                <Download className="w-4 h-4" />
+                <span>Ekspor</span>
+              </button>
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isBusy}
+                className="py-2.5 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center space-x-1.5 transition-colors disabled:opacity-50"
+              >
+                <Upload className="w-4 h-4" />
+                <span>Impor</span>
               </button>
             </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={event => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (file) void handleImportBackup(file);
+              }}
+            />
 
-            {/* Reset Data Transaksi (2-Step Konfirmasi) */}
             <div className="pt-2 border-t border-slate-100">
               <button
                 onClick={() => setActiveModal('reset')}
@@ -435,19 +391,18 @@ export const SettingsScreen: React.FC = () => {
               </button>
             </div>
 
-            {/* Restore Factory Defaults */}
             <div>
               <button
                 onClick={() => {
+                  if (!window.confirm('Hapus semua data dan kembalikan aplikasi ke kondisi awal? Tindakan ini tidak bisa dibatalkan.')) return;
                   restoreFactoryDefaults();
-                  showToast('Data dikembalikan ke data awal Acisku.');
+                  showToast('Semua data dihapus. Hanya kategori bawaan yang tersisa.');
                 }}
-                className="w-full py-2 text-[11px] text-slate-400 hover:text-slate-600 font-semibold text-center"
+                className="w-full py-2 text-[11px] text-rose-500 hover:text-rose-700 font-semibold text-center"
               >
-                Pulihkan Data Awal Showcase
+                Reset Pabrik (Hapus Semua Data)
               </button>
             </div>
-
           </div>
         </div>
 
@@ -464,10 +419,10 @@ export const SettingsScreen: React.FC = () => {
       )}
       {activeModal === 'assets' && <AssetsLiabilitiesModal onClose={() => setActiveModal(null)} />}
       {activeModal === 'accounts' && <AccountsManagerModal onClose={() => setActiveModal(null)} />}
+      {activeModal === 'categories' && <CategoriesManagerModal onClose={() => setActiveModal(null)} />}
       {activeModal === 'budgets' && <BudgetsManagerModal onClose={() => setActiveModal(null)} />}
       {activeModal === 'goals' && <GoalsManagerModal onClose={() => setActiveModal(null)} />}
       {activeModal === 'notifications' && <NotificationManagerModal onClose={() => setActiveModal(null)} />}
-      {activeModal === 'flutter' && <FlutterCodeExporterModal onClose={() => setActiveModal(null)} />}
     </div>
   );
 };

@@ -39,8 +39,7 @@ export interface Transaction {
   time: string; // HH:mm
   timestamp: number;
   note?: string;
-  source: 'manual' | 'voice' | 'scan';
-  receiptImageUrl?: string;
+  source: 'manual' | 'voice';
 }
 
 export interface Budget {
@@ -88,19 +87,10 @@ export interface NotificationSchedule {
 export interface AppSettings {
   theme: 'light' | 'dark' | 'system';
   isBalanceHidden: boolean;
-  pinHash?: string; // SHA-256 or base64 hashed
   isBiometricEnabled: boolean;
   isPinActive: boolean;
   autoLockMinutes: number; // 0 for immediate
-  googleAccount?: {
-    email: string;
-    displayName: string;
-    photoUrl?: string;
-    syncedAt?: string;
-  };
-  geminiApiKey?: string;
   lastBackupDate?: string;
-  syncStatus: 'synced' | 'pending' | 'syncing' | 'error';
 }
 
 export interface AssistantMessage {

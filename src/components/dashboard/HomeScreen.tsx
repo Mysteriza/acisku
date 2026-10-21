@@ -1,15 +1,8 @@
 import React, { useState } from 'react';
 import { 
   Bell, 
-  CheckCircle2, 
   Search, 
-  Filter, 
-  X, 
-  Calendar,
-  ChevronRight,
-  TrendingDown,
-  TrendingUp,
-  RefreshCw
+  X
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { TotalBalanceCard } from './TotalBalanceCard';
@@ -25,13 +18,7 @@ import { Transaction, SavingsGoal, Account } from '../../types';
 import { formatRupiah } from '../../db/storage';
 
 export const HomeScreen: React.FC = () => {
-  const { 
-    transactions, 
-    settings, 
-    triggerPullToRefresh, 
-    isRefreshing, 
-    setActiveTab 
-  } = useFinance();
+  const { transactions, setActiveTab } = useFinance();
 
   // Active modals
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
@@ -78,47 +65,23 @@ export const HomeScreen: React.FC = () => {
 
         {/* Top Right Badges */}
         <div className="flex items-center space-x-2.5">
-          {/* Cloud Sync Status Indicator */}
           <button
-            onClick={triggerPullToRefresh}
-            title={settings.syncStatus === 'synced' ? 'Data tersinkronisasi ke cloud' : 'Menyinkronkan...'}
-            className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center hover:bg-emerald-100 transition-colors cursor-pointer"
+            onClick={() => setActiveTab('pengaturan')}
+            className="w-8 h-8 rounded-full bg-slate-50 text-slate-600 flex items-center justify-center hover:bg-slate-100 transition-colors"
+            aria-label="Buka pengaturan"
           >
-            {isRefreshing ? (
-              <RefreshCw className="w-4 h-4 animate-spin" />
-            ) : (
-              <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
-            )}
+            <Bell className="w-4 h-4 stroke-[2]" />
           </button>
 
-          {/* Notification bell */}
-          <div className="relative">
-            <button
-              onClick={() => setActiveTab('pengaturan')}
-              className="w-8 h-8 rounded-full bg-slate-50 text-slate-600 flex items-center justify-center hover:bg-slate-100 transition-colors"
-            >
-              <Bell className="w-4 h-4 stroke-[2]" />
-            </button>
-            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
-          </div>
-
-          {/* User profile avatar */}
           <button
             onClick={() => setActiveTab('pengaturan')}
             className="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 text-white font-bold text-xs flex items-center justify-center shadow-xs cursor-pointer hover:ring-2 hover:ring-emerald-400 transition-all"
+            aria-label="Profil dan pengaturan"
           >
-            {settings.googleAccount?.displayName?.charAt(0) || 'A'}
+            A
           </button>
         </div>
       </div>
-
-      {/* Pull to refresh visual indicator */}
-      {isRefreshing && (
-        <div className="w-full bg-emerald-50 py-1.5 px-4 text-center text-[10px] font-bold text-emerald-700 flex items-center justify-center space-x-1.5 border-b border-emerald-100">
-          <RefreshCw className="w-3 h-3 animate-spin" />
-          <span>Menyinkronkan pembukuan dengan awan...</span>
-        </div>
-      )}
 
       {/* Main Scrollable Content */}
       <div className="flex-1 px-4 pt-4 pb-20 overflow-y-auto space-y-1">

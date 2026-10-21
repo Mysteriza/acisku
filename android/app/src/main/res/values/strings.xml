@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Acisku</string>
+    <string name="title_activity_main">Acisku</string>
+    <string name="package_name">com.acisku.app</string>
+    <string name="custom_url_scheme">com.acisku.app</string>
+</resources>

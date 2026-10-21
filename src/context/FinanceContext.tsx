@@ -11,7 +11,20 @@ import {
   TransactionType 
 } from '../types';
 import { FinanceStorage } from '../db/storage';
+import { INITIAL_SETTINGS } from '../db/initialData';
 import confetti from 'canvas-confetti';
+import {
+  createPin,
+  disableBiometricUnlock,
+  enableBiometricUnlock,
+  getBiometricAvailability,
+  isPinConfigured,
+  removePin as removeStoredPin,
+  verifyBiometricUnlock,
+  verifyPin as verifyPinHash,
+  type BiometricAvailability,
+  type PinResult
+} from '../security/auth';
 
 interface FinanceContextType {
   accounts: Account[];
@@ -22,10 +35,11 @@ interface FinanceContextType {
   assetsLiabilities: AssetLiability[];
   notifications: NotificationSchedule[];
   settings: AppSettings;
+  isReady: boolean;
   isLocked: boolean;
+  biometric: BiometricAvailability;
   activeTab: 'beranda' | 'asisten' | 'catat' | 'laporan' | 'pengaturan';
   selectedDate: string; // YYYY-MM-DD
-  isRefreshing: boolean;
   viewMode: 'mobile' | 'responsive';
   
   // Computed values
@@ -51,7 +65,12 @@ interface FinanceContextType {
   // Account actions
   addAccount: (acc: Omit<Account, 'id'>) => Account;
   updateAccount: (id: string, acc: Partial<Account>) => void;
-  deleteAccount: (id: string) => boolean;
+  deleteAccount: (id: string) => void;
+  
+  // Category actions
+  addCategory: (category: Omit<Category, 'id'>) => Category;
+  updateCategory: (id: string, category: Partial<Category>) => void;
+  deleteCategory: (id: string) => void;
   
   // Budget actions
   addBudget: (bgt: Omit<Budget, 'id'>) => Budget;
@@ -72,18 +91,20 @@ interface FinanceContextType {
   // Notifications
   updateNotification: (id: string, partial: Partial<NotificationSchedule>) => void;
   addNotification: (notif: Omit<NotificationSchedule, 'id'>) => void;
+  deleteNotification: (id: string) => void;
   
   // Settings & Security
   updateSettings: (partial: Partial<AppSettings>) => void;
   toggleHideBalance: () => void;
   unlockApp: () => void;
   lockApp: () => void;
-  setPin: (pin: string) => void;
-  removePin: () => void;
-  verifyPin: (pin: string) => boolean;
+  setPin: (pin: string) => Promise<void>;
+  removePin: () => Promise<void>;
+  verifyPin: (pin: string) => Promise<PinResult>;
+  setBiometricUnlock: (enabled: boolean) => Promise<void>;
+  verifyBiometric: () => Promise<boolean>;
   
-  // Sync & Maintenance
-  triggerPullToRefresh: () => Promise<void>;
+  // Maintenance
   resetAllTransactions: () => void;
   restoreFactoryDefaults: () => void;
 }
@@ -91,44 +112,85 @@ interface FinanceContextType {
 const FinanceContext = createContext<FinanceContextType | undefined>(undefined);
 
 export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Initialize storage
-  useEffect(() => {
-    FinanceStorage.initialize();
-  }, []);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
+  const [assetsLiabilities, setAssetsLiabilities] = useState<AssetLiability[]>([]);
+  const [notifications, setNotifications] = useState<NotificationSchedule[]>([]);
+  const [settings, setSettings] = useState<AppSettings>({ ...INITIAL_SETTINGS });
 
-  const [accounts, setAccounts] = useState<Account[]>(() => FinanceStorage.getAccounts());
-  const [categories, setCategories] = useState<Category[]>(() => FinanceStorage.getCategories());
-  const [transactions, setTransactions] = useState<Transaction[]>(() => FinanceStorage.getTransactions());
-  const [budgets, setBudgets] = useState<Budget[]>(() => FinanceStorage.getBudgets());
-  const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>(() => FinanceStorage.getSavingsGoals());
-  const [assetsLiabilities, setAssetsLiabilities] = useState<AssetLiability[]>(() => FinanceStorage.getAssetsLiabilities());
-  const [notifications, setNotifications] = useState<NotificationSchedule[]>(() => FinanceStorage.getNotifications());
-  const [settings, setSettings] = useState<AppSettings>(() => FinanceStorage.getSettings());
-  
-  const [isLocked, setIsLocked] = useState<boolean>(() => {
-    const s = FinanceStorage.getSettings();
-    return Boolean(s.isPinActive && s.pinHash);
+  const [isReady, setIsReady] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [isLocked, setIsLocked] = useState(false);
+  const [biometric, setBiometric] = useState<BiometricAvailability>({
+    available: false,
+    label: null
   });
-  
+
   const [activeTab, setActiveTab] = useState<'beranda' | 'asisten' | 'catat' | 'laporan' | 'pengaturan'>('beranda');
   const [selectedDate, setSelectedDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [viewMode, setViewMode] = useState<'mobile' | 'responsive'>('mobile');
 
+  useEffect(() => {
+    let cancelled = false;
+
+    const bootstrap = async () => {
+      await FinanceStorage.initialize();
+      const snapshot = await FinanceStorage.loadAll();
+      if (cancelled) return;
+
+      let nextSettings = snapshot.settings;
+      const pinConfigured = await isPinConfigured();
+      if (nextSettings.isPinActive && !pinConfigured) {
+        nextSettings = { ...nextSettings, isPinActive: false, isBiometricEnabled: false };
+        await FinanceStorage.saveSettings(nextSettings);
+      }
+
+      const availability = await getBiometricAvailability();
+      if (nextSettings.isBiometricEnabled && !availability.available) {
+        nextSettings = { ...nextSettings, isBiometricEnabled: false };
+        await FinanceStorage.saveSettings(nextSettings);
+      }
+
+      if (cancelled) return;
+      setAccounts(snapshot.accounts);
+      setCategories(snapshot.categories);
+      setTransactions(snapshot.transactions);
+      setBudgets(snapshot.budgets);
+      setSavingsGoals(snapshot.savingsGoals);
+      setAssetsLiabilities(snapshot.assetsLiabilities);
+      setNotifications(snapshot.notifications);
+      setSettings(nextSettings);
+      setBiometric(availability);
+      setIsLocked(nextSettings.isPinActive);
+      setIsReady(true);
+    };
+
+    bootstrap().catch(() => {
+      if (!cancelled) setLoadError(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Persistence side effects
-  const persistAccounts = (data: Account[]) => { setAccounts(data); FinanceStorage.saveAccounts(data); };
-  const persistCategories = (data: Category[]) => { setCategories(data); FinanceStorage.saveCategories(data); };
-  const persistTransactions = (data: Transaction[]) => { setTransactions(data); FinanceStorage.saveTransactions(data); };
-  const persistBudgets = (data: Budget[]) => { setBudgets(data); FinanceStorage.saveBudgets(data); };
-  const persistGoals = (data: SavingsGoal[]) => { setSavingsGoals(data); FinanceStorage.saveSavingsGoals(data); };
-  const persistAssets = (data: AssetLiability[]) => { setAssetsLiabilities(data); FinanceStorage.saveAssetsLiabilities(data); };
-  const persistNotifications = (data: NotificationSchedule[]) => { setNotifications(data); FinanceStorage.saveNotifications(data); };
-  const persistSettings = (data: AppSettings) => { setSettings(data); FinanceStorage.saveSettings(data); };
+  const persistAccounts = (data: Account[]) => { setAccounts(data); void FinanceStorage.saveAccounts(data); };
+  const persistCategories = (data: Category[]) => { setCategories(data); void FinanceStorage.saveCategories(data); };
+  const persistTransactions = (data: Transaction[]) => { setTransactions(data); void FinanceStorage.saveTransactions(data); };
+  const persistBudgets = (data: Budget[]) => { setBudgets(data); void FinanceStorage.saveBudgets(data); };
+  const persistGoals = (data: SavingsGoal[]) => { setSavingsGoals(data); void FinanceStorage.saveSavingsGoals(data); };
+  const persistAssets = (data: AssetLiability[]) => { setAssetsLiabilities(data); void FinanceStorage.saveAssetsLiabilities(data); };
+  const persistNotifications = (data: NotificationSchedule[]) => { setNotifications(data); void FinanceStorage.saveNotifications(data); };
+  const persistSettings = (data: AppSettings) => { setSettings(data); void FinanceStorage.saveSettings(data); };
 
   const updateSettings = useCallback((partial: Partial<AppSettings>) => {
     setSettings(prev => {
       const next = { ...prev, ...partial };
-      FinanceStorage.saveSettings(next);
+      void FinanceStorage.saveSettings(next);
       return next;
     });
   }, []);
@@ -219,14 +281,14 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
         return acc;
       });
-      FinanceStorage.saveAccounts(updated);
+      void FinanceStorage.saveAccounts(updated);
       return updated;
     });
 
     // Save transaction
     setTransactions(prev => {
       const next = [newTx, ...prev].sort((a, b) => b.timestamp - a.timestamp);
-      FinanceStorage.saveTransactions(next);
+      void FinanceStorage.saveTransactions(next);
       return next;
     });
 
@@ -283,12 +345,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           return acc;
         });
 
-        FinanceStorage.saveAccounts(accs);
+        void FinanceStorage.saveAccounts(accs);
         return accs;
       });
 
       const next = prevTxs.map(t => (t.id === id ? updatedTx : t)).sort((a, b) => b.timestamp - a.timestamp);
-      FinanceStorage.saveTransactions(next);
+      void FinanceStorage.saveTransactions(next);
       return next;
     });
   }, []);
@@ -318,12 +380,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           }
           return acc;
         });
-        FinanceStorage.saveAccounts(updated);
+        void FinanceStorage.saveAccounts(updated);
         return updated;
       });
 
       const next = prevTxs.filter(t => t.id !== id);
-      FinanceStorage.saveTransactions(next);
+      void FinanceStorage.saveTransactions(next);
       return next;
     });
   }, []);
@@ -342,7 +404,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       title: `Transfer ke ${toAcc.name}`,
       amount,
       type: 'transfer',
-      categoryId: 'cat-bills',
+      categoryId: 'transfer',
       categoryName: 'Transfer Antar Rekening',
       accountId: fromAccountId,
       accountName: fromAcc.name,
@@ -371,16 +433,47 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     persistAccounts(updated);
   }, [accounts]);
 
-  const deleteAccount = useCallback((id: string): boolean => {
-    const hasTransactions = transactions.some(t => t.accountId === id || t.targetAccountId === id);
-    if (hasTransactions) {
-      // Archive instead of hard delete to preserve financial history integrity
-      updateAccount(id, { isArchived: true });
-      return false; // indicates archived
-    }
+  const deleteAccount = useCallback((id: string) => {
     persistAccounts(accounts.filter(a => a.id !== id));
-    return true; // indicates removed
-  }, [accounts, transactions, updateAccount]);
+
+    const remainingTransactions = transactions.filter(
+      t => t.accountId !== id && t.targetAccountId !== id
+    );
+    if (remainingTransactions.length !== transactions.length) {
+      persistTransactions(remainingTransactions);
+    }
+
+    if (savingsGoals.some(g => g.linkedAccountId === id)) {
+      persistGoals(
+        savingsGoals.map(g => (g.linkedAccountId === id ? { ...g, linkedAccountId: undefined } : g))
+      );
+    }
+  }, [accounts, transactions, savingsGoals]);
+
+  const addCategory = useCallback((categoryData: Omit<Category, 'id'>): Category => {
+    const newCategory: Category = { ...categoryData, id: `cat-${Date.now()}` };
+    persistCategories([...categories, newCategory]);
+    return newCategory;
+  }, [categories]);
+
+  const updateCategory = useCallback((id: string, partial: Partial<Category>) => {
+    persistCategories(categories.map(c => (c.id === id ? { ...c, ...partial } : c)));
+
+    if (partial.name) {
+      const nextName = partial.name;
+      persistTransactions(
+        transactions.map(t => (t.categoryId === id ? { ...t, categoryName: nextName } : t))
+      );
+      persistBudgets(
+        budgets.map(b => (b.categoryId === id ? { ...b, categoryName: nextName } : b))
+      );
+    }
+  }, [categories, transactions, budgets]);
+
+  const deleteCategory = useCallback((id: string) => {
+    persistCategories(categories.filter(c => c.id !== id));
+    persistBudgets(budgets.filter(b => b.categoryId !== id));
+  }, [categories, budgets]);
 
   // Budgets
   const addBudget = useCallback((bgt: Omit<Budget, 'id'>): Budget => {
@@ -431,7 +524,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
         return g;
       });
-      FinanceStorage.saveSavingsGoals(updated);
+      void FinanceStorage.saveSavingsGoals(updated);
       return updated;
     });
 
@@ -439,13 +532,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (fromAccountId) {
       const sourceAcc = accounts.find(a => a.id === fromAccountId);
       const goal = savingsGoals.find(g => g.id === goalId);
-      if (sourceAcc && goal) {
+      const savingsCategory =
+        categories.find(c => c.id === 'cat-other-exp') ?? categories.find(c => c.type === 'expense');
+      if (sourceAcc && goal && savingsCategory) {
         addTransaction({
           title: `Nabung: ${goal.name}`,
           amount,
           type: 'expense',
-          categoryId: 'cat-other-exp',
-          categoryName: 'Tabungan & Investasi',
+          categoryId: savingsCategory.id,
+          categoryName: savingsCategory.name,
           accountId: fromAccountId,
           accountName: sourceAcc.name,
           date: new Date().toISOString().split('T')[0],
@@ -455,7 +550,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         });
       }
     }
-  }, [accounts, savingsGoals, addTransaction]);
+  }, [accounts, categories, savingsGoals, addTransaction]);
 
   // Assets & Liabilities
   const addAssetLiability = useCallback((item: Omit<AssetLiability, 'id' | 'updatedAt'>): AssetLiability => {
@@ -485,23 +580,41 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     persistNotifications([...notifications, { ...notif, id: `notif-${Date.now()}` }]);
   }, [notifications]);
 
+  const deleteNotification = useCallback((id: string) => {
+    persistNotifications(notifications.filter(n => n.id !== id));
+  }, [notifications]);
+
   // Security
-  const setPin = useCallback((pin: string) => {
-    // Simple hash (for demo / web environment)
-    const hash = btoa(pin + '_acisku_salt_2026');
-    updateSettings({ pinHash: hash, isPinActive: true });
+  const setPin = useCallback(async (pin: string) => {
+    await createPin(pin);
+    updateSettings({ isPinActive: true });
   }, [updateSettings]);
 
-  const removePin = useCallback(() => {
-    updateSettings({ pinHash: '', isPinActive: false, isBiometricEnabled: false });
+  const removePin = useCallback(async () => {
+    await removeStoredPin();
+    updateSettings({ isPinActive: false, isBiometricEnabled: false });
     setIsLocked(false);
   }, [updateSettings]);
 
-  const verifyPin = useCallback((pin: string): boolean => {
-    if (!settings.pinHash) return true;
-    const expected = btoa(pin + '_acisku_salt_2026');
-    return settings.pinHash === expected;
-  }, [settings.pinHash]);
+  const verifyPin = useCallback((pin: string): Promise<PinResult> => {
+    return verifyPinHash(pin);
+  }, []);
+
+  const setBiometricUnlock = useCallback(async (enabled: boolean) => {
+    if (enabled) {
+      await enableBiometricUnlock();
+      updateSettings({ isBiometricEnabled: true });
+    } else {
+      await disableBiometricUnlock();
+      updateSettings({ isBiometricEnabled: false });
+    }
+  }, [updateSettings]);
+
+  const verifyBiometric = useCallback(async (): Promise<boolean> => {
+    const ok = await verifyBiometricUnlock();
+    if (ok) setIsLocked(false);
+    return ok;
+  }, []);
 
   const unlockApp = useCallback(() => {
     setIsLocked(false);
@@ -513,46 +626,62 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [settings.isPinActive]);
 
-  // Pull to refresh simulation with cloud backup sync
-  const triggerPullToRefresh = useCallback(async () => {
-    setIsRefreshing(true);
-    updateSettings({ syncStatus: 'syncing' });
-    
-    // Simulate real cloud sync handshake and calculation
-    await new Promise(res => setTimeout(res, 850));
-    
-    updateSettings({
-      syncStatus: 'synced',
-      lastBackupDate: new Date().toISOString().split('T')[0],
-      googleAccount: settings.googleAccount ? {
-        ...settings.googleAccount,
-        syncedAt: 'Baru saja'
-      } : undefined
-    });
-    setIsRefreshing(false);
-  }, [settings.googleAccount, updateSettings]);
-
   // Two step transaction reset
   const resetAllTransactions = useCallback(() => {
-    FinanceStorage.resetTransactionData();
-    setTransactions([]);
-    // Restore default balances
     const defaultAccs = accounts.map(a => ({ ...a, balance: a.initialBalance }));
+    void FinanceStorage.resetTransactionData();
+    setTransactions([]);
     persistAccounts(defaultAccs);
   }, [accounts]);
 
   // Factory reset
   const restoreFactoryDefaults = useCallback(() => {
-    FinanceStorage.resetToFactorySeed();
-    setAccounts(FinanceStorage.getAccounts());
-    setCategories(FinanceStorage.getCategories());
-    setTransactions(FinanceStorage.getTransactions());
-    setBudgets(FinanceStorage.getBudgets());
-    setSavingsGoals(FinanceStorage.getSavingsGoals());
-    setAssetsLiabilities(FinanceStorage.getAssetsLiabilities());
-    setNotifications(FinanceStorage.getNotifications());
-    setSettings(FinanceStorage.getSettings());
+    void (async () => {
+      await removeStoredPin();
+      await FinanceStorage.resetToFactorySeed();
+      const snapshot = await FinanceStorage.loadAll();
+      setAccounts(snapshot.accounts);
+      setCategories(snapshot.categories);
+      setTransactions(snapshot.transactions);
+      setBudgets(snapshot.budgets);
+      setSavingsGoals(snapshot.savingsGoals);
+      setAssetsLiabilities(snapshot.assetsLiabilities);
+      setNotifications(snapshot.notifications);
+      setSettings(snapshot.settings);
+      setIsLocked(false);
+    })();
   }, []);
+
+  if (loadError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-center text-slate-200">
+        <div className="max-w-sm space-y-3">
+          <h1 className="text-lg font-semibold">Data tidak dapat dimuat</h1>
+          <p className="text-sm text-slate-400">
+            Penyimpanan perangkat tidak dapat dibaca. Muat ulang aplikasi untuk mencoba lagi.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950"
+          >
+            Muat ulang
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-300">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-700 border-t-emerald-400" />
+          <p className="text-xs tracking-wide text-slate-400">Memuat data Acisku…</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <FinanceContext.Provider
@@ -565,10 +694,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         assetsLiabilities,
         notifications,
         settings,
+        isReady,
         isLocked,
+        biometric,
         activeTab,
         selectedDate,
-        isRefreshing,
         viewMode,
         
         totalBalance,
@@ -592,6 +722,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         updateAccount,
         deleteAccount,
         
+        addCategory,
+        updateCategory,
+        deleteCategory,
+        
         addBudget,
         updateBudget,
         deleteBudget,
@@ -607,6 +741,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         
         updateNotification,
         addNotification,
+        deleteNotification,
         
         updateSettings,
         toggleHideBalance,
@@ -615,8 +750,9 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setPin,
         removePin,
         verifyPin,
+        setBiometricUnlock,
+        verifyBiometric,
         
-        triggerPullToRefresh,
         resetAllTransactions,
         restoreFactoryDefaults
       }}

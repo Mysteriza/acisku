@@ -64,7 +64,10 @@ export function parseTransactionFromVoice(
   spokenText: string,
   categories: Category[],
   accounts: Account[]
-): ParsedTransactionCandidate {
+): ParsedTransactionCandidate | null {
+  const activeAccounts = accounts.filter(a => !a.isArchived);
+  if (!spokenText.trim() || activeAccounts.length === 0) return null;
+
   const lower = spokenText.toLowerCase().trim();
   const now = new Date();
   const dateStr = now.toISOString().split('T')[0];
@@ -76,16 +79,14 @@ export function parseTransactionFromVoice(
   const isIncome = incomeKeywords.some(kw => lower.includes(kw));
   if (isIncome && !lower.includes('gaji karyawan') && !lower.includes('bayar gaji')) {
     type = 'income';
-  } else if (lower.includes('transfer ke') || lower.includes('kirim uang ke')) {
-    type = 'transfer';
   }
 
   // 2. Extract Amount
-  const amount = parseIndonesianAmount(spokenText) || 50000;
+  const amount = parseIndonesianAmount(spokenText);
 
   // 3. Match Account
-  let matchedAccount = accounts[0];
-  for (const acc of accounts) {
+  let matchedAccount = activeAccounts[0];
+  for (const acc of activeAccounts) {
     const accNameLower = acc.name.toLowerCase();
     if (lower.includes(accNameLower)) {
       matchedAccount = acc;
@@ -94,20 +95,22 @@ export function parseTransactionFromVoice(
   }
 
   // 4. Match Category
-  let matchedCategory = categories.find(c => c.type === (type === 'income' ? 'income' : 'expense')) || categories[0];
+  const typeCategories = categories.filter(c => c.type === (type === 'income' ? 'income' : 'expense'));
+  let matchedCategory = typeCategories[0];
+  if (!matchedCategory) return null;
 
   if (lower.includes('makan') || lower.includes('nasi') || lower.includes('kopi') || lower.includes('restoran') || lower.includes('cafe')) {
-    matchedCategory = categories.find(c => c.id === 'cat-food') || matchedCategory;
+    matchedCategory = typeCategories.find(c => c.id === 'cat-food') || matchedCategory;
   } else if (lower.includes('listrik') || lower.includes('token') || lower.includes('tagihan') || lower.includes('wifi') || lower.includes('air') || lower.includes('pdam')) {
-    matchedCategory = categories.find(c => c.id === 'cat-bills') || matchedCategory;
+    matchedCategory = typeCategories.find(c => c.id === 'cat-bills') || matchedCategory;
   } else if (lower.includes('kulakan') || lower.includes('bahan') || lower.includes('belanja') || lower.includes('baju') || lower.includes('sepatu') || lower.includes('shopee') || lower.includes('tokopedia')) {
-    matchedCategory = categories.find(c => c.id === 'cat-shopping') || matchedCategory;
+    matchedCategory = typeCategories.find(c => c.id === 'cat-shopping') || matchedCategory;
   } else if (lower.includes('bensin') || lower.includes('gojek') || lower.includes('grab') || lower.includes('tol') || lower.includes('parkir') || lower.includes('pertamax')) {
-    matchedCategory = categories.find(c => c.id === 'cat-transport') || matchedCategory;
+    matchedCategory = typeCategories.find(c => c.id === 'cat-transport') || matchedCategory;
   } else if (lower.includes('gaji') && type === 'income') {
-    matchedCategory = categories.find(c => c.id === 'cat-salary') || matchedCategory;
+    matchedCategory = typeCategories.find(c => c.id === 'cat-salary') || matchedCategory;
   } else if (lower.includes('jual') || lower.includes('omset') || lower.includes('pesanan') || lower.includes('karyawan')) {
-    matchedCategory = categories.find(c => c.id === 'cat-business') || matchedCategory;
+    matchedCategory = typeCategories.find(c => c.id === 'cat-business') || matchedCategory;
   }
 
   // 5. Title & Note Extraction

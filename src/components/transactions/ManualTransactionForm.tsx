@@ -11,23 +11,28 @@ interface ManualTransactionFormProps {
 
 export const ManualTransactionForm: React.FC<ManualTransactionFormProps> = ({ onClose, onSaveSuccess }) => {
   const { categories, accounts, addTransaction, transferFunds } = useFinance();
+  const activeAccounts = accounts.filter(a => !a.isArchived);
 
   const [type, setType] = useState<TransactionType>('expense');
-  const [amountStr, setAmountStr] = useState('75.000');
+  const [amountStr, setAmountStr] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState(() => {
     const defaultCat = categories.find(c => c.type === 'expense');
     return defaultCat ? defaultCat.id : categories[0]?.id || '';
   });
-  const [selectedAccountId, setSelectedAccountId] = useState(() => accounts[0]?.id || '');
-  const [targetAccountId, setTargetAccountId] = useState(() => accounts[1]?.id || accounts[0]?.id || '');
-  const [transferFeeStr, setTransferFeeStr] = useState('0');
+  const [selectedAccountId, setSelectedAccountId] = useState(() => activeAccounts[0]?.id || '');
+  const [targetAccountId, setTargetAccountId] = useState(() => activeAccounts[1]?.id || activeAccounts[0]?.id || '');
+  const [transferFeeStr, setTransferFeeStr] = useState('');
   const [note, setNote] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [time, setTime] = useState(() => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':'));
   const [errorMsg, setErrorMsg] = useState('');
 
   // Filter categories by type
-  const availableCategories = categories.filter(c => type === 'transfer' ? true : c.type === type);
+  const availableCategories = type === 'transfer' ? [] : categories.filter(c => c.type === type);
+  const selectedCategory =
+    availableCategories.find(c => c.id === selectedCategoryId) ?? availableCategories[0];
+  const needsSecondAccount = type === 'transfer' && activeAccounts.length < 2;
+  const isBlocked = activeAccounts.length === 0 || (type !== 'transfer' && !selectedCategory) || needsSecondAccount;
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawDigits = e.target.value.replace(/\D/g, '');
@@ -66,8 +71,12 @@ export const ManualTransactionForm: React.FC<ManualTransactionFormProps> = ({ on
       return;
     }
 
-    const category = categories.find(c => c.id === selectedCategoryId) || categories[0];
-    
+    const category = selectedCategory;
+    if (!category) {
+      setErrorMsg('Belum ada kategori untuk jenis transaksi ini. Tambahkan dulu di Pengaturan.');
+      return;
+    }
+
     // Auto title based on category or note
     const title = note.trim() ? note.trim().split('\n')[0].slice(0, 40) : category.name;
 
@@ -105,7 +114,21 @@ export const ManualTransactionForm: React.FC<ManualTransactionFormProps> = ({ on
 
       {/* Form Content */}
       <form onSubmit={handleSave} className="flex-1 px-5 pt-4 pb-24 overflow-y-auto space-y-4">
-        
+
+        {(activeAccounts.length === 0 || needsSecondAccount) && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-[11px] font-medium text-amber-800">
+            {activeAccounts.length === 0
+              ? 'Belum ada dompet. Tambahkan rekening atau uang tunai di Pengaturan sebelum mencatat transaksi.'
+              : 'Transfer membutuhkan minimal dua dompet. Tambahkan dompet lain di Pengaturan.'}
+          </div>
+        )}
+
+        {type !== 'transfer' && availableCategories.length === 0 && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-[11px] font-medium text-amber-800">
+            Belum ada kategori {type === 'expense' ? 'pengeluaran' : 'pemasukan'}. Tambahkan dulu di Pengaturan → Kelola Kategori.
+          </div>
+        )}
+
         {/* Type Toggle Pills matching screenshot */}
         <div className="flex items-center p-1 bg-slate-100/90 rounded-2xl">
           <button
@@ -157,7 +180,7 @@ export const ManualTransactionForm: React.FC<ManualTransactionFormProps> = ({ on
             <label className="text-xs font-bold text-slate-700 block mb-1.5">Kategori</label>
             <div className="relative">
               <select
-                value={selectedCategoryId}
+                value={selectedCategory?.id ?? ''}
                 onChange={e => setSelectedCategoryId(e.target.value)}
                 className="w-full bg-white border border-slate-200 rounded-2xl py-3 px-4 text-xs font-semibold text-slate-800 appearance-none focus:outline-none focus:border-emerald-500 shadow-xs"
               >
@@ -201,7 +224,7 @@ export const ManualTransactionForm: React.FC<ManualTransactionFormProps> = ({ on
               onChange={e => setSelectedAccountId(e.target.value)}
               className="w-full bg-white border border-slate-200 rounded-2xl py-3 px-4 text-xs font-semibold text-slate-800 appearance-none focus:outline-none focus:border-emerald-500 shadow-xs"
             >
-              {accounts.filter(a => !a.isArchived).map(acc => (
+              {activeAccounts.map(acc => (
                 <option key={acc.id} value={acc.id}>
                   {acc.name} ({formatRupiah(acc.balance)})
                 </option>
@@ -223,7 +246,7 @@ export const ManualTransactionForm: React.FC<ManualTransactionFormProps> = ({ on
                 onChange={e => setTargetAccountId(e.target.value)}
                 className="w-full bg-white border border-slate-200 rounded-2xl py-3 px-4 text-xs font-semibold text-slate-800 appearance-none focus:outline-none focus:border-emerald-500 shadow-xs"
               >
-                {accounts.filter(a => !a.isArchived).map(acc => (
+                {activeAccounts.map(acc => (
                   <option key={acc.id} value={acc.id}>
                     {acc.name} ({formatRupiah(acc.balance)})
                   </option>
@@ -295,7 +318,8 @@ export const ManualTransactionForm: React.FC<ManualTransactionFormProps> = ({ on
         <div className="pt-2">
           <button
             type="submit"
-            className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-bold shadow-lg shadow-emerald-600/30 hover:shadow-emerald-600/50 active:scale-[0.98] transition-all flex items-center justify-center space-x-2"
+            disabled={isBlocked}
+            className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-sm font-bold shadow-lg shadow-emerald-600/30 hover:shadow-emerald-600/50 active:scale-[0.98] transition-all flex items-center justify-center space-x-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus className="w-5 h-5 stroke-[2.5]" />
             <span>Simpan Transaksi</span>

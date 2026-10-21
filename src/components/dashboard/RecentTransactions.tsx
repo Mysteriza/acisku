@@ -1,20 +1,9 @@
 import React from 'react';
-import { 
-  ChevronRight, 
-  Utensils, 
-  ShoppingBag, 
-  Car, 
-  Receipt, 
-  Briefcase, 
-  Store, 
-  ArrowRightLeft, 
-  HelpCircle,
-  TrendingDown,
-  TrendingUp
-} from 'lucide-react';
+import { ChevronRight, ArrowRightLeft } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatRupiah } from '../../db/storage';
 import { Transaction } from '../../types';
+import { AppIcon } from '../common/AppIcon';
 
 interface RecentTransactionsProps {
   onOpenAllTransactions: () => void;
@@ -25,28 +14,12 @@ export const RecentTransactions: React.FC<RecentTransactionsProps> = ({
   onOpenAllTransactions, 
   onSelectTransaction 
 }) => {
-  const { transactions, settings } = useFinance();
+  const { transactions, categories, settings } = useFinance();
   const todayStr = new Date().toISOString().split('T')[0];
 
   // Transactions on today's date, or newest transactions if none today
   const todayTransactions = transactions.filter(t => t.date === todayStr);
   const displayList = todayTransactions.length > 0 ? todayTransactions : transactions.slice(0, 4);
-
-  const getTransactionIcon = (type: string, catName: string) => {
-    if (type === 'transfer') {
-      return <ArrowRightLeft className="w-4 h-4 text-indigo-500" />;
-    }
-    const lower = catName.toLowerCase();
-    if (lower.includes('makan')) return <Utensils className="w-4 h-4 text-rose-500" />;
-    if (lower.includes('belanja')) return <ShoppingBag className="w-4 h-4 text-orange-500" />;
-    if (lower.includes('transport')) return <Car className="w-4 h-4 text-blue-500" />;
-    if (lower.includes('tagihan') || lower.includes('listrik')) return <Receipt className="w-4 h-4 text-purple-500" />;
-    if (lower.includes('gaji')) return <Briefcase className="w-4 h-4 text-emerald-500" />;
-    if (lower.includes('usaha') || lower.includes('bisnis') || lower.includes('jual')) {
-      return <Store className="w-4 h-4 text-emerald-600" />;
-    }
-    return <HelpCircle className="w-4 h-4 text-slate-400" />;
-  };
 
   return (
     <div className="w-full mt-4 pb-6">
@@ -71,6 +44,8 @@ export const RecentTransactions: React.FC<RecentTransactionsProps> = ({
           {displayList.map(tx => {
             const isExpense = tx.type === 'expense';
             const isIncome = tx.type === 'income';
+            const category = categories.find(c => c.id === tx.categoryId);
+            const iconColor = category?.color ?? (isIncome ? '#059669' : isExpense ? '#F43F5E' : '#6366F1');
 
             return (
               <div
@@ -80,10 +55,15 @@ export const RecentTransactions: React.FC<RecentTransactionsProps> = ({
               >
                 {/* Left side: Icon + Title & Account */}
                 <div className="flex items-center space-x-3 min-w-0">
-                  <div className={`w-9 h-9 rounded-2xl flex items-center justify-center flex-shrink-0 ${
-                    isIncome ? 'bg-emerald-50 text-emerald-600' : isExpense ? 'bg-rose-50 text-rose-500' : 'bg-indigo-50 text-indigo-600'
-                  } group-hover:scale-105 transition-transform`}>
-                    {getTransactionIcon(tx.type, tx.categoryName)}
+                  <div
+                    className="w-9 h-9 rounded-2xl flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform"
+                    style={{ backgroundColor: `${iconColor}15` }}
+                  >
+                    {tx.type === 'transfer' ? (
+                      <ArrowRightLeft className="w-4 h-4 text-indigo-500" />
+                    ) : (
+                      <AppIcon name={category?.icon} color={iconColor} size={16} />
+                    )}
                   </div>
                   <div className="min-w-0">
                     <h4 className="text-xs font-bold text-slate-800 truncate tracking-tight">

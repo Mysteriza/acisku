@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { 
   ArrowLeft, 
   Lightbulb, 
@@ -8,17 +8,15 @@ import {
   Users, 
   Edit3, 
   Mic, 
-  Scan, 
   Check, 
   X,
-  Volume2,
   AlertCircle
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { parseTransactionFromVoice, ParsedTransactionCandidate } from '../../services/aiParser';
 import { formatRupiah } from '../../db/storage';
 import { ManualTransactionForm } from './ManualTransactionForm';
-import { ReceiptScannerModal } from './ReceiptScannerModal';
+import { listenOnce } from '../../security/speech';
 
 interface RecordTransactionModalProps {
   onClose: () => void;
@@ -26,13 +24,16 @@ interface RecordTransactionModalProps {
 
 export const RecordTransactionModal: React.FC<RecordTransactionModalProps> = ({ onClose }) => {
   const { categories, accounts, addTransaction } = useFinance();
-  
+  const activeAccounts = useMemo(() => accounts.filter(a => !a.isArchived), [accounts]);
+  const hasPrerequisites = activeAccounts.length > 0 && categories.length > 0;
+
   // Modes
-  const [activeMode, setActiveMode] = useState<'main' | 'manual' | 'scan'>('main');
+  const [activeMode, setActiveMode] = useState<'main' | 'manual'>('main');
   const [isListening, setIsListening] = useState(false);
   const [voiceCandidate, setVoiceCandidate] = useState<ParsedTransactionCandidate | null>(null);
   const [customVoiceInput, setCustomVoiceInput] = useState('');
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const cancelVoiceRef = useRef(false);
 
   // Example voice prompts from reference screenshot
   const voiceExamples = [
@@ -60,62 +61,51 @@ export const RecordTransactionModal: React.FC<RecordTransactionModalProps> = ({ 
 
   // Handle clicking on an example prompt
   const handleSelectExample = (exampleText: string) => {
+    setVoiceError(null);
     const candidate = parseTransactionFromVoice(exampleText, categories, accounts);
+    if (!candidate) {
+      setVoiceError('Transaksi belum bisa dibaca. Pastikan ada dompet dan kategori yang sesuai.');
+      return;
+    }
     setVoiceCandidate(candidate);
   };
 
-  // Start speech recognition or simulated voice listening
-  const handleStartVoice = () => {
+  // Start speech recognition through the native plugin (Android) or Web Speech API
+  const handleStartVoice = async () => {
     setVoiceError(null);
+    cancelVoiceRef.current = false;
     setIsListening(true);
 
-    // Check if Web Speech API is available in browser
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    if (SpeechRecognition) {
-      try {
-        const recognition = new SpeechRecognition();
-        recognition.lang = 'id-ID';
-        recognition.continuous = false;
-        recognition.interimResults = false;
-
-        recognition.onresult = (event: any) => {
-          const transcript = event.results[0][0].transcript;
-          setIsListening(false);
-          const candidate = parseTransactionFromVoice(transcript, categories, accounts);
-          setVoiceCandidate(candidate);
-        };
-
-        recognition.onerror = () => {
-          setIsListening(false);
-          // Graceful fallback to text input or example
-          setVoiceError('Tidak dapat mengakses mikrofon browser. Anda dapat memilih contoh ucapan di atas atau mengetik perintah.');
-        };
-
-        recognition.onend = () => {
-          setIsListening(false);
-        };
-
-        recognition.start();
+    try {
+      const transcript = await listenOnce();
+      if (cancelVoiceRef.current) return;
+      const candidate = parseTransactionFromVoice(transcript, categories, accounts);
+      if (!candidate) {
+        setVoiceError('Hasil suara belum bisa dipetakan ke dompet/kategori. Coba tulis manual.');
         return;
-      } catch {
-        // Fallback below
       }
-    }
-
-    // Browser doesn't support Web Speech API or denied
-    setTimeout(() => {
-      setIsListening(false);
-      // Pick a random realistic example
-      const sample = 'Beli makan siang 25 ribu pakai BRI';
-      const candidate = parseTransactionFromVoice(sample, categories, accounts);
       setVoiceCandidate(candidate);
-    }, 2200);
+    } catch (error) {
+      if (!cancelVoiceRef.current) {
+        setVoiceError(
+          error instanceof Error
+            ? error.message
+            : 'Pengenalan suara gagal. Ketik kalimat transaksi secara manual.'
+        );
+      }
+    } finally {
+      if (!cancelVoiceRef.current) setIsListening(false);
+    }
+  };
+
+  const handleCancelVoice = () => {
+    cancelVoiceRef.current = true;
+    setIsListening(false);
   };
 
   // Confirm and save candidate transaction
   const handleConfirmCandidate = () => {
-    if (!voiceCandidate) return;
+    if (!voiceCandidate || voiceCandidate.amount <= 0) return;
     
     addTransaction({
       title: voiceCandidate.title,
@@ -139,10 +129,6 @@ export const RecordTransactionModal: React.FC<RecordTransactionModalProps> = ({ 
     return <ManualTransactionForm onClose={() => setActiveMode('main')} onSaveSuccess={onClose} />;
   }
 
-  if (activeMode === 'scan') {
-    return <ReceiptScannerModal onClose={() => setActiveMode('main')} onSaveSuccess={onClose} />;
-  }
-
   return (
     <div className="flex flex-col h-full bg-[#F7FBF9] text-slate-800">
       {/* Top Header */}
@@ -160,7 +146,15 @@ export const RecordTransactionModal: React.FC<RecordTransactionModalProps> = ({ 
 
       {/* Main Content Area */}
       <div className="flex-1 px-5 pt-6 pb-20 overflow-y-auto">
-        
+
+        {!hasPrerequisites && (
+          <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-[11px] font-medium text-amber-800">
+            {activeAccounts.length === 0
+              ? 'Belum ada dompet. Tambahkan rekening atau uang tunai di Pengaturan.'
+              : 'Belum ada kategori. Tambahkan kategori di Pengaturan → Kelola Kategori.'}
+          </div>
+        )}
+
         {/* Voice Card Guideline (Screenshot faithful) */}
         <div className="w-full bg-white rounded-3xl p-5 border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] relative overflow-hidden">
           
@@ -180,7 +174,8 @@ export const RecordTransactionModal: React.FC<RecordTransactionModalProps> = ({ 
               <button
                 key={ex.id}
                 onClick={() => handleSelectExample(ex.text)}
-                className="w-full p-3 rounded-2xl bg-slate-50/70 hover:bg-emerald-50/60 border border-slate-100 hover:border-emerald-200 transition-all flex items-center justify-between text-left group"
+                disabled={!hasPrerequisites}
+                className="w-full p-3 rounded-2xl bg-slate-50/70 hover:bg-emerald-50/60 border border-slate-100 hover:border-emerald-200 transition-all flex items-center justify-between text-left group disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <div className="flex items-center space-x-3">
                   <div className="w-7 h-7 rounded-xl bg-white shadow-xs flex items-center justify-center">
@@ -203,13 +198,6 @@ export const RecordTransactionModal: React.FC<RecordTransactionModalProps> = ({ 
           </div>
         </div>
 
-        {/* Attribution below card as in screenshot */}
-        <div className="mt-4 text-center">
-          <span className="text-[10px] font-medium text-slate-400">
-            Powered by Install-In
-          </span>
-        </div>
-
         {/* Quick Voice Text Box for direct typing if mic is quiet */}
         <div className="mt-6 bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs">
           <label className="text-[11px] font-bold text-slate-500 block mb-1.5">
@@ -219,6 +207,7 @@ export const RecordTransactionModal: React.FC<RecordTransactionModalProps> = ({ 
             <input
               type="text"
               value={customVoiceInput}
+              disabled={!hasPrerequisites}
               onChange={e => setCustomVoiceInput(e.target.value)}
               placeholder="Contoh: Beli kopi kenangan 28rb pakai Jago"
               className="flex-1 text-xs px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-emerald-500 bg-slate-50/50"
@@ -234,7 +223,8 @@ export const RecordTransactionModal: React.FC<RecordTransactionModalProps> = ({ 
                   handleSelectExample(customVoiceInput);
                 }
               }}
-              className="px-3 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition-colors"
+              disabled={!hasPrerequisites}
+              className="px-3 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
             >
               Proses
             </button>
@@ -251,7 +241,7 @@ export const RecordTransactionModal: React.FC<RecordTransactionModalProps> = ({ 
 
       {/* Bottom Action Bar matching reference screenshot */}
       <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/95 backdrop-blur-md border-t border-slate-100 p-4 z-30">
-        <div className="flex items-center justify-around">
+        <div className="flex items-center justify-center gap-16">
           
           {/* 1. Manual */}
           <button
@@ -267,8 +257,8 @@ export const RecordTransactionModal: React.FC<RecordTransactionModalProps> = ({ 
           {/* 2. Bicara (Prominent Violet Circle) */}
           <div className="flex flex-col items-center justify-center -top-3 relative">
             <button
-              onClick={handleStartVoice}
-              disabled={isListening}
+              onClick={() => void handleStartVoice()}
+              disabled={isListening || !hasPrerequisites}
               className={`w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center shadow-lg shadow-indigo-500/35 hover:shadow-indigo-500/50 active:scale-95 transition-all cursor-pointer ${
                 isListening ? 'animate-pulse ring-4 ring-indigo-300' : ''
               }`}
@@ -277,20 +267,9 @@ export const RecordTransactionModal: React.FC<RecordTransactionModalProps> = ({ 
             </button>
             <span className="text-[11px] font-extrabold text-indigo-600 mt-1">Bicara</span>
             <span className="text-[9px] font-medium text-slate-400">
-              {isListening ? 'Mendengarkan...' : 'Ketuk / tahan'}
+              {isListening ? 'Mendengarkan...' : 'Ketuk untuk bicara'}
             </span>
           </div>
-
-          {/* 3. Scan Nota */}
-          <button
-            onClick={() => setActiveMode('scan')}
-            className="flex flex-col items-center justify-center space-y-1.5 p-2 text-slate-600 hover:text-emerald-600 transition-colors group cursor-pointer"
-          >
-            <div className="w-11 h-11 rounded-2xl bg-slate-100 group-hover:bg-emerald-50 flex items-center justify-center transition-colors">
-              <Scan className="w-5 h-5 text-slate-600 group-hover:text-emerald-600" />
-            </div>
-            <span className="text-[11px] font-bold">Scan Nota</span>
-          </button>
 
         </div>
       </div>
@@ -307,7 +286,7 @@ export const RecordTransactionModal: React.FC<RecordTransactionModalProps> = ({ 
               Sebutkan transaksi Anda, misalnya: &ldquo;Beli bensin 50 ribu pakai OVO&rdquo;
             </p>
             <button
-              onClick={() => setIsListening(false)}
+              onClick={handleCancelVoice}
               className="mt-5 px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200"
             >
               Batal
@@ -379,6 +358,12 @@ export const RecordTransactionModal: React.FC<RecordTransactionModalProps> = ({ 
               </div>
             </div>
 
+            {voiceCandidate.amount <= 0 && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-medium text-amber-800">
+                Nominal belum terbaca. Sebutkan nominal atau catat lewat form manual.
+              </p>
+            )}
+
             {/* Action Buttons */}
             <div className="flex items-center space-x-2 pt-2">
               <button
@@ -389,7 +374,8 @@ export const RecordTransactionModal: React.FC<RecordTransactionModalProps> = ({ 
               </button>
               <button
                 onClick={handleConfirmCandidate}
-                className="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-md shadow-emerald-600/20"
+                disabled={voiceCandidate.amount <= 0}
+                className="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 shadow-md shadow-emerald-600/20 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Simpan Transaksi
               </button>

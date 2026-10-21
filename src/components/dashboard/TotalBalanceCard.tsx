@@ -1,5 +1,5 @@
 import React from 'react';
-import { Eye, EyeOff, ChevronDown, ArrowUpRight, ArrowDownRight, RefreshCw } from 'lucide-react';
+import { Eye, EyeOff, ChevronDown } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatRupiah } from '../../db/storage';
 
@@ -9,9 +9,7 @@ export const TotalBalanceCard: React.FC = () => {
     todayIncome, 
     todayExpense, 
     settings, 
-    toggleHideBalance, 
-    triggerPullToRefresh,
-    isRefreshing 
+    toggleHideBalance 
   } = useFinance();
 
   const now = new Date();
@@ -33,15 +31,6 @@ export const TotalBalanceCard: React.FC = () => {
         </div>
 
         <div className="flex items-center space-x-2">
-          {/* Refresh / Sync indicator */}
-          <button 
-            onClick={triggerPullToRefresh}
-            title="Sinkronisasi Data"
-            className="p-1 rounded-full text-emerald-200 hover:text-white hover:bg-white/10 transition-colors"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-          </button>
-
           {/* Toggle Eye */}
           <button
             onClick={toggleHideBalance}

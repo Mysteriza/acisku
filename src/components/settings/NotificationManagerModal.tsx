@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Bell, Plus, Clock, Check, MessageSquare } from 'lucide-react';
+import { X, Bell, Plus, Clock, Trash2 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { NotificationSchedule } from '../../types';
 
@@ -8,7 +8,7 @@ interface NotificationManagerModalProps {
 }
 
 export const NotificationManagerModal: React.FC<NotificationManagerModalProps> = ({ onClose }) => {
-  const { notifications, updateNotification, addNotification } = useFinance();
+  const { notifications, updateNotification, addNotification, deleteNotification } = useFinance();
 
   const [isAdding, setIsAdding] = useState(false);
   const [time, setTime] = useState('20:30');
@@ -60,6 +60,15 @@ export const NotificationManagerModal: React.FC<NotificationManagerModalProps> =
 
         {/* List of Schedules */}
         <div className="flex-1 overflow-y-auto py-2 space-y-2.5">
+          {notifications.length === 0 && !isAdding && (
+            <div className="rounded-2xl border border-dashed border-slate-200 p-5 text-center">
+              <p className="text-xs font-bold text-slate-700">Belum ada jadwal pengingat</p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Tambahkan jadwal dan pesan sendiri di bawah.
+              </p>
+            </div>
+          )}
+
           {notifications.map(n => (
             <div key={n.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-2">
               <div className="flex items-center justify-between">
@@ -69,18 +78,31 @@ export const NotificationManagerModal: React.FC<NotificationManagerModalProps> =
                   </div>
                   <span className="text-xs font-bold text-slate-900">{n.time} WIB</span>
                 </div>
-                <button
-                  onClick={() => updateNotification(n.id, { isEnabled: !n.isEnabled })}
-                  className={`w-10 h-5 rounded-full transition-colors relative p-0.5 ${
-                    n.isEnabled ? 'bg-emerald-500' : 'bg-slate-300'
-                  }`}
-                >
-                  <div
-                    className={`w-4 h-4 rounded-full bg-white transition-transform ${
-                      n.isEnabled ? 'translate-x-5' : 'translate-x-0'
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={() => updateNotification(n.id, { isEnabled: !n.isEnabled })}
+                    className={`w-10 h-5 rounded-full transition-colors relative p-0.5 ${
+                      n.isEnabled ? 'bg-emerald-500' : 'bg-slate-300'
                     }`}
-                  />
-                </button>
+                    aria-label={n.isEnabled ? 'Nonaktifkan pengingat' : 'Aktifkan pengingat'}
+                  >
+                    <div
+                      className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                        n.isEnabled ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (window.confirm('Hapus jadwal pengingat ini?')) deleteNotification(n.id);
+                    }}
+                    className="text-slate-300 hover:text-rose-500"
+                    title="Hapus jadwal"
+                    aria-label="Hapus jadwal"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
 
               <p className="text-[11px] text-slate-600 italic bg-white p-2 rounded-xl">

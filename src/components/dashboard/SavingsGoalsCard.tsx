@@ -1,8 +1,9 @@
 import React from 'react';
-import { ChevronRight, Laptop, ShieldCheck, Plane, Target, PlusCircle } from 'lucide-react';
+import { ChevronRight, PlusCircle } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatRupiah } from '../../db/storage';
 import { SavingsGoal } from '../../types';
+import { AppIcon } from '../common/AppIcon';
 
 interface SavingsGoalsCardProps {
   onOpenManageGoals: () => void;
@@ -41,16 +42,10 @@ export const SavingsGoalsCard: React.FC<SavingsGoalsCardProps> = ({ onOpenManage
   }
 
   const primaryGoal = savingsGoals[0];
-  const percentage = Math.min(100, Math.round((primaryGoal.currentAmount / primaryGoal.targetAmount) * 100));
-
-  const getGoalIcon = (iconName: string) => {
-    switch (iconName) {
-      case 'laptop': return <Laptop className="w-5 h-5 text-emerald-600" />;
-      case 'shield-check': return <ShieldCheck className="w-5 h-5 text-emerald-600" />;
-      case 'plane': return <Plane className="w-5 h-5 text-emerald-600" />;
-      default: return <Target className="w-5 h-5 text-emerald-600" />;
-    }
-  };
+  const percentage = primaryGoal.targetAmount > 0
+    ? Math.min(100, Math.round((primaryGoal.currentAmount / primaryGoal.targetAmount) * 100))
+    : 0;
+  const goalColor = primaryGoal.color || '#059669';
 
   return (
     <div className="w-full mt-4">
@@ -75,8 +70,11 @@ export const SavingsGoalsCard: React.FC<SavingsGoalsCardProps> = ({ onOpenManage
       <div className="w-full p-4 rounded-2xl bg-white border border-slate-100 shadow-sm hover:shadow-md transition-all">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100/80 flex items-center justify-center">
-              {getGoalIcon(primaryGoal.icon)}
+            <div
+              className="w-10 h-10 rounded-2xl border flex items-center justify-center"
+              style={{ backgroundColor: `${goalColor}15`, borderColor: `${goalColor}33` }}
+            >
+              <AppIcon name={primaryGoal.icon} color={goalColor} size={20} />
             </div>
             <div>
               <h4 className="text-xs font-bold text-slate-800">{primaryGoal.name}</h4>
@@ -106,7 +104,7 @@ export const SavingsGoalsCard: React.FC<SavingsGoalsCardProps> = ({ onOpenManage
                 cx="22"
                 cy="22"
                 r="18"
-                stroke="#10B981"
+                stroke={goalColor}
                 strokeWidth="3.5"
                 strokeDasharray={113}
                 strokeDashoffset={113 - (113 * percentage) / 100}
@@ -125,8 +123,8 @@ export const SavingsGoalsCard: React.FC<SavingsGoalsCardProps> = ({ onOpenManage
         <div className="flex items-center space-x-3">
           <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
             <div
-              className="h-full bg-emerald-500 rounded-full transition-all duration-500"
-              style={{ width: `${percentage}%` }}
+              className="h-full rounded-full transition-all duration-500"
+              style={{ width: `${percentage}%`, backgroundColor: goalColor }}
             />
           </div>
           <button

@@ -1,8 +1,5 @@
 {
-  "name": "Acisku - Advanced Personal Finance & Expense Tracker",
-  "description": "Aplikasi pencatatan keuangan pribadi tingkat lanjut dengan desain Neo-Fintech Minimalism & Restrained Glassmorphism, pelacakan dompet, anggaran, target tabungan, asisten AI, dan laporan arus kas.",
-  "requestFramePermissions": ["camera", "microphone"],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
+  "name": "Acisku - Personal Finance Tracker",
+  "description": "Aplikasi pencatatan keuangan pribadi offline-first: dompet, transaksi, anggaran, target tabungan, laporan, dan asisten read-only.",
+  "requestFramePermissions": ["microphone"]
 }

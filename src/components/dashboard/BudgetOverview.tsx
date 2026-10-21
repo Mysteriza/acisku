@@ -1,14 +1,15 @@
 import React from 'react';
-import { ChevronRight, ShoppingBag, Utensils, Car, AlertTriangle } from 'lucide-react';
+import { ChevronRight, AlertTriangle } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatRupiah } from '../../db/storage';
+import { AppIcon } from '../common/AppIcon';
 
 interface BudgetOverviewProps {
   onOpenManageBudgets: () => void;
 }
 
 export const BudgetOverview: React.FC<BudgetOverviewProps> = ({ onOpenManageBudgets }) => {
-  const { budgets, transactions, settings } = useFinance();
+  const { budgets, categories, transactions, settings } = useFinance();
   const currentMonth = new Date().toISOString().slice(0, 7);
 
   // If no budgets
@@ -48,16 +49,13 @@ export const BudgetOverview: React.FC<BudgetOverviewProps> = ({ onOpenManageBudg
     .filter(t => t.date.startsWith(currentMonth) && t.categoryId === primaryBudget.categoryId && t.type === 'expense')
     .reduce((sum, t) => sum + t.amount, 0);
 
-  const percentage = Math.min(100, Math.round((currentSpent / primaryBudget.limitAmount) * 100));
+  const percentage = primaryBudget.limitAmount > 0
+    ? Math.min(100, Math.round((currentSpent / primaryBudget.limitAmount) * 100))
+    : 0;
   const isOverBudget = currentSpent > primaryBudget.limitAmount;
   const isWarning = percentage >= (primaryBudget.alertThreshold * 100);
-
-  const getCategoryIcon = (catName: string) => {
-    const lower = catName.toLowerCase();
-    if (lower.includes('makan')) return <Utensils className="w-5 h-5 text-emerald-600" />;
-    if (lower.includes('transport')) return <Car className="w-5 h-5 text-emerald-600" />;
-    return <ShoppingBag className="w-5 h-5 text-emerald-600" />;
-  };
+  const category = categories.find(c => c.id === primaryBudget.categoryId);
+  const categoryColor = category?.color ?? '#059669';
 
   return (
     <div className="w-full mt-4">
@@ -81,8 +79,11 @@ export const BudgetOverview: React.FC<BudgetOverviewProps> = ({ onOpenManageBudg
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center space-x-3">
             {/* Green icon container matching screenshot */}
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100/80 flex items-center justify-center">
-              {getCategoryIcon(primaryBudget.categoryName)}
+            <div
+              className="w-10 h-10 rounded-2xl border flex items-center justify-center"
+              style={{ backgroundColor: `${categoryColor}15`, borderColor: `${categoryColor}33` }}
+            >
+              <AppIcon name={category?.icon} color={categoryColor} size={20} />
             </div>
             <div>
               <h4 className="text-xs font-bold text-slate-800">{primaryBudget.categoryName}</h4>
