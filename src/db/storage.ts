@@ -367,7 +367,15 @@ export class FinanceStorage {
 
     if (writes.length === 0 && parsed.settings === undefined) return false;
     if (parsed.settings !== undefined) {
-      writes.push([STORAGE_KEYS.SETTINGS, sanitizeSettings(parsed.settings)]);
+      const current = (await FinanceStorage.loadAll()).settings;
+      writes.push([
+        STORAGE_KEYS.SETTINGS,
+        {
+          ...sanitizeSettings(parsed.settings),
+          isPinActive: current.isPinActive,
+          isBiometricEnabled: current.isBiometricEnabled
+        }
+      ]);
     }
 
     await Promise.all(writes.map(([key, value]) => writeJson(key, value)));
@@ -375,18 +383,10 @@ export class FinanceStorage {
   }
 }
 
-export async function exportFullBackup(): Promise<string> {
-  return FinanceStorage.exportFullBackup();
-}
-
-export async function importFullBackup(jsonString: string): Promise<boolean> {
-  return FinanceStorage.importFullBackup(jsonString);
-}
-
 // Rupiah currency formatting utility with Indonesian standard: Rp 12.450.000
 export function formatRupiah(amount: number, isHidden: boolean = false): string {
   if (isHidden) {
-    return 'Rp ••••••••';
+    return 'Rp ***';
   }
   const formatted = Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   return `Rp ${formatted}`;

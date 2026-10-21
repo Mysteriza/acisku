@@ -69,12 +69,15 @@ describe('FinanceStorage backup import', () => {
       }
     };
 
+    const before = await FinanceStorage.loadAll();
     expect(await FinanceStorage.importFullBackup(JSON.stringify(payload))).toBe(true);
 
     const snapshot = await FinanceStorage.loadAll();
     expect(snapshot.accounts.some(acc => acc.id === 'acc-test')).toBe(true);
     expect(snapshot.settings.theme).toBe('dark');
     expect(snapshot.settings.autoLockMinutes).toBe(60);
+    expect(snapshot.settings.isPinActive).toBe(before.settings.isPinActive);
+    expect(snapshot.settings.isBiometricEnabled).toBe(before.settings.isBiometricEnabled);
     expect(snapshot.settings).not.toHaveProperty('pinHash');
     expect(snapshot.settings).not.toHaveProperty('geminiApiKey');
   });

@@ -36,10 +36,9 @@ function webRemove(key: string): void {
 }
 
 /**
- * Abstraction over Android EncryptedSharedPreferences (Keystore-backed) with a
- * localStorage fallback for browsers. The fallback is not hardware protected and
- * exists only so `vite dev` keeps working; it never stores plaintext secrets,
- * only KDF verifiers and biometric token hashes.
+ * Android EncryptedSharedPreferences (Keystore-backed) with a localStorage
+ * fallback for browser development. The fallback is not hardware protected, so
+ * browser builds must not be treated as securely stored.
  */
 export const secureStore = {
   async getRaw(key: string): Promise<string | null> {

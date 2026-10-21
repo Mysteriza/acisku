@@ -4,4 +4,5 @@
     <string name="title_activity_main">Acisku</string>
     <string name="package_name">com.acisku.app</string>
     <string name="custom_url_scheme">com.acisku.app</string>
+    <string name="widget_description">Ringkasan saldo dan aksi cepat Acisku</string>
 </resources>

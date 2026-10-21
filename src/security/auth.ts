@@ -7,7 +7,7 @@ import {
 import { constantTimeEqual, deriveKey, randomBytesBase64 } from './crypto';
 import { secureStore } from './secureStore';
 
-export const PIN_LENGTH = 6;
+const PIN_LENGTH = 6;
 
 const PIN_ITERATIONS = 210_000;
 const TOKEN_ITERATIONS = 120_000;

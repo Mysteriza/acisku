@@ -13,17 +13,20 @@
     "test:watch": "vitest",
     "android:sync": "vite build && cap sync android",
     "android:open": "cap open android",
-    "android:apk": "vite build && cap sync android && cd android && gradlew.bat assembleDebug"
+    "android:apk": "vite build && cap sync android && cd android && cmd /c gradlew.bat assembleRelease",
+    "android:apk:debug": "vite build && cap sync android && cd android && cmd /c gradlew.bat assembleDebug"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "^8",
     "@capacitor-community/speech-recognition": "^7",
     "@capacitor/android": "^8",
+    "@capacitor/app": "^8",
     "@capacitor/core": "^8",
     "@capacitor/filesystem": "^8",
     "@capacitor/local-notifications": "^8",
     "@capacitor/share": "^8",
     "@capgo/capacitor-native-biometric": "^8",
+    "@capgo/capacitor-social-login": "^8",
     "@tailwindcss/vite": "^4.3.3",
     "@types/canvas-confetti": "^1.9.0",
     "@vitejs/plugin-react": "^6.1.1",
@@ -40,6 +43,6 @@
     "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
-    "vitest": "^3"
+    "vitest": "^5.0.5"
   }
 }

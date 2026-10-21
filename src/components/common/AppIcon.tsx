@@ -97,7 +97,7 @@ const ICON_MAP: Record<string, LucideIcon> = Object.fromEntries(
   ICON_OPTIONS.map(({ name, Icon }) => [name, Icon])
 );
 
-export const getIconComponent = (name?: string): LucideIcon =>
+const getIconComponent = (name?: string): LucideIcon =>
   (name && ICON_MAP[name]) || Circle;
 
 interface AppIconProps {

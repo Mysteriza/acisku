@@ -6,7 +6,10 @@ export const BottomNav: React.FC = () => {
   const { activeTab, setActiveTab } = useFinance();
 
   return (
-    <div className="relative w-full bg-white/95 backdrop-blur-md border-t border-slate-100 shadow-[0_-4px_20px_rgba(0,0,0,0.04)] px-4 py-2 z-40">
+    <div
+      className="relative w-full shrink-0 bg-white/95 backdrop-blur-md border-t border-slate-100 shadow-[0_-4px_20px_rgba(0,0,0,0.04)] px-4 pt-2 z-40"
+      style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)' }}
+    >
       <div className="flex items-center justify-around max-w-md mx-auto relative">
         
         {/* 1. Beranda */}

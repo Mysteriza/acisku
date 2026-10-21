@@ -33,7 +33,7 @@ export class FinancialAssistantService {
       return {
         id: `msg-${Date.now()}`,
         sender: 'assistant',
-        content: `🔒 **Prinsip Keamanan Read-Only:**\n\nAsisten Acisku beroperasi secara mutlak dalam mode **Read-Only** untuk melindungi integritas keuangan Anda. Saya tidak diizinkan untuk menambah, mengubah, atau menghapus transaksi maupun memindahkan saldo.\n\nUntuk mencatat atau mengelola transaksi, silakan gunakan tombol **+ (Catat Transaksi)** di bagian bawah.`,
+        content: `**Prinsip Keamanan Read-Only:**\n\nAsisten Acisku beroperasi secara mutlak dalam mode **Read-Only** untuk melindungi integritas keuangan Anda. Saya tidak diizinkan untuk menambah, mengubah, atau menghapus transaksi maupun memindahkan saldo.\n\nUntuk mencatat atau mengelola transaksi, silakan gunakan tombol **+ (Catat Transaksi)** di bagian bawah.`,
         timestamp: Date.now()
       };
     }
@@ -50,7 +50,7 @@ export class FinancialAssistantService {
         id: `msg-${Date.now()}`,
         sender: 'assistant',
         content: `Total saldo Anda di seluruh rekening aktif saat ini adalah **${formatRupiah(total)}**.\n\nRincian per rekening:\n` +
-          items.map(i => `• ${i.label}: ${i.value}`).join('\n'),
+          items.map(i => `- ${i.label}: ${i.value}`).join('\n'),
         timestamp: Date.now(),
         dataHighlight: {
           total,
@@ -80,7 +80,7 @@ export class FinancialAssistantService {
         return {
           id: `msg-${Date.now()}`,
           sender: 'assistant',
-          content: `Belum ada pengeluaran yang tercatat pada bulan ${currentMonthName}. Anda masih sangat hemat! 🎉`,
+          content: `Belum ada pengeluaran yang tercatat pada bulan ${currentMonthName}. Anda masih sangat hemat!`,
           timestamp: Date.now()
         };
       }
@@ -97,7 +97,7 @@ export class FinancialAssistantService {
         id: `msg-${Date.now()}`,
         sender: 'assistant',
         content: `Kategori paling boros pada bulan **${currentMonthName}** adalah **${topCat.name}** dengan total pengeluaran **${formatRupiah(topCat.total)}** (${topPercentage}% dari total belanja).\n\nTop 3 kategori pengeluaran terbesar:\n` +
-          items.map(i => `• ${i.label}: ${i.value}`).join('\n'),
+          items.map(i => `- ${i.label}: ${i.value}`).join('\n'),
         timestamp: Date.now(),
         dataHighlight: {
           category: topCat.name,
@@ -124,8 +124,8 @@ export class FinancialAssistantService {
         id: `msg-${Date.now()}`,
         sender: 'assistant',
         content: `Total pengeluaran Anda pada bulan **${currentMonthName}** adalah **${formatRupiah(monthExpenses)}**.\n\n` +
-          `• Total Pemasukan: ${formatRupiah(monthIncome)}\n` +
-          `• Sisa Arus Kas Bersih: ${formatRupiah(net)} ${net >= 0 ? '(Surplus ✅)' : '(Defisit ⚠️)'}`,
+          `- Total Pemasukan: ${formatRupiah(monthIncome)}\n` +
+          `- Sisa Arus Kas Bersih: ${formatRupiah(net)} ${net >= 0 ? '(Surplus)' : '(Defisit)'}`,
         timestamp: Date.now(),
         dataHighlight: {
           total: monthExpenses,
@@ -159,10 +159,10 @@ export class FinancialAssistantService {
         id: `msg-${Date.now()}`,
         sender: 'assistant',
         content: `Progres target tabungan **${goal.name}** saat ini telah mencapai **${pct}%**!\n\n` +
-          `• Terkumpul: ${formatRupiah(goal.currentAmount)}\n` +
-          `• Target: ${formatRupiah(goal.targetAmount)}\n` +
-          `• Sisa yang dibutuhkan: ${formatRupiah(sisa)}\n` +
-          `${pct >= 50 ? 'Hebat, Anda sudah melewati separuh perjalanan! Pertahankan konsistensi menabung Anda! 🚀' : 'Tetap semangat menyisihkan uang sedikit demi sedikit! 💪'}`,
+          `- Terkumpul: ${formatRupiah(goal.currentAmount)}\n` +
+          `- Target: ${formatRupiah(goal.targetAmount)}\n` +
+          `- Sisa yang dibutuhkan: ${formatRupiah(sisa)}\n` +
+          `${pct >= 50 ? 'Hebat, Anda sudah melewati separuh perjalanan! Pertahankan konsistensi menabung Anda!' : 'Tetap semangat menyisihkan uang sedikit demi sedikit!'}`,
         timestamp: Date.now(),
         dataHighlight: {
           category: goal.name,
@@ -206,9 +206,9 @@ export class FinancialAssistantService {
       id: `msg-${Date.now()}`,
       sender: 'assistant',
       content: `Berdasarkan pembukuan Anda bulan ini (${currentMonthName}):\n\n` +
-        `• Total Saldo Rekening: **${formatRupiah(totalSal)}**\n` +
-        `• Total Pengeluaran Bulan Ini: **${formatRupiah(mExp)}**\n` +
-        `• Jumlah Transaksi: **${transactions.length} transaksi**\n\n` +
+        `- Total Saldo Rekening: **${formatRupiah(totalSal)}**\n` +
+        `- Total Pengeluaran Bulan Ini: **${formatRupiah(mExp)}**\n` +
+        `- Jumlah Transaksi: **${transactions.length} transaksi**\n\n` +
         `Anda bisa bertanya seputar kategori pengeluaran, perbandingan arus kas, progres tabungan, atau analisis anggaran belanja.`,
       timestamp: Date.now()
     };

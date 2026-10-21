@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   Wallet, 
   PieChart, 
@@ -13,7 +13,9 @@ import {
   Tag,
   Trash2,
   Download,
-  Upload
+  Upload,
+  Sparkles,
+  Cloud
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { SecurityModal } from './SecurityModal';
@@ -25,7 +27,12 @@ import { BudgetsManagerModal } from './BudgetsManagerModal';
 import { GoalsManagerModal } from './GoalsManagerModal';
 import { NotificationManagerModal } from './NotificationManagerModal';
 import { CategoriesManagerModal } from './CategoriesManagerModal';
+import { AiSettingsModal } from './AiSettingsModal';
+import { GoogleAccountModal } from './GoogleAccountModal';
 import { FinanceStorage } from '../../db/storage';
+import { loadAiConfig } from '../../services/aiConfig';
+import { loadGoogleSession } from '../../services/googleAuth';
+import { shareBackupFile } from '../../services/backupExport';
 
 export const SettingsScreen: React.FC = () => {
   const { 
@@ -47,12 +54,21 @@ export const SettingsScreen: React.FC = () => {
     | 'budgets'
     | 'goals'
     | 'notifications'
+    | 'ai'
+    | 'google'
     | null
   >(null);
 
   const [toastMsg, setToastMsg] = useState('');
   const [isBusy, setIsBusy] = useState(false);
+  const [aiModel, setAiModel] = useState<string | null>(null);
+  const [googleEmail, setGoogleEmail] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    void loadAiConfig().then(config => setAiModel(config.apiKey ? config.model : null));
+    void loadGoogleSession().then(session => setGoogleEmail(session?.email ?? null));
+  }, [activeModal]);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -63,15 +79,9 @@ export const SettingsScreen: React.FC = () => {
     setIsBusy(true);
     try {
       const backup = await FinanceStorage.exportFullBackup();
-      const blob = new Blob([backup], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `acisku-backup-${new Date().toISOString().split('T')[0]}.json`;
-      link.click();
-      URL.revokeObjectURL(url);
+      await shareBackupFile(backup);
       updateSettings({ lastBackupDate: new Date().toISOString().split('T')[0] });
-      showToast('Cadangan berhasil diunduh.');
+      showToast('Cadangan berhasil dibuat.');
     } catch {
       showToast('Cadangan gagal dibuat.');
     } finally {
@@ -253,6 +263,58 @@ export const SettingsScreen: React.FC = () => {
           </div>
         </div>
 
+        {/* SECTION: ASISTEN AI */}
+        <div className="space-y-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 px-2">
+            ASISTEN AI
+          </span>
+          <div className="bg-white rounded-3xl p-1.5 border border-slate-100 shadow-2xs">
+            <div
+              onClick={() => setActiveModal('ai')}
+              className="p-3 flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-colors rounded-2xl"
+            >
+              <div className="flex items-center space-x-3">
+                <div className="w-8 h-8 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-800">Gemini AI</h4>
+                  <p className="text-[10px] text-slate-400">
+                    {aiModel ? `Aktif · ${aiModel}` : 'Belum diatur · asisten memakai mode lokal'}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-300" />
+            </div>
+          </div>
+        </div>
+
+        {/* SECTION: AKUN & SINKRONISASI */}
+        <div className="space-y-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-sky-600 px-2">
+            AKUN & SINKRONISASI
+          </span>
+          <div className="bg-white rounded-3xl p-1.5 border border-slate-100 shadow-2xs">
+            <div
+              onClick={() => setActiveModal('google')}
+              className="p-3 flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-colors rounded-2xl"
+            >
+              <div className="flex items-center space-x-3">
+                <div className="w-8 h-8 rounded-xl bg-sky-50 flex items-center justify-center text-sky-600">
+                  <Cloud className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-800">Google Drive</h4>
+                  <p className="text-[10px] text-slate-400">
+                    {googleEmail ? `Terhubung · ${googleEmail}` : 'Cadangkan dan pulihkan lewat Google'}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-slate-300" />
+            </div>
+          </div>
+        </div>
+
         {/* SECTION 4: WIDGET HOMESCREEN */}
         <div className="space-y-1">
           <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 px-2">
@@ -268,8 +330,8 @@ export const SettingsScreen: React.FC = () => {
                   <Layers className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-slate-800">Mode Ringkasan Widget (4x2)</h4>
-                  <p className="text-[10px] text-slate-400">Pratinjau widget interaktif homescreen</p>
+                  <h4 className="text-xs font-bold text-slate-800">Widget Homescreen (4x2)</h4>
+                  <p className="text-[10px] text-slate-400">Saldo, arus kas hari ini, dan aksi cepat</p>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-slate-300" />
@@ -423,6 +485,8 @@ export const SettingsScreen: React.FC = () => {
       {activeModal === 'budgets' && <BudgetsManagerModal onClose={() => setActiveModal(null)} />}
       {activeModal === 'goals' && <GoalsManagerModal onClose={() => setActiveModal(null)} />}
       {activeModal === 'notifications' && <NotificationManagerModal onClose={() => setActiveModal(null)} />}
+      {activeModal === 'ai' && <AiSettingsModal onClose={() => setActiveModal(null)} />}
+      {activeModal === 'google' && <GoogleAccountModal onClose={() => setActiveModal(null)} />}
     </div>
   );
 };

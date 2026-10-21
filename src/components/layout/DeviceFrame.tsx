@@ -44,11 +44,14 @@ export const DeviceFrame: React.FC<DeviceFrameProps> = ({ children }) => {
       </div>
 
       {/* Main Container */}
-      <div className={`w-full transition-all duration-300 ${
-        viewMode === 'mobile'
-          ? 'max-w-[430px] sm:rounded-[44px] shadow-[0_25px_70px_rgba(0,0,0,0.85)] border-0 sm:border-[10px] sm:border-slate-900 sm:ring-1 sm:ring-slate-800 bg-[#F7FBF9] overflow-hidden min-h-[844px] flex flex-col relative'
-          : 'max-w-4xl rounded-3xl bg-[#F7FBF9] shadow-2xl overflow-hidden min-h-[85vh] flex flex-col relative'
-      }`}>
+      <div
+        className={`w-full transition-all duration-300 ${
+          viewMode === 'mobile'
+            ? 'max-w-[430px] sm:rounded-[44px] shadow-[0_25px_70px_rgba(0,0,0,0.85)] border-0 sm:border-[10px] sm:border-slate-900 sm:ring-1 sm:ring-slate-800 bg-[#F7FBF9] overflow-hidden flex flex-col relative'
+            : 'max-w-4xl rounded-3xl bg-[#F7FBF9] shadow-2xl overflow-hidden flex flex-col relative'
+        }`}
+        style={{ height: viewMode === 'mobile' ? 'min(844px, calc(100dvh - 6.5rem))' : 'calc(100dvh - 6.5rem)' }}
+      >
         
         {/* Status Bar */}
         <AndroidStatusBar darkText={true} />
@@ -62,7 +65,7 @@ export const DeviceFrame: React.FC<DeviceFrameProps> = ({ children }) => {
 
       {/* Footer hint */}
       <div className="mt-4 text-[11px] text-slate-500 text-center select-none hidden sm:block">
-        Acisku Finance — UI & Database SQLite Offline First • Desain Neo-Fintech Minimalism
+        Pratinjau web Acisku. Data disimpan lokal dan terenkripsi.
       </div>
     </div>
   );

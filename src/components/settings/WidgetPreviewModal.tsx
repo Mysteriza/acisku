@@ -1,7 +1,9 @@
-import React from 'react';
-import { X, Mic, Sparkles, Plus, Minus, Check, Layers } from 'lucide-react';
+import React, { useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { X, Mic, Sparkles, Plus, Minus, Layers, Smartphone, Check } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatRupiah } from '../../db/storage';
+import { requestPinWidget } from '../../services/widget';
 
 interface WidgetPreviewModalProps {
   onClose: () => void;
@@ -10,12 +12,24 @@ interface WidgetPreviewModalProps {
 
 export const WidgetPreviewModal: React.FC<WidgetPreviewModalProps> = ({ onClose, onActionClick }) => {
   const { totalBalance, todayIncome, todayExpense, settings } = useFinance();
+  const isNative = Capacitor.isNativePlatform();
+  const [pinState, setPinState] = useState<'idle' | 'busy' | 'done' | 'unsupported' | 'error'>('idle');
   const todayDateStr = new Date().toLocaleDateString('id-ID', {
     weekday: 'long',
     day: 'numeric',
     month: 'short',
     year: 'numeric'
   });
+
+  const handlePinWidget = async () => {
+    setPinState('busy');
+    try {
+      const supported = await requestPinWidget();
+      setPinState(supported ? 'done' : 'unsupported');
+    } catch {
+      setPinState('error');
+    }
+  };
 
   return (
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -101,7 +115,7 @@ export const WidgetPreviewModal: React.FC<WidgetPreviewModalProps> = ({ onClose,
               className="py-2 px-1 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition-all text-center flex flex-col items-center justify-center cursor-pointer"
             >
               <Minus className="w-3.5 h-3.5 text-rose-300 mb-0.5" />
-              <span className="text-[9px] font-bold text-white">+ Keluar</span>
+              <span className="text-[9px] font-bold text-white">- Keluar</span>
             </button>
 
             <button
@@ -128,12 +142,41 @@ export const WidgetPreviewModal: React.FC<WidgetPreviewModalProps> = ({ onClose,
           </div>
         </div>
 
-        {/* Bottom pill selector */}
         <div className="mt-4 flex items-center justify-center">
           <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-100">
-            Ukuran Widget: 4x2 ✓
+            Ukuran Widget: 4x2
           </span>
         </div>
+
+        {isNative ? (
+          <div className="mt-3 space-y-2">
+            <button
+              onClick={() => void handlePinWidget()}
+              disabled={pinState === 'busy' || pinState === 'done'}
+              className="w-full py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center space-x-1.5 transition-colors disabled:opacity-60"
+            >
+              {pinState === 'done' ? <Check className="w-4 h-4" /> : <Smartphone className="w-4 h-4" />}
+              <span>
+                {pinState === 'busy'
+                  ? 'Menyiapkan widget...'
+                  : pinState === 'done'
+                    ? 'Permintaan dikirim'
+                    : 'Tambah ke Homescreen'}
+              </span>
+            </button>
+            <p className="text-[10px] text-slate-400 text-center leading-relaxed">
+              {pinState === 'unsupported'
+                ? 'Launcher ini belum mendukung pemasangan otomatis. Tekan lama area kosong di homescreen, pilih Widget, lalu cari Acisku.'
+                : pinState === 'error'
+                  ? 'Widget gagal dipasang otomatis. Buka daftar widget launcher dan pilih Acisku.'
+                  : 'Saldo dan transaksi hari ini tersinkron otomatis setiap ada perubahan data.'}
+            </p>
+          </div>
+        ) : (
+          <p className="mt-3 text-[10px] text-slate-400 text-center leading-relaxed">
+            Widget asli hanya tersedia di aplikasi Android. Pratinjau ini mengikuti data yang sama.
+          </p>
+        )}
 
       </div>
     </div>
