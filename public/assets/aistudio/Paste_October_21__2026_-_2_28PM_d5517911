@@ -1,0 +1,1110 @@
+# MASTER PROMPT — ACISKU
+## Advanced Personal Finance & Expense Tracker for Android
+
+### 1. Peran dan Tujuan
+
+Bertindak sebagai **Senior Flutter Engineer, Mobile UI/UX Designer, Software Architect, dan Application Security Engineer**.
+
+Bangun aplikasi Android bernama **Acisku**, aplikasi pencatatan keuangan pribadi tingkat lanjut dengan Flutter dan Dart, yang dikembangkan sepenuhnya melalui VS Code tanpa mewajibkan Android Studio.
+
+Aplikasi harus memiliki antarmuka modern, minimalis, futuristik, profesional, mudah dinavigasi, dan benar-benar berfungsi. Jangan berhenti pada desain visual, prototype statis, atau mock data.
+
+**Prioritas utama:**
+1. UI/UX harus mengikuti referensi visual Acisku yang diberikan.
+2. Seluruh fitur utama harus terhubung dengan logika bisnis dan database.
+3. SQLite lokal menjadi sumber data utama untuk penggunaan offline.
+4. Google Sign-In digunakan untuk autentikasi dan sinkronisasi cloud.
+5. Google AI API key opsional digunakan untuk pencatatan suara berbantuan AI dan AI Assistant.
+6. Keamanan, integritas saldo, konsistensi data, dan kemudahan penggunaan harus dijaga.
+
+Jangan mengganti nama aplikasi, menghilangkan fitur, atau mengubah konsep desain tanpa alasan teknis yang kuat.
+
+---
+
+### 2. Lingkungan Pengembangan
+
+Gunakan:
+- Flutter stable dan Dart versi stabil yang kompatibel.
+- VS Code sebagai editor utama.
+- Android SDK Command-Line Tools untuk build Android.
+- Gradle dan Android SDK untuk kompilasi APK.
+- Git untuk version control.
+
+**Android Studio tidak wajib diinstal.** Namun, Android SDK, platform tools, build tools, JDK yang kompatibel dengan Gradle, serta konfigurasi Android yang diperlukan tetap harus tersedia.
+
+Sebelum implementasi:
+1. Periksa lingkungan menggunakan `flutter doctor -v`, versi Flutter, Dart, Java, Android SDK, dan Gradle.
+2. Periksa proyek yang sudah tersedia sebelum membuat atau menimpa file.
+3. Identifikasi ketidakcocokan versi dan selesaikan berdasarkan dokumentasi resmi.
+4. Pastikan aplikasi dapat dijalankan pada emulator atau perangkat Android fisik.
+
+Jika lingkungan belum lengkap, jelaskan dependensi yang perlu dipasang dan berikan instruksi instalasi melalui terminal.
+
+---
+
+### 3. Identitas Produk dan Desain UI/UX
+
+Nama aplikasi: **Acisku**.
+
+Makna nama: berasal dari bahasa Sunda yang berarti “uang saya”.
+
+Gunakan nama Acisku secara konsisten pada aplikasi, judul halaman, AI Assistant, widget, dan identitas produk. Jangan menggunakan nama Catat-in atau Install-In sebagai nama aplikasi maupun branding utama.
+
+#### Arah desain
+
+Gunakan kombinasi:
+
+**Neo-Fintech Minimalism + Restrained Glassmorphism**
+
+Karakter desain:
+- Modern, premium, futuristik, bersih, dan profesional.
+- Berorientasi pada keterbacaan data finansial.
+- Kartu rounded dengan border halus.
+- Gradasi lembut dan transparansi kaca secara selektif.
+- Blur hanya pada elemen yang benar-benar membutuhkannya.
+- Bayangan halus, bukan efek mengambang berlebihan.
+- Ikon konsisten dan mudah dikenali.
+- Animasi mikro yang halus dan tidak mengganggu.
+- Layout responsif terhadap ukuran layar Android.
+- Hindari neon berlebihan, efek cyberpunk, terlalu banyak gradasi, ornamen dekoratif yang tidak berguna, dan efek kaca pada seluruh komponen.
+
+#### Palet warna awal
+
+| Token | Warna | Kegunaan |
+|---|---|---|
+| Primary Green | `#10B981` | Tombol utama, indikator aktif |
+| Dark Green | `#059669` | Header saldo, aksen premium |
+| Deep Green | `#065F46` | Teks atau elemen hijau gelap |
+| Light Mint | `#D1FAE5` | Latar lembut, kartu sekunder |
+| Accent Violet | `#6366F1` | Aksen AI dan elemen pendukung |
+| Background Light | `#F7FBF9` | Latar tema terang |
+| Surface Light | `#FFFFFF` | Kartu dan modal |
+| Text Primary | `#111827` | Teks utama |
+| Text Secondary | `#6B7280` | Teks pendukung |
+| Income | `#059669` | Pemasukan |
+| Expense | `#E5484D` | Pengeluaran |
+| Warning | `#F59E0B` | Peringatan |
+
+Sesuaikan kontras bila diperlukan agar memenuhi aksesibilitas.
+
+#### Tipografi dan komponen
+
+- Gunakan Plus Jakarta Sans atau Inter.
+- Angka saldo harus menonjol dan mudah dibaca.
+- Gunakan radius kartu sekitar 16–24 dp secara konsisten.
+- Tombol utama memiliki ukuran sentuh yang nyaman.
+- Gunakan ikon Material Symbols atau ikon lain yang konsisten.
+- Implementasikan light mode, dark mode, dan system mode.
+- Sediakan design tokens untuk warna, spacing, radius, tipografi, dan elevation.
+
+#### Prinsip UX
+
+- Navigasi utama harus konsisten pada halaman utama.
+- Informasi penting ditampilkan sebelum informasi sekunder.
+- Form transaksi sesingkat mungkin tanpa menghilangkan kontrol penting.
+- Berikan feedback saat menyimpan transaksi, sinkronisasi, dan pemrosesan AI.
+- Sediakan loading, empty state, error state, retry, dan konfirmasi tindakan destruktif.
+- Gunakan format Rupiah Indonesia: `Rp 1.250.000`.
+- Input nominal harus menerima angka dengan nyaman dan otomatis memformat pemisah ribuan.
+- Jangan mengandalkan warna saja untuk membedakan pemasukan dan pengeluaran.
+- Semua tombol, filter, ikon aksi, dan navigasi harus memiliki fungsi nyata.
+
+---
+
+### 4. Struktur Navigasi Utama
+
+Gunakan bottom navigation dengan lima item:
+
+1. **Beranda**
+2. **Asisten**
+3. **Tombol tengah `+`**
+4. **Laporan**
+5. **Pengaturan**
+
+Tombol tengah `+` adalah aksi utama untuk membuka halaman **Catat Transaksi**.
+
+Penting:
+- Tombol `+` tidak langsung mengaktifkan mikrofon.
+- Tombol `+` tidak langsung membuka kamera.
+- Pengguna masuk ke halaman Catat Transaksi terlebih dahulu, kemudian memilih mode input.
+- Jangan menyediakan tombol Pengaturan duplikat pada header Beranda.
+- Hapus item navigasi bernama Realita.
+- Pada halaman sekunder, sediakan tombol kembali sesuai hierarki navigasi.
+- Halaman yang sedang aktif harus ditandai dengan jelas.
+
+---
+
+### 5. Halaman Beranda
+
+Jadikan screenshot referensi Acisku sebagai acuan utama untuk susunan, proporsi, warna, dan hierarki informasi.
+
+#### A. Header
+Tampilkan:
+- Nama aplikasi Acisku.
+- Tanggal saat ini dalam bahasa Indonesia.
+- Indikator status sinkronisasi.
+- Ikon notifikasi.
+- Ikon profil atau akses akun bila diperlukan.
+
+Tidak perlu menampilkan tombol Pengaturan di header karena sudah tersedia pada bottom navigation.
+
+#### B. Kartu Total Saldo
+
+Tampilkan:
+- Total saldo seluruh rekening dan dompet.
+- Ikon untuk menyembunyikan atau menampilkan nominal.
+- Label periode yang relevan.
+- Total pemasukan hari ini.
+- Total pengeluaran hari ini.
+
+Gunakan kartu hijau emerald dengan gradasi halus, sudut membulat, kontras tinggi, dan dekorasi glassmorphism yang tidak mengganggu teks.
+
+Total saldo harus dihitung dari saldo aktual semua akun keuangan yang termasuk dalam perhitungan. Transfer internal tidak boleh dihitung sebagai pemasukan atau pengeluaran.
+
+#### C. Dompet Saya
+
+Tampilkan kartu rekening dan dompet secara horizontal, dapat digulir.
+
+Setiap kartu memuat:
+- Nama rekening atau dompet.
+- Ikon dan warna identitas.
+- Saldo saat ini.
+- Jenis akun, bila relevan.
+
+Dukung rekening bank, e-wallet, uang tunai, dan jenis akun lain yang relevan.
+
+Sediakan tombol Kelola untuk menambah, mengedit, mengarsipkan, dan mengatur akun.
+
+#### D. Pantauan Anggaran
+
+Tampilkan anggaran aktif dengan:
+- Nama kategori.
+- Anggaran yang ditetapkan.
+- Pengeluaran aktual.
+- Persentase penggunaan.
+- Progress bar atau indikator lingkaran.
+- Peringatan ketika mendekati atau melewati batas.
+
+Jika belum ada anggaran, tampilkan empty state dengan CTA Buat Anggaran.
+
+#### E. Target Tabungan
+
+Tampilkan target tabungan pengguna, termasuk:
+- Nama target.
+- Nominal target.
+- Jumlah yang sudah terkumpul.
+- Progress.
+- Persentase pencapaian.
+
+Pengguna dapat memiliki banyak target sekaligus, misalnya dana darurat, laptop, pernikahan, dan tabungan jangka panjang.
+
+Sediakan CTA untuk melihat seluruh target dan membuat target baru.
+
+#### F. Transaksi Terbaru
+
+Tampilkan transaksi pada tanggal hari ini, diurutkan dari yang paling baru.
+
+Setiap item menampilkan:
+- Ikon kategori.
+- Nama transaksi.
+- Kategori.
+- Rekening sumber atau tujuan yang relevan.
+- Waktu.
+- Nominal dengan warna pemasukan atau pengeluaran.
+
+Sediakan tombol Lihat Semua untuk membuka riwayat transaksi dan filter.
+
+Transaksi hari sebelumnya harus tetap tersimpan. Pergantian tanggal hanya mengubah transaksi yang ditampilkan pada bagian Beranda, bukan menghapus atau memindahkan data.
+
+Gunakan zona waktu lokal yang konsisten dan simpan timestamp secara terstandar.
+
+#### G. Pull-to-Refresh
+
+Gesture tarik ke bawah pada Beranda harus:
+1. Memperbarui data lokal dari sumber yang relevan.
+2. Memicu sinkronisasi cloud jika pengguna sudah login dan koneksi tersedia.
+3. Menampilkan indikator proses dan hasil sinkronisasi.
+4. Mempertahankan data lokal jika jaringan gagal.
+
+Jangan menyatakan backup berhasil sebelum server mengonfirmasi keberhasilannya.
+
+---
+
+### 6. Halaman Catat Transaksi
+
+Halaman ini merupakan pusat input transaksi manual, suara, dan scan nota.
+
+#### A. Header
+
+- Tombol kembali.
+- Judul **Catat Transaksi**.
+- Tampilan bersih dan minimalis.
+
+#### B. Kartu Panduan Input Suara
+
+Gunakan kartu besar dengan rounded corners dan gaya glassmorphism yang ringan.
+
+Bagian header kartu berisi:
+- Ikon lampu bohlam berwarna biru atau violet.
+- Teks **“Coba ucapkan...”**.
+
+Tampilkan empat contoh perintah dengan ikon berbeda:
+
+1. Ikon kasir atau kamera: “Jual nasi bungkus 15 ribu”.
+2. Ikon tas belanja: “Kulakan bahan setengah juta”.
+3. Ikon listrik: “Token listrik 50 ribu”.
+4. Ikon karyawan: “Gaji karyawan sejuta”.
+
+Setiap contoh harus bisa diketuk untuk mengisi atau memulai input suara dengan contoh tersebut, sesuai implementasi yang paling masuk akal.
+
+Tambahkan teks petunjuk:
+
+“Tips: Sebutkan barang + nominal uangnya.”
+
+Tampilkan teks kecil **“Powered by Install-In”** tepat di bawah kartu sebagai atribusi sesuai desain referensi, bukan sebagai nama atau copyright aplikasi.
+
+#### C. Action Bar Bawah
+
+Sediakan tiga mode input horizontal:
+
+1. **Manual** — ikon catatan dan pensil; membuka form input manual.
+2. **Bicara** — tombol lingkaran besar berwarna violet dengan ikon mikrofon; menampilkan instruksi “Ketuk / tahan”.
+3. **Scan Nota** — ikon pemindai dokumen; membuka kamera atau pemilih gambar untuk OCR.
+
+Tombol Bicara harus menjadi aksi visual utama pada halaman ini.
+
+#### D. Input Manual
+
+Field minimal:
+- Jenis transaksi: pemasukan atau pengeluaran.
+- Nominal.
+- Kategori.
+- Rekening atau dompet.
+- Tanggal dan waktu.
+- Catatan.
+- Penerima atau sumber transaksi bila relevan.
+- Tag opsional.
+
+Sediakan dukungan transaksi berulang bila sesuai dengan desain domain.
+
+#### E. Pencatatan Suara Berbantuan AI
+
+Alur yang diharapkan:
+
+1. Pengguna mengetuk atau menahan tombol Bicara.
+2. Aplikasi meminta izin mikrofon bila belum diberikan.
+3. Audio diubah menjadi teks menggunakan speech-to-text yang kompatibel dengan bahasa Indonesia.
+4. AI mengekstrak maksud transaksi, jenis, nominal, kategori, rekening, tanggal, dan catatan.
+5. Aplikasi menampilkan preview transaksi.
+6. Pengguna memeriksa dan mengoreksi hasil.
+7. Transaksi baru disimpan hanya setelah pengguna mengonfirmasi.
+
+Contoh:
+“Beli makan siang 25 ribu pakai BRI.”
+
+Hasil preview:
+- Jenis: Pengeluaran.
+- Nominal: Rp 25.000.
+- Kategori: Makanan & Minuman.
+- Rekening: BRI.
+- Catatan: Beli makan siang.
+
+AI tidak boleh menebak detail penting secara diam-diam. Jika nominal, jenis transaksi, atau rekening ambigu, minta klarifikasi.
+
+Jangan menyimpan transaksi otomatis hanya berdasarkan hasil transkripsi yang belum dikonfirmasi.
+
+Jika AI tidak tersedia, sediakan fallback manual dan tampilkan pesan yang jelas.
+
+#### F. Scan Nota
+
+Gunakan OCR untuk mengekstrak:
+- Nama merchant.
+- Tanggal.
+- Total.
+- Rincian item jika tersedia.
+
+Tampilkan hasil ekstraksi dalam form review sebelum menyimpan. Jangan menganggap seluruh teks nota sebagai transaksi valid.
+
+---
+
+### 7. Halaman Asisten Acisku
+
+Asisten AI digunakan untuk memahami catatan keuangan pengguna dan memberikan analisis berbasis data aktual.
+
+**Batasan mutlak: READ ONLY.**
+
+Asisten tidak boleh:
+- Membuat transaksi.
+- Menyimpan transaksi.
+- Mengedit transaksi.
+- Menghapus transaksi.
+- Memindahkan saldo.
+- Mengubah rekening, kategori, anggaran, atau target tabungan.
+- Menjalankan tindakan yang mengubah data keuangan.
+
+Tidak ada mode trial atau teks “Trial AI”. Tidak ada kuota trial yang ditampilkan.
+
+#### Tampilan
+
+- Header “Asisten Acisku”.
+- Tombol Insight.
+- Menu opsi tambahan.
+- Area percakapan.
+- Suggested questions.
+- Kolom input teks.
+- Tombol mikrofon opsional untuk pertanyaan suara.
+- Bottom navigation yang konsisten.
+
+#### Contoh pertanyaan
+
+- “Berapa pengeluaran saya bulan ini?”
+- “Kategori apa yang paling boros?”
+- “Berapa total saldo semua rekening?”
+- “Bagaimana progres target tabungan laptop?”
+- “Bandingkan pengeluaran bulan ini dengan bulan lalu.”
+- “Berapa rata-rata pengeluaran harian saya?”
+- “Transaksi apa yang paling besar bulan ini?”
+
+#### Aturan jawaban
+
+1. Jawaban harus berdasarkan data transaksi aktual yang tersedia.
+2. AI tidak boleh mengarang nominal atau transaksi.
+3. Hitung agregasi finansial menggunakan query database atau fungsi bisnis yang deterministik, bukan estimasi model bahasa.
+4. AI boleh menjelaskan hasil, pola, dan rekomendasi berdasarkan data.
+5. Jika data tidak cukup, nyatakan keterbatasannya.
+6. Semua pesan pengguna hanya untuk konsultasi dan tidak memicu perubahan data.
+7. Jangan memberikan tool atau fungsi mutasi data kepada AI Assistant.
+8. Pisahkan service AI Assistant dari service pencatatan transaksi.
+9. Berikan akses hanya ke data yang diperlukan untuk menjawab pertanyaan.
+
+#### Insight
+
+Sediakan ringkasan seperti:
+- Kategori pengeluaran tertinggi.
+- Perubahan pengeluaran dibanding periode sebelumnya.
+- Rata-rata pengeluaran.
+- Transaksi bernilai besar.
+- Anggaran yang hampir habis.
+- Target tabungan yang progresnya melambat.
+
+Insight harus dihitung dari data nyata dan diberi label periode yang jelas.
+
+---
+
+### 8. Halaman Laporan Keuangan
+
+Bangun halaman laporan komprehensif dengan filter fleksibel.
+
+#### Filter periode
+
+- Harian.
+- Mingguan.
+- Bulanan.
+- Tahunan.
+- Rentang tanggal khusus.
+
+#### Filter tambahan
+
+- Rekening atau dompet.
+- Jenis transaksi.
+- Kategori dan subkategori.
+- Rentang nominal.
+- Tag.
+- Merchant atau penerima.
+- Status transaksi jika relevan.
+
+Filter harus dapat dikombinasikan.
+
+#### Ringkasan
+
+Tampilkan:
+- Total pemasukan.
+- Total pengeluaran.
+- Arus kas bersih.
+- Perbandingan dengan periode sebelumnya.
+- Tren pengeluaran.
+- Rata-rata pengeluaran harian.
+- Total transfer internal secara terpisah.
+- Saldo akhir periode jika datanya mendukung perhitungan tersebut.
+
+#### Grafik dan analisis
+
+Implementasikan:
+- Grafik pemasukan versus pengeluaran.
+- Tren arus kas.
+- Distribusi pengeluaran berdasarkan kategori.
+- Kategori paling boros.
+- Tren pengeluaran per hari, minggu, bulan, dan tahun.
+- Analisis anggaran.
+- Analisis target tabungan.
+- Daftar transaksi terbesar.
+- Perbandingan antarrekening.
+- Laporan aset dan kewajiban jika modul aset dan utang diimplementasikan.
+
+Setiap grafik harus menggunakan query yang sesuai dengan periode dan filter aktif.
+
+Sediakan navigasi dari grafik ke transaksi yang membentuk angka tersebut.
+
+#### Ekspor
+
+Dukung ekspor CSV terlebih dahulu, kemudian PDF dan Excel bila memungkinkan.
+
+Ekspor harus menggunakan filter aktif dan data aktual. Sediakan penanganan izin penyimpanan dan mekanisme berbagi file Android.
+
+---
+
+### 9. Rekening, Dompet, Transfer, dan Saldo
+
+Aplikasi harus mendukung banyak akun keuangan.
+
+Jenis akun minimal:
+- Bank.
+- E-wallet.
+- Tunai.
+- Tabungan.
+- Akun aset atau kewajiban bila relevan.
+
+Setiap akun memiliki:
+- ID.
+- Nama.
+- Jenis.
+- Saldo awal.
+- Status aktif atau arsip.
+- Metadata opsional.
+
+#### Transfer internal
+
+Transfer antara dua rekening harus diperlakukan sebagai satu operasi atomik yang menghasilkan mutasi pada kedua rekening.
+
+Contoh:
+- Transfer Rp 500.000 dari Bank A ke Bank B.
+- Saldo Bank A berkurang Rp 500.000.
+- Saldo Bank B bertambah Rp 500.000.
+- Total saldo seluruh akun tidak berubah.
+- Transfer tidak dihitung sebagai pemasukan atau pengeluaran.
+
+Biaya transfer, jika ada, dicatat sebagai pengeluaran terpisah atau komponen biaya yang terdefinisi jelas.
+
+Gunakan database transaction untuk menjaga konsistensi seluruh mutasi.
+
+#### Integritas keuangan
+
+- Gunakan integer untuk nominal Rupiah, bukan floating point.
+- Hindari saldo ganda akibat pemrosesan ulang sinkronisasi.
+- Setiap mutasi harus dapat ditelusuri ke transaksi sumber.
+- Koreksi atau penghapusan transaksi harus memperbarui perhitungan saldo secara konsisten.
+- Jangan mengandalkan nilai saldo cache tanpa mekanisme rekonsiliasi.
+
+---
+
+### 10. Anggaran dan Target Tabungan
+
+#### Anggaran
+
+Dukung:
+- Anggaran per kategori.
+- Periode bulanan atau periode khusus.
+- Nominal batas.
+- Pengeluaran aktual.
+- Sisa anggaran.
+- Persentase penggunaan.
+- Peringatan ambang batas.
+- Riwayat anggaran.
+
+#### Target tabungan
+
+Dukung banyak target secara bersamaan.
+
+Setiap target memiliki:
+- Nama.
+- Nominal target.
+- Saldo terkumpul.
+- Target tanggal opsional.
+- Deskripsi.
+- Status.
+- Riwayat kontribusi.
+
+Kontribusi tabungan harus memiliki aturan yang jelas agar tidak menyebabkan saldo rekening berkurang atau bertambah secara fiktif.
+
+Jika kontribusi memindahkan uang ke rekening tabungan khusus, catat sebagai transfer internal. Jika hanya berupa target virtual, jangan membuat mutasi saldo palsu.
+
+---
+
+### 11. Modul Aset dan Kewajiban
+
+Sediakan modul untuk mencatat aset dan kewajiban pribadi.
+
+Contoh aset:
+- Uang tunai dan saldo rekening.
+- Deposito.
+- Investasi.
+- Kendaraan.
+- Properti.
+- Aset pribadi lain.
+
+Contoh kewajiban:
+- Utang pribadi.
+- Pinjaman.
+- Tagihan yang belum dibayar.
+
+Setiap aset dapat memiliki nilai saat ini, tanggal valuasi, kategori, catatan, dan riwayat perubahan nilai.
+
+Pisahkan saldo likuid dari nilai aset nonlikuid. Jangan menjumlahkan aset nonlikuid sebagai saldo rekening yang tersedia untuk dibelanjakan.
+
+Tampilkan ringkasan kekayaan bersih jika aset dan kewajiban sudah tersedia.
+
+---
+
+### 12. Pengaturan
+
+Buat halaman Pengaturan dengan daftar kategori yang konsisten seperti pada referensi visual.
+
+#### A. Custom Notifikasi
+
+Pengguna dapat:
+- Membuat jadwal notifikasi.
+- Memilih jam dan hari.
+- Mengatur pesan.
+- Mengaktifkan atau menonaktifkan jadwal.
+- Memilih template pesan.
+
+Sediakan template pengingat yang unik, lucu, dan menyindir secara ringan, tetapi tidak menghina.
+
+Contoh:
+- “Catatan hari ini sudah diisi atau uangnya masih misterius?”
+- “Dompet boleh tipis, pencatatan jangan ikut hilang.”
+- “Sebelum checkout, cek anggaran dulu.”
+
+Gunakan local notification dan mekanisme penjadwalan yang kompatibel dengan Android.
+
+Perhatikan izin notifikasi Android, batasan background execution, dan perubahan jadwal setelah perangkat restart bila relevan.
+
+#### B. Akun
+
+Sediakan:
+- Google Sign-In.
+- Profil pengguna.
+- Edit nama dan username.
+- Status sinkronisasi.
+- Logout.
+- Hapus akun.
+- Hapus seluruh data pengguna sesuai konfirmasi.
+
+Hapus akun cloud dan data lokal dengan prosedur yang aman, jelas, dan tidak ambigu. Jangan menghapus data hanya karena pengguna logout.
+
+#### C. Pengelolaan Keuangan
+
+Sediakan:
+- Kelola kategori dan subkategori.
+- Kelola rekening dan dompet.
+- Kelola target tabungan.
+- Kelola anggaran.
+- Kelola tag.
+- Kelola aset dan kewajiban.
+
+Kategori yang sudah digunakan transaksi tidak boleh dihapus secara destruktif tanpa penanganan relasi dan konfirmasi.
+
+#### D. Tampilan & Format
+
+Sediakan:
+- Tema Sistem.
+- Tema Terang.
+- Tema Gelap.
+- Format tanggal.
+- Preferensi tampilan yang relevan.
+
+Mata uang hanya Rupiah. Jangan menambahkan pemilih mata uang asing.
+
+Nominal harus diformat menggunakan pemisah ribuan Indonesia dan tetap tersimpan sebagai integer.
+
+#### E. Widget Homescreen
+
+Buat widget Android yang menampilkan:
+- Total saldo.
+- Total pemasukan hari ini.
+- Total pengeluaran hari ini.
+- Tombol tambah pemasukan.
+- Tombol tambah pengeluaran.
+- Tombol input suara.
+- Tombol menuju Asisten Acisku.
+
+Widget harus menggunakan data lokal terbaru dan memiliki mekanisme refresh yang sesuai batasan Android.
+
+Tombol aksi harus membuka aplikasi pada halaman atau form yang tepat. Input suara harus meminta konfirmasi sebelum menyimpan transaksi.
+
+Jangan menjanjikan pembaruan real-time yang tidak didukung mekanisme widget Android.
+
+#### F. Keamanan & Privasi
+
+Sediakan:
+- Tambah PIN.
+- Ubah PIN.
+- Hapus PIN dengan konfirmasi.
+- Toggle autentikasi sidik jari.
+- Kunci otomatis setelah aplikasi tidak aktif.
+- Pengaturan privasi nominal saldo bila relevan.
+
+Sidik jari hanya dapat diaktifkan jika PIN sudah dibuat.
+
+Gunakan Android BiometricPrompt melalui plugin Flutter yang kompatibel. Biometrik tidak boleh dianggap sebagai pengganti seluruh mekanisme autentikasi akun.
+
+PIN harus disimpan dalam bentuk hash dengan salt menggunakan mekanisme yang sesuai. Jangan menyimpan PIN dalam plaintext atau mencatatnya ke log.
+
+Gunakan secure storage untuk rahasia yang memang perlu disimpan di perangkat. Jangan menggunakan shared preferences biasa untuk menyimpan rahasia sensitif.
+
+#### G. Tingkat Lanjut
+
+Sediakan:
+- Input Google AI API key.
+- Uji koneksi atau validasi konfigurasi AI.
+- Tombol reset semua data transaksi.
+- Informasi versi aplikasi dan diagnostik non-sensitif jika diperlukan.
+
+Alur reset data transaksi harus memiliki dua tahap:
+
+1. Pengguna menekan tombol Reset Data Transaksi dan membaca peringatan.
+2. Pengguna harus mengetik persis `KONFIRMASI` sebelum tombol final aktif.
+
+Reset hanya boleh menghapus data yang dijelaskan secara eksplisit. Jangan menghapus pengaturan, akun, atau data lain secara tidak sengaja.
+
+Tampilkan hasil reset dan lakukan sinkronisasi perubahan atau tombstone sesuai model sinkronisasi.
+
+---
+
+### 13. Google Sign-In, Cloud Sync, dan Backup
+
+Gunakan Google Sign-In untuk autentikasi akun.
+
+Pisahkan:
+- Identitas pengguna.
+- Data lokal SQLite.
+- Sinkronisasi cloud.
+- Backup dan pemulihan.
+
+Google Sign-In bukan penyimpanan cloud dan bukan sistem backup dengan sendirinya.
+
+Pilih backend cloud yang mendukung autentikasi, database, dan backup secara konsisten, misalnya Supabase atau Firebase. Evaluasi kebutuhan relasi data, keamanan, konflik sinkronisasi, dan biaya sebelum menetapkan pilihan.
+
+Jangan menggunakan dua backend sekaligus tanpa kebutuhan yang jelas.
+
+#### Persyaratan sinkronisasi
+
+- Aplikasi tetap berfungsi offline.
+- Perubahan lokal masuk ke antrean sinkronisasi.
+- Sinkronisasi dapat dilanjutkan setelah koneksi kembali.
+- Gunakan ID unik untuk setiap entitas.
+- Simpan metadata perubahan dan status sinkronisasi.
+- Tangani konflik edit dan penghapusan.
+- Hindari duplikasi transaksi.
+- Gunakan server-side authorization agar pengguna hanya dapat mengakses datanya sendiri.
+- Jangan mempercayai user ID dari client tanpa verifikasi server.
+- Backup cloud harus dapat dipulihkan, bukan sekadar mengunggah file tanpa prosedur restore.
+
+#### Backup harian
+
+Implementasikan backup otomatis terjadwal melalui mekanisme background yang realistis di Android.
+
+Perhatikan bahwa Android tidak menjamin pekerjaan background dijalankan tepat pada menit yang ditentukan. Sediakan retry, status backup terakhir, dan opsi backup manual.
+
+Pull-to-refresh Beranda dapat memicu sinkronisasi dan backup sesuai kebutuhan, tetapi jangan mengunggah ulang seluruh database secara tidak perlu.
+
+Jangan menimpa data cloud dengan database lokal yang belum selesai disinkronkan.
+
+Sediakan status:
+- Sinkron.
+- Menunggu sinkronisasi.
+- Sedang menyinkronkan.
+- Backup berhasil.
+- Gagal, dengan tombol coba lagi.
+
+Jelaskan strategi restore dan penanganan konflik secara eksplisit.
+
+---
+
+### 14. Google AI API Key dan Arsitektur AI
+
+Pengguna dapat memasukkan Google AI API key sendiri melalui Pengaturan > Tingkat Lanjut.
+
+Ketentuan:
+- Key bersifat opsional.
+- Aplikasi keuangan dasar harus tetap berfungsi tanpa key.
+- Validasi key dengan penanganan error yang jelas.
+- Sediakan tombol tampilkan/sembunyikan key.
+- Jangan tampilkan key di log, analytics, pesan error, atau laporan crash.
+- Simpan key menggunakan secure storage yang sesuai.
+- Berikan opsi menghapus key.
+- Jangan memasukkan key ke repository atau source code.
+- Jelaskan bahwa key pribadi dapat menimbulkan biaya API sesuai ketentuan penyedia.
+
+Gunakan API resmi Google yang didukung saat implementasi. Periksa dokumentasi terbaru, model yang tersedia, batas penggunaan, dan format API sebelum memilih model.
+
+Untuk distribusi publik, pertimbangkan proxy backend agar key tidak menjadi target ekstraksi dari APK. Jangan mengklaim penyimpanan key di perangkat sepenuhnya aman.
+
+#### Pemisahan fungsi AI
+
+**Voice Transaction Parser**
+- Mengubah teks atau suara menjadi kandidat transaksi.
+- Menghasilkan struktur data terkontrol.
+- Mengembalikan confidence atau indikator ambiguitas bila didukung.
+- Meminta konfirmasi pengguna sebelum penyimpanan.
+
+**AI Assistant**
+- Hanya membaca data keuangan yang diperlukan.
+- Menggunakan agregasi database sebagai sumber angka.
+- Tidak memiliki akses ke fungsi create, update, delete, transfer, atau reset.
+- Menghasilkan jawaban yang dapat ditelusuri ke data dan periode yang digunakan.
+
+Gunakan structured output atau validasi schema untuk hasil parsing bila API mendukungnya. Validasi seluruh hasil AI di aplikasi sebelum digunakan.
+
+---
+
+### 15. Database Lokal SQLite
+
+Gunakan SQLite lokal dengan migrasi versi skema.
+
+Pilih `drift` sebagai lapisan database utama untuk query terstruktur, migrasi, relasi, dan transaksi database, kecuali terdapat alasan teknis kuat untuk memilih alternatif.
+
+Rancang setidaknya tabel berikut:
+
+1. `profiles`
+2. `accounts`
+3. `categories`
+4. `transactions`
+5. `transaction_entries` atau ledger untuk mutasi rekening
+6. `transfers`
+7. `budgets`
+8. `savings_goals`
+9. `savings_contributions`
+10. `assets`
+11. `liabilities`
+12. `tags`
+13. `transaction_tags`
+14. `recurring_transactions`
+15. `notification_schedules`
+16. `app_settings`
+17. `sync_metadata`
+18. `audit_events` bila diperlukan untuk tindakan sensitif.
+
+Tentukan apakah struktur transaksi menggunakan ledger berpasangan atau model mutasi yang setara. Dokumentasikan bagaimana saldo dihitung dan bagaimana transfer, biaya, koreksi, serta penghapusan diproses.
+
+#### Kolom dan aturan penting
+
+Setiap entitas utama harus memiliki:
+- ID stabil dan unik.
+- Pemilik data bila relevan.
+- Waktu pembuatan.
+- Waktu perubahan.
+- Status penghapusan atau tombstone untuk sinkronisasi.
+- Metadata sinkronisasi yang diperlukan.
+
+Transaksi minimal menyimpan:
+- Jenis transaksi.
+- Nominal integer Rupiah.
+- Kategori.
+- Rekening.
+- Tanggal dan waktu.
+- Catatan.
+- Sumber input: manual, suara, atau nota.
+- Metadata yang diperlukan untuk sinkronisasi.
+
+Gunakan foreign key, indeks, batasan integritas, dan migrasi yang aman.
+
+Tambahkan indeks untuk query transaksi berdasarkan tanggal, rekening, kategori, dan pemilik data.
+
+Jangan menyimpan saldo turunan tanpa strategi konsistensi yang jelas.
+
+Buat dokumentasi skema database dan diagram relasi.
+
+---
+
+### 16. Struktur Proyek Flutter
+
+Gunakan pendekatan feature-first dengan pemisahan presentation, domain, dan data.
+
+Contoh struktur:
+
+```text
+acisku/
+├── android/
+├── assets/
+│   ├── icons/
+│   ├── images/
+│   └── fonts/
+├── lib/
+│   ├── main.dart
+│   ├── app/
+│   │   ├── app.dart
+│   │   ├── router.dart
+│   │   └── bootstrap.dart
+│   ├── core/
+│   │   ├── constants/
+│   │   ├── errors/
+│   │   ├── formatting/
+│   │   ├── security/
+│   │   ├── theme/
+│   │   ├── utils/
+│   │   └── widgets/
+│   ├── database/
+│   │   ├── app_database.dart
+│   │   ├── tables/
+│   │   ├── daos/
+│   │   └── migrations/
+│   ├── services/
+│   │   ├── auth/
+│   │   ├── sync/
+│   │   ├── backup/
+│   │   ├── ai/
+│   │   ├── speech/
+│   │   ├── ocr/
+│   │   ├── notifications/
+│   │   └── biometrics/
+│   ├── features/
+│   │   ├── dashboard/
+│   │   ├── transactions/
+│   │   ├── accounts/
+│   │   ├── transfers/
+│   │   ├── categories/
+│   │   ├── budgets/
+│   │   ├── savings_goals/
+│   │   ├── reports/
+│   │   ├── assets/
+│   │   ├── ai_assistant/
+│   │   ├── authentication/
+│   │   ├── security/
+│   │   ├── settings/
+│   │   └── widgets/
+│   └── shared/
+├── test/
+├── integration_test/
+├── pubspec.yaml
+├── analysis_options.yaml
+└── README.md
+```
+
+Sesuaikan struktur bila dibutuhkan, tetapi jangan mencampur seluruh logika bisnis dalam satu file.
+
+Gunakan:
+- Riverpod untuk state management.
+- GoRouter untuk navigasi.
+- Drift untuk SQLite.
+- Repository pattern untuk akses data.
+- Service layer untuk integrasi eksternal.
+- Dependency injection yang konsisten.
+- Model domain yang terpisah dari model database bila diperlukan.
+
+---
+
+### 17. Dependensi
+
+Evaluasi dan gunakan versi stabil yang kompatibel saat implementasi. Jangan menyalin versi lama tanpa pemeriksaan.
+
+Pertimbangkan paket berikut:
+
+- `flutter_riverpod` — state management.
+- `go_router` — routing.
+- `drift` dan `drift_flutter` — database SQLite.
+- `sqlite3_flutter_libs` bila dibutuhkan oleh konfigurasi database.
+- `path_provider` — lokasi penyimpanan aplikasi.
+- `intl` — format tanggal dan Rupiah.
+- `flutter_secure_storage` — penyimpanan rahasia.
+- `local_auth` — autentikasi biometrik.
+- `google_sign_in` — autentikasi Google.
+- SDK resmi Supabase atau Firebase sesuai backend terpilih.
+- `connectivity_plus` — indikasi konektivitas.
+- `workmanager` — pekerjaan background yang sesuai dengan dukungan platform.
+- `flutter_local_notifications` — notifikasi terjadwal.
+- `speech_to_text` — input suara.
+- `image_picker` atau paket kamera yang sesuai.
+- `google_mlkit_text_recognition` — OCR pada perangkat yang didukung.
+- `fl_chart` — grafik laporan.
+- `file_picker` dan paket ekspor yang sesuai.
+- Paket widget Android yang dipilih setelah mengevaluasi kemampuan dan batasan platform.
+
+Paket hanya boleh ditambahkan jika benar-benar digunakan. Pastikan status pemeliharaan, lisensi, kompatibilitas Android, serta persyaratan native-nya diperiksa.
+
+---
+
+### 18. Keamanan dan Privasi
+
+Terapkan prinsip secure-by-default.
+
+- Gunakan HTTPS untuk komunikasi jaringan.
+- Terapkan otorisasi per pengguna di backend.
+- Jangan mengandalkan validasi client sebagai pengaman utama.
+- Jangan menyimpan PIN atau password dalam plaintext.
+- Jangan mencatat nominal sensitif, token, API key, atau isi data pribadi ke log tanpa kebutuhan yang sah.
+- Gunakan secure storage untuk rahasia lokal.
+- Minimalkan data keuangan yang dikirim ke AI.
+- Beri tahu pengguna ketika data dikirim ke layanan AI eksternal.
+- Jangan mengirim audio mentah jika transkripsi lokal sudah cukup dan fitur tidak membutuhkannya.
+- Jangan meminta izin kamera, mikrofon, atau notifikasi sebelum diperlukan.
+- Terapkan konfirmasi pada tindakan destruktif.
+- Sediakan mekanisme logout dan pencabutan sesi sesuai dukungan provider.
+- Pastikan backup cloud memiliki kontrol akses dan prosedur pemulihan yang aman.
+
+Jangan menyebut aplikasi aman hanya karena menggunakan PIN atau biometrik. Dokumentasikan batasan keamanan perangkat, backup, API key, dan integrasi cloud.
+
+---
+
+### 19. Testing dan Kriteria Penerimaan
+
+Buat unit test, widget test, dan integration test sesuai prioritas.
+
+Minimal, uji:
+
+**Transaksi dan saldo**
+- Pemasukan menambah saldo rekening.
+- Pengeluaran mengurangi saldo rekening.
+- Transfer mengurangi sumber dan menambah tujuan.
+- Transfer tidak mengubah total saldo gabungan.
+- Biaya transfer dicatat dengan benar.
+- Koreksi transaksi menghasilkan saldo yang konsisten.
+- Reset data transaksi tidak menghapus pengaturan yang seharusnya dipertahankan.
+
+**Tanggal dan laporan**
+- Transaksi kemarin tetap tersimpan.
+- Beranda hanya menampilkan transaksi hari ini.
+- Filter periode menghasilkan agregasi yang benar.
+- Laporan kategori dan rekening sesuai transaksi aktual.
+
+**Sinkronisasi**
+- Perubahan offline masuk ke antrean.
+- Sinkronisasi ulang tidak menduplikasi transaksi.
+- Konflik perubahan ditangani.
+- Data pengguna tidak dapat diakses pengguna lain.
+- Backup dapat dipulihkan.
+
+**AI dan suara**
+- Parser tidak menyimpan transaksi tanpa konfirmasi.
+- Nominal ambigu meminta klarifikasi.
+- AI Assistant tidak dapat memanggil operasi mutasi.
+- Kegagalan AI tidak merusak input manual.
+- API key tidak muncul dalam log.
+
+**Keamanan dan UX**
+- Fingerprint tidak dapat diaktifkan sebelum PIN dibuat.
+- Logout tidak menghapus data secara tidak sengaja.
+- Reset memerlukan pengetikan `KONFIRMASI`.
+- Dark mode dan light mode konsisten.
+- Semua navigasi utama berfungsi.
+- Form memiliki validasi dan feedback yang benar.
+
+Jalankan formatter, analyzer, seluruh test yang relevan, dan build debug Android secara berkala.
+
+---
+
+### 20. Tahapan Implementasi
+
+Kerjakan secara bertahap agar kualitas arsitektur, UI, dan logika bisnis tetap terjaga.
+
+**Tahap 1 — Audit dan fondasi**
+- Periksa lingkungan dan proyek.
+- Buat struktur folder.
+- Siapkan tema, routing, state management, dan komponen desain.
+- Buat dokumentasi keputusan arsitektur.
+
+**Tahap 2 — Database dan domain keuangan**
+- Implementasikan SQLite dan migrasi.
+- Buat repository.
+- Implementasikan akun, kategori, transaksi, transfer, anggaran, dan target tabungan.
+- Uji seluruh perhitungan saldo.
+
+**Tahap 3 — UI inti**
+- Beranda.
+- Catat Transaksi.
+- Riwayat transaksi.
+- Pengelolaan rekening.
+- Anggaran dan target tabungan.
+- Bottom navigation.
+
+Gunakan data lokal yang nyata. Mock data hanya boleh digunakan untuk pengembangan visual dan harus dipisahkan dari database produksi.
+
+**Tahap 4 — Laporan dan aset**
+- Filter laporan.
+- Grafik dan agregasi.
+- Ekspor.
+- Aset dan kewajiban.
+
+**Tahap 5 — AI dan input suara**
+- Konfigurasi API key.
+- Speech-to-text.
+- Parsing transaksi.
+- Preview dan konfirmasi.
+- Asisten read-only.
+- Insight.
+
+**Tahap 6 — Akun dan cloud**
+- Google Sign-In.
+- Sinkronisasi dua arah.
+- Backup harian.
+- Restore dan resolusi konflik.
+- Indikator status sinkronisasi.
+
+**Tahap 7 — Pengaturan dan fitur Android**
+- PIN dan fingerprint.
+- Notifikasi.
+- Homescreen widget.
+- Tema.
+- Reset data dan penghapusan akun.
+
+**Tahap 8 — Hardening dan rilis**
+- Pengujian menyeluruh.
+- Audit keamanan.
+- Optimasi performa.
+- Perbaikan aksesibilitas.
+- Build APK release.
+- Dokumentasi instalasi dan konfigurasi.
+
+Setiap tahap harus meninggalkan aplikasi dalam kondisi dapat dianalisis dan dibangun.
+
+---
+
+### 21. Aturan Kerja untuk AI Coding Agent
+
+1. Mulai dengan memeriksa repository dan lingkungan yang ada. Jangan langsung menimpa proyek.
+2. Buat rencana implementasi dan dokumentasikan keputusan arsitektur yang penting.
+3. Implementasikan satu tahap pada satu waktu.
+4. Setelah setiap tahap, jalankan formatter, analyzer, test, dan build yang relevan.
+5. Perbaiki error sebelum melanjutkan.
+6. Jangan membuat seluruh aplikasi dalam satu file.
+7. Jangan meninggalkan tombol palsu, fungsi kosong, atau TODO pada fitur yang dinyatakan selesai.
+8. Jika fitur membutuhkan kredensial eksternal, buat konfigurasi yang jelas dan dokumentasikan cara mengisinya.
+9. Jangan mengarang API, parameter paket, atau kemampuan Android. Verifikasi dokumentasi ketika diperlukan.
+10. Jika terdapat keterbatasan teknis, jelaskan dan implementasikan alternatif yang paling aman.
+11. Jangan mengurangi kebutuhan tanpa persetujuan.
+12. Jangan mengklaim sinkronisasi, backup, keamanan, atau AI berfungsi sebelum diuji.
+13. Gunakan migrasi database untuk perubahan skema.
+14. Jangan menghapus data pengguna ketika memperbaiki bug atau mengganti struktur database.
+15. Pastikan seluruh teks UI menggunakan bahasa Indonesia yang konsisten.
+16. Pertahankan gaya visual Acisku pada seluruh halaman, termasuk form, laporan, dialog, widget, dan pengaturan.
+
+Jika konteks atau batas token habis, buat file dokumentasi progres yang mencatat:
+- Tahap yang sudah selesai.
+- File yang telah dibuat atau diubah.
+- Test yang sudah dijalankan.
+- Error yang belum terselesaikan.
+- Keputusan arsitektur.
+- Tahap berikutnya.
+
+---
+
+### 22. Hasil Akhir yang Harus Diserahkan
+
+Pastikan hasil akhir mencakup:
+
+1. Source code Flutter lengkap.
+2. Database SQLite dan migrasi.
+3. Dokumentasi skema dan arsitektur.
+4. Seluruh halaman utama dengan desain konsisten.
+5. Fitur transaksi, transfer, anggaran, target tabungan, dan laporan.
+6. AI Assistant yang benar-benar read-only.
+7. Input suara dan scan nota dengan konfirmasi.
+8. Google Sign-In, sinkronisasi, backup, dan restore.
+9. PIN, biometrik, notifikasi, serta widget Android.
+10. Unit test dan integration test yang relevan.
+11. README berisi instalasi, konfigurasi, menjalankan aplikasi, dan build.
+12. Contoh konfigurasi tanpa rahasia asli.
+13. APK debug untuk pengujian dan instruksi build release.
+14. Daftar fitur yang sudah berfungsi, yang masih membutuhkan kredensial, serta keterbatasan yang belum diselesaikan.
+
+**Mulai dari audit lingkungan, struktur proyek, keputusan arsitektur, dan Tahap 1. Lanjutkan secara iteratif sampai aplikasi benar-benar berfungsi. Jangan hanya memberikan rencana atau contoh kode; kerjakan langsung pada repository yang tersedia.**
