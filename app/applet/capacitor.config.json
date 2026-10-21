@@ -1,0 +1,9 @@
+{
+  "appId": "com.acisku.app",
+  "appName": "Acisku",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
