@@ -11,7 +11,8 @@
 /// Cara mengisi: lihat README bagian "Konfigurasi OAuth".
 abstract final class OAuthConfig {
   /// Contoh bentuk: `123456789012-abcdefg.apps.googleusercontent.com`
-  static const String serverClientId = '';
+  static const String serverClientId =
+      '832936980681-kst4ou9vuk945eo46923jia1jae6ditt.apps.googleusercontent.com';
 
   static bool get terkonfigurasi => serverClientId.trim().isNotEmpty;
 }
