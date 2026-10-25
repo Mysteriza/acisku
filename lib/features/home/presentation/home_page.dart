@@ -7,7 +7,6 @@ import '../../../core/format/tanggal.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/komponen.dart';
-import '../../categories/presentation/category_page.dart';
 import '../../goals/presentation/goal_form_page.dart';
 import '../../transactions/presentation/history_page.dart';
 import '../../transactions/presentation/transaction_tile.dart';
@@ -54,34 +53,19 @@ class _HomePageState extends ConsumerState<HomePage> {
             Spacing.lg,
             Spacing.md,
             Spacing.lg,
-            120,
+            // Ruang ekstra agar kartu terakhir bisa digulir melewati tombol
+            // tengah, bukan berhenti di bawahnya.
+            Spacing.xxl + 64,
           ),
           children: [
-            Row(
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Acisku', style: tema.textTheme.headlineSmall),
-                      const SizedBox(height: 2),
-                      Text(
-                        formatTanggalLengkap(DateTime.now()),
-                        style: tema.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Riwayat',
-                  onPressed: () => _buka(const HistoryPage()),
-                  icon: const Icon(Icons.receipt_long_outlined),
-                ),
-                IconButton(
-                  tooltip: 'Dompet',
-                  onPressed: () => _buka(const WalletFormPage()),
-                  icon: const Icon(Icons.account_balance_wallet_outlined),
+                Text('Acisku', style: tema.textTheme.headlineSmall),
+                const SizedBox(height: 2),
+                Text(
+                  formatTanggalLengkap(DateTime.now()),
+                  style: tema.textTheme.bodySmall,
                 ),
               ],
             ),
@@ -93,58 +77,25 @@ class _HomePageState extends ConsumerState<HomePage> {
               tersembunyi: _sembunyikan,
               onToggle: () => setState(() => _sembunyikan = !_sembunyikan),
             ),
-            const SizedBox(height: Spacing.lg),
-            SizedBox(
-              height: 84,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.only(right: Spacing.lg),
-                children: [
-                  PilAksi(
-                    ikon: Icons.swap_horiz,
-                    label: 'Transfer',
-                    onTap: () => _buka(const TransferFormPage()),
-                  ),
-                  const SizedBox(width: Spacing.sm),
-                  PilAksi(
-                    ikon: Icons.category_outlined,
-                    label: 'Kategori',
-                    onTap: () => _buka(const CategoryPage()),
-                  ),
-                  const SizedBox(width: Spacing.sm),
-                  PilAksi(
-                    ikon: Icons.savings_outlined,
-                    label: 'Target',
-                    onTap: () => _buka(const GoalFormPage()),
-                  ),
-                  const SizedBox(width: Spacing.sm),
-                  PilAksi(
-                    ikon: Icons.history,
-                    label: 'Riwayat',
-                    onTap: () => _buka(const HistoryPage()),
-                  ),
-                ],
-              ),
-            ),
             const SizedBox(height: Spacing.xl),
             KepalaSeksi(
               judul: 'Dompet Saya',
               aksi: 'Kelola',
               onAksi: () => _buka(const WalletFormPage()),
+              // Transfer hanya bisa dimulai dari sini: halaman dompet tidak
+              // punya tombol pindah dana.
+              ikonAksi: Icons.swap_horiz,
+              tooltipIkonAksi: 'Transfer antar dompet',
+              onIkonAksi: () => _buka(const TransferFormPage()),
             ),
-            _DaftarDompet(
-              tersembunyi: _sembunyikan,
-              onKelola: () => _buka(const WalletFormPage()),
-            ),
+            _DaftarDompet(tersembunyi: _sembunyikan),
             const SizedBox(height: Spacing.xl),
             KepalaSeksi(
               judul: 'Target Tabungan',
               aksi: 'Kelola',
               onAksi: () => _buka(const GoalFormPage()),
             ),
-            _DaftarTarget(
-              onKelola: () => _buka(const GoalFormPage()),
-            ),
+            _DaftarTarget(),
             const SizedBox(height: Spacing.xl),
             KepalaSeksi(
               judul: _hari.isSameDayAs(DateTime.now())
@@ -176,11 +127,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               ],
             ),
             const SizedBox(height: Spacing.xs),
-            _DaftarTransaksi(
-              hari: _hari,
-              tersembunyi: _sembunyikan,
-              onKeRiwayat: () => _buka(const HistoryPage()),
-            ),
+            _DaftarTransaksi(hari: _hari, tersembunyi: _sembunyikan),
           ],
         ),
       ),
@@ -365,10 +312,9 @@ class _KolomSaldo extends StatelessWidget {
 }
 
 class _DaftarDompet extends ConsumerWidget {
-  const _DaftarDompet({required this.tersembunyi, required this.onKelola});
+  const _DaftarDompet({required this.tersembunyi});
 
   final bool tersembunyi;
-  final VoidCallback onKelola;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -384,12 +330,10 @@ class _DaftarDompet extends ConsumerWidget {
       error: (_, _) => const SizedBox.shrink(),
       data: (baris) {
         if (baris.isEmpty) {
-          return KosongSeksi(
+          return const KosongSeksi(
             ikon: Icons.account_balance_wallet_outlined,
             judul: 'Belum ada dompet',
-            keterangan: 'Buat dompet pertama untuk mulai mencatat.',
-            aksi: 'Buat dompet',
-            onAksi: onKelola,
+            keterangan: 'Tambahkan dompet lewat tombol Kelola di atas.',
           );
         }
 
@@ -465,9 +409,7 @@ class _DaftarDompet extends ConsumerWidget {
 }
 
 class _DaftarTarget extends ConsumerWidget {
-  const _DaftarTarget({required this.onKelola});
-
-  final VoidCallback onKelola;
+  const _DaftarTarget();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -480,12 +422,10 @@ class _DaftarTarget extends ConsumerWidget {
       error: (_, _) => const SizedBox.shrink(),
       data: (daftar) {
         if (daftar.isEmpty) {
-          return KosongSeksi(
+          return const KosongSeksi(
             ikon: Icons.savings_outlined,
             judul: 'Belum ada target tabungan',
-            keterangan: 'Tentukan target agar menabung punya arah.',
-            aksi: 'Buat target',
-            onAksi: onKelola,
+            keterangan: 'Tambahkan target lewat tombol Kelola di atas.',
           );
         }
 
@@ -498,7 +438,6 @@ class _DaftarTarget extends ConsumerWidget {
                 padding: const EdgeInsets.only(bottom: Spacing.sm),
                 child: KartuLembut(
                   padding: const EdgeInsets.all(Spacing.md),
-                  onTap: onKelola,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -554,15 +493,10 @@ class _DaftarTarget extends ConsumerWidget {
 }
 
 class _DaftarTransaksi extends ConsumerWidget {
-  const _DaftarTransaksi({
-    required this.hari,
-    required this.tersembunyi,
-    required this.onKeRiwayat,
-  });
+  const _DaftarTransaksi({required this.hari, required this.tersembunyi});
 
   final DateTime hari;
   final bool tersembunyi;
-  final VoidCallback onKeRiwayat;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -576,12 +510,10 @@ class _DaftarTransaksi extends ConsumerWidget {
       error: (_, _) => const Text('Transaksi tidak dapat dimuat.'),
       data: (baris) {
         if (baris.isEmpty) {
-          return KosongSeksi(
+          return const KosongSeksi(
             ikon: Icons.receipt_long_outlined,
             judul: 'Belum ada transaksi',
             keterangan: 'Transaksi pada hari ini akan muncul di sini.',
-            aksi: 'Lihat riwayat',
-            onAksi: onKeRiwayat,
           );
         }
 

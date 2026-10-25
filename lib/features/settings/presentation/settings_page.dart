@@ -200,7 +200,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           Spacing.lg,
           0,
           Spacing.lg,
-          Spacing.xxl,
+          Spacing.xxl + 64,
         ),
         children: [
           // Akun

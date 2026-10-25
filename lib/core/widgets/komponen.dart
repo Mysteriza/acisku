@@ -11,12 +11,18 @@ class KepalaSeksi extends StatelessWidget {
     this.aksi,
     this.onAksi,
     this.ikon,
+    this.ikonAksi,
+    this.onIkonAksi,
+    this.tooltipIkonAksi,
   });
 
   final String judul;
   final String? aksi;
   final VoidCallback? onAksi;
   final IconData? ikon;
+  final IconData? ikonAksi;
+  final VoidCallback? onIkonAksi;
+  final String? tooltipIkonAksi;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +39,14 @@ class KepalaSeksi extends StatelessWidget {
           Expanded(
             child: Text(judul, style: tema.textTheme.titleMedium),
           ),
+          if (ikonAksi != null)
+            IconButton(
+              onPressed: onIkonAksi,
+              tooltip: tooltipIkonAksi,
+              visualDensity: VisualDensity.compact,
+              icon: Icon(ikonAksi, size: 20),
+              color: tema.colorScheme.onSurfaceVariant,
+            ),
           if (aksi != null)
             TextButton(
               onPressed: onAksi,
@@ -86,113 +100,6 @@ class KartuLembut extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(Radii.sheet),
       child: isi,
-    );
-  }
-}
-
-/// Pil aksi cepat: ikon di atas label, dipakai berderet mendatar.
-class PilAksi extends StatelessWidget {
-  const PilAksi({
-    super.key,
-    required this.ikon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData ikon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.kontrol),
-      child: Container(
-        width: 84,
-        padding: const EdgeInsets.symmetric(
-          vertical: Spacing.md,
-          horizontal: Spacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: tema.colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(Radii.kontrol),
-          border: Border.all(color: tema.colorScheme.outline),
-        ),
-        child: Column(
-          children: [
-            Icon(ikon, size: 20, color: tema.colorScheme.primary),
-            const SizedBox(height: Spacing.xs),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: tema.textTheme.labelMedium,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Tombol pilihan bersegmen, menggantikan deretan chip periode.
-class PemilihSegmen extends StatelessWidget {
-  const PemilihSegmen({
-    super.key,
-    required this.pilihan,
-    required this.aktif,
-    required this.onPilih,
-  });
-
-  final List<String> pilihan;
-  final int aktif;
-  final ValueChanged<int> onPilih;
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.all(Spacing.xs),
-      decoration: BoxDecoration(
-        color: tema.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(Radii.kontrol),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < pilihan.length; i++)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onPilih(i),
-                behavior: HitTestBehavior.opaque,
-                child: AnimatedContainer(
-                  duration: Motion.standar,
-                  curve: Curves.easeOut,
-                  padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
-                  decoration: BoxDecoration(
-                    color: i == aktif
-                        ? tema.colorScheme.primary
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(Radii.kecil),
-                  ),
-                  child: Text(
-                    pilihan[i],
-                    textAlign: TextAlign.center,
-                    style: tema.textTheme.labelMedium?.copyWith(
-                      color: i == aktif
-                          ? tema.colorScheme.onPrimary
-                          : tema.colorScheme.onSurfaceVariant,
-                      fontWeight: i == aktif ? FontWeight.w600 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

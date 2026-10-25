@@ -310,7 +310,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
           Spacing.lg,
           Spacing.lg,
           Spacing.lg,
-          Spacing.xxl,
+          Spacing.xxl + 96,
         ),
         children: [
           SegmentedButton<String>(
@@ -364,13 +364,19 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                           const RupiahInputFormatter(),
                         ],
                         style: tema.textTheme.displaySmall,
-                        // Kartu ini sudah menjadi kotak isian, jadi garis
-                        // bawah bawaan TextField dibuang.
+                        // Kartu ini sudah menjadi kotak isian. Tema memberi
+                        // enabledBorder dan filled, jadi keduanya harus
+                        // dimatikan eksplisit; `border` saja tidak cukup.
                         decoration: const InputDecoration(
+                          hintText: '0',
                           border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          filled: false,
                           isDense: true,
                           contentPadding: EdgeInsets.zero,
-                          hintText: '0',
                         ),
                         onChanged: (teks) =>
                             setState(() => _nilai = parseRupiah(teks) ?? 0),

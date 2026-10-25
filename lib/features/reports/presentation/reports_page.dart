@@ -72,7 +72,7 @@ class ReportsPage extends ConsumerWidget {
           Spacing.lg,
           0,
           Spacing.lg,
-          Spacing.xxl,
+          Spacing.xxl + 64,
         ),
         children: [
           SizedBox(
