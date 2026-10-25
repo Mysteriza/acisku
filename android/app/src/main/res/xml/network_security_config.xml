@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Acisku hanya bicara ke Google (Drive dan Gemini) lewat HTTPS. Trafik tanpa
-  enkripsi ditolak di tingkat platform, bukan hanya di kode Dart, sehingga
-  salah konfigurasi URL tidak diam-diam mengirim token lewat jalur terbuka.
+  Acisku hanya bicara lewat HTTPS: server cadangan sendiri (server-cadangan.example)
+  dan layanan AI. Trafik tanpa enkripsi ditolak di tingkat platform, bukan hanya
+  di kode Dart, sehingga salah konfigurasi URL tidak diam-diam mengirim token
+  lewat jalur terbuka.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">

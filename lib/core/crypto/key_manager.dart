@@ -7,8 +7,6 @@ abstract final class KunciAman {
   static const String kunciDatabase = 'db_key_v1';
   static const String pinHash = 'pin_hash_v1';
   static const String pinSalt = 'pin_salt_v1';
-  static const String kunciBackup = 'backup_kek_v1';
-  static const String saltBackup = 'backup_salt_v1';
   static const String kunciAi = 'gemini_api_key_v1';
   static const String pinGagalBerturut = 'pin_gagal_v1';
   static const String pinTerkunciSampai = 'pin_terkunci_v1';

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -93,7 +95,6 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
 
     final repo = await ref.read(transactionRepositoryProvider.future);
     await repo.hapus(widget.transaksiId!);
-    await repo.tandaiPerluBackup();
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -178,7 +179,6 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
         terjadiPada: _waktu,
         sumber: _sumber,
       );
-      await repo.tandaiPerluBackup();
       await sinkronkanWidget(ref);
 
       if (mounted) Navigator.of(context).pop();

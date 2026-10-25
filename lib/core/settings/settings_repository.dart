@@ -9,16 +9,13 @@ abstract final class MetaKey {
   static const biometrikAktif = 'biometrik_aktif';
   static const autoLockDetik = 'auto_lock_detik';
   static const onboardingSelesai = 'onboarding_selesai';
-  static const pinDilewati = 'pin_dilewati';
   static const pengingatAktif = 'pengingat_aktif';
   static const pengingatJam = 'pengingat_jam';
   static const pengingatMenit = 'pengingat_menit';
   static const pengingatPesan = 'pengingat_pesan';
   static const pengingatDaftar = 'pengingat_daftar_v1';
   static const backupTerakhir = 'backup_terakhir';
-  static const backupPerlu = 'backup_perlu';
-  static const backupPercobaanTerakhir = 'backup_percobaan_terakhir';
-  static const backupGagalTerakhir = 'backup_gagal_terakhir';
+  static const sidikCadangan = 'backup_sidik_v1';
   static const modelAi = 'model_ai';
   static const saldoTersembunyi = 'saldo_tersembunyi';
 }
@@ -140,7 +137,7 @@ class SettingsRepository {
     );
   }
 
-  // Backup
+  // Cadangan
   Future<DateTime?> backupTerakhir() async {
     final nilai = await _bacaInt(MetaKey.backupTerakhir);
     if (nilai <= 0) return null;
@@ -150,29 +147,14 @@ class SettingsRepository {
   Future<void> setBackupTerakhir(DateTime waktu) =>
       _tulis(MetaKey.backupTerakhir, '${waktu.millisecondsSinceEpoch}');
 
-  Future<bool> backupPerlu() => _bacaBool(MetaKey.backupPerlu, bawaan: false);
-  Future<void> setBackupPerlu(bool nilai) =>
-      _tulisBool(MetaKey.backupPerlu, nilai);
+  /// Sidik isi cadangan yang terakhir berhasil dikirim.
+  ///
+  /// Dipakai untuk melewati pengiriman saat isi database tidak berubah sejak
+  /// cadangan terakhir.
+  Future<String?> sidikCadangan() => _baca(MetaKey.sidikCadangan);
 
-  Future<DateTime?> backupPercobaanTerakhir() async {
-    final nilai = await _bacaInt(MetaKey.backupPercobaanTerakhir);
-    if (nilai <= 0) return null;
-    return DateTime.fromMillisecondsSinceEpoch(nilai);
-  }
-
-  Future<void> setBackupPercobaanTerakhir(DateTime waktu) => _tulis(
-    MetaKey.backupPercobaanTerakhir,
-    '${waktu.millisecondsSinceEpoch}',
-  );
-
-  Future<DateTime?> backupGagalTerakhir() async {
-    final nilai = await _bacaInt(MetaKey.backupGagalTerakhir);
-    if (nilai <= 0) return null;
-    return DateTime.fromMillisecondsSinceEpoch(nilai);
-  }
-
-  Future<void> setBackupGagalTerakhir(DateTime waktu) =>
-      _tulis(MetaKey.backupGagalTerakhir, '${waktu.millisecondsSinceEpoch}');
+  Future<void> setSidikCadangan(String nilai) =>
+      _tulis(MetaKey.sidikCadangan, nilai);
 
   // Model AI
   Future<String?> modelAi() => _baca(MetaKey.modelAi);

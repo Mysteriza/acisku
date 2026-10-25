@@ -1,48 +1,388 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart';
-import 'package:http/http.dart' as http;
 
-import '../crypto/backup_cipher.dart';
 import '../db/app_database.dart';
 import '../errors/failure.dart';
+import '../settings/settings_repository.dart';
+import 'backup_remote.dart';
 
-/// Snapshot, restore, dan transfer berkas backup ke Google Drive.
+/// Versi format cadangan. Dinaikkan bila susunan muatan berubah dan versi
+/// lama tidak lagi bisa dipulihkan apa adanya.
+const int versiSkemaCadangan = 1;
+
+/// Kunci tabel yang ikut menentukan sidik isi cadangan. Urutannya tetap supaya
+/// sidik selalu bisa dibandingkan.
+const List<String> _kunciTabel = [
+  'transactions',
+  'wallets',
+  'categories',
+  'transfers',
+  'savingGoals',
+  'savingContributions',
+];
+
+/// Apa yang terjadi pada satu permintaan cadangan manual.
+enum StatusCadangan {
+  /// Isi database berbeda dari cadangan terakhir, jadi dikirim ke server.
+  terkirim,
+
+  /// Isi database sama persis dengan cadangan terakhir; pengiriman dilewati.
+  tidakBerubah,
+}
+
+/// Hasil satu cadangan manual.
+class HasilCadangan {
+  const HasilCadangan({
+    required this.status,
+    required this.jumlahTransaksi,
+    required this.waktu,
+  });
+
+  final StatusCadangan status;
+  final int jumlahTransaksi;
+
+  /// Waktu cadangan berhasil tersimpan di cloud. Pada [StatusCadangan.
+  /// tidakBerubah] nilainya waktu cadangan terakhir yang masih berlaku.
+  final DateTime waktu;
+}
+
+/// Hasil satu pemulihan.
+class HasilPemulihan {
+  const HasilPemulihan({required this.jumlahTransaksi, required this.cadangan});
+
+  final int jumlahTransaksi;
+  final CadanganInfo cadangan;
+}
+
+/// Cadangan dan pemulihan Acisku lewat server sendiri.
 ///
-/// Berkas ditulis ke `appDataFolder`, ruang tersembunyi yang hanya bisa
-/// diakses aplikasi ini. Maksimal tiga berkas disimpan.
+/// Cadangan bersifat manual: dijalankan saat pengguna memintanya (tarik Beranda
+/// ke bawah atau tombol di Pengaturan). Tidak ada pengiriman otomatis, dan
+/// pengiriman dilewati bila isi database tidak berubah sejak cadangan terakhir.
+///
+/// Muatan berisi transaksi (wajib) beserta dompet, kategori, transfer, target
+/// tabungan, dan kontribusinya. Tabel pendukung ikut dikirim karena transaksi
+/// menunjuk dompet dan kategori lewat kunci asing: memulihkan transaksi tanpa
+/// dompetnya hanya akan gagal di perangkat baru.
 class BackupService {
-  BackupService(this._db, this._cipher);
+  BackupService(this._db, this._remote, this._pengaturan);
 
   final AppDatabase _db;
-  final BackupCipher _cipher;
+  final BackupRemote _remote;
+  final SettingsRepository _pengaturan;
 
-  static const String folderAplikasi = 'appDataFolder';
-  static const int maksBerkas = 3;
-  static const String awalanNama = 'acisku_backup_';
+  // ── Token ───────────────────────────────────────────────────────
 
-  /// Mengambil seluruh tabel menjadi struktur JSON yang stabil.
-  Future<Map<String, dynamic>> snapshot() async {
+  Future<bool> punyaToken() => _remote.punyaToken();
+
+  Future<void> hapusToken() => _remote.hapusToken();
+
+  /// Memastikan token diterima server tanpa mengubah data apa pun.
+  Future<int> _ujiToken() async => (await _remote.daftar()).length;
+
+  /// Menyimpan token hanya bila server menerimanya.
+  ///
+  /// Bila ditolak, token lama dipulihkan lagi supaya pengaturan yang sudah
+  /// jalan tidak rusak oleh salah tempel.
+  Future<void> simpanTokenTerverifikasi(String token) async {
+    final lama = await _remote.tokenTersimpan();
+    await _remote.simpanToken(token);
+    try {
+      await _ujiToken();
+    } on Object {
+      if (lama == null || lama.isEmpty) {
+        await _remote.hapusToken();
+      } else {
+        await _remote.simpanToken(lama);
+      }
+      rethrow;
+    }
+  }
+
+  // ── Cadangan ────────────────────────────────────────────────────
+
+  /// Waktu cadangan terakhir yang berhasil dikirim ke cloud.
+  Future<DateTime?> terakhirDibackup() => _pengaturan.backupTerakhir();
+
+  /// Menyusun muatan cadangan dari isi database saat ini.
+  Future<Map<String, Object?>> muatan() async {
     final dompet = await _db.select(_db.wallets).get();
     final kategori = await _db.select(_db.categories).get();
     final transaksi = await _db.select(_db.transactions).get();
     final transfer = await _db.select(_db.transfers).get();
     final target = await _db.select(_db.savingGoals).get();
     final kontribusi = await _db.select(_db.savingContributions).get();
-    final meta = await _db.select(_db.appMeta).get();
 
     return {
-      'versi': 1,
+      'schemaVersion': versiSkemaCadangan,
       'dibuat_pada': DateTime.now().toIso8601String(),
-      'dompet': [for (final d in dompet) _dompet(d)],
-      'kategori': [for (final k in kategori) _kategori(k)],
-      'transaksi': [for (final t in transaksi) _transaksi(t)],
-      'transfer': [for (final t in transfer) _transfer(t)],
-      'target': [for (final t in target) _target(t)],
-      'kontribusi': [for (final k in kontribusi) _kontribusi(k)],
-      'meta': {for (final m in meta) m.kunci: m.nilai},
+      'transactions': [for (final t in transaksi) _transaksi(t)],
+      'wallets': [for (final d in dompet) _dompet(d)],
+      'categories': [for (final k in kategori) _kategori(k)],
+      'transfers': [for (final t in transfer) _transfer(t)],
+      'savingGoals': [for (final t in target) _target(t)],
+      'savingContributions': [for (final k in kontribusi) _kontribusi(k)],
     };
+  }
+
+  /// Mengirim cadangan sekarang, atau melewatinya bila isinya tidak berubah.
+  ///
+  /// Melempar [RemoteBackupFailure] bila token belum diatur, ditolak server,
+  /// atau jaringan gagal; data lokal tidak pernah tersentuh di jalur ini.
+  Future<HasilCadangan> cadangkan() async {
+    final isi = await muatan();
+    final sidik = await _sidik(isi);
+    final jumlah = (isi['transactions']! as List).length;
+
+    if (await _pengaturan.sidikCadangan() == sidik) {
+      final terakhir = await _pengaturan.backupTerakhir() ?? DateTime.now();
+      return HasilCadangan(
+        status: StatusCadangan.tidakBerubah,
+        jumlahTransaksi: jumlah,
+        waktu: terakhir,
+      );
+    }
+
+    await _remote.kirim(isi);
+
+    final sekarang = DateTime.now();
+    await _pengaturan.setBackupTerakhir(sekarang);
+    await _pengaturan.setSidikCadangan(sidik);
+
+    return HasilCadangan(
+      status: StatusCadangan.terkirim,
+      jumlahTransaksi: jumlah,
+      waktu: sekarang,
+    );
+  }
+
+  /// Sidik isi yang stabil: hanya isi tabel, tanpa cap waktu pembuatan muatan.
+  Future<String> _sidik(Map<String, Object?> muatan) async {
+    final bahan = jsonEncode({
+      for (final kunci in _kunciTabel) kunci: muatan[kunci],
+    });
+    final hash = await Sha256().hash(utf8.encode(bahan));
+    return hash.bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  }
+
+  /// Cadangan terbaru di server, atau `null` bila belum ada sama sekali.
+  Future<CadanganInfo?> cadanganTerbaru() async {
+    final daftar = await _remote.daftar();
+    return daftar.isEmpty ? null : daftar.first;
+  }
+
+  // ── Pemulihan ───────────────────────────────────────────────────
+
+  /// Memulihkan satu cadangan tertentu.
+  ///
+  /// Dipakai UI setelah pengguna menyetujui cadangan yang waktunya sudah
+  /// ditampilkan, supaya yang dipulihkan persis cadangan itu — bukan cadangan
+  /// lain yang masuk di antara konfirmasi dan pemulihan.
+  Future<HasilPemulihan> pulihkanCadangan(CadanganInfo cadangan) async {
+    final isi = await _remote.ambil(cadangan.id);
+    final jumlah = await pulihkan(isi);
+
+    // Data lokal sekarang sama dengan cadangan di server, jadi sidik lokal
+    // disamakan: tarik Beranda sesudah pulih tidak mengirim ulang data yang
+    // sama. Waktu cadangan terakhir sengaja tidak diubah.
+    await _pengaturan.setSidikCadangan(await _sidik(await muatan()));
+
+    return HasilPemulihan(jumlahTransaksi: jumlah, cadangan: cadangan);
+  }
+
+  /// Mengganti isi database dengan isi cadangan dalam satu transaksi.
+  ///
+  /// Gagal di tengah berarti tidak ada yang berubah. Bila muatan hanya memuat
+  /// `transactions`, hanya tabel itu yang diganti dan data lain dibiarkan.
+  Future<int> pulihkan(Map<String, dynamic> data) async {
+    final versi = data['schemaVersion'];
+    if (versi is num && versi.toInt() > versiSkemaCadangan) {
+      throw const RemoteBackupFailure(
+        'Cadangan dibuat aplikasi versi lebih baru. Perbarui Acisku dulu.',
+      );
+    }
+
+    final barisTransaksi = data['transactions'];
+    if (barisTransaksi is! List) {
+      throw const RemoteBackupFailure('Isi cadangan tidak dikenali.');
+    }
+
+    final transaksi = _daftar(barisTransaksi);
+    final lengkap = data.containsKey('wallets');
+    final dompet = _daftar(data['wallets']);
+    final kategori = _daftar(data['categories']);
+    final transfer = _daftar(data['transfers']);
+    final target = _daftar(data['savingGoals']);
+    final kontribusi = _daftar(data['savingContributions']);
+
+    try {
+      await _gantiIsi(
+        lengkap: lengkap,
+        dompet: dompet,
+        kategori: kategori,
+        transaksi: transaksi,
+        transfer: transfer,
+        target: target,
+        kontribusi: kontribusi,
+      );
+    } on TypeError {
+      // Isi cadangan dari server tidak sesuai bentuk yang diharapkan. Pesannya
+      // dibuat jelas karena ini satu-satunya kegagalan yang datang dari luar.
+      throw const RemoteBackupFailure(
+        'Isi cadangan tidak sesuai format. Data lokal tidak diubah.',
+      );
+    }
+
+    return transaksi.length;
+  }
+
+  /// Menukar isi seluruh tabel dalam satu transaksi database.
+  Future<void> _gantiIsi({
+    required bool lengkap,
+    required List<Map<String, dynamic>> dompet,
+    required List<Map<String, dynamic>> kategori,
+    required List<Map<String, dynamic>> transaksi,
+    required List<Map<String, dynamic>> transfer,
+    required List<Map<String, dynamic>> target,
+    required List<Map<String, dynamic>> kontribusi,
+  }) {
+    return _db.transaction(() async {
+      // Urutan hapus mengikuti kunci asing: anak dulu, induk belakangan.
+      if (lengkap) {
+        await _db.delete(_db.savingContributions).go();
+      }
+      await _db.delete(_db.transactions).go();
+      if (lengkap) {
+        await _db.delete(_db.transfers).go();
+        await _db.delete(_db.savingGoals).go();
+        await _db.delete(_db.categories).go();
+        await _db.delete(_db.wallets).go();
+      }
+
+      for (final d in dompet) {
+        await _db
+            .into(_db.wallets)
+            .insert(
+              WalletsCompanion.insert(
+                id: d['id'] as String,
+                nama: d['nama'] as String,
+                tipe: Value(d['tipe'] as String),
+                saldoAwal: Value(d['saldo_awal'] as int),
+                ikon: Value(d['ikon'] as String),
+                warna: Value(d['warna'] as int),
+                urutan: Value(d['urutan'] as int),
+                diarsipkan: Value(d['diarsipkan'] == true),
+                dibuatPada: d['dibuat_pada'] as int,
+                diubahPada: d['diubah_pada'] as int,
+                dihapusPada: Value(d['dihapus_pada'] as int?),
+              ),
+            );
+      }
+
+      for (final k in kategori) {
+        await _db
+            .into(_db.categories)
+            .insert(
+              CategoriesCompanion.insert(
+                id: k['id'] as String,
+                nama: k['nama'] as String,
+                tipe: k['tipe'] as String,
+                ikon: k['ikon'] as String,
+                warna: k['warna'] as int,
+                urutan: Value(k['urutan'] as int),
+                bawaan: Value(k['bawaan'] == true),
+                dibuatPada: k['dibuat_pada'] as int,
+                diubahPada: k['diubah_pada'] as int,
+                dihapusPada: Value(k['dihapus_pada'] as int?),
+              ),
+            );
+      }
+
+      for (final t in transaksi) {
+        await _db
+            .into(_db.transactions)
+            .insert(
+              TransactionsCompanion.insert(
+                id: t['id'] as String,
+                tipe: t['tipe'] as String,
+                nominal: t['nominal'] as int,
+                walletId: t['wallet_id'] as String,
+                categoryId: t['category_id'] as String,
+                catatan: Value(t['catatan'] as String?),
+                terjadiPada: t['terjadi_pada'] as int,
+                sumber: Value(t['sumber'] as String),
+                dibuatPada: t['dibuat_pada'] as int,
+                diubahPada: t['diubah_pada'] as int,
+                dihapusPada: Value(t['dihapus_pada'] as int?),
+              ),
+            );
+      }
+
+      for (final t in transfer) {
+        await _db
+            .into(_db.transfers)
+            .insert(
+              TransfersCompanion.insert(
+                id: t['id'] as String,
+                dariWalletId: t['dari_wallet_id'] as String,
+                keWalletId: t['ke_wallet_id'] as String,
+                nominal: t['nominal'] as int,
+                catatan: Value(t['catatan'] as String?),
+                terjadiPada: t['terjadi_pada'] as int,
+                dibuatPada: t['dibuat_pada'] as int,
+                diubahPada: t['diubah_pada'] as int,
+                dihapusPada: Value(t['dihapus_pada'] as int?),
+              ),
+            );
+      }
+
+      for (final g in target) {
+        await _db
+            .into(_db.savingGoals)
+            .insert(
+              SavingGoalsCompanion.insert(
+                id: g['id'] as String,
+                nama: g['nama'] as String,
+                targetNominal: g['target_nominal'] as int,
+                tenggat: Value(g['tenggat'] as int?),
+                ikon: Value(g['ikon'] as String),
+                warna: Value(g['warna'] as int),
+                tercapaiPada: Value(g['tercapai_pada'] as int?),
+                dibuatPada: g['dibuat_pada'] as int,
+                diubahPada: g['diubah_pada'] as int,
+                dihapusPada: Value(g['dihapus_pada'] as int?),
+              ),
+            );
+      }
+
+      for (final k in kontribusi) {
+        await _db
+            .into(_db.savingContributions)
+            .insert(
+              SavingContributionsCompanion.insert(
+                id: k['id'] as String,
+                goalId: k['goal_id'] as String,
+                walletId: k['wallet_id'] as String,
+                nominal: k['nominal'] as int,
+                catatan: Value(k['catatan'] as String?),
+                terjadiPada: k['terjadi_pada'] as int,
+                dibuatPada: k['dibuat_pada'] as int,
+                diubahPada: k['diubah_pada'] as int,
+                dihapusPada: Value(k['dihapus_pada'] as int?),
+              ),
+            );
+      }
+    });
+  }
+
+  List<Map<String, dynamic>> _daftar(Object? nilai) {
+    if (nilai is! List) return const [];
+    return nilai
+        .whereType<Map>()
+        .map((m) => m.cast<String, dynamic>())
+        .toList();
   }
 
   Map<String, dynamic> _dompet(Dompet d) => {
@@ -122,283 +462,4 @@ class BackupService {
     'diubah_pada': k.diubahPada,
     'dihapus_pada': k.dihapusPada,
   };
-
-  Future<Uint8List> berkas() async => _cipher.encrypt(await snapshot());
-
-  /// Mengganti seluruh isi database dengan isi backup, dalam satu transaksi.
-  /// Gagal di tengah berarti tidak ada yang berubah.
-  Future<void> pulihkan(Map<String, dynamic> data) async {
-    List<Map<String, dynamic>> daftar(String kunci) {
-      final nilai = data[kunci];
-      if (nilai is! List) return const [];
-      return nilai
-          .whereType<Map>()
-          .map((m) => m.cast<String, dynamic>())
-          .toList();
-    }
-
-    await _db.transaction(() async {
-      await _db.delete(_db.savingContributions).go();
-      await _db.delete(_db.transactions).go();
-      await _db.delete(_db.transfers).go();
-      await _db.delete(_db.savingGoals).go();
-      await _db.delete(_db.categories).go();
-      await _db.delete(_db.wallets).go();
-
-      for (final d in daftar('dompet')) {
-        await _db
-            .into(_db.wallets)
-            .insert(
-              WalletsCompanion.insert(
-                id: d['id'] as String,
-                nama: d['nama'] as String,
-                tipe: Value(d['tipe'] as String),
-                saldoAwal: Value(d['saldo_awal'] as int),
-                ikon: Value(d['ikon'] as String),
-                warna: Value(d['warna'] as int),
-                urutan: Value(d['urutan'] as int),
-                diarsipkan: Value(d['diarsipkan'] == true),
-                dibuatPada: d['dibuat_pada'] as int,
-                diubahPada: d['diubah_pada'] as int,
-                dihapusPada: Value(d['dihapus_pada'] as int?),
-              ),
-            );
-      }
-
-      for (final k in daftar('kategori')) {
-        await _db
-            .into(_db.categories)
-            .insert(
-              CategoriesCompanion.insert(
-                id: k['id'] as String,
-                nama: k['nama'] as String,
-                tipe: k['tipe'] as String,
-                ikon: k['ikon'] as String,
-                warna: k['warna'] as int,
-                urutan: Value(k['urutan'] as int),
-                bawaan: Value(k['bawaan'] == true),
-                dibuatPada: k['dibuat_pada'] as int,
-                diubahPada: k['diubah_pada'] as int,
-                dihapusPada: Value(k['dihapus_pada'] as int?),
-              ),
-            );
-      }
-
-      for (final t in daftar('transaksi')) {
-        await _db
-            .into(_db.transactions)
-            .insert(
-              TransactionsCompanion.insert(
-                id: t['id'] as String,
-                tipe: t['tipe'] as String,
-                nominal: t['nominal'] as int,
-                walletId: t['wallet_id'] as String,
-                categoryId: t['category_id'] as String,
-                catatan: Value(t['catatan'] as String?),
-                terjadiPada: t['terjadi_pada'] as int,
-                sumber: Value(t['sumber'] as String),
-                dibuatPada: t['dibuat_pada'] as int,
-                diubahPada: t['diubah_pada'] as int,
-                dihapusPada: Value(t['dihapus_pada'] as int?),
-              ),
-            );
-      }
-
-      for (final t in daftar('transfer')) {
-        await _db
-            .into(_db.transfers)
-            .insert(
-              TransfersCompanion.insert(
-                id: t['id'] as String,
-                dariWalletId: t['dari_wallet_id'] as String,
-                keWalletId: t['ke_wallet_id'] as String,
-                nominal: t['nominal'] as int,
-                catatan: Value(t['catatan'] as String?),
-                terjadiPada: t['terjadi_pada'] as int,
-                dibuatPada: t['dibuat_pada'] as int,
-                diubahPada: t['diubah_pada'] as int,
-                dihapusPada: Value(t['dihapus_pada'] as int?),
-              ),
-            );
-      }
-
-      for (final g in daftar('target')) {
-        await _db
-            .into(_db.savingGoals)
-            .insert(
-              SavingGoalsCompanion.insert(
-                id: g['id'] as String,
-                nama: g['nama'] as String,
-                targetNominal: g['target_nominal'] as int,
-                tenggat: Value(g['tenggat'] as int?),
-                ikon: Value(g['ikon'] as String),
-                warna: Value(g['warna'] as int),
-                tercapaiPada: Value(g['tercapai_pada'] as int?),
-                dibuatPada: g['dibuat_pada'] as int,
-                diubahPada: g['diubah_pada'] as int,
-                dihapusPada: Value(g['dihapus_pada'] as int?),
-              ),
-            );
-      }
-
-      for (final k in daftar('kontribusi')) {
-        await _db
-            .into(_db.savingContributions)
-            .insert(
-              SavingContributionsCompanion.insert(
-                id: k['id'] as String,
-                goalId: k['goal_id'] as String,
-                walletId: k['wallet_id'] as String,
-                nominal: k['nominal'] as int,
-                catatan: Value(k['catatan'] as String?),
-                terjadiPada: k['terjadi_pada'] as int,
-                dibuatPada: k['dibuat_pada'] as int,
-                diubahPada: k['diubah_pada'] as int,
-                dihapusPada: Value(k['dihapus_pada'] as int?),
-              ),
-            );
-      }
-    });
-  }
-
-  // ── Google Drive ────────────────────────────────────────────────
-  //
-  // Memakai REST Drive v3 langsung lewat `http`, bukan paket `googleapis`.
-  // Paket itu membawa seluruh API Google (beberapa MB) hanya untuk empat
-  // panggilan, sementara yang dibutuhkan di sini hanya list/create/delete/get.
-
-  static const String _akarDrive = 'https://www.googleapis.com/drive/v3/files';
-  static const String _akarUnggah =
-      'https://www.googleapis.com/upload/drive/v3/files';
-
-  Map<String, String> _kepala(String token) => {
-    'Authorization': 'Bearer $token',
-  };
-
-  Future<List<BerkasCadangan>> daftarBerkas(String token) async {
-    final uri = Uri.parse(_akarDrive).replace(
-      queryParameters: {
-        'spaces': folderAplikasi,
-        'q': "name contains '$awalanNama' and trashed = false",
-        'orderBy': 'modifiedTime desc',
-        'pageSize': '50',
-        'fields': 'files(id,name,modifiedTime)',
-      },
-    );
-
-    final respons = await http.get(uri, headers: _kepala(token));
-    _pastikan(respons, 'membaca daftar cadangan');
-
-    final isi = jsonDecode(respons.body) as Map<String, dynamic>;
-    final daftar = (isi['files'] as List<dynamic>? ?? const []);
-
-    return [
-      for (final f in daftar.cast<Map<String, dynamic>>())
-        BerkasCadangan(
-          id: f['id'] as String? ?? '',
-          nama: f['name'] as String? ?? '',
-          diubahPada: DateTime.tryParse('${f['modifiedTime'] ?? ''}')
-              ?.toLocal(),
-        ),
-    ];
-  }
-
-  Future<String> unggah(String token, Uint8List bytes) async {
-    final nama = '$awalanNama${DateTime.now().millisecondsSinceEpoch}.enc';
-    const batas = 'acisku-backup-batas';
-
-    final meta = jsonEncode({
-      'name': nama,
-      'parents': [folderAplikasi],
-    });
-
-    final badan = BytesBuilder(copy: false)
-      ..add(utf8.encode('--$batas\r\n'))
-      ..add(
-        utf8.encode('Content-Type: application/json; charset=UTF-8\r\n\r\n'),
-      )
-      ..add(utf8.encode(meta))
-      ..add(utf8.encode('\r\n--$batas\r\n'))
-      ..add(utf8.encode('Content-Type: application/octet-stream\r\n\r\n'))
-      ..add(bytes)
-      ..add(utf8.encode('\r\n--$batas--\r\n'));
-
-    final uri = Uri.parse(_akarUnggah).replace(
-      queryParameters: {'uploadType': 'multipart', 'fields': 'id,name'},
-    );
-
-    final respons = await http.post(
-      uri,
-      headers: {
-        ..._kepala(token),
-        'Content-Type': 'multipart/related; boundary=$batas',
-      },
-      body: badan.takeBytes(),
-    );
-    _pastikan(respons, 'mengunggah cadangan');
-
-    final dibuat = jsonDecode(respons.body) as Map<String, dynamic>;
-    final id = dibuat['id'] as String? ?? nama;
-
-    // Rotasi setelah unggahan sukses, supaya kegagalan di tengah proses tidak
-    // menghapus backup lama.
-    final semua = await daftarBerkas(token);
-    for (final lama in semua.skip(maksBerkas)) {
-      await _hapusSatu(token, lama.id);
-    }
-
-    return id;
-  }
-
-  /// Menghapus seluruh cadangan milik akun ini dari Drive.
-  Future<int> hapusSemuaDiDrive(String token) async {
-    final semua = await daftarBerkas(token);
-    var terhapus = 0;
-    for (final berkas in semua) {
-      if (await _hapusSatu(token, berkas.id)) terhapus++;
-    }
-    return terhapus;
-  }
-
-  /// Satu berkas gagal dihapus bukan alasan membatalkan sisanya.
-  Future<bool> _hapusSatu(String token, String id) async {
-    if (id.isEmpty) return false;
-    final respons = await http.delete(
-      Uri.parse('$_akarDrive/$id'),
-      headers: _kepala(token),
-    );
-    return respons.statusCode == 200 || respons.statusCode == 204;
-  }
-
-  Future<Uint8List> unduh(String token, String fileId) async {
-    final uri = Uri.parse('$_akarDrive/$fileId')
-        .replace(queryParameters: {'alt': 'media'});
-    final respons = await http.get(uri, headers: _kepala(token));
-    _pastikan(respons, 'mengunduh cadangan');
-    return respons.bodyBytes;
-  }
-
-  void _pastikan(http.Response respons, String aksi) {
-    if (respons.statusCode >= 200 && respons.statusCode < 300) return;
-
-    final pesan = switch (respons.statusCode) {
-      401 || 403 => 'Izin Drive ditolak. Masuk ulang dengan akun Google.',
-      404 => 'Cadangan tidak ditemukan di Drive.',
-      _ => 'Gagal $aksi (kode ${respons.statusCode}).',
-    };
-    throw DriveFailure(pesan);
-  }
-}
-
-/// Satu berkas cadangan di Drive.
-class BerkasCadangan {
-  const BerkasCadangan({
-    required this.id,
-    required this.nama,
-    required this.diubahPada,
-  });
-
-  final String id;
-  final String nama;
-  final DateTime? diubahPada;
 }

@@ -222,9 +222,6 @@ class TransactionRepository {
     return DateTime.fromMillisecondsSinceEpoch(nilai);
   }
 
-  /// Menandai bahwa data berubah dan perlu dicadangkan.
-  Future<void> tandaiPerluBackup() => _db.tulisMeta('backup_perlu', '1');
-
   /// Hapus permanen semua transaksi (reset, bukan soft delete).
   Future<void> hapusSemua() async {
     await _db.delete(_db.transactions).go();

@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import '../services/ai/gemini_service.dart';
-import 'crypto/backup_cipher.dart';
+import 'backup/backup_remote.dart';
+import 'backup/backup_service.dart';
 import 'crypto/key_manager.dart';
 import 'crypto/pin_hasher.dart';
 import 'network/koneksi_service.dart';
@@ -18,13 +19,22 @@ import '../features/wallets/data/wallet_repository.dart';
 /// Kunci dan hasher. Semua rahasia lewat sini, tidak pernah lewat tabel.
 final keyManagerProvider = Provider<KeyManager>((ref) => KeyManager());
 final pinHasherProvider = Provider<PinHasher>((ref) => PinHasher());
-final backupCipherProvider = Provider<BackupCipher>((ref) => BackupCipher());
 
 /// Pemantau konektivitas. Mulai memeriksa begitu pertama kali dibaca.
 final koneksiProvider = Provider<KoneksiService>((ref) {
   final layanan = KoneksiService()..mulai();
   ref.onDispose(layanan.dispose);
   return layanan;
+});
+
+/// Klien server cadangan Acisku.
+final backupRemoteProvider = Provider<BackupRemote>((ref) => BackupRemote());
+
+/// Cadangan dan pemulihan, memakai database dan pengaturan yang sudah terbuka.
+final backupServiceProvider = FutureProvider<BackupService>((ref) async {
+  final db = await ref.watch(appDatabaseProvider.future);
+  final pengaturan = await ref.watch(settingsRepositoryProvider.future);
+  return BackupService(db, ref.watch(backupRemoteProvider), pengaturan);
 });
 
 /// Database dibuka malas: layar kunci tampil dulu, data menyusul.

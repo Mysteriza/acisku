@@ -8,10 +8,7 @@ void main() {
     });
 
     test('dua juta lima ratus ribu', () {
-      expect(
-        TransaksiParser.nominal('gaji dua juta lima ratus ribu'),
-        2500000,
-      );
+      expect(TransaksiParser.nominal('gaji dua juta lima ratus ribu'), 2500000);
     });
 
     test('seratus dua puluh lima ribu', () {
@@ -52,7 +49,10 @@ void main() {
     });
 
     test('null bila tidak ada yang cocok', () {
-      expect(TransaksiParser.cocokNama('makan siang', ['Transportasi']), isNull);
+      expect(
+        TransaksiParser.cocokNama('makan siang', ['Transportasi']),
+        isNull,
+      );
     });
   });
 }

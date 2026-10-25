@@ -46,12 +46,18 @@ void main() {
     });
 
     test('positif saat pengeluaran naik', () {
-      final laporan = _laporan(pengeluaran: 150000, pengeluaranSebelumnya: 100000);
+      final laporan = _laporan(
+        pengeluaran: 150000,
+        pengeluaranSebelumnya: 100000,
+      );
       expect(laporan.perubahanPersen, 50);
     });
 
     test('negatif saat pengeluaran turun', () {
-      final laporan = _laporan(pengeluaran: 50000, pengeluaranSebelumnya: 100000);
+      final laporan = _laporan(
+        pengeluaran: 50000,
+        pengeluaranSebelumnya: 100000,
+      );
       expect(laporan.perubahanPersen, -50);
     });
   });
@@ -60,7 +66,10 @@ void main() {
     final sekarang = DateTime(2026, 10, 25, 14, 30);
 
     test('bulan ini dimulai tanggal 1 dan berakhir hari ini', () {
-      final rentang = hitungRentang(PeriodeLaporan.bulanIni, sekarang: sekarang);
+      final rentang = hitungRentang(
+        PeriodeLaporan.bulanIni,
+        sekarang: sekarang,
+      );
       expect(rentang.awal, DateTime(2026, 10, 1));
       expect(rentang.akhir.day, 25);
     });
@@ -84,7 +93,10 @@ void main() {
     });
 
     test('rentang sebelumnya sama panjang dan berakhir tepat sebelum awal', () {
-      final rentang = hitungRentang(PeriodeLaporan.bulanIni, sekarang: sekarang);
+      final rentang = hitungRentang(
+        PeriodeLaporan.bulanIni,
+        sekarang: sekarang,
+      );
       final lalu = rentang.sebelumnya;
 
       expect(lalu.jumlahHari, rentang.jumlahHari);
@@ -113,10 +125,7 @@ void main() {
     });
 
     test('rentang khusus tanpa pilihan jatuh ke bulan berjalan', () {
-      final rentang = hitungRentang(
-        PeriodeLaporan.khusus,
-        sekarang: sekarang,
-      );
+      final rentang = hitungRentang(PeriodeLaporan.khusus, sekarang: sekarang);
 
       expect(rentang.awal, DateTime(2026, 10, 1));
       expect(rentang.akhir.day, 25);

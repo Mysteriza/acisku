@@ -12,6 +12,7 @@ import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/komponen.dart';
 import '../../goals/presentation/goal_form_page.dart';
+import '../../settings/presentation/backup_aksi.dart';
 import '../../transactions/presentation/history_page.dart';
 import '../../transactions/presentation/transaction_tile.dart';
 import '../../transfers/presentation/transfer_form_page.dart';
@@ -141,58 +142,67 @@ class _HomePageState extends ConsumerState<HomePage> {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  Spacing.lg,
-                  Spacing.xl,
-                  Spacing.lg,
-                  // Ruang ekstra agar kartu terakhir bisa digulir melewati
-                  // tombol tengah, bukan berhenti di bawahnya.
-                  Spacing.xxl + 64,
-                ),
-                children: [
-                  KepalaSeksi(
-                    judul: 'Target Tabungan',
-                    aksi: 'Kelola',
-                    onAksi: () => _buka(const GoalFormPage()),
+              // Menarik daftar ke bawah meminta cadangan manual ke cloud.
+              // Indikator berputar sampai permintaan dan konfirmasinya selesai.
+              child: RefreshIndicator(
+                onRefresh: () async {
+                  await backupManualKeCloud(context, ref);
+                },
+                child: ListView(
+                  // Daftar yang isinya pendek tetap bisa ditarik.
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    Spacing.lg,
+                    Spacing.xl,
+                    Spacing.lg,
+                    // Ruang ekstra agar kartu terakhir bisa digulir melewati
+                    // tombol tengah, bukan berhenti di bawahnya.
+                    Spacing.xxl + 64,
                   ),
-                  _DaftarTarget(),
-                  const SizedBox(height: Spacing.lg),
-                  KepalaSeksi(
-                    judul: _hari.isSameDayAs(DateTime.now())
-                        ? 'Transaksi Hari Ini'
-                        : labelHari(_hari),
-                    aksi: 'Lihat semua',
-                    onAksi: () => _buka(const HistoryPage()),
-                  ),
-                  Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => _geserHari(-1),
-                        icon: const Icon(Icons.chevron_left),
-                        tooltip: 'Hari sebelumnya',
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      Expanded(
-                        child: Text(
-                          formatTanggalPendek(_hari),
-                          textAlign: TextAlign.center,
-                          style: tema.textTheme.labelMedium,
+                  children: [
+                    KepalaSeksi(
+                      judul: 'Target Tabungan',
+                      aksi: 'Kelola',
+                      onAksi: () => _buka(const GoalFormPage()),
+                    ),
+                    _DaftarTarget(),
+                    const SizedBox(height: Spacing.lg),
+                    KepalaSeksi(
+                      judul: _hari.isSameDayAs(DateTime.now())
+                          ? 'Transaksi Hari Ini'
+                          : labelHari(_hari),
+                      aksi: 'Lihat semua',
+                      onAksi: () => _buka(const HistoryPage()),
+                    ),
+                    Row(
+                      children: [
+                        IconButton(
+                          onPressed: () => _geserHari(-1),
+                          icon: const Icon(Icons.chevron_left),
+                          tooltip: 'Hari sebelumnya',
+                          visualDensity: VisualDensity.compact,
                         ),
-                      ),
-                      IconButton(
-                        onPressed: _hari.isBefore(DateTime.now())
-                            ? () => _geserHari(1)
-                            : null,
-                        icon: const Icon(Icons.chevron_right),
-                        tooltip: 'Hari berikutnya',
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Spacing.xs),
-                  _DaftarTransaksi(hari: _hari, tersembunyi: _sembunyikan),
-                ],
+                        Expanded(
+                          child: Text(
+                            formatTanggalPendek(_hari),
+                            textAlign: TextAlign.center,
+                            style: tema.textTheme.labelMedium,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: _hari.isBefore(DateTime.now())
+                              ? () => _geserHari(1)
+                              : null,
+                          icon: const Icon(Icons.chevron_right),
+                          tooltip: 'Hari berikutnya',
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Spacing.xs),
+                    _DaftarTransaksi(hari: _hari, tersembunyi: _sembunyikan),
+                  ],
+                ),
               ),
             ),
           ],

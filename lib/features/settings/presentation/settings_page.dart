@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/auth/google_auth_service.dart';
-import '../../../core/backup/backup_service.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/app_lock_controller.dart';
+import '../../../core/format/tanggal.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/konfirmasi_hapus.dart';
 import '../../categories/presentation/category_page.dart';
@@ -26,6 +25,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   bool _biometrik = false;
   int _autoLock = 0;
   bool _muat = false;
+  DateTime? _terakhirBackup;
 
   @override
   void initState() {
@@ -47,10 +47,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     final bio = await repo.biometrikAktif();
     final lock = await repo.autoLockDetik();
+    final terakhirBackup = await repo.backupTerakhir();
     if (!mounted) return;
     setState(() {
       _biometrik = bio;
       _autoLock = lock;
+      _terakhirBackup = terakhirBackup;
       _muat = true;
     });
   }
@@ -86,63 +88,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     await repo.setAutoLockDetik(detik);
   }
 
-  Future<void> _keluar() async {
-    await GoogleAuthService.instance.keluar();
-    if (!mounted) return;
-    ref.read(appLockProvider.notifier).kunci();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Anda sudah keluar. Data lokal tetap utuh.'),
-      ),
-    );
-  }
-
-  /// Satu-satunya jalan masuk Google setelah setup awal.
+  /// Menghapus isi database lokal.
   ///
-  /// Aplikasi tidak pernah membuka pemilih akun sendiri saat dibuka, jadi
-  /// login ulang harus datang dari aksi pengguna di sini.
-  Future<void> _masuk() async {
-    try {
-      await GoogleAuthService.instance.masuk();
-      if (!mounted) return;
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Masuk sebagai ${GoogleAuthService.instance.email ?? 'akun Google'}.',
-          ),
-        ),
-      );
-    } on Object catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(GoogleAuthService.pesanGalat(e))));
-    }
-  }
-
-  /// Menghapus data lokal, dan bila diminta juga cadangan di Drive.
-  ///
-  /// Penghapusan Drive bersifat best-effort: bila token tidak tersedia,
-  /// data lokal tetap dihapus, dan pengguna diberi tahu bahwa cadangan Drive
-  /// mungkin masih ada.
-  Future<bool> _bersihkan({required bool denganDrive}) async {
-    var driveBersih = false;
-
-    if (denganDrive) {
-      try {
-        final token = await GoogleAuthService.instance.mintaTokenAkses();
-        if (token != null) {
-          final db = await ref.read(appDatabaseProvider.future);
-          final layanan = BackupService(db, ref.read(backupCipherProvider));
-          await layanan.hapusSemuaDiDrive(token);
-          driveBersih = true;
-        }
-      } on Object {
-        driveBersih = false;
-      }
-    }
-
+  /// Cadangan di server tidak ikut dihapus: server tidak menyediakan endpoint
+  /// hapus, dan cadangan lama otomatis berganti sendiri saat pengguna kembali
+  /// mencatat transaksi.
+  Future<void> _bersihkan({required bool denganKunci}) async {
     final db = await ref.read(appDatabaseProvider.future);
     await db.delete(db.savingContributions).go();
     await db.delete(db.transactions).go();
@@ -157,36 +108,31 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         .read(settingsRepositoryProvider.future)
         .then((repo) => repo.setTema('sistem'));
 
-    if (denganDrive) {
+    if (denganKunci) {
       await ref.read(keyManagerProvider).hapusKunciDatabase();
-      await GoogleAuthService.instance.keluar();
     }
-
-    return driveBersih;
   }
 
   Future<void> _hapusAkun() async {
     final lanjut = await konfirmasiHapus(
       context,
-      judul: 'Hapus akun dan seluruh data?',
+      judul: 'Hapus seluruh data Acisku?',
       pesan:
-          'Cadangan di Google Drive, seluruh transaksi, dompet, kategori, '
-          'target, PIN, dan sesi login akan dihapus. Data tidak bisa '
-          'dipulihkan.',
+          'Seluruh transaksi, dompet, kategori, target, PIN, dan kunci '
+          'database di perangkat ini akan dihapus. Cadangan yang sudah '
+          'terkirim ke server tetap ada, jadi data masih bisa dipulihkan.',
     );
     if (!lanjut || !mounted) return;
 
-    final driveBersih = await _bersihkan(denganDrive: true);
+    await _bersihkan(denganKunci: true);
     if (!mounted) return;
 
     ref.read(appLockProvider.notifier).kunci();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
+      const SnackBar(
         content: Text(
-          driveBersih
-              ? 'Akun dan seluruh data telah dihapus, termasuk cadangan di Drive.'
-              : 'Data lokal terhapus, tetapi cadangan di Drive belum terhapus. '
-                    'Hapus manual di drive.google.com bila perlu.',
+          'Data di perangkat telah dihapus. Cadangan di server tidak ikut '
+          'terhapus.',
         ),
       ),
     );
@@ -197,13 +143,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       context,
       judul: 'Reset seluruh catatan?',
       pesan:
-          'Semua transaksi, dompet, kategori, dan target dihapus, tetapi akun '
-          'Google dan PIN Anda tetap. Cadangan terakhir di Drive tidak '
-          'disentuh.',
+          'Semua transaksi, dompet, kategori, dan target dihapus, tetapi PIN '
+          'tetap. Cadangan terakhir di server tidak disentuh.',
     );
     if (!lanjut || !mounted) return;
 
-    await _bersihkan(denganDrive: false);
+    await _bersihkan(denganKunci: false);
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -215,7 +160,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final mode = ref.watch(temaProvider);
-    final akun = GoogleAuthService.instance;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
@@ -227,21 +171,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           Spacing.xxl + 64,
         ),
         children: [
-          // Akun
-          Card(
-            child: ListTile(
-              leading: _AvatarAkun(
-                nama: akun.nama,
-                fotoUrl: akun.fotoUrl,
-              ),
-              title: Text(akun.nama ?? 'Belum masuk'),
-              subtitle: Text(akun.email ?? 'Masuk dengan Google'),
-              trailing: akun.sudahMasuk ? null : const Icon(Icons.login),
-              onTap: akun.sudahMasuk ? null : _masuk,
-            ),
-          ),
-          const SizedBox(height: Spacing.lg),
-
           _Judul('Tampilan', tema),
           SegmentedButton<ThemeMode>(
             segments: const [
@@ -308,9 +237,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           _Tautan(
             ikon: Icons.backup_outlined,
             judul: 'Cadangan dan pemulihan',
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute<void>(builder: (_) => const BackupPage())),
+            keterangan: _terakhirBackup == null
+                ? 'Belum pernah backup ke cloud'
+                : 'Terakhir backup: '
+                      '${formatTanggalLengkap(_terakhirBackup!)} · '
+                      '${formatJam(_terakhirBackup!)}',
+            onTap: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const BackupPage()),
+              );
+              // Waktu cadangan bisa berubah dari halaman itu.
+              if (mounted) await _muatPreferensi();
+            },
           ),
           _Tautan(
             ikon: Icons.notifications_outlined,
@@ -331,11 +269,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           const SizedBox(height: Spacing.xl),
 
-          OutlinedButton(
-            onPressed: _keluar,
-            child: const Text('Keluar dari akun Google'),
-          ),
-          const SizedBox(height: Spacing.sm),
           TextButton(
             onPressed: _resetData,
             child: Text(
@@ -346,7 +279,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           TextButton(
             onPressed: _hapusAkun,
             child: Text(
-              'Hapus akun dan seluruh data',
+              'Hapus seluruh data dan cadangan',
               style: TextStyle(color: tema.colorScheme.error),
             ),
           ),
@@ -372,10 +305,16 @@ class _Judul extends StatelessWidget {
 }
 
 class _Tautan extends StatelessWidget {
-  const _Tautan({required this.ikon, required this.judul, required this.onTap});
+  const _Tautan({
+    required this.ikon,
+    required this.judul,
+    required this.onTap,
+    this.keterangan,
+  });
 
   final IconData ikon;
   final String judul;
+  final String? keterangan;
   final VoidCallback onTap;
 
   @override
@@ -387,56 +326,9 @@ class _Tautan extends StatelessWidget {
       horizontalTitleGap: Spacing.md,
       leading: Icon(ikon),
       title: Text(judul),
+      subtitle: keterangan == null ? null : Text(keterangan!),
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
-    );
-  }
-}
-
-/// Foto akun Google, dengan inisial sebagai pengganti bila foto kosong,
-/// masih dimuat, atau gagal diambil. Sebelumnya kegagalan muat menyisakan
-/// lingkaran kosong yang terlihat seperti gambar rusak.
-class _AvatarAkun extends StatelessWidget {
-  const _AvatarAkun({required this.nama, required this.fotoUrl});
-
-  final String? nama;
-  final String? fotoUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final bersih = (nama ?? '').trim();
-    final inisial = bersih.isEmpty ? '?' : bersih[0].toUpperCase();
-
-    final cadangan = Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: tema.colorScheme.primaryContainer,
-        shape: BoxShape.circle,
-      ),
-      child: Text(
-        inisial,
-        style: tema.textTheme.titleMedium?.copyWith(
-          color: tema.colorScheme.primary,
-        ),
-      ),
-    );
-
-    final url = fotoUrl;
-    if (url == null || url.isEmpty) return cadangan;
-
-    return ClipOval(
-      child: Image.network(
-        url,
-        width: 40,
-        height: 40,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => cadangan,
-        loadingBuilder: (_, anak, kemajuan) =>
-            kemajuan == null ? anak : cadangan,
-      ),
     );
   }
 }

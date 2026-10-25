@@ -11,9 +11,9 @@ import '../../../core/widgets/pin_pad.dart';
 /// Layar kunci. Dirender pada frame pertama, tanpa splash.
 ///
 /// Sidik jari adalah cara utama: dialog diminta **sekali** secara otomatis,
-/// setelah jeda singkat agar lembar "Signing you in" milik Google sempat
-/// tertutup. Setelah itu dialog hanya muncul bila pengguna menekan tombolnya
-/// sendiri — dengan begitu menutup dialog tidak pernah memicu dialog baru.
+/// setelah jeda singkat agar transisi ke layar kunci selesai dulu. Setelah itu
+/// dialog hanya muncul bila pengguna menekan tombolnya sendiri — dengan begitu
+/// menutup dialog tidak pernah memicu dialog baru.
 class LockPage extends ConsumerStatefulWidget {
   const LockPage({super.key, required this.onTerbuka});
 
@@ -27,8 +27,8 @@ class _LockPageState extends ConsumerState<LockPage>
     with WidgetsBindingObserver {
   static const int panjangPin = 6;
 
-  /// Jeda singkat setelah aplikasi benar-benar di depan, memberi waktu lembar
-  /// "Signing you in" milik Google menutup dirinya sendiri.
+  /// Jeda singkat setelah aplikasi benar-benar di depan, supaya dialog
+  /// biometrik tidak diminta saat transisi layar masih berjalan.
   static const Duration _jedaOtomatis = Duration(milliseconds: 700);
 
   String _pin = '';
@@ -65,7 +65,7 @@ class _LockPageState extends ConsumerState<LockPage>
 
   /// Percobaan otomatis menunggu aplikasi benar-benar di depan.
   ///
-  /// Saat aplikasi dibuka, lembar "Signing you in" milik Google bisa masih
+  /// Saat aplikasi dibuka, animasi sistem atau dialog lain bisa masih
   /// menutupi layar; meminta sidik jari saat itu akan gagal atau tertutup.
   /// Karena `_otomatisDipakai` hanya sekali per sesi kunci, menunggu di sini
   /// tidak bisa memicu dialog berulang.
@@ -83,8 +83,8 @@ class _LockPageState extends ConsumerState<LockPage>
     if (!await _siapkanBiometrik()) return;
 
     // Bila sudah di depan sekarang, tunggu sebentar lalu minta sekali. Bila
-    // belum (lembar Google masih tampil), `didChangeAppLifecycleState` yang
-    // akan memicunya setelah lembar itu tertutup.
+    // belum, `didChangeAppLifecycleState` yang akan memicunya setelah layar
+    // benar-benar aktif.
     await Future<void>.delayed(_jedaOtomatis);
     if (!mounted || _terbuka) return;
     await _cobaBiometrik(otomatis: true);

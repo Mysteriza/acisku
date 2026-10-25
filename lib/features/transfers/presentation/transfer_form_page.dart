@@ -80,7 +80,6 @@ class _TransferFormPageState extends ConsumerState<TransferFormPage> {
         catatan: _catatan.text.trim().isEmpty ? null : _catatan.text.trim(),
         terjadiPada: _waktu,
       );
-      await repo.tandaiPerluBackup();
       await sinkronkanWidget(ref);
 
       if (!mounted) return;

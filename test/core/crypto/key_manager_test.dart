@@ -3,7 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('pragma key dibungkus string berkutip berisi literal hex', () {
-    const hex = 'a1b2c3d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccddeeff00';
+    const hex =
+        'a1b2c3d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccddeeff00';
     expect(formatPragmaKey(hex), '"x\'$hex\'"');
   });
 

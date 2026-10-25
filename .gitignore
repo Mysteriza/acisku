@@ -40,6 +40,10 @@ android/app/release
 captures/
 .cxx/
 
+# ── Rahasia build ──────────────────────────────────────────────
+# Berisi ACISKU_BACKUP_TOKEN; dipakai lewat --dart-define-from-file.
+acisku.token.json
+
 # ── Rahasia dan konfigurasi lokal ──────────────────────────────
 .env
 .env.*

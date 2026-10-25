@@ -129,9 +129,10 @@ class _TumpukanSaldoState extends State<TumpukanSaldo>
 
   /// Menganimasikan sisa geseran ke [target], lalu menetapkan kartu baru.
   void _animekan(double target) {
-    final tween = Tween<double>(begin: _seret, end: target).animate(
-      CurvedAnimation(parent: _kontrol, curve: Curves.easeOutCubic),
-    );
+    final tween = Tween<double>(
+      begin: _seret,
+      end: target,
+    ).animate(CurvedAnimation(parent: _kontrol, curve: Curves.easeOutCubic));
 
     if (_pendengar != null) _kontrol.removeListener(_pendengar!);
     _pendengar = () {
@@ -412,9 +413,7 @@ class _KartuDepan extends StatelessWidget {
                   style: TextButton.styleFrom(
                     foregroundColor: atas,
                     visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: Spacing.sm,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
                   ),
                   icon: const Icon(Icons.swap_horiz, size: 18),
                   label: const Text('Transfer'),

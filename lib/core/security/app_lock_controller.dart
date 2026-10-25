@@ -28,9 +28,9 @@ class BiometricService {
   /// Menampilkan dialog sidik jari.
   ///
   /// `persistAcrossBackgrounding: false` penting: dengan nilai `true`, dialog
-  /// ikut menunggu saat aplikasi kehilangan fokus (mis. lembar "Signing you in"
-  /// milik Play Services), sehingga future-nya menggantung dan tombol sidik
-  /// jari terasa tidak merespons.
+  /// ikut menunggu saat aplikasi kehilangan fokus (mis. dialog sistem atau
+  /// notifikasi yang menutupi layar), sehingga future-nya menggantung dan
+  /// tombol sidik jari terasa tidak merespons.
   Future<bool> minta() async {
     pesanGalat = null;
     try {

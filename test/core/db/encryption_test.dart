@@ -16,7 +16,10 @@ void main() {
     db.execute("PRAGMA key = 'kunci-uji-32-byte-acak-0123456789';");
     db.execute('CREATE TABLE rahasia (isi TEXT)');
     db.execute("INSERT INTO rahasia VALUES ('gaji-bulanan-rahasia')");
-    expect(db.select('SELECT isi FROM rahasia').first['isi'], 'gaji-bulanan-rahasia');
+    expect(
+      db.select('SELECT isi FROM rahasia').first['isi'],
+      'gaji-bulanan-rahasia',
+    );
     db.close();
 
     final bytes = File(path).readAsBytesSync();

@@ -12,20 +12,6 @@ sealed class AciskuFailure implements Exception {
   String toString() => pesan;
 }
 
-/// Passphrase salah atau berkas backup rusak.
-///
-/// Sengaja tidak dibedakan: membedakannya memberi tahu penyerang apakah
-/// passphrase-nya mendekati benar.
-class BackupAuthException extends AciskuFailure {
-  const BackupAuthException()
-    : super('Berkas backup rusak atau passphrase salah.');
-}
-
-/// Berkas bukan backup Acisku, atau versinya tidak dikenal.
-class BackupFormatException extends AciskuFailure {
-  const BackupFormatException(super.pesan);
-}
-
 /// Database tidak bisa dibuka. Biasanya kunci hilang atau berkas rusak.
 class DatabaseException extends AciskuFailure {
   const DatabaseException() : super('Data tidak dapat dibuka.');
@@ -37,8 +23,8 @@ class AiFailure extends AciskuFailure {
   const AiFailure(super.pesan);
 }
 
-/// Kegagalan operasi Google Drive: izin ditolak, berkas hilang, atau
-/// layanan menolak permintaan.
-class DriveFailure extends AciskuFailure {
-  const DriveFailure(super.pesan);
+/// Kegagalan operasi cadangan di server: token ditolak, cadangan tidak ada,
+/// atau server tidak bisa dihubungi.
+class RemoteBackupFailure extends AciskuFailure {
+  const RemoteBackupFailure(super.pesan);
 }

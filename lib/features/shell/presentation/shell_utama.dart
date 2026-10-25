@@ -4,9 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/auth/google_auth_service.dart';
-import '../../../core/backup/backup_service.dart';
-import '../../../core/backup/pemicu_otomatis.dart';
 import '../../../core/network/koneksi_service.dart';
 import '../../../core/providers.dart';
 import '../../../core/widgets/lebar_konten.dart';
@@ -39,7 +36,6 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
   int _indeks = 0;
   bool _formTerbuka = false;
   StreamSubscription<Uri?>? _ketukanWidget;
-  Timer? _timerBackup;
 
   /// Dipakai juga di `dispose`, jadi disimpan sebagai field.
   late final KoneksiService _koneksi = ref.read(koneksiProvider);
@@ -48,26 +44,12 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _koneksi.online.addListener(_saatKoneksiBerubah);
     _pasangKetukanWidget();
     unawaited(_segarkanWidget());
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_backupOtomatis());
-    });
-
-    // Selama aplikasi terbuka, cadangan dicoba berkala. Aturan kapan boleh
-    // mengunggah tetap dipegang `PemicuOtomatis` (jeda minimum + umur 24 jam),
-    // jadi timer ini hanya pemicu, bukan penentu.
-    _timerBackup = Timer.periodic(
-      const Duration(minutes: 5),
-      (_) => unawaited(_backupOtomatis()),
-    );
   }
 
   @override
   void dispose() {
-    _koneksi.online.removeListener(_saatKoneksiBerubah);
-    _timerBackup?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_ketukanWidget?.cancel());
     super.dispose();
@@ -78,14 +60,7 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     if (state == AppLifecycleState.resumed && mounted) {
       _koneksi.segarkan();
       unawaited(_segarkanWidget());
-      unawaited(_backupOtomatis());
     }
-  }
-
-  /// Koneksi kembali: langsung coba cadangkan, tanpa menunggu timer lima menit.
-  void _saatKoneksiBerubah() {
-    if (!mounted || !_koneksi.online.value) return;
-    unawaited(_backupOtomatis());
   }
 
   /// Angka pada widget layar utama bukan jalur kritis: kegagalan diperbarui
@@ -93,31 +68,6 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
   Future<void> _segarkanWidget() async {
     try {
       await sinkronkanWidget(ref);
-    } on Object {
-      return;
-    }
-  }
-
-  /// Backup otomatis dijalankan sekali saat aplikasi dibuka, tanpa menahan
-  /// frame pertama dan tanpa mengganggu pengguna bila gagal.
-  ///
-  /// Dilewati saat offline: mencoba mengunggah tanpa jaringan hanya tercatat
-  /// sebagai kegagalan harian dan membuat cadangan tidak dicoba lagi hari itu.
-  Future<void> _backupOtomatis() async {
-    if (!_koneksi.online.value) return;
-    if (!GoogleAuthService.instance.sudahMasuk) return;
-
-    try {
-      final repo = await ref.read(settingsRepositoryProvider.future);
-      final db = await ref.read(appDatabaseProvider.future);
-      final cipher = ref.read(backupCipherProvider);
-
-      await PemicuOtomatis(
-        layanan: BackupService(db, cipher),
-        repo: repo,
-        punyaPassphrase: cipher.punyaPassphrase,
-        mintaToken: GoogleAuthService.instance.mintaTokenAkses,
-      ).mungkinJalankan();
     } on Object {
       return;
     }

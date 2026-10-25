@@ -4,13 +4,14 @@ Acisku (bahasa Sunda: *uang saya*) adalah pencatat keuangan pribadi untuk Androi
 Antarmuka sepenuhnya berbahasa Indonesia, nominal selalu Rupiah, dan seluruh data
 disimpan terenkripsi di perangkat.
 
-- **Tanpa server.** Tidak ada backend, tidak ada akun Acisku. Google hanya dipakai
-  untuk login dan menyimpan cadangan terenkripsi di ruang tersembunyi Drive
-  (`appDataFolder`).
-- **Terenkripsi.** Database memakai SQLCipher (AES-256). Berkas cadangan memakai
-  AES-256-GCM dengan kunci turunan Argon2id.
+- **Tanpa akun.** Tidak ada login, tidak ada pemilih akun, tidak ada splash.
+  Cadangan dikirim **saat Anda minta** (tarik Beranda ke bawah) ke server Acisku
+  sendiri (`https://server-cadangan.example`) memakai token Bearer yang diisi dari
+  dalam aplikasi.
+- **Terenkripsi.** Database memakai SQLCipher (AES-256). Token cadangan disimpan
+  di Android Keystore, tidak pernah ditulis di source maupun database.
 - **Offline.** Semua fitur jalan tanpa jaringan, kecuali Asisten AI dan
-  cadangan/pemulihan Google Drive.
+  cadangan/pemulihan ke server.
 
 ---
 
@@ -26,8 +27,8 @@ disimpan terenkripsi di perangkat.
 | Asisten AI | Chat Gemini dengan konteks keuangan nyata (20 transaksi terakhir, 5 kategori teratas, saldo per dompet). **Hanya membaca**: tidak punya kemampuan menambah, mengubah, atau menghapus catatan. Prompt sistem memisahkan blok DATA dari instruksi dan mengabaikan perintah yang menyusup lewat catatan atau nama kategori |
 | Input suara | `speech_to_text` locale `id_ID`; hasil selalu masuk form konfirmasi, tidak pernah tersimpan otomatis |
 | Keamanan | PIN 6 digit Argon2id, biometrik, kunci otomatis saat aplikasi ditinggalkan |
-| Cadangan | Manual & otomatis saat aplikasi dibuka, rotasi 3 berkas di Drive, restore satu transaksi database |
-| Pengaturan | Tema, privasi, API key AI, pengingat harian (banyak jam sekaligus, tiap jam punya pesan sendiri, bisa diubah/dihapus/dinonaktifkan), reset data, hapus akun |
+| Cadangan | **Manual**: tarik Beranda ke bawah → konfirmasi → kirim. Dilewati bila isi tidak berubah sejak backup terakhir. Waktu backup terakhir tampil di Pengaturan. Pemulihan dari cadangan terbaru lewat **Pengaturan → Cadangan** |
+| Pengaturan | Tema, privasi, API key AI, pengingat harian (banyak jam sekaligus, tiap jam punya pesan sendiri, bisa diubah/dihapus/dinonaktifkan), reset data, hapus seluruh data |
 | Widget | Widget layar utama 4x2 dengan tombol "Catat Transaksi" |
 
 Yang **tidak** ada di v1: sinkronisasi multi-perangkat, budget per kategori,
@@ -78,68 +79,113 @@ Hasil ada di `build/app/outputs/flutter-apk/`.
 
 ---
 
-## Konfigurasi OAuth Google
+## Cadangan dan pemulihan
 
-Login Google dan cadangan Drive memerlukan OAuth Client ID. `google_sign_in` 7.x
-di Android menuntut **Web application client ID** sebagai `serverClientId`, di
-samping client Android dengan package name dan SHA-1 yang sama.
+Cadangan dikirim ke server Acisku sendiri, dan **hanya saat diminta**: tidak ada
+pengiriman otomatis setelah menyimpan transaksi, saat aplikasi dibuka, maupun
+berkala. Autentikasinya satu token Bearer, diisi dari dalam aplikasi.
 
-1. Buka [Google Cloud Console](https://console.cloud.google.com/), buat/pilih proyek.
-2. Aktifkan **Google Drive API**.
-3. **APIs & Services → OAuth consent screen**: pilih *External*, isi nama aplikasi,
-   tambahkan scope `.../auth/drive.appdata`, `.../auth/userinfo.email`,
-   `.../auth/userinfo.profile`. Tambahkan akun Anda sebagai *test user* selama
-   status masih *Testing*.
-4. **Credentials → Create credentials → OAuth client ID → Android**:
-   - Package name: `com.acisku.acisku`
-   - SHA-1: sidik jari kunci yang dipakai menandatangani APK.
+### Menyiapkan token
 
-   ```powershell
-   keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
-   ```
+Dua cara, pilih salah satu:
 
-5. **Create credentials → OAuth client ID → Web application**. Salin client ID-nya.
-6. Tempel ke `lib/core/auth/oauth_config.dart`:
+**Saat onboarding (disarankan)**, berlaku untuk pemasangan baru:
 
-   ```dart
-   static const String serverClientId =
-       '123456789012-xxxxxxxxxxxxxxxx.apps.googleusercontent.com';
-   ```
+1. Pasang Acisku → buat PIN (boleh dilewati).
+2. Layar **Pulihkan data dari cloud** muncul — langkah ini opsional. Tempel
+   token lalu tekan **Pulihkan sekarang**: token diuji dulu, lalu cadangan
+   terbaru dari server langsung dipulihkan (cara kerja yang sama seperti
+   memulihkan chat WhatsApp dari backup).
+3. Bisa juga ditekan **Lewati, mulai tanpa memulihkan**; token diatur nanti di
+   Pengaturan.
 
-Client ID Web bukan rahasia dan memang publik; client *secret* tidak dipakai di
-aplikasi mobile.
+**Kapan saja lewat Pengaturan:** **Pengaturan → Cadangan dan pemulihan** → kolom
+**Token cadangan** → **Simpan & uji**.
 
-Bila `serverClientId` kosong, aplikasi tetap terbuka dan menampilkan pesan
-"Login Google belum dikonfigurasi" alih-alih gagal diam-diam.
+Token disimpan di `flutter_secure_storage` (Android Keystore), tidak ditulis di
+database dan tidak ikut ke dalam cadangan. Bisa diganti atau dihapus dari
+halaman yang sama. Token hanya disimpan bila server menerimanya; kalau ditolak,
+token lama dipulihkan lagi supaya pengaturan yang sudah jalan tidak rusak.
 
-### Kapan login Google diminta
+**Token ikut di build (praktis untuk HP sendiri).** Taruh token production di
+`acisku.token.json` (sudah di-gitignore):
+
+```json
+{ "ACISKU_BACKUP_TOKEN": "token_dari_server" }
+```
+
+```powershell
+flutter build apk --release --dart-define-from-file=acisku.token.json
+```
+
+Token dari build hanya dipakai untuk mengisi penyimpanan aman pada instalasi
+baru. Token yang sudah ada di perangkat tidak pernah ditimpa, jadi pengguna
+tetap bisa mengganti tokennya sendiri dari dalam aplikasi.
+
+Endpoint (`https://server-cadangan.example`, timeout 15 detik):
+
+| Endpoint | Fungsi |
+|---|---|
+| `POST /backup` | kirim cadangan; server menyimpan maksimal 5, yang tertua dihapus otomatis |
+| `GET /backups` | daftar cadangan, terbaru dulu |
+| `GET /backup/{id}` | isi satu cadangan |
+
+### Mengirim cadangan
+
+**Tarik Beranda ke bawah** → dialog "Backup ke cloud?" → **Backup**. Hasilnya
+dikabari lewat pesan: "Backup berhasil: N transaksi terkirim" atau "Tidak ada
+perubahan sejak backup terakhir, jadi tidak dikirim ulang".
+
+Perbandingan memakai sidik SHA-256 atas isi semua tabel (transaksi, dompet,
+kategori, transfer, target, kontribusi) yang disimpan setelah kiriman berhasil.
+Jadi menambah, mengubah, atau menghapus catatan selalu terdeteksi, sedangkan
+tarik dua kali tanpa perubahan tidak menghasilkan trafik tambahan. Tombol
+**Backup sekarang** di **Pengaturan → Cadangan** menjalankan hal yang sama.
+
+Waktu backup terakhir yang berhasil tampil di kartu **Cadangan dan pemulihan**
+pada Pengaturan dan di halaman cadangan; bila belum pernah, tertulis
+"Belum pernah backup ke cloud". Cadangan yang gagal tidak mengubah nilai itu.
+
+### Memulihkan
+
+**Pengaturan → Cadangan → Pulihkan dari backup terbaru**. Waktu cadangan terbaru
+ditampilkan lebih dulu untuk dikonfirmasi, lalu isi database diganti dalam satu
+transaksi: gagal di tengah berarti tidak ada yang berubah. Token ditolak → pesan
+"token salah"; jaringan gagal → pesan koneksi; keduanya tidak menyentuh data
+lokal. Setelah pulih, sidik lokal disamakan dengan isi cadangan sehingga tarik
+Beranda sesudahnya tidak mengirim ulang data yang sama.
+
+Isi cadangan: transaksi (wajib) beserta dompet, kategori, transfer, target
+tabungan, dan kontribusinya — tabel pendukung ikut karena transaksi menunjuk
+dompet dan kategori lewat kunci asing, sehingga pemulihan di perangkat baru
+tetap utuh. **Reset seluruh catatan** menghapus data tanpa menyentuh PIN;
+**Hapus seluruh data** juga menghapus PIN dan kunci database. Cadangan di server
+tidak ikut terhapus (tidak ada endpoint hapus) dan tetap bisa dipulihkan.
+
+### Urutan layar saat aplikasi dibuka
 
 | Situasi | Yang terjadi |
 |---|---|
-| Setup pertama (belum ada PIN) | layar login Google → PIN → passphrase |
-| Pembukaan berikutnya | splash memulihkan sesi Google, lalu layar kunci PIN → aplikasi |
-| Sesi Google kedaluwarsa | aplikasi tetap terbuka; cadangan berhenti sampai login ulang |
-| Login ulang | **Pengaturan → kartu akun → Masuk dengan Google** |
+| Setup pertama (belum ada PIN) | pembuatan PIN (boleh dilewati) → pulihkan dari cloud (opsional, boleh dilewati) → Beranda |
+| Pembukaan berikutnya | layar kunci (sidik jari diminta sekali otomatis, PIN sebagai cadangan) → Beranda |
+| Aplikasi ditinggalkan | layar kunci saat aplikasi kembali ke depan |
+| Keluar aplikasi | tombol Kembali dari Beranda → dialog konfirmasi |
 
-Sesi lama dipulihkan lewat `attemptLightweightAuthentication`. Android tetap
-menampilkan lembar "Signing you in" milik Play Services selama proses ini; splash
-sengaja ditahan sampai selesai supaya lembar itu tidak menimpa layar kunci atau
-dialog sidik jari.
+Tidak ada splash, tidak ada pemilih akun, dan tidak ada tahap "memeriksa" yang
+bisa tertahan di antara ikon sistem dan layar kunci.
 
 ### Tanpa internet
 
 Seluruh pencatatan berjalan lokal, jadi aplikasi tetap bisa dipakai penuh saat
 offline. Yang berubah hanya dua hal:
 
-- pemulihan sesi Google dilewati (tidak memunculkan lembar gagal milik Play
-  Services); ikon awan bergaris di Beranda menandakan status offline
-- cadangan otomatis ditahan, karena percobaan tanpa jaringan hanya akan tercatat
-  sebagai kegagalan harian
+- ikon awan bergaris di Beranda menandakan status offline
+- backup manual akan gagal dengan pesan "Tidak bisa menghubungi server cadangan;
+  periksa koneksi internet", dan data lokal tidak tersentuh
 
 Koneksi dipantau `KoneksiService` (`lib/core/network/koneksi_service.dart`) dengan
-pengecekan ringan ke endpoint 204 Google: tiap 15 detik saat offline, tiap 60
-detik saat online, plus saat aplikasi kembali ke depan. Begitu online kembali,
-sesi Google dipulihkan dan cadangan langsung dicoba tanpa membuka ulang aplikasi.
+pengecekan ringan ke endpoint 204: tiap 15 detik saat offline, tiap 60 detik saat
+online, plus saat aplikasi kembali ke depan.
 
 ---
 
@@ -165,22 +211,19 @@ transaksi terakhir) dikirim ke Google. Pemberitahuan privasi muncul sekali per s
 |---|---|
 | Database | SQLCipher AES-256, kunci 32 byte acak dari `Random.secure()`, disimpan di Android Keystore, `cipher_memory_security = ON` |
 | Akses aplikasi | PIN 6 digit (Argon2id 19 MiB, 2 iterasi, paralelisme 1 sesuai OWASP) + biometrik opsional, auto-lock saat `paused`, jeda percobaan berjenjang 30 dtk → 15 mnt |
-| Cadangan | AES-256-GCM dengan envelope key; KEK diturunkan dari passphrase pemulihan lewat Argon2id 64 MiB / 3 iterasi |
+| Cadangan | HTTPS + token Bearer, token di Android Keystore; penggantian data lokal dalam satu transaksi database |
 | Jaringan | HTTPS saja; `usesCleartextTraffic="false"` + `network_security_config` menolak trafik terbuka di tingkat platform |
 | Data di disk | `allowBackup="false"`, `fullBackupContent="false"`; tidak ada salinan otomatis ke Google Backup |
 | Cuplikan layar | `FLAG_SECURE` dipasang selama aplikasi di latar belakang, jadi thumbnail di daftar aplikasi terbaru kosong |
 | Rilis | R8 `minifyEnabled` + `shrinkResources`, build dengan `--obfuscate --split-debug-info` |
 
-Passphrase pemulihan dibuat di **Pengaturan → Cadangan**. Tanpa passphrase,
-cadangan memakai kunci perangkat dan hanya bisa dibuka di HP yang sama. Acisku
-tidak menyimpan passphrase; bila lupa, berkas cadangan tidak bisa dibuka.
+Ganti perangkat: pasang Acisku → buat PIN → tempel token di layar **Pulihkan
+data dari cloud** → **Pulihkan sekarang**. Data langsung kembali tanpa perlu
+menyentuh menu Pengaturan.
 
-Ganti perangkat: pasang Acisku → login Google → **Pengaturan → Cadangan → Pulihkan
-dari Drive** → masukkan passphrase.
-
-Menghapus akun (**Pengaturan → Hapus akun**) menghapus database lokal, PIN, sesi
-Google, dan berusaha menghapus seluruh cadangan di Drive. **Reset seluruh catatan**
-menghapus data tanpa menyentuh akun Google maupun PIN.
+**Hapus seluruh data** (Pengaturan) menghapus database lokal, PIN, dan kunci
+database di perangkat, tanpa menyentuh cadangan di server. **Reset seluruh
+catatan** menghapus data tapi mempertahankan PIN.
 
 ---
 
@@ -219,7 +262,7 @@ ada dua wajah berbeda untuk aplikasi ini.
 | Berkas | Peran |
 |---|---|
 | `assets/store/ic_launcher_512.png` | sumber artwork 512 px (juga dipakai untuk aset toko) |
-| `assets/branding/logo.png` | logo di layar kunci, login, dan splash |
+| `assets/branding/logo.png` | logo di layar kunci |
 | `res/mipmap-*/ic_launcher_foreground.png` | artwork tanpa latar, sudah diskalakan ke zona aman 72/108 dp |
 | `res/mipmap-anydpi-v26/ic_launcher.xml` | adaptive icon: latar `@color/ic_launcher_background` (`#FFFFFF`) + foreground PNG |
 
@@ -238,9 +281,8 @@ lib/
   app.dart                   MaterialApp, tema, locale id_ID
   core/
     db/                      tabel drift, database terenkripsi, seed kategori
-    crypto/                  kunci database, PIN Argon2id, cipher cadangan
-    backup/                  snapshot, Drive, rotasi, pemicu otomatis
-    auth/                    login Google & konfigurasi OAuth
+    crypto/                  kunci database, PIN Argon2id
+    backup/                  muatan cadangan, klien server, pemulihan manual
     format/                  rupiah, tanggal, formatter input
     theme/                   palette, tipografi, metrik
     security/                pengunci aplikasi
@@ -252,8 +294,7 @@ lib/
 android/app/src/main/kotlin/com/acisku/acisku/
     MainActivity.kt          penanganan deep link acisku://add
     AciskuWidgetProvider.kt  widget 4x2
-test/                        uji unit logika murni
-docs/                        spec desain dan rencana implementasi
+test/                        uji unit logika murni + database SQLite memori
 ```
 
 Aturan lapisan: `presentation` tidak pernah menyentuh `drift` atau `http` secara
@@ -268,6 +309,8 @@ flutter test
 ```
 
 Cakupan saat ini: enkripsi database, format Rupiah & formatter input, parser
-angka bahasa Indonesia, aturan backup otomatis, dan perhitungan laporan.
-Uji perangkat (login Google, sidik jari, rekam suara, widget) harus dijalankan
-manual di HP fisik karena bergantung pada layanan sistem.
+angka bahasa Indonesia, klien server cadangan, pemulihan atomik pada database
+asli (mode memori), deteksi perubahan isi cadangan, dan perhitungan laporan.
+Uji perangkat (sidik jari, rekam suara, widget, kirim/pulihkan cadangan) harus
+dijalankan manual di HP fisik karena bergantung pada layanan sistem dan server
+sungguhan.

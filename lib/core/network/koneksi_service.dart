@@ -6,12 +6,12 @@ import 'package:http/http.dart' as http;
 /// Pemantau konektivitas internet untuk seluruh aplikasi.
 ///
 /// Aplikasi tetap bisa dipakai sepenuhnya tanpa jaringan (database lokal), jadi
-/// status ini hanya dipakai untuk memutuskan dua hal: apakah pemulihan sesi
-/// Google perlu dicoba, dan apakah cadangan otomatis boleh dijalankan.
+/// status ini hanya dipakai untuk memutuskan apakah cadangan otomatis boleh
+/// dijalankan.
 ///
 /// Sengaja tidak memakai paket tambahan: pengecekan dilakukan dengan permintaan
-/// ringan ke endpoint 204 milik Google, memakai `http` yang sudah menjadi
-/// dependensi aplikasi.
+/// ringan ke endpoint 204 publik, memakai `http` yang sudah menjadi dependensi
+/// aplikasi.
 class KoneksiService {
   KoneksiService({
     http.Client? klien,
@@ -30,7 +30,7 @@ class KoneksiService {
 
   /// `true` bila permintaan terakhir berhasil. Nilai awal `true`: aplikasi
   /// dianggap online sampai pengecekan pertama membuktikan sebaliknya, supaya
-  /// pemulihan sesi tidak dilewati hanya karena belum diperiksa.
+  /// cadangan tidak dilewati hanya karena belum diperiksa.
   final ValueNotifier<bool> online = ValueNotifier<bool>(true);
 
   Timer? _timer;

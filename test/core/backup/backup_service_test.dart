@@ -1,0 +1,469 @@
+import 'dart:convert';
+
+import 'package:acisku/core/backup/backup_remote.dart';
+import 'package:acisku/core/backup/backup_service.dart';
+import 'package:acisku/core/db/app_database.dart';
+import 'package:acisku/core/db/tables.dart';
+import 'package:acisku/core/errors/failure.dart';
+import 'package:acisku/core/settings/settings_repository.dart';
+import 'package:acisku/features/transactions/data/transaction_repository.dart';
+import 'package:acisku/features/wallets/data/wallet_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+class _TokenUji implements PenyimpananToken {
+  @override
+  Future<String?> baca() async => 'token-uji';
+
+  @override
+  Future<void> tulis(String nilai) async {}
+
+  @override
+  Future<void> hapus() async {}
+}
+
+/// Token yang bisa diganti, untuk menguji pengembalian token lama.
+class _TokenBerubah implements PenyimpananToken {
+  _TokenBerubah([this.nilai]);
+
+  String? nilai;
+
+  @override
+  Future<String?> baca() async => nilai;
+
+  @override
+  Future<void> tulis(String baru) async => nilai = baru;
+
+  @override
+  Future<void> hapus() async => nilai = null;
+}
+
+/// Database SQLite asli (mode memori) plus klien server tiruan.
+void main() {
+  late AppDatabase db;
+  late WalletRepository dompet;
+  late TransactionRepository transaksi;
+
+  setUp(() {
+    db = AppDatabase.memori();
+    dompet = WalletRepository(db);
+    transaksi = TransactionRepository(db);
+  });
+
+  tearDown(() => db.close());
+
+  BackupService layanan(http.Client klien) => BackupService(
+    db,
+    BackupRemote(klien: klien, penyimpanan: _TokenUji()),
+    SettingsRepository(db),
+  );
+
+  BackupRemote remote(http.Client klien) =>
+      BackupRemote(klien: klien, penyimpanan: _TokenUji());
+
+  Future<String> dompetBaru([String nama = 'Tunai']) => dompet.simpan(
+    nama: nama,
+    tipe: TipeDompet.tunai,
+    saldoAwal: 0,
+    ikon: 'wallet',
+    warna: 0xFF1E6B4E,
+  );
+
+  Future<String> kategoriPertama(String tipe) async {
+    final baris = await (db.select(
+      db.categories,
+    )..where((t) => t.tipe.equals(tipe))).get();
+    return baris.first.id;
+  }
+
+  Map<String, Object?> barisTransaksi({
+    required String id,
+    required String walletId,
+    required String categoryId,
+    int nominal = 1000,
+  }) => {
+    'id': id,
+    'tipe': TipeTransaksi.pengeluaran,
+    'nominal': nominal,
+    'wallet_id': walletId,
+    'category_id': categoryId,
+    'catatan': 'uji',
+    'terjadi_pada': 1700000000000,
+    'sumber': SumberTransaksi.manual,
+    'dibuat_pada': 1700000000000,
+    'diubah_pada': 1700000000000,
+    'dihapus_pada': null,
+  };
+
+  Map<String, Object?> barisDompet(String id, [String nama = 'Dompet']) => {
+    'id': id,
+    'nama': nama,
+    'tipe': TipeDompet.tunai,
+    'saldo_awal': 0,
+    'ikon': 'wallet',
+    'warna': 0xFF1E6B4E,
+    'urutan': 0,
+    'diarsipkan': false,
+    'dibuat_pada': 1700000000000,
+    'diubah_pada': 1700000000000,
+    'dihapus_pada': null,
+  };
+
+  test('muatan memuat versi skema dan daftar transaksi', () async {
+    final walletId = await dompetBaru();
+    final kategori = await kategoriPertama(TipeTransaksi.pengeluaran);
+    await transaksi.simpan(
+      tipe: TipeTransaksi.pengeluaran,
+      nominal: 25000,
+      walletId: walletId,
+      categoryId: kategori,
+      terjadiPada: DateTime.now(),
+    );
+
+    final muatan = await layanan(
+      MockClient((_) async => http.Response('{}', 200)),
+    ).muatan();
+
+    expect(muatan['schemaVersion'], versiSkemaCadangan);
+    expect(muatan['transactions'], hasLength(1));
+    expect(
+      (muatan['transactions']! as List).first,
+      containsPair('nominal', 25000),
+    );
+    expect(muatan['wallets'], isNotEmpty);
+    expect(muatan['categories'], isNotEmpty);
+  });
+
+  test(
+    'pulihkan mengganti transaksi dan dompet dalam satu transaksi',
+    () async {
+      final lama = await dompetBaru('Tunai');
+      final kategori = await kategoriPertama(TipeTransaksi.pengeluaran);
+      await transaksi.simpan(
+        tipe: TipeTransaksi.pengeluaran,
+        nominal: 5000,
+        walletId: lama,
+        categoryId: kategori,
+        terjadiPada: DateTime.now(),
+      );
+
+      final jumlah =
+          await layanan(MockClient((_) async => http.Response('{}', 200)))
+              .pulihkan({
+                'schemaVersion': 1,
+                'wallets': [barisDompet('w-baru', 'Bank')],
+                'categories': [
+                  {
+                    'id': kategori,
+                    'nama': 'Lainnya',
+                    'tipe': TipeTransaksi.pengeluaran,
+                    'ikon': 'tag',
+                    'warna': 0xFF1E6B4E,
+                    'urutan': 0,
+                    'bawaan': true,
+                    'dibuat_pada': 1700000000000,
+                    'diubah_pada': 1700000000000,
+                    'dihapus_pada': null,
+                  },
+                ],
+                'transactions': [
+                  barisTransaksi(
+                    id: 'tx-baru',
+                    walletId: 'w-baru',
+                    categoryId: kategori,
+                    nominal: 99000,
+                  ),
+                ],
+                'transfers': <Object?>[],
+                'savingGoals': <Object?>[],
+                'savingContributions': <Object?>[],
+              });
+
+      expect(jumlah, 1);
+
+      final semua = await db.select(db.transactions).get();
+      expect(semua, hasLength(1));
+      expect(semua.single.id, 'tx-baru');
+      expect(semua.single.walletId, 'w-baru');
+
+      final semuaDompet = await db.select(db.wallets).get();
+      expect(semuaDompet.map((d) => d.id), ['w-baru']);
+    },
+  );
+
+  test('pulihkan gagal tidak mengubah data lokal', () async {
+    final walletId = await dompetBaru();
+    final kategori = await kategoriPertama(TipeTransaksi.pengeluaran);
+    await transaksi.simpan(
+      tipe: TipeTransaksi.pengeluaran,
+      nominal: 7000,
+      walletId: walletId,
+      categoryId: kategori,
+      terjadiPada: DateTime.now(),
+    );
+
+    final service = layanan(MockClient((_) async => http.Response('{}', 200)));
+
+    // Dompet 'w-hantu' tidak pernah dibuat, jadi insert transaksi melanggar
+    // kunci asing dan seluruh penggantian harus dibatalkan.
+    await expectLater(
+      service.pulihkan({
+        'schemaVersion': 1,
+        'wallets': [barisDompet('w-hantu')],
+        'transactions': [
+          barisTransaksi(
+            id: 'tx-hantu',
+            walletId: 'w-hantu',
+            categoryId: kategori,
+          ),
+        ],
+      }),
+      throwsA(anything),
+    );
+
+    final semua = await db.select(db.transactions).get();
+    expect(semua, hasLength(1));
+    expect(semua.single.nominal, 7000);
+    expect(
+      (await db.select(db.wallets).get()).any((d) => d.id == walletId),
+      isTrue,
+    );
+  });
+
+  test('muatan tanpa transactions ditolak dan data tetap', () async {
+    final walletId = await dompetBaru();
+    final kategori = await kategoriPertama(TipeTransaksi.pengeluaran);
+    await transaksi.simpan(
+      tipe: TipeTransaksi.pengeluaran,
+      nominal: 3000,
+      walletId: walletId,
+      categoryId: kategori,
+      terjadiPada: DateTime.now(),
+    );
+
+    await expectLater(
+      layanan(MockClient((_) async => http.Response('{}', 200)))
+          .pulihkan({'schemaVersion': 1}),
+      throwsA(isA<RemoteBackupFailure>()),
+    );
+
+    expect(await db.select(db.transactions).get(), hasLength(1));
+  });
+
+  test('pulihkanTerbaru memakai cadangan pertama dari /backups', () async {
+    final walletId = await dompetBaru();
+    final kategori = await kategoriPertama(TipeTransaksi.pengeluaran);
+
+    // Kategori ikut dari database lokal supaya relasi transaksi tetap utuh.
+    final dasar = await layanan(
+      MockClient((_) async => http.Response('{}', 200)),
+    ).muatan();
+    final isi = <String, Object?>{
+      ...dasar,
+      'wallets': [barisDompet(walletId)],
+      'transactions': [
+        barisTransaksi(
+          id: 'tx-server',
+          walletId: walletId,
+          categoryId: kategori,
+        ),
+      ],
+    };
+
+    final klien = MockClient((permintaan) async {
+      if (permintaan.url.path == '/backups') {
+        return http.Response(
+          jsonEncode({
+            'backups': [
+              {'id': 'baru', 'time': '2026-10-25T10:00:00Z', 'bytes': 10},
+              {'id': 'lama', 'time': '2026-10-24T10:00:00Z', 'bytes': 9},
+            ],
+          }),
+          200,
+        );
+      }
+      return http.Response(jsonEncode(isi), 200);
+    });
+
+    final service = layanan(klien);
+    final terbaru = await service.cadanganTerbaru();
+    expect(terbaru, isNotNull);
+
+    final hasil = await service.pulihkanCadangan(terbaru!);
+
+    expect(hasil.cadangan.id, 'baru');
+    expect(hasil.jumlahTransaksi, 1);
+    expect((await db.select(db.transactions).get()).single.id, 'tx-server');
+  });
+
+  test('cadanganTerbaru kosong saat server belum punya backup', () async {
+    final kosong = await layanan(
+      MockClient((_) async => http.Response('{"backups":[]}', 200)),
+    ).cadanganTerbaru();
+
+    expect(kosong, isNull);
+  });
+
+  test('isi cadangan bertipe salah ditolak dengan pesan format', () async {
+    final walletId = await dompetBaru();
+    final kategori = await kategoriPertama(TipeTransaksi.pengeluaran);
+    await transaksi.simpan(
+      tipe: TipeTransaksi.pengeluaran,
+      nominal: 4500,
+      walletId: walletId,
+      categoryId: kategori,
+      terjadiPada: DateTime.now(),
+    );
+
+    // `id` bukan String: cast di dalam transaksi gagal, seluruh penggantian
+    // harus dibatalkan dengan pesan yang mudah dimengerti.
+    await expectLater(
+      layanan(MockClient((_) async => http.Response('{}', 200))).pulihkan({
+        'schemaVersion': 1,
+        'transactions': [
+          {
+            'id': 123,
+            'tipe': TipeTransaksi.pengeluaran,
+            'nominal': 1000,
+            'wallet_id': walletId,
+            'category_id': kategori,
+            'terjadi_pada': 1700000000000,
+            'dibuat_pada': 1700000000000,
+            'diubah_pada': 1700000000000,
+          },
+        ],
+      }),
+      throwsA(
+        isA<RemoteBackupFailure>().having(
+          (e) => e.pesan,
+          'pesan',
+          contains('format'),
+        ),
+      ),
+    );
+
+    expect((await db.select(db.transactions).get()).single.nominal, 4500);
+  });
+
+  test('cadangan dari versi lebih baru ditolak', () async {
+    await expectLater(
+      layanan(
+        MockClient((_) async => http.Response('{}', 200)),
+      ).pulihkan({'schemaVersion': versiSkemaCadangan + 1, 'transactions': []}),
+      throwsA(
+        isA<RemoteBackupFailure>().having(
+          (e) => e.pesan,
+          'pesan',
+          contains('versi lebih baru'),
+        ),
+      ),
+    );
+  });
+
+  test('kiriman kedua dilewati bila isi tidak berubah', () async {
+    final walletId = await dompetBaru();
+    final kategori = await kategoriPertama(TipeTransaksi.pengeluaran);
+    await transaksi.simpan(
+      tipe: TipeTransaksi.pengeluaran,
+      nominal: 12000,
+      walletId: walletId,
+      categoryId: kategori,
+      terjadiPada: DateTime.now(),
+    );
+
+    var kiriman = 0;
+    final klien = MockClient((_) async {
+      kiriman += 1;
+      return http.Response('{"ok":true,"id":"b-1"}', 200);
+    });
+    final service = layanan(klien);
+
+    final pertama = await service.cadangkan();
+    expect(pertama.status, StatusCadangan.terkirim);
+    expect(pertama.jumlahTransaksi, 1);
+    expect(kiriman, 1);
+    expect(await service.terakhirDibackup(), isNotNull);
+
+    final kedua = await service.cadangkan();
+    expect(kedua.status, StatusCadangan.tidakBerubah);
+    expect(kiriman, 1, reason: 'isi sama, tidak boleh dikirim ulang');
+
+    await transaksi.simpan(
+      tipe: TipeTransaksi.pengeluaran,
+      nominal: 30000,
+      walletId: walletId,
+      categoryId: kategori,
+      terjadiPada: DateTime.now(),
+    );
+
+    final ketiga = await service.cadangkan();
+    expect(ketiga.status, StatusCadangan.terkirim);
+    expect(ketiga.jumlahTransaksi, 2);
+    expect(kiriman, 2);
+  });
+
+  test('penghapusan transaksi juga terdeteksi sebagai perubahan', () async {
+    final walletId = await dompetBaru();
+    final kategori = await kategoriPertama(TipeTransaksi.pengeluaran);
+    final id = await transaksi.simpan(
+      tipe: TipeTransaksi.pengeluaran,
+      nominal: 8000,
+      walletId: walletId,
+      categoryId: kategori,
+      terjadiPada: DateTime.now(),
+    );
+
+    var kiriman = 0;
+    final service = layanan(
+      MockClient((_) async {
+        kiriman += 1;
+        return http.Response('{"ok":true}', 200);
+      }),
+    );
+
+    expect((await service.cadangkan()).status, StatusCadangan.terkirim);
+    await transaksi.hapus(id);
+    expect((await service.cadangkan()).status, StatusCadangan.terkirim);
+    expect(kiriman, 2);
+  });
+
+  test('token ditolak dikembalikan ke token lama', () async {
+    final penyimpanan = _TokenBerubah('token-lama');
+    final service = BackupService(
+      db,
+      BackupRemote(
+        klien: MockClient((_) async => http.Response('no', 401)),
+        penyimpanan: penyimpanan,
+      ),
+      SettingsRepository(db),
+    );
+
+    await expectLater(
+      service.simpanTokenTerverifikasi('token-baru'),
+      throwsA(isA<RemoteBackupFailure>()),
+    );
+    expect(penyimpanan.nilai, 'token-lama');
+  });
+
+  test('token yang diterima server tersimpan', () async {
+    final penyimpanan = _TokenBerubah();
+    final service = BackupService(
+      db,
+      BackupRemote(
+        klien: MockClient((_) async => http.Response('{"backups":[]}', 200)),
+        penyimpanan: penyimpanan,
+      ),
+      SettingsRepository(db),
+    );
+
+    await service.simpanTokenTerverifikasi('  token-baru  ');
+
+    expect(penyimpanan.nilai, 'token-baru');
+  });
+
+  test('remote.punyaToken membaca penyimpanan aman', () async {
+    final klien = MockClient((_) async => http.Response('{}', 200));
+    expect(await remote(klien).punyaToken(), isTrue);
+  });
+}

@@ -1,16 +1,19 @@
-import 'dart:typed_data';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/auth/google_auth_service.dart';
+import '../../../core/backup/backup_remote.dart';
 import '../../../core/backup/backup_service.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/format/tanggal.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../services/widget_bridge/widget_sync.dart';
+import 'backup_aksi.dart';
 
-/// Cadangan manual dan pemulihan dari Google Drive.
+/// Cadangan manual ke cloud: atur token, lihat kapan terakhir berhasil,
+/// kirim cadangan, dan pulihkan dari cadangan terbaru.
 class BackupPage extends ConsumerStatefulWidget {
   const BackupPage({super.key});
 
@@ -19,10 +22,15 @@ class BackupPage extends ConsumerStatefulWidget {
 }
 
 class _BackupPageState extends ConsumerState<BackupPage> {
+  final _token = TextEditingController();
+
+  bool _memuat = true;
   bool _sibuk = false;
-  bool _punyaPassphrase = false;
+  bool _tokenAda = false;
+  bool _ubahToken = false;
+  bool _lihatToken = false;
+  String? _galatToken;
   DateTime? _terakhir;
-  String? _status;
 
   @override
   void initState() {
@@ -30,58 +38,70 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     _muat();
   }
 
-  Future<BackupService> _layanan() async {
-    final db = await ref.read(appDatabaseProvider.future);
-    return BackupService(db, ref.read(backupCipherProvider));
+  @override
+  void dispose() {
+    _token.dispose();
+    super.dispose();
   }
 
+  Future<BackupService> _layanan() => ref.read(backupServiceProvider.future);
+
   Future<void> _muat() async {
-    final punya = await ref.read(backupCipherProvider).punyaPassphrase();
-    final repo = await ref.read(settingsRepositoryProvider.future);
-    final terakhir = await repo.backupTerakhir();
+    final layanan = await _layanan();
+    final tokenAda = await layanan.punyaToken();
+    final terakhir = await layanan.terakhirDibackup();
     if (!mounted) return;
+
     setState(() {
-      _punyaPassphrase = punya;
+      _tokenAda = tokenAda;
       _terakhir = terakhir;
+      _memuat = false;
     });
   }
 
-  Future<String?> _token() async {
-    final token = await GoogleAuthService.instance.mintaTokenAkses();
-    if (token == null && mounted) {
-      setState(() => _status = 'Izin Drive ditolak.');
+  /// Menyimpan token hanya bila server menerimanya. Kalau ditolak, token lama
+  /// dipulihkan lagi supaya pengaturan yang sudah jalan tidak rusak.
+  Future<void> _simpanToken() async {
+    final isi = _token.text.trim();
+    if (isi.isEmpty) {
+      setState(() => _galatToken = 'Token belum diisi.');
+      return;
     }
-    return token;
+
+    setState(() {
+      _sibuk = true;
+      _galatToken = null;
+    });
+
+    try {
+      final layanan = await _layanan();
+      await layanan.simpanTokenTerverifikasi(isi);
+      if (!mounted) return;
+
+      setState(() {
+        _tokenAda = true;
+        _ubahToken = false;
+        _token.clear();
+      });
+      _pesan('Token tersimpan. Backup manual sudah bisa dipakai.');
+    } on AciskuFailure catch (e) {
+      if (mounted) setState(() => _galatToken = e.pesan);
+    } on Object {
+      if (mounted) {
+        setState(() => _galatToken = 'Token tidak bisa disimpan. Coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _sibuk = false);
+    }
   }
 
-  Future<void> _buatPassphrase() async {
-    final pengendali = TextEditingController();
-    final ulangi = TextEditingController();
-
-    final hasil = await showDialog<bool>(
+  Future<void> _hapusToken() async {
+    final yakin = await showDialog<bool>(
       context: context,
       builder: (konteks) => AlertDialog(
-        title: const Text('Passphrase pemulihan'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Passphrase ini membuka cadangan di perangkat lain. Acisku tidak '
-              'menyimpannya, jadi bila lupa, cadangan tidak bisa dibuka.',
-            ),
-            const SizedBox(height: Spacing.md),
-            TextField(
-              controller: pengendali,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'Passphrase'),
-            ),
-            const SizedBox(height: Spacing.sm),
-            TextField(
-              controller: ulangi,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'Ulangi'),
-            ),
-          ],
+        title: const Text('Hapus token?'),
+        content: const Text(
+          'Backup dan pemulihan tidak bisa dipakai sampai token diisi lagi.',
         ),
         actions: [
           TextButton(
@@ -89,130 +109,92 @@ class _BackupPageState extends ConsumerState<BackupPage> {
             child: const Text('Batal'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(
-              konteks,
-              pengendali.text.length >= 8 && pengendali.text == ulangi.text,
-            ),
-            child: const Text('Simpan'),
+            onPressed: () => Navigator.pop(konteks, true),
+            child: const Text('Hapus'),
           ),
         ],
       ),
     );
+    if (yakin != true || !mounted) return;
 
-    if (hasil == true) {
-      await ref.read(backupCipherProvider).siapkanPassphrase(pengendali.text);
-      await _muat();
-      if (mounted) setState(() => _status = 'Passphrase tersimpan.');
-    }
-    pengendali.dispose();
-    ulangi.dispose();
+    await (await _layanan()).hapusToken();
+    if (!mounted) return;
+
+    setState(() {
+      _tokenAda = false;
+      _ubahToken = false;
+      _terakhir = null;
+    });
+    _pesan('Token cadangan dihapus.');
   }
 
-  Future<void> _cadangkan() async {
-    setState(() {
-      _sibuk = true;
-      _status = null;
-    });
-    try {
-      final token = await _token();
-      if (token == null) return;
-
-      final layanan = await _layanan();
-      final berkas = await layanan.berkas();
-      await layanan.unggah(token, berkas);
-
-      final repo = await ref.read(settingsRepositoryProvider.future);
-      await repo.setBackupTerakhir(DateTime.now());
-      await repo.setBackupPerlu(false);
-
-      if (!mounted) return;
-      setState(() => _status = 'Cadangan terkirim ke Drive.');
-      await _muat();
-    } on AciskuFailure catch (e) {
-      if (mounted) setState(() => _status = e.pesan);
-    } on Object {
-      if (mounted) setState(() => _status = 'Cadangan gagal. Coba lagi.');
-    } finally {
-      if (mounted) setState(() => _sibuk = false);
-    }
+  Future<void> _cadangkanSekarang() async {
+    final hasil = await backupManualKeCloud(context, ref);
+    if (hasil == null || !mounted) return;
+    setState(() => _terakhir = hasil.waktu);
   }
 
   Future<void> _pulihkan() async {
-    final token = await _token();
-    if (token == null) return;
-
+    if (_sibuk) return;
     setState(() => _sibuk = true);
+
     try {
       final layanan = await _layanan();
-      final daftar = await layanan.daftarBerkas(token);
+      final terbaru = await layanan.cadanganTerbaru();
       if (!mounted) return;
 
-      if (daftar.isEmpty) {
-        setState(() => _status = 'Belum ada cadangan di Drive.');
+      if (terbaru == null) {
+        _pesan('Belum ada backup di server.');
         return;
       }
 
-      final dipilih = await showDialog<BerkasCadangan>(
-        context: context,
-        builder: (konteks) => SimpleDialog(
-          title: const Text('Pilih cadangan'),
-          children: [
-            for (final f in daftar)
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(konteks, f),
-                child: Text('${f.nama}\n${f.diubahPada ?? ''}'),
-              ),
-          ],
-        ),
-      );
-      if (dipilih == null || dipilih.id.isEmpty) return;
-      if (!mounted) return;
-
-      final pengendali = TextEditingController();
-      final passphrase = await showDialog<String>(
+      final setuju = await showDialog<bool>(
         context: context,
         builder: (konteks) => AlertDialog(
-          title: const Text('Passphrase'),
-          content: TextField(
-            controller: pengendali,
-            obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'Isi bila cadangan memakai passphrase',
-            ),
+          title: const Text('Pulihkan data?'),
+          content: Text(
+            'Data lokal akan diganti dengan cadangan terbaru dari server.\n\n'
+            'Cadangan: ${_waktu(terbaru)}\n\n'
+            'Tindakan ini tidak bisa dibatalkan.',
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(konteks, ''),
+              onPressed: () => Navigator.pop(konteks, false),
               child: const Text('Batal'),
             ),
             TextButton(
-              onPressed: () => Navigator.pop(konteks, pengendali.text),
+              onPressed: () => Navigator.pop(konteks, true),
               child: const Text('Pulihkan'),
             ),
           ],
         ),
       );
-      pengendali.dispose();
-      if (passphrase == null) return;
+      if (setuju != true || !mounted) return;
 
-      final Uint8List berkas = await layanan.unduh(token, dipilih.id);
-      final isi = await ref
-          .read(backupCipherProvider)
-          .decrypt(berkas, passphrase: passphrase.isEmpty ? null : passphrase);
-      await layanan.pulihkan(isi);
-
+      final hasil = await layanan.pulihkanCadangan(terbaru);
       if (!mounted) return;
-      setState(() => _status = 'Data berhasil dipulihkan.');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Data berhasil dipulihkan.')),
-      );
+
+      unawaited(sinkronkanWidget(ref));
+      _pesan('Cadangan dipulihkan: ${hasil.jumlahTransaksi} transaksi.');
     } on AciskuFailure catch (e) {
-      if (mounted) setState(() => _status = e.pesan);
+      if (mounted) _pesan(e.pesan);
     } on Object {
-      if (mounted) setState(() => _status = 'Pemulihan gagal.');
+      if (mounted) _pesan('Pemulihan gagal. Data lokal tidak diubah.');
     } finally {
       if (mounted) setState(() => _sibuk = false);
     }
+  }
+
+  void _pesan(String teks) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(teks)));
+  }
+
+  String _waktu(CadanganInfo info) {
+    final waktu = info.waktu;
+    if (waktu == null) return info.id;
+    return '${formatTanggalLengkap(waktu)} · ${formatJam(waktu)}';
   }
 
   @override
@@ -221,66 +203,174 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Cadangan')),
-      body: ListView(
-        padding: const EdgeInsets.all(Spacing.lg),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(Spacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Status', style: tema.textTheme.titleMedium),
-                  const SizedBox(height: Spacing.sm),
-                  Text(
-                    _terakhir == null
-                        ? 'Belum pernah dicadangkan.'
-                        : 'Terakhir: ${formatTanggalPanjang(_terakhir!)} '
-                              '${formatJam(_terakhir!)}',
-                    style: tema.textTheme.bodyMedium,
+      body: _memuat
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(
+                Spacing.lg,
+                Spacing.lg,
+                Spacing.lg,
+                Spacing.xxl,
+              ),
+              children: [
+                Text('Status cloud', style: tema.textTheme.titleMedium),
+                const SizedBox(height: Spacing.xs),
+                _Baris(
+                  ikon: Icons.cloud_done_outlined,
+                  judul: 'Terakhir backup ke cloud',
+                  nilai: _terakhir == null
+                      ? 'Belum pernah'
+                      : '${formatTanggalLengkap(_terakhir!)} · '
+                            '${formatJam(_terakhir!)}',
+                ),
+                _Baris(
+                  ikon: Icons.vpn_key_outlined,
+                  judul: 'Token',
+                  nilai: _tokenAda ? 'Terpasang' : 'Belum diatur',
+                ),
+                const SizedBox(height: Spacing.md),
+                Text(
+                  'Backup tidak berjalan otomatis. Tarik Beranda ke bawah untuk '
+                  'mengirim cadangan; pengiriman dilewati bila tidak ada '
+                  'perubahan sejak backup terakhir.',
+                  style: tema.textTheme.bodySmall,
+                ),
+                const SizedBox(height: Spacing.md),
+                FilledButton.tonal(
+                  onPressed: _sibuk || !_tokenAda ? null : _cadangkanSekarang,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(Spacing.targetSentuh),
                   ),
-                  const SizedBox(height: Spacing.xs),
-                  Text(
-                    _punyaPassphrase
-                        ? 'Passphrase pemulihan aktif. Cadangan bisa dibuka di '
-                              'perangkat lain.'
-                        : 'Tanpa passphrase, cadangan memakai kunci perangkat dan '
-                              'hanya bisa dibuka di HP ini.',
-                    style: tema.textTheme.bodySmall,
+                  child: const Text('Backup sekarang'),
+                ),
+                const SizedBox(height: Spacing.xl),
+
+                Text('Token server', style: tema.textTheme.titleMedium),
+                const SizedBox(height: Spacing.xs),
+                Text(
+                  'Tempel token dari server cadangan Acisku. Token disimpan di '
+                  'Android Keystore, tidak ikut ke dalam cadangan.',
+                  style: tema.textTheme.bodySmall,
+                ),
+                if (_tokenAda && !_ubahToken) ...[
+                  const SizedBox(height: Spacing.md),
+                  Row(
+                    children: [
+                      const Icon(Icons.check_circle_outline, size: 18),
+                      const SizedBox(width: Spacing.sm),
+                      const Expanded(child: Text('Token sudah terpasang.')),
+                      TextButton(
+                        onPressed: _sibuk
+                            ? null
+                            : () => setState(() => _ubahToken = true),
+                        child: const Text('Ganti'),
+                      ),
+                      TextButton(
+                        onPressed: _sibuk ? null : _hapusToken,
+                        child: const Text('Hapus'),
+                      ),
+                    ],
+                  ),
+                ] else ...[
+                  const SizedBox(height: Spacing.md),
+                  TextField(
+                    controller: _token,
+                    obscureText: !_lihatToken,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: InputDecoration(
+                      labelText: 'Token cadangan',
+                      errorText: _galatToken,
+                      suffixIcon: IconButton(
+                        onPressed: () =>
+                            setState(() => _lihatToken = !_lihatToken),
+                        icon: Icon(
+                          _lihatToken ? Icons.visibility_off : Icons.visibility,
+                        ),
+                        tooltip: _lihatToken ? 'Sembunyikan' : 'Tampilkan',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: Spacing.md),
+                  Row(
+                    children: [
+                      if (_ubahToken) ...[
+                        TextButton(
+                          onPressed: _sibuk
+                              ? null
+                              : () => setState(() {
+                                  _ubahToken = false;
+                                  _galatToken = null;
+                                  _token.clear();
+                                }),
+                          child: const Text('Batal'),
+                        ),
+                        const SizedBox(width: Spacing.sm),
+                      ],
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: _sibuk ? null : _simpanToken,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(
+                              Spacing.targetSentuh,
+                            ),
+                          ),
+                          child: Text(
+                            _sibuk ? 'Menguji…' : 'Simpan & uji token',
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
-              ),
+                const SizedBox(height: Spacing.xl),
+
+                Text('Pemulihan', style: tema.textTheme.titleMedium),
+                const SizedBox(height: Spacing.xs),
+                Text(
+                  'Mengganti seluruh data lokal dengan cadangan terbaru dari '
+                  'server. Data yang sekarang ada di perangkat akan hilang.',
+                  style: tema.textTheme.bodySmall,
+                ),
+                const SizedBox(height: Spacing.md),
+                OutlinedButton.icon(
+                  onPressed: _sibuk || !_tokenAda ? null : _pulihkan,
+                  icon: const Icon(Icons.restore),
+                  label: const Text('Pulihkan dari backup terbaru'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(Spacing.targetSentuh),
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: Spacing.lg),
-          OutlinedButton(
-            onPressed: _sibuk ? null : _buatPassphrase,
-            child: Text(
-              _punyaPassphrase
-                  ? 'Ganti passphrase'
-                  : 'Buat passphrase pemulihan',
-            ),
-          ),
-          const SizedBox(height: Spacing.sm),
-          FilledButton(
-            onPressed: _sibuk ? null : _cadangkan,
-            child: Text(_sibuk ? 'Memproses…' : 'Cadangkan sekarang'),
-          ),
-          const SizedBox(height: Spacing.sm),
-          OutlinedButton(
-            onPressed: _sibuk ? null : _pulihkan,
-            child: const Text('Pulihkan dari Drive'),
-          ),
-          if (_status != null) ...[
-            const SizedBox(height: Spacing.lg),
-            Text(_status!, style: tema.textTheme.bodySmall),
-          ],
-          const SizedBox(height: Spacing.xl),
+    );
+  }
+}
+
+class _Baris extends StatelessWidget {
+  const _Baris({required this.ikon, required this.judul, required this.nilai});
+
+  final IconData ikon;
+  final String judul;
+  final String nilai;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Spacing.xs),
+      child: Row(
+        children: [
+          Icon(ikon, size: 20, color: tema.colorScheme.onSurfaceVariant),
+          const SizedBox(width: Spacing.md),
+          Expanded(child: Text(judul, style: tema.textTheme.bodyMedium)),
+          const SizedBox(width: Spacing.md),
           Text(
-            'Drive menyimpan maksimal tiga cadangan. Berkas lama dihapus '
-            'otomatis setelah unggahan baru berhasil. Isi cadangan terenkripsi '
-            'penuh, sehingga Google tidak dapat membacanya.',
-            style: tema.textTheme.bodySmall,
+            nilai,
+            style: tema.textTheme.bodyMedium?.copyWith(
+              color: tema.colorScheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
