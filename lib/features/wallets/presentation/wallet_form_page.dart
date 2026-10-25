@@ -24,9 +24,6 @@ class WalletFormPage extends ConsumerWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      // Lembar bisa setinggi layar ketika daftar ikon dibuka, jadi judulnya
-      // harus berhenti di bawah status bar.
-      useSafeArea: true,
       builder: (_) => _SheetDompet(awal: awal),
     );
   }
@@ -121,26 +118,7 @@ class WalletFormPage extends ConsumerWidget {
   }
 }
 
-/// Bulatan kecil sebagai cuplikan warna aktif.
-class _BulatanWarna extends StatelessWidget {
-  const _BulatanWarna({required this.warna});
-
-  final int warna;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        color: Color(warna),
-        shape: BoxShape.circle,
-        border: Border.all(color: Theme.of(context).colorScheme.outline),
-      ),
-    );
-  }
-}
-
+/// Formulir tambah/ubah dompet dalam lembar bawah.
 class _SheetDompet extends ConsumerStatefulWidget {
   const _SheetDompet({this.awal});
 
@@ -296,8 +274,6 @@ class _SheetDompetState extends ConsumerState<_SheetDompet> {
               onToggle: () => setState(() => _ikonTerbuka = !_ikonTerbuka),
               anak: PemilihIkon(
                 aktif: _ikon,
-                // Setelah dipilih, bagian dilipat kembali agar lembar tetap
-                // ringkas dan tombol simpan tidak terdorong jauh ke bawah.
                 onPilih: (nama) => setState(() {
                   _ikon = nama;
                   _ikonTerbuka = false;
@@ -308,7 +284,15 @@ class _SheetDompetState extends ConsumerState<_SheetDompet> {
             BagianLipat(
               judul: 'Warna',
               ringkasan: heksWarna(_warna),
-              pratinjau: _BulatanWarna(warna: _warna),
+              pratinjau: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: Color(_warna),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: tema.colorScheme.outline),
+                ),
+              ),
               terbuka: _warnaTerbuka,
               onToggle: () => setState(() => _warnaTerbuka = !_warnaTerbuka),
               anak: PemilihWarna(

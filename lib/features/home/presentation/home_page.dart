@@ -1,3 +1,6 @@
+import 'dart:async';
+
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -32,9 +35,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     setState(() => _hari = baru);
   }
 
-  Future<void> _buka(Widget halaman) => Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => halaman),
-  );
+  Future<void> _buka(Widget halaman) =>
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => halaman));
 
   /// Kartu pertama selalu total saldo, diikuti tiap dompet sesuai urutan.
   ///
@@ -99,13 +102,23 @@ class _HomePageState extends ConsumerState<HomePage> {
                   Text('Acisku', style: tema.textTheme.headlineSmall),
                   const SizedBox(width: Spacing.md),
                   Expanded(
-                    child: Text(
-                      '${formatTanggalPendek(DateTime.now())} '
-                      '${DateTime.now().year}',
-                      textAlign: TextAlign.end,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tema.textTheme.bodySmall,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '${formatTanggalPendek(DateTime.now())} '
+                            '${DateTime.now().year}',
+                            textAlign: TextAlign.end,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: tema.textTheme.bodySmall,
+                          ),
+                        ),
+                        const SizedBox(width: Spacing.sm),
+                        // Detik ikut ditampilkan supaya jam terlihat hidup.
+                        const _JamBerjalan(),
+                      ],
                     ),
                   ),
                 ],
@@ -193,11 +206,22 @@ extension on DateTime {
       year == lain.year && month == lain.month && day == lain.day;
 }
 
-class _DaftarTarget extends ConsumerWidget {
+class _DaftarTarget extends ConsumerStatefulWidget {
   const _DaftarTarget();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_DaftarTarget> createState() => _DaftarTargetState();
+}
+
+class _DaftarTargetState extends ConsumerState<_DaftarTarget> {
+  /// Beranda hanya menampilkan tiga kartu pertama; sisanya dibuka manual agar
+  /// halaman tidak memanjang tanpa batas.
+  static const int _batasTampil = 3;
+
+  bool _terbuka = false;
+
+  @override
+  Widget build(BuildContext context) {
     final target = ref.watch(targetProvider);
     final progres = ref.watch(progresTargetProvider);
     final tema = Theme.of(context);
@@ -214,10 +238,13 @@ class _DaftarTarget extends ConsumerWidget {
         }
 
         final peta = progres.value ?? const [];
+        final tampil = _terbuka
+            ? daftar.length
+            : daftar.length.clamp(0, _batasTampil);
 
         return Column(
           children: [
-            for (var i = 0; i < daftar.length; i++)
+            for (var i = 0; i < tampil; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: Spacing.sm),
                 child: KartuLembut(
@@ -269,6 +296,22 @@ class _DaftarTarget extends ConsumerWidget {
                   ),
                 ),
               ),
+            if (daftar.length > _batasTampil)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _terbuka = !_terbuka),
+                  icon: Icon(
+                    _terbuka ? Icons.expand_less : Icons.expand_more,
+                    size: 18,
+                  ),
+                  label: Text(
+                    _terbuka
+                        ? 'Ringkas target'
+                        : 'Lihat ${daftar.length - _batasTampil} target lain',
+                  ),
+                ),
+              ),
           ],
         );
       },
@@ -312,6 +355,49 @@ class _DaftarTransaksi extends ConsumerWidget {
           children: [for (final b in baris) TransactionTile(baris: b)],
         );
       },
+    );
+  }
+}
+
+/// Jam berjalan (jam:menit:detik) di sebelah tanggal.
+///
+/// Dipisah menjadi widget sendiri supaya hanya bagian ini yang dibangun ulang
+/// setiap detik, bukan seluruh Beranda.
+class _JamBerjalan extends StatefulWidget {
+  const _JamBerjalan();
+
+  @override
+  State<_JamBerjalan> createState() => _JamBerjalanState();
+}
+
+class _JamBerjalanState extends State<_JamBerjalan> {
+  late Timer _timer;
+  DateTime _sekarang = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() => _sekarang = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String dua(int nilai) => nilai.toString().padLeft(2, '0');
+
+    return Text(
+      '${dua(_sekarang.hour)}:${dua(_sekarang.minute)}:'
+      '${dua(_sekarang.second)}',
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
     );
   }
 }

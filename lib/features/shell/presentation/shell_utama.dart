@@ -27,16 +27,16 @@ class ShellUtama extends ConsumerStatefulWidget {
 
 class _ShellUtamaState extends ConsumerState<ShellUtama>
     with WidgetsBindingObserver {
-  /// Diameter tombol tambah dan jarak turunnya dari tepi atas bilah. Kedua
-  /// angka ini juga dipakai takik navigasi, jadi lengkungan selalu pas.
+  /// Diameter tombol tambah dan jarak turunnya dari tepi atas bilah. Angka ini
+  /// juga dipakai takik navigasi, jadi lengkungan selalu pas.
   static const double _ukuranTombol = 68;
   static const double _turunTombol = 10;
   static const double _marginTakik = 8;
-  static const double _tinggiBilah = 68;
 
   int _indeks = 0;
   bool _formTerbuka = false;
   StreamSubscription<Uri?>? _ketukanWidget;
+  Timer? _timerBackup;
 
   @override
   void initState() {
@@ -47,10 +47,19 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_backupOtomatis());
     });
+
+    // Selama aplikasi terbuka, cadangan dicoba berkala. Aturan kapan boleh
+    // mengunggah tetap dipegang `PemicuOtomatis` (jeda minimum + umur 24 jam),
+    // jadi timer ini hanya pemicu, bukan penentu.
+    _timerBackup = Timer.periodic(
+      const Duration(minutes: 5),
+      (_) => unawaited(_backupOtomatis()),
+    );
   }
 
   @override
   void dispose() {
+    _timerBackup?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_ketukanWidget?.cancel());
     super.dispose();
@@ -60,6 +69,7 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       unawaited(_segarkanWidget());
+      unawaited(_backupOtomatis());
     }
   }
 
@@ -75,9 +85,6 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
 
   /// Backup otomatis dijalankan sekali saat aplikasi dibuka, tanpa menahan
   /// frame pertama dan tanpa mengganggu pengguna bila gagal.
-  ///
-  /// Hanya berjalan bila sesi Google sudah aktif di proses ini; aplikasi tidak
-  /// pernah membuka sesi sendiri di latar belakang.
   Future<void> _backupOtomatis() async {
     if (!GoogleAuthService.instance.sudahMasuk) return;
 
@@ -90,10 +97,7 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
         layanan: BackupService(db, cipher),
         repo: repo,
         punyaPassphrase: cipher.punyaPassphrase,
-        // Sengaja `tokenAkses` (bukan `mintaTokenAkses`): versi ini hanya
-        // membaca izin yang sudah ada. Meminta izin baru menampilkan lembar
-        // Google, dan itu tidak boleh muncul sendiri saat aplikasi dibuka.
-        mintaToken: GoogleAuthService.instance.tokenAkses,
+        mintaToken: GoogleAuthService.instance.mintaTokenAkses,
       ).mungkinJalankan();
     } on Object {
       return;
@@ -150,8 +154,8 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
         ),
       ),
       floatingActionButton: Transform.translate(
-        // Tombol digeser turun tanpa mengubah titik doknya, lalu takik
-        // navigasi memakai angka yang sama supaya lekukannya ikut turun.
+        // Tombol digeser turun tanpa mengubah titik doknya; takik navigasi
+        // memakai angka yang sama supaya lekukannya ikut turun.
         offset: const Offset(0, _turunTombol),
         child: SizedBox(
           width: _ukuranTombol,
@@ -159,8 +163,6 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
           child: FloatingActionButton(
             onPressed: _bukaTambah,
             tooltip: 'Catat transaksi',
-            // Warna eksplisit: tanpa ini tombol memakai warna surface yang
-            // tembus pandang di atas konten sehingga terlihat transparan.
             backgroundColor: tema.colorScheme.primary,
             foregroundColor: tema.colorScheme.onPrimary,
             elevation: 3,
@@ -182,7 +184,7 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
         // sehingga konten terlihat menembus bilah navigasi.
         color: tema.colorScheme.surfaceContainerHigh,
         padding: EdgeInsets.zero,
-        height: _tinggiBilah,
+        height: 68,
         child: Row(
           children: [
             _ItemNav(

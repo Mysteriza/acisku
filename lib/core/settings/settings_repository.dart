@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import '../db/app_database.dart';
+import 'pengingat.dart';
 
 /// Kunci-kunci `app_meta`. Semua nilai di sini bukan rahasia.
 abstract final class MetaKey {
@@ -11,6 +14,7 @@ abstract final class MetaKey {
   static const pengingatJam = 'pengingat_jam';
   static const pengingatMenit = 'pengingat_menit';
   static const pengingatPesan = 'pengingat_pesan';
+  static const pengingatDaftar = 'pengingat_daftar_v1';
   static const backupTerakhir = 'backup_terakhir';
   static const backupPerlu = 'backup_perlu';
   static const backupPercobaanTerakhir = 'backup_percobaan_terakhir';
@@ -88,6 +92,53 @@ class SettingsRepository {
 
   Future<void> setPengingatPesan(String pesan) =>
       _tulis(MetaKey.pengingatPesan, pesan);
+
+  /// Daftar pengingat harian, terurut menurut jam.
+  ///
+  /// Pengingat tunggal versi lama dimigrasikan otomatis menjadi satu entri,
+  /// jadi jadwal yang sudah ada tidak hilang saat aplikasi diperbarui.
+  Future<List<Pengingat>> pengingatDaftar() async {
+    final mentah = await _baca(MetaKey.pengingatDaftar);
+    if (mentah != null) {
+      try {
+        final data = jsonDecode(mentah);
+        if (data is List) {
+          final hasil = <Pengingat>[];
+          for (final item in data) {
+            final p = Pengingat.dari(item);
+            if (p != null) hasil.add(p);
+          }
+          hasil.sort((a, b) => a.menitHariIni.compareTo(b.menitHariIni));
+          return hasil;
+        }
+      } on FormatException {
+        // Nilai rusak: mulai dari daftar kosong, jangan gagalkan halaman.
+      }
+    }
+
+    if (await pengingatAktif()) {
+      final waktu = await pengingatWaktu();
+      final lama = Pengingat(
+        id: 'lama',
+        jam: waktu.jam,
+        menit: waktu.menit,
+        pesan: await pengingatPesan(),
+      );
+      await setPengingatDaftar([lama]);
+      return [lama];
+    }
+
+    return const [];
+  }
+
+  Future<void> setPengingatDaftar(List<Pengingat> daftar) {
+    final urut = [...daftar]
+      ..sort((a, b) => a.menitHariIni.compareTo(b.menitHariIni));
+    return _tulis(
+      MetaKey.pengingatDaftar,
+      jsonEncode([for (final p in urut) p.toJson()]),
+    );
+  }
 
   // Backup
   Future<DateTime?> backupTerakhir() async {

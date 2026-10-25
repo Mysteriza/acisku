@@ -17,7 +17,10 @@ if (keystoreFile.exists()) {
 android {
     namespace = "com.acisku.acisku"
     compileSdk = 36
-    ndkVersion = flutter.ndkVersion
+    // Dipatok ke NDK yang benar-benar terpasang. `flutter.ndkVersion` bisa
+    // menunjuk versi lain, dan Gradle lalu berhenti dengan "NDK is not
+    // installed" saat hook sqlite3/sqlcipher perlu dikompilasi.
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         // Dibutuhkan flutter_local_notifications untuk API tanggal/waktu

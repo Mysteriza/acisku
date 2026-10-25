@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/providers.dart';
+import '../../../core/settings/pengingat.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/komponen.dart';
 import '../../../services/notifications/notification_service.dart';
 
-/// Pengaturan pengingat harian: aktif/nonaktif, jam, dan pesan.
+/// Pengingat harian: daftar bebas, tiap entri punya jam dan pesan sendiri.
 class ReminderPage extends ConsumerStatefulWidget {
   const ReminderPage({super.key});
 
@@ -15,16 +18,165 @@ class ReminderPage extends ConsumerStatefulWidget {
 
 class _ReminderPageState extends ConsumerState<ReminderPage> {
   final _layanan = NotificationService();
-  final _pesan = TextEditingController();
 
-  bool _aktif = false;
-  TimeOfDay _waktu = const TimeOfDay(hour: 20, minute: 0);
-  bool _sibuk = false;
+  List<Pengingat> _daftar = const [];
+  bool _muat = false;
 
   @override
   void initState() {
     super.initState();
-    _muat();
+    _ambil();
+  }
+
+  Future<void> _ambil() async {
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    final daftar = await repo.pengingatDaftar();
+    if (!mounted) return;
+    setState(() {
+      _daftar = daftar;
+      _muat = true;
+    });
+  }
+
+  /// Menyimpan daftar lalu menyusun ulang seluruh notifikasi.
+  Future<void> _simpan(List<Pengingat> baru) async {
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    if (baru.any((p) => p.aktif)) await _layanan.mintaIzin();
+
+    await repo.setPengingatDaftar(baru);
+    await _layanan.jadwalkanDaftar(baru);
+
+    if (!mounted) return;
+    setState(() => _daftar = baru);
+  }
+
+  Future<void> _bukaForm([Pengingat? awal]) async {
+    final hasil = await showModalBottomSheet<Object>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _SheetPengingat(awal: awal),
+    );
+    if (hasil == null) return;
+
+    // String berarti id yang ingin dihapus.
+    if (hasil is String) {
+      await _simpan([
+        for (final p in _daftar)
+          if (p.id != hasil) p,
+      ]);
+      return;
+    }
+
+    if (hasil is Pengingat) {
+      final ada = _daftar.any((p) => p.id == hasil.id);
+      await _simpan(
+        ada
+            ? [
+                for (final p in _daftar)
+                  if (p.id == hasil.id) hasil else p,
+              ]
+            : [..._daftar, hasil],
+      );
+    }
+  }
+
+  String _jam(Pengingat p) =>
+      '${p.jam.toString().padLeft(2, '0')}.'
+      '${p.menit.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pengingat')),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _bukaForm(),
+        tooltip: 'Tambah pengingat',
+        child: const Icon(Icons.add),
+      ),
+      body: !_muat
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(
+                Spacing.lg,
+                Spacing.lg,
+                Spacing.lg,
+                Spacing.xxl + 64,
+              ),
+              children: [
+                Text(
+                  'Setiap pengingat muncul sebagai notifikasi harian pada '
+                  'jamnya sendiri.',
+                  style: tema.textTheme.bodySmall,
+                ),
+                const SizedBox(height: Spacing.md),
+                if (_daftar.isEmpty)
+                  KosongSeksi(
+                    ikon: Icons.alarm_outlined,
+                    judul: 'Belum ada pengingat',
+                    keterangan: 'Tambahkan lewat tombol + di kanan bawah.',
+                    aksi: 'Tambah',
+                    onAksi: () => _bukaForm(),
+                  )
+                else
+                  for (final p in _daftar)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: Spacing.sm),
+                      child: KartuLembut(
+                        padding: EdgeInsets.zero,
+                        child: ListTile(
+                          leading: Icon(
+                            p.aktif ? Icons.alarm_on : Icons.alarm_off,
+                            color: p.aktif
+                                ? tema.colorScheme.primary
+                                : tema.colorScheme.onSurfaceVariant,
+                          ),
+                          title: Text(_jam(p)),
+                          subtitle: Text(
+                            p.pesan.isEmpty
+                                ? 'Sudah catat pengeluaran hari ini?'
+                                : p.pesan,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _bukaForm(p),
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Formulir tambah/ubah satu pengingat.
+///
+/// Mengembalikan [Pengingat] hasil simpan, `String` berisi id yang ingin
+/// dihapus, atau `null` bila dibatalkan.
+class _SheetPengingat extends StatefulWidget {
+  const _SheetPengingat({this.awal});
+
+  final Pengingat? awal;
+
+  @override
+  State<_SheetPengingat> createState() => _SheetPengingatState();
+}
+
+class _SheetPengingatState extends State<_SheetPengingat> {
+  late final TextEditingController _pesan;
+  late TimeOfDay _waktu;
+  late bool _aktif;
+
+  @override
+  void initState() {
+    super.initState();
+    final awal = widget.awal;
+    _pesan = TextEditingController(text: awal?.pesan ?? '');
+    _waktu = TimeOfDay(hour: awal?.jam ?? 20, minute: awal?.menit ?? 0);
+    _aktif = awal?.aktif ?? true;
   }
 
   @override
@@ -33,98 +185,83 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
     super.dispose();
   }
 
-  Future<void> _muat() async {
-    final repo = await ref.read(settingsRepositoryProvider.future);
-    final aktif = await repo.pengingatAktif();
-    final waktu = await repo.pengingatWaktu();
-    final pesan = await repo.pengingatPesan();
-    if (!mounted) return;
-    setState(() {
-      _aktif = aktif;
-      _waktu = TimeOfDay(hour: waktu.jam, minute: waktu.menit);
-      _pesan.text = pesan;
-    });
-  }
-
-  Future<void> _simpan() async {
-    setState(() => _sibuk = true);
-    final repo = await ref.read(settingsRepositoryProvider.future);
-
-    try {
-      if (_aktif) {
-        await _layanan.mintaIzin();
-        await _layanan.jadwalkan(
-          jam: _waktu.hour,
-          menit: _waktu.minute,
-          pesan: _pesan.text.trim().isEmpty
-              ? 'Sudah catat pengeluaran hari ini?'
-              : _pesan.text.trim(),
-        );
-      } else {
-        await _layanan.batalkan();
-      }
-
-      await repo.setPengingatAktif(_aktif);
-      await repo.setPengingatWaktu(_waktu.hour, _waktu.minute);
-      await repo.setPengingatPesan(
-        _pesan.text.trim().isEmpty
-            ? 'Sudah catat pengeluaran hari ini?'
-            : _pesan.text.trim(),
-      );
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _aktif ? 'Pengingat disimpan.' : 'Pengingat dimatikan.',
-          ),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _sibuk = false);
-    }
+  void _simpan() {
+    final teks = _pesan.text.trim();
+    Navigator.pop(
+      context,
+      Pengingat(
+        id: widget.awal?.id ?? const Uuid().v4(),
+        jam: _waktu.hour,
+        menit: _waktu.minute,
+        pesan: teks.isEmpty ? 'Sudah catat pengeluaran hari ini?' : teks,
+        aktif: _aktif,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Pengingat')),
-      body: ListView(
-        padding: const EdgeInsets.all(Spacing.lg),
-        children: [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Pengingat harian'),
-            subtitle: const Text('Munculkan notifikasi pada jam tertentu.'),
-            value: _aktif,
-            onChanged: (nilai) => setState(() => _aktif = nilai),
-          ),
-          const SizedBox(height: Spacing.sm),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Jam'),
-            subtitle: Text(_waktu.format(context)),
-            trailing: const Icon(Icons.schedule),
-            onTap: () async {
-              final pilihan = await showTimePicker(
-                context: context,
-                initialTime: _waktu,
-              );
-              if (pilihan != null) setState(() => _waktu = pilihan);
-            },
-          ),
-          const SizedBox(height: Spacing.md),
-          TextField(
-            controller: _pesan,
-            maxLength: 120,
-            decoration: const InputDecoration(labelText: 'Pesan'),
-          ),
-          const SizedBox(height: Spacing.lg),
-          FilledButton(
-            onPressed: _sibuk ? null : _simpan,
-            child: Text(_sibuk ? 'Menyimpan…' : 'Simpan'),
-          ),
-        ],
+    final tema = Theme.of(context);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        Spacing.lg,
+        Spacing.lg,
+        Spacing.lg,
+        MediaQuery.viewInsetsOf(context).bottom + Spacing.lg,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.awal == null ? 'Pengingat baru' : 'Ubah pengingat',
+              style: tema.textTheme.titleMedium,
+            ),
+            const SizedBox(height: Spacing.lg),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.schedule),
+              title: const Text('Jam'),
+              subtitle: Text(_waktu.format(context)),
+              onTap: () async {
+                final pilihan = await showTimePicker(
+                  context: context,
+                  initialTime: _waktu,
+                );
+                if (pilihan != null) setState(() => _waktu = pilihan);
+              },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Aktif'),
+              subtitle: const Text('Matikan agar jadwal ini tidak berbunyi.'),
+              value: _aktif,
+              onChanged: (nilai) => setState(() => _aktif = nilai),
+            ),
+            TextField(
+              controller: _pesan,
+              maxLength: 120,
+              maxLines: 2,
+              minLines: 1,
+              decoration: const InputDecoration(
+                labelText: 'Pesan',
+                hintText: 'Sudah catat pengeluaran hari ini?',
+              ),
+            ),
+            const SizedBox(height: Spacing.md),
+            FilledButton(onPressed: _simpan, child: const Text('Simpan')),
+            if (widget.awal != null)
+              TextButton(
+                onPressed: () => Navigator.pop(context, widget.awal!.id),
+                child: Text(
+                  'Hapus pengingat',
+                  style: TextStyle(color: tema.colorScheme.error),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

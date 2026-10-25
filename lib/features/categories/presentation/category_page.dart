@@ -47,10 +47,12 @@ class CategoryPage extends ConsumerWidget {
             ),
             children: [
               KepalaSeksi(judul: 'Pengeluaran'),
-              for (final k in pengeluaran) _BarisKategori(k: k, onUbah: _bukaSheet),
+              for (final k in pengeluaran)
+                _BarisKategori(k: k, onUbah: _bukaSheet),
               const SizedBox(height: Spacing.lg),
               KepalaSeksi(judul: 'Pemasukan'),
-              for (final k in pemasukan) _BarisKategori(k: k, onUbah: _bukaSheet),
+              for (final k in pemasukan)
+                _BarisKategori(k: k, onUbah: _bukaSheet),
             ],
           );
         },
@@ -62,7 +64,6 @@ class CategoryPage extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      useSafeArea: true,
       builder: (_) => _SheetKategori(tipe: tipe, awal: awal),
     );
   }
@@ -102,8 +103,7 @@ class _BarisKategori extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(k.nama, style: tema.textTheme.bodyLarge),
-                  if (k.bawaan)
-                    Text('Bawaan', style: tema.textTheme.bodySmall),
+                  if (k.bawaan) Text('Bawaan', style: tema.textTheme.bodySmall),
                 ],
               ),
             ),

@@ -21,13 +21,13 @@ disimpan terenkripsi di perangkat.
 | Beranda | Total saldo, pengeluaran & pemasukan hari ini, dompet, target tabungan, transaksi harian yang bisa digeser per hari |
 | Transaksi | Tambah/ubah/hapus, input manual atau suara, riwayat dengan pencarian (jeda 250 ms), filter, paginasi 50 baris, subtotal harian |
 | Transfer | Pindah dana antar dompet tanpa mengubah total saldo gabungan |
-| Target tabungan | Target, tenggat, riwayat setoran, tanda tercapai otomatis |
+| Target tabungan | Target, tenggat, riwayat setoran, tanda tercapai otomatis. Beranda menampilkan maksimal 3 kartu, sisanya lewat tombol "Lihat target lain" |
 | Laporan | Periode preset, filter tipe/dompet/kategori, rata-rata harian, perbandingan periode, donut kategori, tren batang, 5 pengeluaran terbesar |
-| Asisten AI | Chat Gemini dengan konteks keuangan nyata (20 transaksi terakhir, 5 kategori teratas, saldo per dompet) |
+| Asisten AI | Chat Gemini dengan konteks keuangan nyata (20 transaksi terakhir, 5 kategori teratas, saldo per dompet). **Hanya membaca**: tidak punya kemampuan menambah, mengubah, atau menghapus catatan. Prompt sistem memisahkan blok DATA dari instruksi dan mengabaikan perintah yang menyusup lewat catatan atau nama kategori |
 | Input suara | `speech_to_text` locale `id_ID`; hasil selalu masuk form konfirmasi, tidak pernah tersimpan otomatis |
 | Keamanan | PIN 6 digit Argon2id, biometrik, kunci otomatis saat aplikasi ditinggalkan |
 | Cadangan | Manual & otomatis saat aplikasi dibuka, rotasi 3 berkas di Drive, restore satu transaksi database |
-| Pengaturan | Tema, privasi, API key AI, notifikasi harian, reset data, hapus akun |
+| Pengaturan | Tema, privasi, API key AI, pengingat harian (banyak jam sekaligus, tiap jam punya pesan sendiri, bisa diubah/dihapus/dinonaktifkan), reset data, hapus akun |
 | Widget | Widget layar utama 4x2 dengan tombol "Catat Transaksi" |
 
 Yang **tidak** ada di v1: sinkronisasi multi-perangkat, budget per kategori,
@@ -43,7 +43,8 @@ transaksi berulang, lampiran struk, ekspor CSV/Excel/PDF, multi-currency, iOS/we
 | Flutter | 3.47.8 (stable) |
 | Dart | 3.13.7 |
 | Android SDK | 36 (compileSdk & targetSdk 36, minSdk 26) |
-| JDK | 17 atau lebih baru (diuji dengan Temurin 21) |
+| JDK | 17 |
+| Python (opsional, hanya untuk ikon) | 3.x + Pillow |
 
 Periksa dengan:
 
@@ -66,23 +67,6 @@ Uji dan analisis:
 flutter test
 flutter analyze
 ```
-
-### Pembukaan aplikasi
-
-Android 12+ **selalu** menggambar splash sistem berisi ikon aplikasi sebelum
-Flutter siap; splash itu tidak bisa dimatikan. Karena itu urutannya dibuat
-supaya terasa sebagai satu splash, bukan dua:
-
-1. Splash sistem: ikon di atas warna `latar_aplikasi` (krem, atau `#121316` saat gelap).
-2. Frame jembatan `_SplashAwal` di `lib/features/onboarding/presentation/onboarding_gate.dart`
-   menggambar ikon bulat berukuran sama di latar yang sama, tanpa teks, sehingga
-   peralihan ke frame Flutter pertama tidak terbaca sebagai splash kedua.
-3. Layar kunci PIN muncul segera setelah status PIN terbaca.
-
-Yang sengaja **tidak** menahan frame pertama: pemulihan sesi Google (berjalan di
-belakang layar; hanya dipakai cadangan otomatis) dan penyiapan widget layar
-utama. Pengukuran `adb shell am start -W` pada perangkat uji: **TotalTime ≈ 390 ms**
-untuk cold start build rilis.
 
 Build rilis (tiga APK per ABI):
 
@@ -137,12 +121,8 @@ Bila `serverClientId` kosong, aplikasi tetap terbuka dan menampilkan pesan
 | Sesi Google kedaluwarsa | aplikasi tetap terbuka; cadangan otomatis berhenti sampai login ulang |
 | Login ulang | **Pengaturan → kartu akun → Masuk dengan Google** |
 
-Aplikasi **tidak** memulihkan sesi Google saat dibuka. Percobaan pemulihan
-diam-diam (`attemptLightweightAuthentication`) pun memunculkan lembar
-"Signing you in" milik Play Services di atas layar kunci, sehingga menunda
-pengguna memasukkan PIN. Konsekuensinya: sesi Google hanya aktif setelah Anda
-masuk sendiri (saat setup atau dari Pengaturan), dan cadangan otomatis berjalan
-pada sesi itu dengan token yang sudah ada — tanpa meminta izin baru.
+Sesi lama dipulihkan diam-diam (`attemptLightweightAuthentication`) hanya untuk
+menyalakan cadangan otomatis; jalur itu tidak pernah menampilkan dialog akun.
 
 ---
 

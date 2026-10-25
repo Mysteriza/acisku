@@ -54,7 +54,11 @@ class GoogleAuthService {
     _siap = true;
   }
 
-  /// Mencoba memulihkan sesi sebelumnya tanpa menampilkan UI.
+  /// Memulihkan sesi sebelumnya tanpa menampilkan pemilih akun.
+  ///
+  /// Android tetap menampilkan lembar "Signing you in" milik Play Services
+  /// sesaat; itu diterima karena sesi diperlukan agar cadangan otomatis bisa
+  /// berjalan tanpa meminta login ulang.
   Future<GoogleSignInAccount?> cobaMasukDiam() async {
     await siapkan();
     try {

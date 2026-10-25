@@ -45,8 +45,7 @@ class TakikTombol extends NotchedShape {
       ..quadraticBezierTo(host.left, host.top, host.left + sudutAtas, host.top)
       ..lineTo(cx - bukaan, host.top)
       // Berlawanan arah jarum jam: busur melewati bagian **bawah** lingkaran,
-      // jadi bilah membentuk cekungan di bawah tombol. Arah sebaliknya
-      // menghasilkan tonjolan ke atas, yang terlihat seperti salah gambar.
+      // jadi bilah membentuk cekungan di bawah tombol.
       ..arcToPoint(
         Offset(cx + bukaan, host.top),
         radius: Radius.circular(r),

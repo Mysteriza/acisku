@@ -37,9 +37,7 @@ class KepalaSeksi extends StatelessWidget {
             Icon(ikon, size: 18, color: tema.colorScheme.onSurfaceVariant),
             const SizedBox(width: Spacing.sm),
           ],
-          Expanded(
-            child: Text(judul, style: tema.textTheme.titleMedium),
-          ),
+          Expanded(child: Text(judul, style: tema.textTheme.titleMedium)),
           if (ikonAksi != null)
             IconButton(
               onPressed: onIkonAksi,
@@ -141,7 +139,7 @@ class KosongSeksi extends StatelessWidget {
     return KartuLembut(
       padding: const EdgeInsets.symmetric(
         horizontal: Spacing.md,
-        vertical: Spacing.sm,
+        vertical: Spacing.md,
       ),
       child: Row(
         children: [
@@ -401,7 +399,9 @@ class _Bulatan extends StatelessWidget {
           color: Color(warna),
           shape: BoxShape.circle,
           border: Border.all(
-            color: aktif ? tema.colorScheme.onSurface : tema.colorScheme.outline,
+            color: aktif
+                ? tema.colorScheme.onSurface
+                : tema.colorScheme.outline,
             width: aktif ? 2 : 1,
           ),
         ),
@@ -490,7 +490,8 @@ class _DialogWarnaState extends State<_DialogWarna> {
                 child: Text(
                   _hexDari(warna),
                   style: tema.textTheme.titleMedium?.copyWith(
-                    color: ThemeData.estimateBrightnessForColor(warna) ==
+                    color:
+                        ThemeData.estimateBrightnessForColor(warna) ==
                             Brightness.dark
                         ? Colors.white
                         : Colors.black,
@@ -512,8 +513,10 @@ class _DialogWarnaState extends State<_DialogWarna> {
                 onChanged: _ubahHex,
               ),
               const SizedBox(height: Spacing.md),
-              _SliderRona(
+              _BarisSlider(
+                label: 'Rona',
                 nilai: _hsv.hue,
+                maks: 360,
                 warnaAktif: HSVColor.fromAHSV(1, _hsv.hue, 1, 1).toColor(),
                 onUbah: (v) => _ubahHsv(_hsv.withHue(v)),
               ),
@@ -575,11 +578,9 @@ class _BarisSlider extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(
-                child: Text(label, style: tema.textTheme.labelMedium),
-              ),
+              Expanded(child: Text(label, style: tema.textTheme.labelMedium)),
               Text(
-                '${(nilai * 100).round()}%',
+                maks == 360 ? '${nilai.round()}°' : '${(nilai * 100).round()}%',
                 style: tema.textTheme.labelSmall,
               ),
             ],
@@ -587,96 +588,15 @@ class _BarisSlider extends StatelessWidget {
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
               trackHeight: 8,
-              // Rel non-aktif dibuat lebih gelap: di atas latar krem, warna
-              // surfaceContainerHigh nyaris tidak terlihat.
-              inactiveTrackColor: tema.colorScheme.onSurfaceVariant.withValues(
-                alpha: 0.28,
-              ),
-              activeTrackColor: warnaAktif,
-              thumbColor: warnaAktif,
-              overlayColor: warnaAktif.withValues(alpha: 0.16),
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
             ),
-            child: Slider(value: nilai, max: maks, onChanged: onUbah),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Slider rona dengan rel pelangi, supaya posisi warna mudah dibaca.
-class _SliderRona extends StatelessWidget {
-  const _SliderRona({
-    required this.nilai,
-    required this.warnaAktif,
-    required this.onUbah,
-  });
-
-  final double nilai;
-  final Color warnaAktif;
-  final ValueChanged<double> onUbah;
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Spacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text('Rona', style: tema.textTheme.labelMedium),
-              ),
-              Text('${nilai.round()}°', style: tema.textTheme.labelSmall),
-            ],
-          ),
-          SizedBox(
-            height: 34,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: Spacing.md),
-                  child: Container(
-                    height: 10,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(5),
-                      gradient: const LinearGradient(
-                        colors: [
-                          Color(0xFFFF0000),
-                          Color(0xFFFFFF00),
-                          Color(0xFF00FF00),
-                          Color(0xFF00FFFF),
-                          Color(0xFF0000FF),
-                          Color(0xFFFF00FF),
-                          Color(0xFFFF0000),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 10,
-                    activeTrackColor: Colors.transparent,
-                    inactiveTrackColor: Colors.transparent,
-                    thumbColor: warnaAktif,
-                    overlayColor: warnaAktif.withValues(alpha: 0.16),
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 9,
-                    ),
-                    overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 18,
-                    ),
-                  ),
-                  child: Slider(value: nilai, max: 360, onChanged: onUbah),
-                ),
-              ],
+            child: Slider(
+              value: nilai,
+              max: maks,
+              activeColor: warnaAktif,
+              inactiveColor: tema.colorScheme.surfaceContainerHigh,
+              onChanged: onUbah,
             ),
           ),
         ],

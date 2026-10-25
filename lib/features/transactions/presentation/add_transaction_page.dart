@@ -47,9 +47,6 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   bool _sibuk = false;
 
   /// Rantai isian: jumlah → dompet → kategori → catatan.
-  ///
-  /// Setiap langkah hanya terbuka bila langkah sebelumnya sudah sah, jadi
-  /// pengguna tidak bisa menyimpan kombinasi yang setengah jadi.
   bool get _jumlahTerisi => _nilai > 0;
   bool get _dompetTerpilih => _walletId != null;
   bool get _kategoriTerpilih => _categoryId != null;
@@ -255,25 +252,17 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
         _nominal.text = formatRupiah(nominal, denganSimbol: false);
       }
 
-      // Rantai isian yang sama berlaku untuk hasil suara: dompet hanya terisi
-      // bila nominalnya sudah ada, kategori hanya bila dompetnya sudah terisi,
-      // dan catatan hanya bila kategorinya sudah terisi. Dengan begitu hasil
-      // suara yang tidak lengkap tidak meninggalkan isian setengah jadi.
       final dompetId = daftarDompet
           .where((d) => d.nama == dompetAi)
           .map((d) => d.id)
           .firstOrNull;
-      if (_jumlahTerisi) {
-        _walletId = dompetId ?? _walletId;
-      }
+      if (dompetId != null && _jumlahTerisi) _walletId = dompetId;
 
       final kategoriId = jenisKategori
           .where((k) => k.nama == (kategoriAi ?? cocokLokal))
           .map((k) => k.id)
           .firstOrNull;
-      if (_dompetTerpilih) {
-        _categoryId = kategoriId ?? _categoryId;
-      }
+      if (kategoriId != null && _dompetTerpilih) _categoryId = kategoriId;
 
       if (_kategoriTerpilih && _catatan.text.isEmpty) {
         _catatan.text = _rapikanCatatan(catatan);
@@ -328,7 +317,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
           Spacing.lg,
           Spacing.lg,
           Spacing.lg,
-          Spacing.xxl + 72,
+          Spacing.xxl + 96,
         ),
         children: [
           SegmentedButton<String>(
@@ -367,52 +356,56 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                     color: tema.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                // Tanpa awalan "Rp", angka bisa rata tengah terhadap kartu.
-                // Satuannya sudah jelas dari konteks aplikasi.
-                TextField(
-                  controller: _nominal,
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    const RupiahInputFormatter(),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text('Rp', style: tema.textTheme.titleMedium),
+                    const SizedBox(width: Spacing.sm),
+                    Expanded(
+                      child: TextField(
+                        controller: _nominal,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          const RupiahInputFormatter(),
+                        ],
+                        style: tema.textTheme.displaySmall,
+                        // Kartu ini sudah menjadi kotak isian. Tema memberi
+                        // enabledBorder dan filled, jadi keduanya harus
+                        // dimatikan eksplisit; `border` saja tidak cukup.
+                        decoration: const InputDecoration(
+                          hintText: '0',
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          filled: false,
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                        onChanged: (teks) {
+                          final nilai = parseRupiah(teks) ?? 0;
+                          setState(() {
+                            _nilai = nilai;
+                            // Jumlah dikosongkan: pilihan dompet dan kategori
+                            // tidak lagi sah, jadi ikut dibersihkan.
+                            if (nilai <= 0) {
+                              _walletId = null;
+                              _categoryId = null;
+                            }
+                          });
+                        },
+                      ),
+                    ),
                   ],
-                  style: tema.textTheme.displaySmall,
-                  // Kartu ini sudah menjadi kotak isian. Tema memberi
-                  // enabledBorder dan filled, jadi keduanya harus
-                  // dimatikan eksplisit; `border` saja tidak cukup.
-                  decoration: const InputDecoration(
-                    hintText: '0',
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    errorBorder: InputBorder.none,
-                    disabledBorder: InputBorder.none,
-                    filled: false,
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                  onChanged: (teks) {
-                    final nilai = parseRupiah(teks) ?? 0;
-                    setState(() {
-                      _nilai = nilai;
-                      // Jumlah dikosongkan: pilihan dompet dan kategori tidak
-                      // lagi sah, jadi ikut dibersihkan.
-                      if (nilai <= 0) {
-                        _walletId = null;
-                        _categoryId = null;
-                      }
-                    });
-                  },
                 ),
               ],
             ),
           ),
-          const SizedBox(height: Spacing.lg),
-          _JudulLangkah(
-            judul: 'Dompet',
-            petunjuk: _jumlahTerisi ? null : 'Isi jumlah dulu',
-          ),
+          const SizedBox(height: Spacing.xl),
+          Text('Dompet', style: tema.textTheme.labelMedium),
           const SizedBox(height: Spacing.sm),
           dompet.when(
             loading: () => const LinearProgressIndicator(),
@@ -431,9 +424,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                   for (final d in daftar)
                     ChoiceChip(
                       avatar: CircleAvatar(
-                        backgroundColor: Color(
-                          d.warna,
-                        ).withValues(alpha: 0.16),
+                        backgroundColor: Color(d.warna).withValues(alpha: 0.16),
                         child: Icon(
                           ikonDari(d.ikon),
                           size: 14,
@@ -442,8 +433,6 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                       ),
                       label: Text(d.nama),
                       selected: _walletId == d.id,
-                      // `null` membuat chip benar-benar tidak bisa ditekan
-                      // sekaligus tampil redup selama jumlah belum diisi.
                       onSelected: _jumlahTerisi
                           ? (_) => setState(() {
                               _walletId = d.id;
@@ -455,13 +444,8 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
               );
             },
           ),
-          const SizedBox(height: Spacing.lg),
-          _JudulLangkah(
-            judul: 'Kategori',
-            petunjuk: !_jumlahTerisi
-                ? 'Isi jumlah dulu'
-                : (!_dompetTerpilih ? 'Pilih dompet dulu' : null),
-          ),
+          const SizedBox(height: Spacing.xl),
+          Text('Kategori', style: tema.textTheme.labelMedium),
           const SizedBox(height: Spacing.sm),
           kategori.when(
             loading: () => const LinearProgressIndicator(),
@@ -472,13 +456,12 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: Spacing.sm,
               crossAxisSpacing: Spacing.sm,
-              childAspectRatio: 3.8,
+              childAspectRatio: 3.4,
               children: [
                 for (final k in daftar)
                   _PetakKategori(
                     kategori: k,
                     aktif: _categoryId == k.id,
-                    // Kategori baru terbuka setelah dompet dipilih.
                     onTap: _dompetTerpilih
                         ? () => setState(() => _categoryId = k.id)
                         : null,
@@ -486,18 +469,18 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
               ],
             ),
           ),
-          const SizedBox(height: Spacing.lg),
+          const SizedBox(height: Spacing.xl),
           TextField(
             controller: _catatan,
             maxLength: 200,
-            // Catatan baru bisa diketik setelah kategori dipilih.
-            enabled: _kategoriTerpilih,
             decoration: InputDecoration(
               labelText: 'Catatan (opsional)',
               hintText: _kategoriTerpilih
                   ? 'Misal: makan siang'
                   : 'Pilih kategori dulu',
             ),
+            // Catatan baru bisa diketik setelah kategori dipilih.
+            enabled: _kategoriTerpilih,
           ),
           const SizedBox(height: Spacing.sm),
           OutlinedButton.icon(
@@ -507,54 +490,14 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
               '${formatTanggalPanjang(_waktu)} · ${formatJam(_waktu)}',
             ),
           ),
-          const SizedBox(height: Spacing.lg),
+          const SizedBox(height: Spacing.xl),
         ],
       ),
     );
   }
 }
 
-/// Judul langkah dengan petunjuk singkat di kanan saat langkah masih terkunci.
-class _JudulLangkah extends StatelessWidget {
-  const _JudulLangkah({required this.judul, this.petunjuk});
-
-  final String judul;
-  final String? petunjuk;
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final kunci = petunjuk != null;
-
-    return Row(
-      children: [
-        Text(
-          judul,
-          style: tema.textTheme.labelMedium?.copyWith(
-            color: kunci ? tema.colorScheme.onSurfaceVariant : null,
-          ),
-        ),
-        if (kunci) ...[
-          const SizedBox(width: Spacing.sm),
-          Expanded(
-            child: Text(
-              petunjuk!,
-              textAlign: TextAlign.end,
-              style: tema.textTheme.labelSmall?.copyWith(
-                color: tema.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
 /// Petak kategori dua kolom dengan lencana ikon dan tanda pilih.
-///
-/// [onTap] `null` berarti petak belum boleh dipakai; petak tampil redup agar
-/// urutan pengisian terlihat jelas.
 class _PetakKategori extends StatelessWidget {
   const _PetakKategori({
     required this.kategori,
@@ -564,6 +507,8 @@ class _PetakKategori extends StatelessWidget {
 
   final Kategori kategori;
   final bool aktif;
+
+  /// `null` berarti petak belum boleh dipakai; petak tampil redup.
   final VoidCallback? onTap;
 
   @override
@@ -571,49 +516,52 @@ class _PetakKategori extends StatelessWidget {
     final tema = Theme.of(context);
     final warna = Color(kategori.warna);
 
-    final isi = InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.kontrol),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
-        decoration: BoxDecoration(
-          color: aktif
-              ? tema.colorScheme.primaryContainer
-              : tema.colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(Radii.kontrol),
-          border: Border.all(
-            color: aktif ? tema.colorScheme.primary : tema.colorScheme.outline,
+    return Opacity(
+      // Petak yang belum boleh dipakai tampil redup, bukan sekadar diam.
+      opacity: onTap == null ? 0.45 : 1,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Radii.kontrol),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
+          decoration: BoxDecoration(
+            color: aktif
+                ? tema.colorScheme.primaryContainer
+                : tema.colorScheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(Radii.kontrol),
+            border: Border.all(
+              color: aktif
+                  ? tema.colorScheme.primary
+                  : tema.colorScheme.outline,
+            ),
           ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: warna.withValues(alpha: 0.16),
-                shape: BoxShape.circle,
+          child: Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: warna.withValues(alpha: 0.16),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(ikonDari(kategori.ikon), size: 15, color: warna),
               ),
-              child: Icon(ikonDari(kategori.ikon), size: 15, color: warna),
-            ),
-            const SizedBox(width: Spacing.sm),
-            Expanded(
-              child: Text(
-                kategori.nama,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: tema.textTheme.bodySmall,
+              const SizedBox(width: Spacing.sm),
+              Expanded(
+                child: Text(
+                  kategori.nama,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tema.textTheme.bodySmall,
+                ),
               ),
-            ),
-            if (aktif)
-              Icon(Icons.check, size: 16, color: tema.colorScheme.primary),
-          ],
+              if (aktif)
+                Icon(Icons.check, size: 16, color: tema.colorScheme.primary),
+            ],
+          ),
         ),
       ),
     );
-
-    // Belum boleh dipakai: redupkan tanpa mengubah tata letak.
-    return Opacity(opacity: onTap == null ? 0.45 : 1, child: isi);
   }
 }
 

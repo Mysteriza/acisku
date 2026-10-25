@@ -23,8 +23,8 @@ class IsiKartu {
   final String ikon;
   final String? keterangan;
 
-  /// Dua angka kecil di kaki kartu. Total saldo memakai pemasukan dan
-  /// pengeluaran hari ini; dompet memakai saldo awal dan jumlah transaksi.
+  /// Dua angka kecil di kaki kartu. Keduanya memakai slot lebar yang sama,
+  /// jadi angka panjang memendek dengan elipsis alih-alih saling menimpa.
   final String? rincianKiri;
   final String? rincianKanan;
 
@@ -32,11 +32,32 @@ class IsiKartu {
   final bool bisaTransfer;
 }
 
+/// Satu lapisan kartu yang sedang digambar.
+class _Lapisan {
+  const _Lapisan({
+    required this.indeks,
+    required this.atas,
+    required this.skala,
+    required this.opasitas,
+    required this.miring,
+    required this.depan,
+  });
+
+  final int indeks;
+  final double atas;
+  final double skala;
+  final double opasitas;
+
+  /// Kemiringan 3D (-1..1) yang mengikuti jari.
+  final double miring;
+  final bool depan;
+}
+
 /// Tumpukan kartu saldo 3D.
 ///
 /// Kartu depan menampilkan total saldo; kartu dompet mengintip di belakangnya.
-/// Geser ke atas atau ke bawah untuk berpindah kartu, berputar kembali ke
-/// kartu pertama setelah kartu terakhir.
+/// Geser ke atas atau ke bawah untuk berpindah kartu. Posisi kartu mengikuti
+/// jari secara langsung (bukan animasi potong), lalu dilepas dengan pegas.
 class TumpukanSaldo extends StatefulWidget {
   const TumpukanSaldo({
     super.key,
@@ -44,7 +65,7 @@ class TumpukanSaldo extends StatefulWidget {
     required this.tersembunyi,
     required this.onToggleSembunyi,
     required this.onTransfer,
-    this.tinggiKartu = 200,
+    this.tinggiKartu = 178,
   });
 
   final List<IsiKartu> kartu;
@@ -57,25 +78,41 @@ class TumpukanSaldo extends StatefulWidget {
   State<TumpukanSaldo> createState() => _TumpukanSaldoState();
 }
 
-class _TumpukanSaldoState extends State<TumpukanSaldo> {
-  /// Jarak antarujung kartu yang mengintip di belakang. Cukup tinggi agar
-  /// kepala kartu (ikon, nama, nominal) tetap terbaca.
-  static const double _selaTumpukan = 38;
+class _TumpukanSaldoState extends State<TumpukanSaldo>
+    with SingleTickerProviderStateMixin {
+  /// Jarak antarujung kartu yang mengintip di belakang.
+  static const double _sela = 34;
 
-  /// Batas geseran sebelum dihitung sebagai perpindahan kartu.
-  static const double _ambangGeser = 0.22;
+  /// Ruang di bawah kartu agar bayangannya tidak terpotong garis lurus.
+  static const double _ruangBayangan = 22;
+
+  /// Jumlah lapisan yang digambar. Banyaknya dompet tidak menambah lapisan,
+  /// jadi tumpukan tetap ringan meski dompetnya puluhan.
+  static const int _lapisMaks = 3;
+
+  late final AnimationController _kontrol = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+  );
 
   int _indeks = 0;
+
+  /// Kemajuan geser: -1 (kartu berikutnya penuh) .. +1 (sebelumnya penuh).
   double _seret = 0;
-  bool _keluarKeAtas = true;
+
+  VoidCallback? _pendengar;
 
   int get _jumlah => widget.kartu.length;
 
-  IsiKartu _isi(int langkah) => widget.kartu[(_indeks + langkah) % _jumlah];
+  @override
+  void dispose() {
+    _kontrol.dispose();
+    super.dispose();
+  }
 
   void _geserUpdate(DragUpdateDetails detail) {
     setState(() {
-      _seret = (_seret + detail.delta.dy / (widget.tinggiKartu * 0.9)).clamp(
+      _seret = (_seret + detail.delta.dy / (widget.tinggiKartu * 0.85)).clamp(
         -1.0,
         1.0,
       );
@@ -84,120 +121,167 @@ class _TumpukanSaldoState extends State<TumpukanSaldo> {
 
   void _geserSelesai(DragEndDetails detail) {
     final kecepatan = detail.velocity.pixelsPerSecond.dy;
-    final keAtas = kecepatan.abs() > 300 ? kecepatan < 0 : _seret < 0;
+    final keAtas = kecepatan.abs() > 260 ? kecepatan < 0 : _seret < 0;
+    final lanjut = _seret.abs() > 0.18 || kecepatan.abs() > 260;
 
-    final lanjut = _seret.abs() > _ambangGeser || kecepatan.abs() > 300;
-    if (!lanjut) {
-      setState(() => _seret = 0);
-      return;
+    _animekan(lanjut ? (keAtas ? -1.0 : 1.0) : 0.0);
+  }
+
+  /// Menganimasikan sisa geseran ke [target], lalu menetapkan kartu baru.
+  void _animekan(double target) {
+    final tween = Tween<double>(begin: _seret, end: target).animate(
+      CurvedAnimation(parent: _kontrol, curve: Curves.easeOutCubic),
+    );
+
+    if (_pendengar != null) _kontrol.removeListener(_pendengar!);
+    _pendengar = () {
+      if (!mounted) return;
+      setState(() => _seret = tween.value);
+    };
+    _kontrol
+      ..reset()
+      ..addListener(_pendengar!);
+
+    _kontrol.forward().whenComplete(() {
+      if (!mounted) return;
+      setState(() {
+        if (target != 0 && _jumlah > 1) {
+          // target negatif = geser ke atas = kartu berikutnya.
+          _indeks = (_indeks + (target < 0 ? 1 : -1) + _jumlah) % _jumlah;
+        }
+        _seret = 0;
+      });
+    });
+  }
+
+  /// Menyusun lapisan dalam urutan gambar: paling belakang dulu, kartu depan
+  /// terakhir. Dipakai juga untuk menentukan posisi tiap lapisan.
+  List<_Lapisan> _susun() {
+    final n = _jumlah;
+    final t = widget.tinggiKartu;
+    final dasar = _sela * (_lapisMaks - 1);
+    final hasil = <_Lapisan>[];
+
+    if (_seret <= 0) {
+      final maju = -_seret;
+      for (var i = _lapisMaks - 1; i >= 1; i--) {
+        if (i >= n) continue;
+        final j = i - maju;
+        hasil.add(
+          _Lapisan(
+            indeks: (_indeks + i) % n,
+            atas: dasar - _sela * j,
+            skala: (1 - 0.05 * j).clamp(0.0, 1.0),
+            opasitas: 1,
+            miring: 0,
+            depan: false,
+          ),
+        );
+      }
+      hasil.add(
+        _Lapisan(
+          indeks: _indeks,
+          atas: dasar - maju * t * 0.55,
+          skala: 1 - 0.04 * maju,
+          opasitas: 1 - maju,
+          miring: -maju,
+          depan: true,
+        ),
+      );
+    } else {
+      final mundur = _seret;
+      for (var i = _lapisMaks - 1; i >= 2; i--) {
+        if (i >= n) continue;
+        final j = i + mundur;
+        hasil.add(
+          _Lapisan(
+            indeks: (_indeks + i) % n,
+            atas: dasar - _sela * j,
+            skala: (1 - 0.05 * j).clamp(0.0, 1.0),
+            opasitas: 1,
+            miring: 0,
+            depan: false,
+          ),
+        );
+      }
+      // Kartu sebelumnya naik dari belakang.
+      if (n > 1) {
+        final j = 1 - mundur;
+        hasil.add(
+          _Lapisan(
+            indeks: (_indeks - 1 + n) % n,
+            atas: dasar - _sela * j,
+            skala: (1 - 0.05 * j).clamp(0.0, 1.0),
+            opasitas: 1,
+            miring: 0,
+            depan: false,
+          ),
+        );
+      }
+      hasil.add(
+        _Lapisan(
+          indeks: _indeks,
+          atas: dasar + mundur * t * 0.55,
+          skala: 1 - 0.04 * mundur,
+          opasitas: 1 - mundur,
+          miring: mundur,
+          depan: true,
+        ),
+      );
     }
 
-    setState(() {
-      // Geser ke atas: kartu berikutnya. Geser ke bawah: kartu sebelumnya.
-      _indeks = (_indeks + (keAtas ? 1 : -1) + _jumlah) % _jumlah;
-      _keluarKeAtas = keAtas;
-      _seret = 0;
-    });
+    return hasil;
   }
 
   @override
   Widget build(BuildContext context) {
     final tinggi = widget.tinggiKartu;
-    final jumlahLintas = _jumlah.clamp(1, 3);
+    final lapis = _susun();
 
     return SizedBox(
-      height: tinggi + _selaTumpukan * (jumlahLintas - 1),
-      child: ClipRect(
-        // Kartu berada di luar daftar yang bisa digulir, jadi gestur vertikal
-        // di sini tidak direbut Scrollable.
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onVerticalDragUpdate: _jumlah > 1 ? _geserUpdate : null,
-          onVerticalDragEnd: _jumlah > 1 ? _geserSelesai : null,
+      height: _sela * (_lapisMaks - 1) + tinggi + _ruangBayangan,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragUpdate: _jumlah > 1 ? _geserUpdate : null,
+        onVerticalDragEnd: _jumlah > 1 ? _geserSelesai : null,
+        child: ClipRect(
           child: Stack(
             children: [
-              // Kartu belakang: digambar lebih dulu supaya tertutup kartu
-              // depan. Tepi atasnya sengaja naik melewati kartu depan sehingga
-              // hanya bagian kepala kartu yang mengintip di atas.
-              for (var i = jumlahLintas - 1; i >= 1; i--)
+              for (final l in lapis)
                 Positioned(
-                  left: _selaTumpukan * i * 0.5,
-                  right: _selaTumpukan * i * 0.5,
-                  top: _selaTumpukan * (jumlahLintas - 1 - i),
+                  left: 0,
+                  right: 0,
+                  top: l.atas,
                   height: tinggi,
                   child: IgnorePointer(
-                    child: _KartuBelakang(
-                      isi: _isi(i),
-                      tersembunyi: widget.tersembunyi,
-                      kedalaman: i,
-                    ),
-                  ),
-                ),
-              // Kartu depan, bergerak bersama jari dan miring sedikit agar
-              // terasa seperti kartu fisik.
-              Positioned(
-                left: 0,
-                right: 0,
-                top: _selaTumpukan * (jumlahLintas - 1),
-                height: tinggi,
-                child: AnimatedSwitcher(
-                  duration: Motion.halaman,
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  layoutBuilder: (depan, sebelumnya) => Stack(
-                    alignment: Alignment.topCenter,
-                    children: [...sebelumnya, ?depan],
-                  ),
-                  transitionBuilder: (anak, animasi) {
-                    final masuk = anak.key == ValueKey(_indeks);
-                    if (masuk) {
-                      return FadeTransition(
-                        opacity: animasi,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0, -0.16),
-                            end: Offset.zero,
-                          ).animate(animasi),
-                          child: ScaleTransition(
-                            scale: Tween<double>(begin: 0.94, end: 1).animate(
-                              CurvedAnimation(
-                                parent: animasi,
-                                curve: Curves.easeOutCubic,
-                              ),
-                            ),
-                            child: anak,
-                          ),
+                    ignoring: !l.depan,
+                    child: Opacity(
+                      opacity: l.opasitas.clamp(0.0, 1.0),
+                      child: Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.0014)
+                          ..rotateX(l.miring * 0.28),
+                        child: Transform.scale(
+                          scale: l.skala,
+                          child: l.depan
+                              ? _KartuDepan(
+                                  isi: widget.kartu[l.indeks],
+                                  tersembunyi: widget.tersembunyi,
+                                  onToggleSembunyi: widget.onToggleSembunyi,
+                                  onTransfer: widget.onTransfer,
+                                  jumlahKartu: _jumlah,
+                                  indeks: l.indeks,
+                                )
+                              : _KartuBelakang(
+                                  isi: widget.kartu[l.indeks],
+                                  tersembunyi: widget.tersembunyi,
+                                ),
                         ),
-                      );
-                    }
-                    return FadeTransition(
-                      opacity: Tween<double>(begin: 1, end: 0).animate(animasi),
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                          begin: Offset.zero,
-                          end: Offset(0, _keluarKeAtas ? -1.1 : 1.1),
-                        ).animate(animasi),
-                        child: anak,
                       ),
-                    );
-                  },
-                  child: Transform(
-                    key: ValueKey(_indeks),
-                    alignment: Alignment.center,
-                    transform: Matrix4.identity()
-                      ..setEntry(3, 2, 0.0012)
-                      ..rotateX(_seret * 0.10),
-                    child: _KartuDepan(
-                      isi: _isi(0),
-                      tersembunyi: widget.tersembunyi,
-                      onToggleSembunyi: widget.onToggleSembunyi,
-                      onTransfer: widget.onTransfer,
-                      jumlahKartu: _jumlah,
-                      indeks: _indeks,
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -228,18 +312,23 @@ class _KartuDepan extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final atas = _warnaTeks(isi.warna);
-    final redup = atas.withValues(alpha: 0.72);
+    final redup = atas.withValues(alpha: 0.74);
 
     return Container(
-      padding: const EdgeInsets.all(Spacing.lg),
+      padding: const EdgeInsets.fromLTRB(
+        Spacing.lg,
+        Spacing.md,
+        Spacing.lg,
+        Spacing.md,
+      ),
       decoration: BoxDecoration(
         color: isi.warna,
         borderRadius: BorderRadius.circular(Radii.sheet),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
-            blurRadius: 24,
-            offset: const Offset(0, 14),
+            color: Colors.black.withValues(alpha: 0.20),
+            blurRadius: 22,
+            offset: const Offset(0, 12),
           ),
         ],
       ),
@@ -249,13 +338,13 @@ class _KartuDepan extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 30,
-                height: 30,
+                width: 28,
+                height: 28,
                 decoration: BoxDecoration(
                   color: atas.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(ikonDari(isi.ikon), size: 16, color: atas),
+                child: Icon(ikonDari(isi.ikon), size: 15, color: atas),
               ),
               const SizedBox(width: Spacing.sm),
               Expanded(
@@ -292,31 +381,31 @@ class _KartuDepan extends StatelessWidget {
           if (isi.keterangan != null)
             Text(
               isi.keterangan!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: tema.textTheme.bodySmall?.copyWith(color: redup),
             ),
-          if (jumlahKartu > 1) ...[
-            const SizedBox(height: Spacing.xs),
-            Row(
-              children: [
-                Icon(Icons.unfold_more, size: 14, color: redup),
-                const SizedBox(width: Spacing.xs),
-                Text(
-                  'Geser untuk ganti kartu',
-                  style: tema.textTheme.labelSmall?.copyWith(color: redup),
-                ),
-              ],
-            ),
-          ],
           const Spacer(),
           Row(
             children: [
-              if (isi.rincianKiri != null)
-                _Rincian(teks: isi.rincianKiri!, warna: redup),
-              if (isi.rincianKanan != null) ...[
-                const SizedBox(width: Spacing.md),
-                _Rincian(teks: isi.rincianKanan!, warna: redup),
-              ],
-              const Spacer(),
+              // Kedua rincian berbagi lebar yang sama dan memendek dengan
+              // elipsis, jadi angka panjang tidak saling menimpa.
+              Expanded(
+                child: Row(
+                  children: [
+                    if (isi.rincianKiri != null)
+                      Flexible(
+                        child: _Rincian(teks: isi.rincianKiri!, warna: redup),
+                      ),
+                    if (isi.rincianKiri != null && isi.rincianKanan != null)
+                      const SizedBox(width: Spacing.sm),
+                    if (isi.rincianKanan != null)
+                      Flexible(
+                        child: _Rincian(teks: isi.rincianKanan!, warna: redup),
+                      ),
+                  ],
+                ),
+              ),
               if (isi.bisaTransfer)
                 TextButton.icon(
                   onPressed: onTransfer,
@@ -345,15 +434,10 @@ class _KartuDepan extends StatelessWidget {
 
 /// Kartu yang mengintip di belakang: hanya baris atasnya yang terlihat.
 class _KartuBelakang extends StatelessWidget {
-  const _KartuBelakang({
-    required this.isi,
-    required this.tersembunyi,
-    required this.kedalaman,
-  });
+  const _KartuBelakang({required this.isi, required this.tersembunyi});
 
   final IsiKartu isi;
   final bool tersembunyi;
-  final int kedalaman;
 
   @override
   Widget build(BuildContext context) {
@@ -361,26 +445,21 @@ class _KartuBelakang extends StatelessWidget {
     final atas = _warnaTeks(isi.warna);
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(
-        Spacing.lg,
-        6,
-        Spacing.lg,
-        Spacing.lg,
-      ),
+      padding: const EdgeInsets.fromLTRB(Spacing.lg, 6, Spacing.lg, Spacing.lg),
       decoration: BoxDecoration(
         color: isi.warna,
         borderRadius: BorderRadius.circular(Radii.sheet),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.14 - kedalaman * 0.03),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: 0.12),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: Row(
-        // Baris kepala harus menempel di atas; tanpa ini Row ikut terpusat
-        // vertikal dan isinya tertutup kartu depan.
+        // Baris kepala menempel di atas; tanpa ini Row terpusat vertikal dan
+        // isinya tertutup kartu depan.
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
@@ -421,6 +500,8 @@ class _Rincian extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       teks,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
       style: Theme.of(context).textTheme.labelSmall?.copyWith(color: warna),
     );
   }
