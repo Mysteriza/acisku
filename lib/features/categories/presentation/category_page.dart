@@ -7,6 +7,7 @@ import '../../../core/format/ikon.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/komponen.dart';
 import '../../../core/widgets/konfirmasi_hapus.dart';
 
 /// Kelola kategori. Kategori bawaan hanya bisa diubah ikon dan warnanya.
@@ -16,7 +17,6 @@ class CategoryPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final kategori = ref.watch(kategoriSemuaProvider);
-    final tema = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Kategori')),
@@ -45,35 +45,11 @@ class CategoryPage extends ConsumerWidget {
               96,
             ),
             children: [
-              Text('Pengeluaran', style: tema.textTheme.titleMedium),
-              const SizedBox(height: Spacing.sm),
-              for (final k in pengeluaran)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(ikonDari(k.ikon), color: Color(k.warna)),
-                  title: Text(k.nama),
-                  subtitle: k.bawaan ? const Text('Bawaan') : null,
-                  trailing: IconButton(
-                    icon: const Icon(Icons.edit_outlined),
-                    onPressed: () =>
-                        _bukaSheet(context, TipeTransaksi.pengeluaran, awal: k),
-                  ),
-                ),
+              KepalaSeksi(judul: 'Pengeluaran'),
+              for (final k in pengeluaran) _BarisKategori(k: k, onUbah: _bukaSheet),
               const SizedBox(height: Spacing.lg),
-              Text('Pemasukan', style: tema.textTheme.titleMedium),
-              const SizedBox(height: Spacing.sm),
-              for (final k in pemasukan)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(ikonDari(k.ikon), color: Color(k.warna)),
-                  title: Text(k.nama),
-                  subtitle: k.bawaan ? const Text('Bawaan') : null,
-                  trailing: IconButton(
-                    icon: const Icon(Icons.edit_outlined),
-                    onPressed: () =>
-                        _bukaSheet(context, TipeTransaksi.pemasukan, awal: k),
-                  ),
-                ),
+              KepalaSeksi(judul: 'Pemasukan'),
+              for (final k in pemasukan) _BarisKategori(k: k, onUbah: _bukaSheet),
             ],
           );
         },
@@ -86,6 +62,57 @@ class CategoryPage extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       builder: (_) => _SheetKategori(tipe: tipe, awal: awal),
+    );
+  }
+}
+
+/// Satu baris kategori berbentuk kartu dengan lencana ikon berwarna.
+class _BarisKategori extends StatelessWidget {
+  const _BarisKategori({required this.k, required this.onUbah});
+
+  final Kategori k;
+  final void Function(BuildContext, String, {Kategori? awal}) onUbah;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final warna = Color(k.warna);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Spacing.sm),
+      child: KartuLembut(
+        padding: const EdgeInsets.all(Spacing.md),
+        onTap: () => onUbah(context, k.tipe, awal: k),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: warna.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(ikonDari(k.ikon), size: 20, color: warna),
+            ),
+            const SizedBox(width: Spacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(k.nama, style: tema.textTheme.bodyLarge),
+                  if (k.bawaan)
+                    Text('Bawaan', style: tema.textTheme.bodySmall),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.edit_outlined,
+              size: 18,
+              color: tema.colorScheme.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -103,6 +130,7 @@ class _SheetKategori extends ConsumerStatefulWidget {
 class _SheetKategoriState extends ConsumerState<_SheetKategori> {
   late final TextEditingController _nama;
   late String _ikon;
+  late int _warna;
   String? _galat;
 
   @override
@@ -110,6 +138,7 @@ class _SheetKategoriState extends ConsumerState<_SheetKategori> {
     super.initState();
     _nama = TextEditingController(text: widget.awal?.nama ?? '');
     _ikon = widget.awal?.ikon ?? 'more_horiz';
+    _warna = widget.awal?.warna ?? warnaTersedia.first;
   }
 
   @override
@@ -138,7 +167,7 @@ class _SheetKategoriState extends ConsumerState<_SheetKategori> {
       nama: nama,
       tipe: widget.tipe,
       ikon: _ikon,
-      warna: widget.awal?.warna ?? 0xFF1E6B4E,
+      warna: _warna,
     );
     if (mounted) Navigator.of(context).pop();
   }
@@ -173,19 +202,24 @@ class _SheetKategoriState extends ConsumerState<_SheetKategori> {
               ),
             ),
             const SizedBox(height: Spacing.sm),
-            Wrap(
-              spacing: Spacing.sm,
-              runSpacing: Spacing.sm,
-              children: [
-                for (final nama in ikonTersedia)
-                  ChoiceChip(
-                    label: Icon(ikonDari(nama), size: 18),
-                    selected: _ikon == nama,
-                    onSelected: (_) => setState(() => _ikon = nama),
-                  ),
-              ],
+            PemilihIkon(
+              aktif: _ikon,
+              onPilih: (nama) => setState(() => _ikon = nama),
             ),
             const SizedBox(height: Spacing.lg),
+            Text(
+              'WARNA',
+              style: tema.textTheme.labelSmall?.copyWith(
+                letterSpacing: 1.1,
+                color: tema.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: Spacing.sm),
+            PemilihWarna(
+              aktif: _warna,
+              onPilih: (warna) => setState(() => _warna = warna),
+            ),
+            const SizedBox(height: Spacing.xl),
             FilledButton(onPressed: _simpan, child: const Text('Simpan')),
             if (widget.awal != null && !widget.awal!.bawaan)
               TextButton(

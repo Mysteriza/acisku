@@ -8,9 +8,10 @@ import '../../../core/theme/metrics.dart';
 import '../../shell/presentation/shell_utama.dart';
 import 'lock_page.dart';
 import 'login_page.dart';
+import 'passphrase_page.dart';
 import 'pin_setup_page.dart';
 
-enum _Tahap { memeriksa, terkunci, login, buatPin, siap }
+enum _Tahap { memeriksa, terkunci, login, buatPin, passphrase, siap }
 
 /// Gerbang utama aplikasi.
 ///
@@ -86,6 +87,10 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
 
   void _setelahPin() {
     _pinAda = true;
+    setState(() => _tahap = _Tahap.passphrase);
+  }
+
+  void _setelahPassphrase() {
     setState(() => _tahap = _Tahap.siap);
   }
 
@@ -96,6 +101,7 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
       _Tahap.terkunci => LockPage(onTerbuka: _setelahTerbuka),
       _Tahap.login => LoginPage(onMasuk: _setelahMasuk),
       _Tahap.buatPin => PinSetupPage(onSelesai: _setelahPin),
+      _Tahap.passphrase => PassphrasePage(onSelesai: _setelahPassphrase),
       _Tahap.siap => const ShellUtama(),
     };
   }

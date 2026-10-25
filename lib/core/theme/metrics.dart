@@ -12,6 +12,7 @@ abstract final class Spacing {
 }
 
 abstract final class Radii {
+  static const double kecil = 8;
   static const double kontrol = 12;
   static const double kartu = 16;
   static const double sheet = 20;

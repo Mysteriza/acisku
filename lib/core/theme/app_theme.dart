@@ -184,10 +184,21 @@ ThemeData _base({
       ),
       shape: sudutKontrol,
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: Colors.transparent,
+    // Lembar bawah harus punya permukaan sendiri. Sebelumnya latarnya
+    // transparan, sehingga isi lembar tampak menumpuk di atas halaman di
+    // belakangnya.
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: permukaan,
+      modalBackgroundColor: permukaan,
       surfaceTintColor: Colors.transparent,
+      modalBarrierColor: tinta.withValues(alpha: 0.42),
       elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(Radii.sheet),
+        ),
+        side: BorderSide(color: garis),
+      ),
     ),
     // InkSparkle terbaca sebagai kilatan putih terang di atas permukaan gelap,
     // jadi diganti ripple yang memakai warna tinta tema.

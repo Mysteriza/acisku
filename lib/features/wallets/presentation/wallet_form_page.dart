@@ -9,6 +9,7 @@ import '../../../core/format/rupiah_input_formatter.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/komponen.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 
 /// Kelola dompet: daftar, tambah, ubah, hapus.
@@ -43,32 +44,93 @@ class WalletFormPage extends ConsumerWidget {
             const Center(child: Text('Dompet tidak dapat dimuat.')),
         data: (daftar) {
           if (daftar.isEmpty) {
-            return const Center(child: Text('Belum ada dompet.'));
+            return const Padding(
+              padding: EdgeInsets.all(Spacing.lg),
+              child: KosongSeksi(
+                ikon: Icons.account_balance_wallet_outlined,
+                judul: 'Belum ada dompet',
+                keterangan: 'Tekan tombol Dompet untuk membuat dompet baru.',
+              ),
+            );
           }
           final peta = {
             for (final s in saldo.value ?? const []) s.walletId: s.saldo,
           };
           return ListView.separated(
-            padding: const EdgeInsets.all(Spacing.lg),
+            padding: const EdgeInsets.fromLTRB(
+              Spacing.lg,
+              Spacing.lg,
+              Spacing.lg,
+              96,
+            ),
             itemCount: daftar.length,
-            separatorBuilder: (_, _) => const Divider(),
+            separatorBuilder: (_, _) => const SizedBox(height: Spacing.sm),
             itemBuilder: (_, i) {
               final d = daftar[i];
-              return ListTile(
-                leading: Icon(ikonDari(d.ikon), color: Color(d.warna)),
-                title: Text(d.nama),
-                subtitle: Text(
-                  '${d.tipe} · ${formatRupiah(peta[d.id] ?? d.saldoAwal)}',
-                ),
-                trailing: IconButton(
-                  icon: const Icon(Icons.edit_outlined),
-                  tooltip: 'Ubah',
-                  onPressed: () => _buka(context, awal: d),
+              final warna = Color(d.warna);
+
+              return KartuLembut(
+                padding: const EdgeInsets.all(Spacing.md),
+                onTap: () => _buka(context, awal: d),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: warna.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(ikonDari(d.ikon), size: 20, color: warna),
+                    ),
+                    const SizedBox(width: Spacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            d.nama,
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                          Text(
+                            '${d.tipe} · ${formatRupiah(peta[d.id] ?? d.saldoAwal)}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ],
                 ),
               );
             },
           );
         },
+      ),
+    );
+  }
+}
+
+/// Label kecil di atas kelompok isian.
+class _LabelIsian extends StatelessWidget {
+  const _LabelIsian(this.teks);
+
+  final String teks;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Spacing.sm),
+      child: Text(
+        teks.toUpperCase(),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          letterSpacing: 1.1,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
@@ -213,20 +275,19 @@ class _SheetDompetState extends ConsumerState<_SheetDompet> {
                 prefixText: 'Rp ',
               ),
             ),
-            const SizedBox(height: Spacing.md),
-            Wrap(
-              spacing: Spacing.sm,
-              runSpacing: Spacing.sm,
-              children: [
-                for (final nama in ikonTersedia)
-                  ChoiceChip(
-                    label: Icon(ikonDari(nama), size: 18),
-                    selected: _ikon == nama,
-                    onSelected: (_) => setState(() => _ikon = nama),
-                  ),
-              ],
+            const SizedBox(height: Spacing.lg),
+            const _LabelIsian('Ikon'),
+            PemilihIkon(
+              aktif: _ikon,
+              onPilih: (nama) => setState(() => _ikon = nama),
             ),
             const SizedBox(height: Spacing.lg),
+            const _LabelIsian('Warna'),
+            PemilihWarna(
+              aktif: _warna,
+              onPilih: (warna) => setState(() => _warna = warna),
+            ),
+            const SizedBox(height: Spacing.xl),
             FilledButton(
               onPressed: _sibuk ? null : _simpan,
               child: Text(_sibuk ? 'Menyimpan…' : 'Simpan'),

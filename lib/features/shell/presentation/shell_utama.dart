@@ -166,7 +166,10 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
 
   @override
   Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+
     return Scaffold(
+      extendBody: true,
       body: LebarKonten(
         maks: 720,
         child: IndexedStack(
@@ -184,50 +187,63 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
         tooltip: 'Tambah transaksi',
         // Warna eksplisit: tanpa ini tombol memakai warna surface yang tembus
         // pandang di atas konten sehingga terlihat transparan.
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Theme.of(context).colorScheme.onPrimary,
-        elevation: 2,
+        backgroundColor: tema.colorScheme.primary,
+        foregroundColor: tema.colorScheme.onPrimary,
+        elevation: 3,
         shape: const CircleBorder(),
         child: const Icon(Icons.add, size: 28),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: BottomAppBar(
-        shape: const CircularNotchedRectangle(),
-        notchMargin: Spacing.sm,
-        padding: EdgeInsets.zero,
-        height: 68,
-        child: Row(
-          children: [
-            _ItemNav(
-              ikon: Icons.home_outlined,
-              ikonAktif: Icons.home,
-              label: 'Beranda',
-              aktif: _indeks == 0,
-              onTap: () => setState(() => _indeks = 0),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          Spacing.md,
+          0,
+          Spacing.md,
+          Spacing.md,
+        ),
+        child: SafeArea(
+          top: false,
+          child: Container(
+            height: 64,
+            decoration: BoxDecoration(
+              color: tema.colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(Radii.tombolTengah),
+              border: Border.all(color: tema.colorScheme.outline),
             ),
-            _ItemNav(
-              ikon: Icons.auto_awesome_outlined,
-              ikonAktif: Icons.auto_awesome,
-              label: 'Asisten',
-              aktif: _indeks == 1,
-              onTap: () => setState(() => _indeks = 1),
+            child: Row(
+              children: [
+                _ItemNav(
+                  ikon: Icons.home_outlined,
+                  ikonAktif: Icons.home,
+                  label: 'Beranda',
+                  aktif: _indeks == 0,
+                  onTap: () => setState(() => _indeks = 0),
+                ),
+                _ItemNav(
+                  ikon: Icons.auto_awesome_outlined,
+                  ikonAktif: Icons.auto_awesome,
+                  label: 'Asisten',
+                  aktif: _indeks == 1,
+                  onTap: () => setState(() => _indeks = 1),
+                ),
+                const SizedBox(width: 64),
+                _ItemNav(
+                  ikon: Icons.bar_chart_outlined,
+                  ikonAktif: Icons.bar_chart,
+                  label: 'Laporan',
+                  aktif: _indeks == 2,
+                  onTap: () => setState(() => _indeks = 2),
+                ),
+                _ItemNav(
+                  ikon: Icons.settings_outlined,
+                  ikonAktif: Icons.settings,
+                  label: 'Pengaturan',
+                  aktif: _indeks == 3,
+                  onTap: () => setState(() => _indeks = 3),
+                ),
+              ],
             ),
-            const SizedBox(width: 64),
-            _ItemNav(
-              ikon: Icons.bar_chart_outlined,
-              ikonAktif: Icons.bar_chart,
-              label: 'Laporan',
-              aktif: _indeks == 2,
-              onTap: () => setState(() => _indeks = 2),
-            ),
-            _ItemNav(
-              ikon: Icons.settings_outlined,
-              ikonAktif: Icons.settings,
-              label: 'Pengaturan',
-              aktif: _indeks == 3,
-              onTap: () => setState(() => _indeks = 3),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -256,23 +272,29 @@ class _ItemNav extends StatelessWidget {
         ? tema.colorScheme.primary
         : tema.colorScheme.onSurfaceVariant;
 
+    // Skala teks dikunci: label navigasi hanya punya satu baris sempit, dan
+    // pembesaran teks sistem membuat "Pengaturan" terpotong.
     return Expanded(
-      child: InkResponse(
-        onTap: onTap,
-        radius: 32,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(aktif ? ikonAktif : ikon, size: 22, color: warna),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: tema.textTheme.labelMedium?.copyWith(
-                color: warna,
-                fontSize: 11,
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.0,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 32,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(aktif ? ikonAktif : ikon, size: 21, color: warna),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: tema.textTheme.labelSmall?.copyWith(color: warna),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -295,11 +317,44 @@ class _OpsiTambah extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(ikon),
-      title: Text(judul),
-      subtitle: Text(keterangan),
+    final tema = Theme.of(context);
+
+    return InkWell(
       onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Spacing.lg,
+          vertical: Spacing.sm,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: tema.colorScheme.surfaceContainerHigh,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(ikon, size: 20, color: tema.colorScheme.primary),
+            ),
+            const SizedBox(width: Spacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(judul, style: tema.textTheme.bodyLarge),
+                  Text(keterangan, style: tema.textTheme.bodySmall),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right,
+              size: 20,
+              color: tema.colorScheme.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
