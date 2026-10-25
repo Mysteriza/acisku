@@ -15,8 +15,11 @@ Future<void> main() async {
   // tanggal Indonesia hanya dipakai setelah layar terbuka.
   unawaited(initializeDateFormatting(kLocaleId));
 
-  // Menangani peluncuran dari tombol widget layar utama.
-  unawaited(HomeWidgetService.siapkan());
-
   runApp(const ProviderScope(child: AciskuApp()));
+
+  // Widget layar utama hanya perlu disiapkan setelah frame pertama tampil,
+  // supaya tidak ada panggilan platform yang menahan pembukaan aplikasi.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(HomeWidgetService.siapkan());
+  });
 }

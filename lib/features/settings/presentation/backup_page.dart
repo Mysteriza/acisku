@@ -172,6 +172,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         ),
       );
       if (dipilih?.id == null) return;
+      if (!mounted) return;
 
       final pengendali = TextEditingController();
       final passphrase = await showDialog<String>(

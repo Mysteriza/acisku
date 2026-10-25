@@ -1,8 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 
-import '../providers.dart';
-
 enum StatusKunci { terkunci, terbuka }
 
 /// Pembungkus `local_auth` dengan penanganan galat yang tidak melempar ke UI.
@@ -48,18 +46,7 @@ class AppLockController extends Notifier<StatusKunci> {
   void buka() => state = StatusKunci.terbuka;
 
   void kunci() => state = StatusKunci.terkunci;
-
-  Future<bool> bukaDenganPin(String pin) async {
-    final cocok = await ref.read(pinHasherProvider).verify(pin);
-    if (cocok) state = StatusKunci.terbuka;
-    return cocok;
-  }
 }
 
 final appLockProvider =
     NotifierProvider<AppLockController, StatusKunci>(AppLockController.new);
-
-/// PIN sudah diatur atau belum. Menentukan apakah layar kunci perlu PIN.
-final pinTerpasangProvider = FutureProvider<bool>((ref) {
-  return ref.watch(pinHasherProvider).sudahDiatur();
-});

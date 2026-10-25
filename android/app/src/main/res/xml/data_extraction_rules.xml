@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Database Acisku sudah terenkripsi SQLCipher dan kuncinya ada di Android
+  Keystore. Cadangan sistem tidak bisa membuka keduanya, jadi mengecualikan
+  seluruh isi aplikasi mencegah berkas terenkripsi menyebar ke luar perangkat
+  tanpa manfaat pemulihan.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="file" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="file" />
+    </device-transfer>
+</data-extraction-rules>
