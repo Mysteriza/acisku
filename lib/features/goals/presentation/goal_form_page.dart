@@ -35,7 +35,8 @@ class GoalFormPage extends ConsumerWidget {
       ),
       body: target.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(child: Text('Target tidak dapat dimuat.')),
+        error: (_, _) =>
+            const Center(child: Text('Target tidak dapat dimuat.')),
         data: (daftar) {
           if (daftar.isEmpty) {
             return const Center(child: Text('Belum ada target tabungan.'));
@@ -73,10 +74,13 @@ class GoalFormPage extends ConsumerWidget {
                           Icon(ikonDari(g.ikon), size: 18),
                           const SizedBox(width: Spacing.xs),
                           Expanded(
-                            child: Text(g.nama, style: tema.textTheme.bodyMedium),
+                            child: Text(
+                              g.nama,
+                              style: tema.textTheme.bodyMedium,
+                            ),
                           ),
                           Text(
-                            '${(rasio * 100).toStringAsFixed(0)}%',
+                            '${(rasio * 100).toStringAsFixed(2)}%',
                             style: tema.textTheme.labelMedium,
                           ),
                         ],
@@ -106,12 +110,14 @@ class GoalFormPage extends ConsumerWidget {
                               final yakin = await konfirmasiSederhana(
                                 context,
                                 judul: 'Hapus target?',
-                                pesan: 'Setoran yang sudah tercatat tetap '
+                                pesan:
+                                    'Setoran yang sudah tercatat tetap '
                                     'tersimpan di riwayat dompet.',
                               );
                               if (!yakin) return;
-                              final repo =
-                                  await ref.read(goalRepositoryProvider.future);
+                              final repo = await ref.read(
+                                goalRepositoryProvider.future,
+                              );
                               await repo.hapus(g.id);
                             },
                             icon: Icon(
@@ -201,7 +207,12 @@ class _SheetTargetState extends ConsumerState<_SheetTarget> {
             Wrap(
               spacing: Spacing.sm,
               children: [
-                for (final nama in ['savings', 'flight', 'laptop', 'two_wheeler'])
+                for (final nama in [
+                  'savings',
+                  'flight',
+                  'laptop',
+                  'two_wheeler',
+                ])
                   ChoiceChip(
                     label: Icon(ikonDari(nama), size: 18),
                     selected: _ikon == nama,

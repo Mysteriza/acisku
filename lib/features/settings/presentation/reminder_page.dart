@@ -75,7 +75,9 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_aktif ? 'Pengingat disimpan.' : 'Pengingat dimatikan.'),
+          content: Text(
+            _aktif ? 'Pengingat disimpan.' : 'Pengingat dimatikan.',
+          ),
         ),
       );
     } finally {

@@ -12,8 +12,7 @@ class FilterLaporan {
   final String? tipe;
   final List<String> categoryIds;
 
-  bool get kosong =>
-      walletId == null && tipe == null && categoryIds.isEmpty;
+  bool get kosong => walletId == null && tipe == null && categoryIds.isEmpty;
 }
 
 /// Agregasi laporan.
@@ -86,8 +85,9 @@ class ReportRepository {
     FilterLaporan filter,
   ) async {
     final saring = _saring(rentang, filter);
-    final baris = await _db.customSelect(
-      '''
+    final baris = await _db
+        .customSelect(
+          '''
 SELECT
   COALESCE(SUM(CASE WHEN t.tipe = 'pemasukan' THEN t.nominal ELSE 0 END), 0) AS masuk,
   COALESCE(SUM(CASE WHEN t.tipe = 'pengeluaran' THEN t.nominal ELSE 0 END), 0) AS keluar,
@@ -95,9 +95,10 @@ SELECT
 FROM transactions t
 WHERE ${saring.klausa}
 ''',
-      variables: saring.nilai,
-      readsFrom: {_db.transactions},
-    ).getSingle();
+          variables: saring.nilai,
+          readsFrom: {_db.transactions},
+        )
+        .getSingle();
 
     return (
       masuk: baris.read<int>('masuk'),
@@ -111,8 +112,9 @@ WHERE ${saring.klausa}
     FilterLaporan filter,
   ) async {
     final saring = _saring(rentang, filter);
-    final baris = await _db.customSelect(
-      '''
+    final baris = await _db
+        .customSelect(
+          '''
 SELECT c.nama AS nama, c.warna AS warna, SUM(t.nominal) AS total
 FROM transactions t
 JOIN categories c ON c.id = t.category_id
@@ -120,9 +122,10 @@ WHERE ${saring.klausa} AND t.tipe = 'pengeluaran'
 GROUP BY c.id
 ORDER BY total DESC
 ''',
-      variables: saring.nilai,
-      readsFrom: {_db.transactions, _db.categories},
-    ).get();
+          variables: saring.nilai,
+          readsFrom: {_db.transactions, _db.categories},
+        )
+        .get();
 
     return [
       for (final b in baris)
@@ -139,8 +142,9 @@ ORDER BY total DESC
     FilterLaporan filter,
   ) async {
     final saring = _saring(rentang, filter);
-    final baris = await _db.customSelect(
-      '''
+    final baris = await _db
+        .customSelect(
+          '''
 SELECT t.id AS id, c.nama AS kategori, t.nominal AS nominal,
        t.terjadi_pada AS waktu
 FROM transactions t
@@ -149,9 +153,10 @@ WHERE ${saring.klausa} AND t.tipe = 'pengeluaran'
 ORDER BY t.nominal DESC
 LIMIT 5
 ''',
-      variables: saring.nilai,
-      readsFrom: {_db.transactions, _db.categories},
-    ).get();
+          variables: saring.nilai,
+          readsFrom: {_db.transactions, _db.categories},
+        )
+        .get();
 
     return [
       for (final b in baris)
@@ -170,30 +175,30 @@ LIMIT 5
     DateTime sekarang,
   ) async {
     final saring = _saring(rentang, filter);
-    final baris = await _db.customSelect(
-      '''
+    final baris = await _db
+        .customSelect(
+          '''
 SELECT t.terjadi_pada AS waktu, t.nominal AS nominal, t.tipe AS tipe
 FROM transactions t
 WHERE ${saring.klausa}
 ORDER BY t.terjadi_pada ASC
 ''',
-      variables: saring.nilai,
-      readsFrom: {_db.transactions},
-    ).get();
+          variables: saring.nilai,
+          readsFrom: {_db.transactions},
+        )
+        .get();
 
     final bulanan = rentang.jumlahHari > 31;
     final masuk = <DateTime, int>{};
     final keluar = <DateTime, int>{};
 
     for (final b in baris) {
-      final waktu =
-          DateTime.fromMillisecondsSinceEpoch(b.read<int>('waktu'));
+      final waktu = DateTime.fromMillisecondsSinceEpoch(b.read<int>('waktu'));
       final kunci = bulanan
           ? DateTime(waktu.year, waktu.month)
           : DateTime(waktu.year, waktu.month, waktu.day);
       final nominal = b.read<int>('nominal');
-      final target =
-          b.read<String>('tipe') == 'pemasukan' ? masuk : keluar;
+      final target = b.read<String>('tipe') == 'pemasukan' ? masuk : keluar;
       target[kunci] = (target[kunci] ?? 0) + nominal;
     }
 

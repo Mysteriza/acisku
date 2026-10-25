@@ -6,7 +6,8 @@ abstract final class GeminiConfig {
   /// Gemini 3.5 Flash-Lite, kode model stabil per Oktober 2026.
   static const String model = 'gemini-3.5-flash-lite';
 
-  static const String dasar = 'https://generativelanguage.googleapis.com/v1beta';
+  static const String dasar =
+      'https://generativelanguage.googleapis.com/v1beta';
 
   /// Nama model yang bisa dipilih pengguna di Pengaturan.
   static const Map<String, String> modelTersedia = {
@@ -16,9 +17,8 @@ abstract final class GeminiConfig {
 
   static const Duration batasWaktu = Duration(seconds: 30);
 
-  static Uri endpoint([String namaModel = model]) => Uri.parse(
-        '$dasar/models/$namaModel:generateContent',
-      );
+  static Uri endpoint([String namaModel = model]) =>
+      Uri.parse('$dasar/models/$namaModel:generateContent');
 
   /// Pesan galat berbahasa Indonesia untuk kode status HTTP.
   static String pesanGalat(int status) {

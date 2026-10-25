@@ -77,8 +77,9 @@ class GoogleAuthService {
   Future<String?> tokenAkses() async {
     final akun = _akun;
     if (akun == null) return null;
-    final otorisasi =
-        await akun.authorizationClient.authorizationForScopes(scopeDrive);
+    final otorisasi = await akun.authorizationClient.authorizationForScopes(
+      scopeDrive,
+    );
     return otorisasi?.accessToken;
   }
 
@@ -86,7 +87,9 @@ class GoogleAuthService {
   Future<String?> mintaTokenAkses() async {
     final akun = _akun;
     if (akun == null) return null;
-    final otorisasi = await akun.authorizationClient.authorizeScopes(scopeDrive);
+    final otorisasi = await akun.authorizationClient.authorizeScopes(
+      scopeDrive,
+    );
     return otorisasi.accessToken;
   }
 

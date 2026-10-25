@@ -139,4 +139,3 @@ class AppMeta extends Table {
   @override
   Set<Column<Object>> get primaryKey => {kunci};
 }
-

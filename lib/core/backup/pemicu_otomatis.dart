@@ -15,7 +15,8 @@ bool bolehBackupOtomatis({
   required DateTime? percobaanTerakhir,
   required DateTime? gagalTerakhir,
 }) {
-  final sudahBasi = backupTerakhir == null ||
+  final sudahBasi =
+      backupTerakhir == null ||
       sekarang.difference(backupTerakhir) >= umurBackupMaksimal;
   if (!perluBackup && !sudahBasi) return false;
 

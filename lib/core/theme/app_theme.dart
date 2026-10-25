@@ -124,8 +124,10 @@ ThemeData _base({
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: buildTextTheme(tinta: tinta, tintaRedup: tintaRedup)
-          .headlineSmall,
+      titleTextStyle: buildTextTheme(
+        tinta: tinta,
+        tintaRedup: tintaRedup,
+      ).headlineSmall,
     ),
     dividerTheme: DividerThemeData(color: garis, thickness: 1, space: 1),
     filledButtonTheme: FilledButtonThemeData(
@@ -133,8 +135,10 @@ ThemeData _base({
         backgroundColor: aksen,
         foregroundColor: onAksen,
         minimumSize: const Size.fromHeight(Spacing.targetSentuh),
-        textStyle: buildTextTheme(tinta: tinta, tintaRedup: tintaRedup)
-            .labelLarge,
+        textStyle: buildTextTheme(
+          tinta: tinta,
+          tintaRedup: tintaRedup,
+        ).labelLarge,
         shape: sudutKontrol,
       ),
     ),

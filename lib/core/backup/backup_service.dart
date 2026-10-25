@@ -46,82 +46,82 @@ class BackupService {
   }
 
   Map<String, dynamic> _dompet(Dompet d) => {
-        'id': d.id,
-        'nama': d.nama,
-        'tipe': d.tipe,
-        'saldo_awal': d.saldoAwal,
-        'ikon': d.ikon,
-        'warna': d.warna,
-        'urutan': d.urutan,
-        'diarsipkan': d.diarsipkan,
-        'dibuat_pada': d.dibuatPada,
-        'diubah_pada': d.diubahPada,
-        'dihapus_pada': d.dihapusPada,
-      };
+    'id': d.id,
+    'nama': d.nama,
+    'tipe': d.tipe,
+    'saldo_awal': d.saldoAwal,
+    'ikon': d.ikon,
+    'warna': d.warna,
+    'urutan': d.urutan,
+    'diarsipkan': d.diarsipkan,
+    'dibuat_pada': d.dibuatPada,
+    'diubah_pada': d.diubahPada,
+    'dihapus_pada': d.dihapusPada,
+  };
 
   Map<String, dynamic> _kategori(Kategori k) => {
-        'id': k.id,
-        'nama': k.nama,
-        'tipe': k.tipe,
-        'ikon': k.ikon,
-        'warna': k.warna,
-        'urutan': k.urutan,
-        'bawaan': k.bawaan,
-        'dibuat_pada': k.dibuatPada,
-        'diubah_pada': k.diubahPada,
-        'dihapus_pada': k.dihapusPada,
-      };
+    'id': k.id,
+    'nama': k.nama,
+    'tipe': k.tipe,
+    'ikon': k.ikon,
+    'warna': k.warna,
+    'urutan': k.urutan,
+    'bawaan': k.bawaan,
+    'dibuat_pada': k.dibuatPada,
+    'diubah_pada': k.diubahPada,
+    'dihapus_pada': k.dihapusPada,
+  };
 
   Map<String, dynamic> _transaksi(Transaksi t) => {
-        'id': t.id,
-        'tipe': t.tipe,
-        'nominal': t.nominal,
-        'wallet_id': t.walletId,
-        'category_id': t.categoryId,
-        'catatan': t.catatan,
-        'terjadi_pada': t.terjadiPada,
-        'sumber': t.sumber,
-        'dibuat_pada': t.dibuatPada,
-        'diubah_pada': t.diubahPada,
-        'dihapus_pada': t.dihapusPada,
-      };
+    'id': t.id,
+    'tipe': t.tipe,
+    'nominal': t.nominal,
+    'wallet_id': t.walletId,
+    'category_id': t.categoryId,
+    'catatan': t.catatan,
+    'terjadi_pada': t.terjadiPada,
+    'sumber': t.sumber,
+    'dibuat_pada': t.dibuatPada,
+    'diubah_pada': t.diubahPada,
+    'dihapus_pada': t.dihapusPada,
+  };
 
   Map<String, dynamic> _transfer(Transfer t) => {
-        'id': t.id,
-        'dari_wallet_id': t.dariWalletId,
-        'ke_wallet_id': t.keWalletId,
-        'nominal': t.nominal,
-        'catatan': t.catatan,
-        'terjadi_pada': t.terjadiPada,
-        'dibuat_pada': t.dibuatPada,
-        'diubah_pada': t.diubahPada,
-        'dihapus_pada': t.dihapusPada,
-      };
+    'id': t.id,
+    'dari_wallet_id': t.dariWalletId,
+    'ke_wallet_id': t.keWalletId,
+    'nominal': t.nominal,
+    'catatan': t.catatan,
+    'terjadi_pada': t.terjadiPada,
+    'dibuat_pada': t.dibuatPada,
+    'diubah_pada': t.diubahPada,
+    'dihapus_pada': t.dihapusPada,
+  };
 
   Map<String, dynamic> _target(TargetTabungan t) => {
-        'id': t.id,
-        'nama': t.nama,
-        'target_nominal': t.targetNominal,
-        'tenggat': t.tenggat,
-        'ikon': t.ikon,
-        'warna': t.warna,
-        'tercapai_pada': t.tercapaiPada,
-        'dibuat_pada': t.dibuatPada,
-        'diubah_pada': t.diubahPada,
-        'dihapus_pada': t.dihapusPada,
-      };
+    'id': t.id,
+    'nama': t.nama,
+    'target_nominal': t.targetNominal,
+    'tenggat': t.tenggat,
+    'ikon': t.ikon,
+    'warna': t.warna,
+    'tercapai_pada': t.tercapaiPada,
+    'dibuat_pada': t.dibuatPada,
+    'diubah_pada': t.diubahPada,
+    'dihapus_pada': t.dihapusPada,
+  };
 
   Map<String, dynamic> _kontribusi(KontribusiTabungan k) => {
-        'id': k.id,
-        'goal_id': k.goalId,
-        'wallet_id': k.walletId,
-        'nominal': k.nominal,
-        'catatan': k.catatan,
-        'terjadi_pada': k.terjadiPada,
-        'dibuat_pada': k.dibuatPada,
-        'diubah_pada': k.diubahPada,
-        'dihapus_pada': k.dihapusPada,
-      };
+    'id': k.id,
+    'goal_id': k.goalId,
+    'wallet_id': k.walletId,
+    'nominal': k.nominal,
+    'catatan': k.catatan,
+    'terjadi_pada': k.terjadiPada,
+    'dibuat_pada': k.dibuatPada,
+    'diubah_pada': k.diubahPada,
+    'dihapus_pada': k.dihapusPada,
+  };
 
   Future<Uint8List> berkas() async => _cipher.encrypt(await snapshot());
 
@@ -131,7 +131,10 @@ class BackupService {
     List<Map<String, dynamic>> daftar(String kunci) {
       final nilai = data[kunci];
       if (nilai is! List) return const [];
-      return nilai.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList();
+      return nilai
+          .whereType<Map>()
+          .map((m) => m.cast<String, dynamic>())
+          .toList();
     }
 
     await _db.transaction(() async {
@@ -143,7 +146,9 @@ class BackupService {
       await _db.delete(_db.wallets).go();
 
       for (final d in daftar('dompet')) {
-        await _db.into(_db.wallets).insert(
+        await _db
+            .into(_db.wallets)
+            .insert(
               WalletsCompanion.insert(
                 id: d['id'] as String,
                 nama: d['nama'] as String,
@@ -161,7 +166,9 @@ class BackupService {
       }
 
       for (final k in daftar('kategori')) {
-        await _db.into(_db.categories).insert(
+        await _db
+            .into(_db.categories)
+            .insert(
               CategoriesCompanion.insert(
                 id: k['id'] as String,
                 nama: k['nama'] as String,
@@ -178,7 +185,9 @@ class BackupService {
       }
 
       for (final t in daftar('transaksi')) {
-        await _db.into(_db.transactions).insert(
+        await _db
+            .into(_db.transactions)
+            .insert(
               TransactionsCompanion.insert(
                 id: t['id'] as String,
                 tipe: t['tipe'] as String,
@@ -196,7 +205,9 @@ class BackupService {
       }
 
       for (final t in daftar('transfer')) {
-        await _db.into(_db.transfers).insert(
+        await _db
+            .into(_db.transfers)
+            .insert(
               TransfersCompanion.insert(
                 id: t['id'] as String,
                 dariWalletId: t['dari_wallet_id'] as String,
@@ -212,7 +223,9 @@ class BackupService {
       }
 
       for (final g in daftar('target')) {
-        await _db.into(_db.savingGoals).insert(
+        await _db
+            .into(_db.savingGoals)
+            .insert(
               SavingGoalsCompanion.insert(
                 id: g['id'] as String,
                 nama: g['nama'] as String,
@@ -229,7 +242,9 @@ class BackupService {
       }
 
       for (final k in daftar('kontribusi')) {
-        await _db.into(_db.savingContributions).insert(
+        await _db
+            .into(_db.savingContributions)
+            .insert(
               SavingContributionsCompanion.insert(
                 id: k['id'] as String,
                 goalId: k['goal_id'] as String,
@@ -257,8 +272,8 @@ class BackupService {
       'https://www.googleapis.com/upload/drive/v3/files';
 
   Map<String, String> _kepala(String token) => {
-        'Authorization': 'Bearer $token',
-      };
+    'Authorization': 'Bearer $token',
+  };
 
   Future<List<BerkasCadangan>> daftarBerkas(String token) async {
     final uri = Uri.parse(_akarDrive).replace(
@@ -282,7 +297,8 @@ class BackupService {
         BerkasCadangan(
           id: f['id'] as String? ?? '',
           nama: f['name'] as String? ?? '',
-          diubahPada: DateTime.tryParse('${f['modifiedTime'] ?? ''}')?.toLocal(),
+          diubahPada: DateTime.tryParse('${f['modifiedTime'] ?? ''}')
+              ?.toLocal(),
         ),
     ];
   }
@@ -298,7 +314,9 @@ class BackupService {
 
     final badan = BytesBuilder(copy: false)
       ..add(utf8.encode('--$batas\r\n'))
-      ..add(utf8.encode('Content-Type: application/json; charset=UTF-8\r\n\r\n'))
+      ..add(
+        utf8.encode('Content-Type: application/json; charset=UTF-8\r\n\r\n'),
+      )
       ..add(utf8.encode(meta))
       ..add(utf8.encode('\r\n--$batas\r\n'))
       ..add(utf8.encode('Content-Type: application/octet-stream\r\n\r\n'))

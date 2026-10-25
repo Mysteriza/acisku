@@ -160,9 +160,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
             for (final f in daftar)
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(konteks, f),
-                child: Text(
-                  '${f.nama}\n${f.diubahPada ?? ''}',
-                ),
+                child: Text('${f.nama}\n${f.diubahPada ?? ''}'),
               ),
           ],
         ),
@@ -198,10 +196,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       if (passphrase == null) return;
 
       final Uint8List berkas = await layanan.unduh(token, dipilih.id);
-      final isi = await ref.read(backupCipherProvider).decrypt(
-            berkas,
-            passphrase: passphrase.isEmpty ? null : passphrase,
-          );
+      final isi = await ref
+          .read(backupCipherProvider)
+          .decrypt(berkas, passphrase: passphrase.isEmpty ? null : passphrase);
       await layanan.pulihkan(isi);
 
       if (!mounted) return;
@@ -239,16 +236,16 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                     _terakhir == null
                         ? 'Belum pernah dicadangkan.'
                         : 'Terakhir: ${formatTanggalPanjang(_terakhir!)} '
-                            '${formatJam(_terakhir!)}',
+                              '${formatJam(_terakhir!)}',
                     style: tema.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: Spacing.xs),
                   Text(
                     _punyaPassphrase
                         ? 'Passphrase pemulihan aktif. Cadangan bisa dibuka di '
-                            'perangkat lain.'
+                              'perangkat lain.'
                         : 'Tanpa passphrase, cadangan memakai kunci perangkat dan '
-                            'hanya bisa dibuka di HP ini.',
+                              'hanya bisa dibuka di HP ini.',
                     style: tema.textTheme.bodySmall,
                   ),
                 ],
@@ -259,7 +256,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
           OutlinedButton(
             onPressed: _sibuk ? null : _buatPassphrase,
             child: Text(
-              _punyaPassphrase ? 'Ganti passphrase' : 'Buat passphrase pemulihan',
+              _punyaPassphrase
+                  ? 'Ganti passphrase'
+                  : 'Buat passphrase pemulihan',
             ),
           ),
           const SizedBox(height: Spacing.sm),

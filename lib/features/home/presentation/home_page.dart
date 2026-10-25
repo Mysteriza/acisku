@@ -47,7 +47,10 @@ class _HomePageState extends ConsumerState<HomePage> {
           children: [
             Text('Acisku', style: tema.textTheme.headlineSmall),
             const SizedBox(height: Spacing.xs),
-            Text(formatTanggalLengkap(DateTime.now()), style: tema.textTheme.bodySmall),
+            Text(
+              formatTanggalLengkap(DateTime.now()),
+              style: tema.textTheme.bodySmall,
+            ),
             const SizedBox(height: Spacing.lg),
 
             // Kartu saldo
@@ -142,7 +145,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                   tooltip: 'Hari berikutnya',
                 ),
                 const Spacer(),
-                Text(formatTanggalPendek(_hari), style: tema.textTheme.labelMedium),
+                Text(
+                  formatTanggalPendek(_hari),
+                  style: tema.textTheme.labelMedium,
+                ),
               ],
             ),
             const SizedBox(height: Spacing.sm),
@@ -236,9 +242,7 @@ class _KartuRingkasan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final warna = positif
-        ? tema.colorScheme.secondary
-        : tema.colorScheme.error;
+    final warna = positif ? tema.colorScheme.secondary : tema.colorScheme.error;
 
     return Container(
       padding: const EdgeInsets.all(Spacing.md),
@@ -298,13 +302,17 @@ class _DaftarDompet extends ConsumerWidget {
     final tema = Theme.of(context);
 
     return dompet.when(
-      loading: () => const SizedBox(height: 72, child: Center(child: CircularProgressIndicator())),
+      loading: () => const SizedBox(
+        height: 72,
+        child: Center(child: CircularProgressIndicator()),
+      ),
       error: (_, _) => const SizedBox.shrink(),
       data: (baris) {
         if (baris.isEmpty) {
           return _Kosong(
             ikon: Icons.account_balance_wallet_outlined,
-            pesan: 'Belum ada dompet. Buat dompet pertama Anda untuk mulai '
+            pesan:
+                'Belum ada dompet. Buat dompet pertama Anda untuk mulai '
                 'mencatat.',
             aksi: 'Buat dompet',
             onAksi: () => Navigator.of(context).push(
@@ -415,9 +423,14 @@ class _DaftarTarget extends ConsumerWidget {
                         children: [
                           Icon(ikonDari(daftar[i].ikon), size: 16),
                           const SizedBox(width: Spacing.xs),
-                          Expanded(child: Text(daftar[i].nama, style: tema.textTheme.bodyMedium)),
+                          Expanded(
+                            child: Text(
+                              daftar[i].nama,
+                              style: tema.textTheme.bodyMedium,
+                            ),
+                          ),
                           Text(
-                            '${((peta.length > i ? peta[i].terkumpul : 0) / daftar[i].targetNominal * 100).clamp(0, 100).toStringAsFixed(0)}%',
+                            '${((peta.length > i ? peta[i].terkumpul : 0) / daftar[i].targetNominal * 100).clamp(0, 100).toStringAsFixed(2)}%',
                             style: tema.textTheme.labelMedium,
                           ),
                         ],
@@ -429,8 +442,8 @@ class _DaftarTarget extends ConsumerWidget {
                           value: daftar[i].targetNominal == 0
                               ? 0
                               : ((peta.length > i ? peta[i].terkumpul : 0) /
-                                      daftar[i].targetNominal)
-                                  .clamp(0.0, 1.0),
+                                        daftar[i].targetNominal)
+                                    .clamp(0.0, 1.0),
                           minHeight: 6,
                         ),
                       ),
@@ -472,16 +485,12 @@ class _DaftarTransaksi extends ConsumerWidget {
             pesan: 'Belum ada transaksi pada hari ini.',
             aksi: 'Catat sekarang',
             onAksi: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const HistoryPage(),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const HistoryPage()),
             ),
           );
         }
         return Column(
-          children: [
-            for (final b in baris) TransactionTile(baris: b),
-          ],
+          children: [for (final b in baris) TransactionTile(baris: b)],
         );
       },
     );

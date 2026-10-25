@@ -10,19 +10,21 @@ class WalletRepository {
   final AppDatabase _db;
   static const Uuid _uuid = Uuid();
 
-  Stream<List<Dompet>> watchAktif() => (_db.select(_db.wallets)
-        ..where((t) => t.dihapusPada.isNull() & t.diarsipkan.equals(false))
-        ..orderBy([(t) => OrderingTerm.asc(t.urutan)]))
-      .watch();
+  Stream<List<Dompet>> watchAktif() =>
+      (_db.select(_db.wallets)
+            ..where((t) => t.dihapusPada.isNull() & t.diarsipkan.equals(false))
+            ..orderBy([(t) => OrderingTerm.asc(t.urutan)]))
+          .watch();
 
-  Stream<List<Dompet>> watchSemua() => (_db.select(_db.wallets)
-        ..where((t) => t.dihapusPada.isNull())
-        ..orderBy([(t) => OrderingTerm.asc(t.urutan)]))
-      .watch();
+  Stream<List<Dompet>> watchSemua() =>
+      (_db.select(_db.wallets)
+            ..where((t) => t.dihapusPada.isNull())
+            ..orderBy([(t) => OrderingTerm.asc(t.urutan)]))
+          .watch();
 
-  Future<Dompet?> cari(String id) => (_db.select(_db.wallets)
-        ..where((t) => t.id.equals(id)))
-      .getSingleOrNull();
+  Future<Dompet?> cari(String id) => (_db.select(
+    _db.wallets,
+  )..where((t) => t.id.equals(id))).getSingleOrNull();
 
   Future<String> simpan({
     String? id,
@@ -37,7 +39,9 @@ class WalletRepository {
 
     if (id == null) {
       final baru = _uuid.v4();
-      await _db.into(_db.wallets).insert(
+      await _db
+          .into(_db.wallets)
+          .insert(
             WalletsCompanion.insert(
               id: baru,
               nama: nama,
@@ -85,12 +89,14 @@ class WalletRepository {
   }
 
   Future<int> jumlahTransaksi(String walletId) async {
-    final hasil = await _db.customSelect(
-      'SELECT COUNT(*) AS jumlah FROM transactions '
-      'WHERE wallet_id = ? AND dihapus_pada IS NULL',
-      variables: [Variable<String>(walletId)],
-      readsFrom: {_db.transactions},
-    ).getSingle();
+    final hasil = await _db
+        .customSelect(
+          'SELECT COUNT(*) AS jumlah FROM transactions '
+          'WHERE wallet_id = ? AND dihapus_pada IS NULL',
+          variables: [Variable<String>(walletId)],
+          readsFrom: {_db.transactions},
+        )
+        .getSingle();
     return hasil.read<int>('jumlah');
   }
 

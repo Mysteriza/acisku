@@ -116,10 +116,20 @@ WHERE w.dihapus_pada IS NULL AND w.diarsipkan = 0
 
   /// Jumlah nominal untuk satu tipe transaksi pada satu hari lokal.
   Future<int> totalTipeHari(String tipe, DateTime hari) async {
-    final awal = DateTime(hari.year, hari.month, hari.day).millisecondsSinceEpoch;
-    final akhir =
-        DateTime(hari.year, hari.month, hari.day, 23, 59, 59, 999)
-            .millisecondsSinceEpoch;
+    final awal = DateTime(
+      hari.year,
+      hari.month,
+      hari.day,
+    ).millisecondsSinceEpoch;
+    final akhir = DateTime(
+      hari.year,
+      hari.month,
+      hari.day,
+      23,
+      59,
+      59,
+      999,
+    ).millisecondsSinceEpoch;
     final hasil = await customSelect(
       '''
 SELECT COALESCE(SUM(nominal), 0) AS total FROM transactions
@@ -136,9 +146,9 @@ WHERE tipe = ? AND dihapus_pada IS NULL AND terjadi_pada BETWEEN ? AND ?
   }
 
   Future<String?> bacaMeta(String kunci) async {
-    final baris = await (select(appMeta)
-          ..where((t) => t.kunci.equals(kunci)))
-        .getSingleOrNull();
+    final baris = await (select(
+      appMeta,
+    )..where((t) => t.kunci.equals(kunci))).getSingleOrNull();
     return baris?.nilai;
   }
 
@@ -151,11 +161,20 @@ WHERE tipe = ? AND dihapus_pada IS NULL AND terjadi_pada BETWEEN ? AND ?
   /// Pemasukan dan pengeluaran pada satu hari lokal, reaktif terhadap
   /// perubahan tabel transaksi.
   Stream<({int masuk, int keluar})> watchRingkasanHari(DateTime hari) {
-    final awal =
-        DateTime(hari.year, hari.month, hari.day).millisecondsSinceEpoch;
-    final akhir =
-        DateTime(hari.year, hari.month, hari.day, 23, 59, 59, 999)
-            .millisecondsSinceEpoch;
+    final awal = DateTime(
+      hari.year,
+      hari.month,
+      hari.day,
+    ).millisecondsSinceEpoch;
+    final akhir = DateTime(
+      hari.year,
+      hari.month,
+      hari.day,
+      23,
+      59,
+      59,
+      999,
+    ).millisecondsSinceEpoch;
 
     return customSelect(
       '''
@@ -168,8 +187,8 @@ WHERE dihapus_pada IS NULL AND terjadi_pada BETWEEN ? AND ?
       variables: [Variable<int>(awal), Variable<int>(akhir)],
       readsFrom: {transactions},
     ).watchSingle().map(
-          (r) => (masuk: r.read<int>('masuk'), keluar: r.read<int>('keluar')),
-        );
+      (r) => (masuk: r.read<int>('masuk'), keluar: r.read<int>('keluar')),
+    );
   }
 }
 

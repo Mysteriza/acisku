@@ -78,9 +78,7 @@ class Laporan {
   /// UI tidak menampilkan pembagian nol.
   int? get perubahanPersen {
     if (pengeluaranSebelumnya == 0) return null;
-    return ((pengeluaran - pengeluaranSebelumnya) /
-            pengeluaranSebelumnya *
-            100)
+    return ((pengeluaran - pengeluaranSebelumnya) / pengeluaranSebelumnya * 100)
         .round();
   }
 }

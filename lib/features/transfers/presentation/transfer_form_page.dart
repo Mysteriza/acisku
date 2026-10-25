@@ -85,9 +85,8 @@ class _TransferFormPageState extends ConsumerState<TransferFormPage> {
 
       if (!mounted) return;
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Transfer tersimpan.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Transfer tersimpan.')));
     } on Object {
       if (!mounted) return;
       setState(() => _sibuk = false);
@@ -179,7 +178,8 @@ class _TransferFormPageState extends ConsumerState<TransferFormPage> {
             ],
             style: tema.textTheme.displayLarge,
             decoration: const InputDecoration(prefixText: 'Rp ', hintText: '0'),
-            onChanged: (teks) => setState(() => _nilai = parseRupiah(teks) ?? 0),
+            onChanged: (teks) =>
+                setState(() => _nilai = parseRupiah(teks) ?? 0),
           ),
           if (saldoKurang) ...[
             const SizedBox(height: Spacing.sm),
@@ -204,7 +204,9 @@ class _TransferFormPageState extends ConsumerState<TransferFormPage> {
           OutlinedButton.icon(
             onPressed: _pilihWaktu,
             icon: const Icon(Icons.event_outlined),
-            label: Text('${formatTanggalPanjang(_waktu)} · ${formatJam(_waktu)}'),
+            label: Text(
+              '${formatTanggalPanjang(_waktu)} · ${formatJam(_waktu)}',
+            ),
           ),
           const SizedBox(height: Spacing.xl),
           FilledButton(
@@ -220,7 +222,7 @@ class _TransferFormPageState extends ConsumerState<TransferFormPage> {
     return dompet.maybeWhen(
       data: (daftar) =>
           daftar.where((d) => d.id == id).map((d) => d.nama).firstOrNull ??
-              'dompet ini',
+          'dompet ini',
       orElse: () => 'dompet ini',
     );
   }

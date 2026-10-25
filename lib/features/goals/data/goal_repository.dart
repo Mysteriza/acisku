@@ -48,9 +48,7 @@ GROUP BY g.id
 
   Stream<List<KontribusiTabungan>> watchKontribusi(String goalId) =>
       (_db.select(_db.savingContributions)
-            ..where(
-              (t) => t.dihapusPada.isNull() & t.goalId.equals(goalId),
-            )
+            ..where((t) => t.dihapusPada.isNull() & t.goalId.equals(goalId))
             ..orderBy([(t) => OrderingTerm.desc(t.terjadiPada)]))
           .watch();
 
@@ -66,7 +64,9 @@ GROUP BY g.id
 
     if (id == null) {
       final baru = _uuid.v4();
-      await _db.into(_db.savingGoals).insert(
+      await _db
+          .into(_db.savingGoals)
+          .insert(
             SavingGoalsCompanion.insert(
               id: baru,
               nama: nama,
@@ -107,7 +107,9 @@ GROUP BY g.id
     final waktu = (terjadiPada ?? DateTime.now()).millisecondsSinceEpoch;
 
     await _db.transaction(() async {
-      await _db.into(_db.savingContributions).insert(
+      await _db
+          .into(_db.savingContributions)
+          .insert(
             SavingContributionsCompanion.insert(
               id: _uuid.v4(),
               goalId: goalId,
@@ -120,9 +122,9 @@ GROUP BY g.id
             ),
           );
 
-      final target = await (_db.select(_db.savingGoals)
-            ..where((t) => t.id.equals(goalId)))
-          .getSingle();
+      final target = await (_db.select(
+        _db.savingGoals,
+      )..where((t) => t.id.equals(goalId))).getSingle();
       final terkumpul = await _totalKontribusi(goalId);
 
       if (terkumpul >= target.targetNominal && target.tercapaiPada == null) {
@@ -133,12 +135,14 @@ GROUP BY g.id
   }
 
   Future<int> _totalKontribusi(String goalId) async {
-    final hasil = await _db.customSelect(
-      'SELECT COALESCE(SUM(nominal), 0) AS total FROM saving_contributions '
-      'WHERE goal_id = ? AND dihapus_pada IS NULL',
-      variables: [Variable<String>(goalId)],
-      readsFrom: {_db.savingContributions},
-    ).getSingle();
+    final hasil = await _db
+        .customSelect(
+          'SELECT COALESCE(SUM(nominal), 0) AS total FROM saving_contributions '
+          'WHERE goal_id = ? AND dihapus_pada IS NULL',
+          variables: [Variable<String>(goalId)],
+          readsFrom: {_db.savingContributions},
+        )
+        .getSingle();
     return hasil.read<int>('total');
   }
 

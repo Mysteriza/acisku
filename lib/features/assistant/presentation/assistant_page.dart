@@ -39,42 +39,42 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     final saldo = await db.watchSaldoSemua().first;
     final hariIni = await db.watchRingkasanHari(DateTime.now()).first;
     final awalBulan = DateTime(DateTime.now().year, DateTime.now().month);
-    final bulan = await db.customSelect(
-      '''
+    final bulan = await db
+        .customSelect(
+          '''
 SELECT
   COALESCE(SUM(CASE WHEN tipe='pemasukan' THEN nominal ELSE 0 END),0) AS masuk,
   COALESCE(SUM(CASE WHEN tipe='pengeluaran' THEN nominal ELSE 0 END),0) AS keluar
 FROM transactions
 WHERE dihapus_pada IS NULL AND terjadi_pada >= ?
 ''',
-      variables: [Variable.withInt(awalBulan.millisecondsSinceEpoch)],
-    ).getSingle();
+          variables: [Variable.withInt(awalBulan.millisecondsSinceEpoch)],
+        )
+        .getSingle();
 
-    final topKategori = await db.customSelect(
-      '''
+    final topKategori = await db
+        .customSelect(
+          '''
 SELECT c.nama AS nama, SUM(t.nominal) AS total
 FROM transactions t JOIN categories c ON c.id = t.category_id
 WHERE t.dihapus_pada IS NULL AND t.tipe='pengeluaran' AND t.terjadi_pada >= ?
 GROUP BY c.id ORDER BY total DESC LIMIT 5
 ''',
-      variables: [Variable.withInt(awalBulan.millisecondsSinceEpoch)],
-    ).get();
+          variables: [Variable.withInt(awalBulan.millisecondsSinceEpoch)],
+        )
+        .get();
 
-    final terakhir = await db.customSelect(
-      '''
+    final terakhir = await db.customSelect('''
 SELECT t.tipe, t.nominal, t.catatan, t.terjadi_pada, c.nama AS kategori
 FROM transactions t JOIN categories c ON c.id = t.category_id
 WHERE t.dihapus_pada IS NULL
 ORDER BY t.terjadi_pada DESC LIMIT 20
-''',
-    ).get();
+''').get();
 
     return {
       'tanggal_hari_ini': formatTanggalPanjang(DateTime.now()),
       'total_saldo': saldo.fold<int>(0, (a, b) => a + b.saldo),
-      'saldo_per_dompet': {
-        for (final s in saldo) s.nama: s.saldo,
-      },
+      'saldo_per_dompet': {for (final s in saldo) s.nama: s.saldo},
       'hari_ini': {'pemasukan': hariIni.masuk, 'pengeluaran': hariIni.keluar},
       'bulan_ini': {
         'pemasukan': bulan.read<int>('masuk'),
@@ -159,9 +159,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
         actions: [
           IconButton(
             tooltip: 'Hapus percakapan',
-            onPressed: _pesan.isEmpty
-                ? null
-                : () => setState(_pesan.clear),
+            onPressed: _pesan.isEmpty ? null : () => setState(_pesan.clear),
             icon: const Icon(Icons.delete_sweep_outlined),
           ),
         ],
@@ -204,10 +202,12 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
             children: [
               Expanded(
                 child: _pesan.isEmpty
-                    ? _SaranAwal(onPilih: (teks) {
-                        _input.text = teks;
-                        _kirim();
-                      })
+                    ? _SaranAwal(
+                        onPilih: (teks) {
+                          _input.text = teks;
+                          _kirim();
+                        },
+                      )
                     : ListView.builder(
                         controller: _scroll,
                         padding: const EdgeInsets.all(Spacing.lg),
@@ -220,7 +220,9 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                                 child: SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 ),
                               ),
                             );
@@ -241,7 +243,8 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                         ),
                       ),
                       TextButton(
-                        onPressed: () => setState(() => _privasiDitampilkan = true),
+                        onPressed: () =>
+                            setState(() => _privasiDitampilkan = true),
                         child: const Text('Mengerti'),
                       ),
                     ],
@@ -306,14 +309,12 @@ class _SaranAwal extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.auto_awesome,
-              size: 32,
-              color: tema.colorScheme.primary,
-            ),
+            Icon(Icons.auto_awesome, size: 32, color: tema.colorScheme.primary),
             const SizedBox(height: Spacing.md),
-            Text('Tanya apa saja soal keuangan Anda',
-                style: tema.textTheme.titleMedium),
+            Text(
+              'Tanya apa saja soal keuangan Anda',
+              style: tema.textTheme.titleMedium,
+            ),
             const SizedBox(height: Spacing.lg),
             for (final s in _saran)
               Padding(
@@ -355,8 +356,8 @@ class _Gelembung extends StatelessWidget {
           color: pesan.gagal
               ? tema.colorScheme.errorContainer
               : dariSaya
-                  ? tema.colorScheme.primary
-                  : tema.colorScheme.surfaceContainer,
+              ? tema.colorScheme.primary
+              : tema.colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(Radii.kartu),
           border: dariSaya || pesan.gagal
               ? null
@@ -368,8 +369,8 @@ class _Gelembung extends StatelessWidget {
             color: dariSaya
                 ? tema.colorScheme.onPrimary
                 : pesan.gagal
-                    ? tema.colorScheme.onErrorContainer
-                    : tema.colorScheme.onSurface,
+                ? tema.colorScheme.onErrorContainer
+                : tema.colorScheme.onSurface,
           ),
         ),
       ),

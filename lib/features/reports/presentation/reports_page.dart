@@ -23,7 +23,9 @@ final _filterProvider = StateProvider.autoDispose<FilterLaporan>(
 );
 
 /// Rentang pilihan pengguna untuk mode [PeriodeLaporan.khusus].
-final _khususProvider = StateProvider.autoDispose<RentangPeriode?>((ref) => null);
+final _khususProvider = StateProvider.autoDispose<RentangPeriode?>(
+  (ref) => null,
+);
 
 final _laporanProvider = FutureProvider.autoDispose<Laporan>((ref) async {
   final periode = ref.watch(_periodeProvider);
@@ -65,7 +67,12 @@ class ReportsPage extends ConsumerWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Spacing.lg, 0, Spacing.lg, Spacing.xxl),
+        padding: const EdgeInsets.fromLTRB(
+          Spacing.lg,
+          0,
+          Spacing.lg,
+          Spacing.xxl,
+        ),
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -188,7 +195,10 @@ class ReportsPage extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Filter', style: Theme.of(konteks).textTheme.titleMedium),
+                  Text(
+                    'Filter',
+                    style: Theme.of(konteks).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: Spacing.md),
                   Text('Tipe', style: Theme.of(konteks).textTheme.labelMedium),
                   const SizedBox(height: Spacing.xs),
@@ -211,7 +221,10 @@ class ReportsPage extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: Spacing.md),
-                  Text('Dompet', style: Theme.of(konteks).textTheme.labelMedium),
+                  Text(
+                    'Dompet',
+                    style: Theme.of(konteks).textTheme.labelMedium,
+                  ),
                   const SizedBox(height: Spacing.xs),
                   dompet.maybeWhen(
                     data: (daftar) => Wrap(
@@ -595,11 +608,7 @@ class _GrafikTren extends StatelessWidget {
 }
 
 class _Angka extends StatelessWidget {
-  const _Angka({
-    required this.label,
-    required this.nilai,
-    required this.warna,
-  });
+  const _Angka({required this.label, required this.nilai, required this.warna});
 
   final String label;
   final int nilai;

@@ -80,8 +80,8 @@ class PinPad extends StatelessWidget {
                     onTap: tombol.isEmpty
                         ? null
                         : tombol == '<'
-                            ? onHapus
-                            : () => onKetik(tombol),
+                        ? onHapus
+                        : () => onKetik(tombol),
                   ),
                 ),
             ],

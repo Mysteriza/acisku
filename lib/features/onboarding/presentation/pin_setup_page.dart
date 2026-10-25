@@ -22,6 +22,7 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
   String _kedua = '';
   bool _tahapKonfirmasi = false;
   bool _sibuk = false;
+  bool _biometrik = true;
   String? _galat;
 
   String get _aktif => _tahapKonfirmasi ? _kedua : _pertama;
@@ -60,6 +61,9 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
     setState(() => _sibuk = true);
     await ref.read(pinHasherProvider).setPin(_pertama);
     await ref.read(pinHasherProvider).resetGagal();
+    await ref
+        .read(settingsRepositoryProvider.future)
+        .then((repo) => repo.setBiometrikAktif(_biometrik));
     if (mounted) widget.onSelesai();
   }
 
@@ -115,6 +119,17 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
                   textAlign: TextAlign.center,
                   style: tema.textTheme.bodySmall,
                 ),
+                const SizedBox(height: Spacing.md),
+                if (!_tahapKonfirmasi)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _biometrik,
+                    onChanged: (nilai) => setState(() => _biometrik = nilai),
+                    title: const Text('Buka dengan sidik jari'),
+                    subtitle: const Text(
+                      'Opsional. PIN tetap bisa dipakai bila sidik jari gagal.',
+                    ),
+                  ),
                 const SizedBox(height: Spacing.xl),
                 PinPad(
                   panjang: panjangPin,

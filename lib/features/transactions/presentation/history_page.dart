@@ -46,11 +46,11 @@ class FilterRiwayat {
       maxNominal != null;
 
   int get jumlahFilter => [
-        tipe != null,
-        walletId != null,
-        categoryIds.isNotEmpty,
-        minNominal != null || maxNominal != null,
-      ].where((aktif) => aktif).length;
+    tipe != null,
+    walletId != null,
+    categoryIds.isNotEmpty,
+    minNominal != null || maxNominal != null,
+  ].where((aktif) => aktif).length;
 
   bool get adaNominal => minNominal != null || maxNominal != null;
 }
@@ -61,8 +61,7 @@ final _filterProvider = StateProvider.autoDispose<FilterRiwayat>(
 
 final _batasProvider = StateProvider.autoDispose<int>((ref) => _ukuranHalaman);
 
-final _hasilProvider =
-    StreamProvider.autoDispose<List<BarisTransaksi>>((ref) {
+final _hasilProvider = StreamProvider.autoDispose<List<BarisTransaksi>>((ref) {
   final filter = ref.watch(_filterProvider);
   final batas = ref.watch(_batasProvider);
   final repo = ref.watch(transactionRepositoryProvider);
@@ -391,7 +390,9 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                 error: (_, _) =>
                     const Center(child: Text('Riwayat tidak dapat dimuat.')),
                 data: (awal) => _PagerHarian(
-                  awal: awal == null ? awalHari(DateTime.now()) : awalHari(awal),
+                  awal: awal == null
+                      ? awalHari(DateTime.now())
+                      : awalHari(awal),
                   adaData: awal != null,
                 ),
               ),
@@ -483,10 +484,7 @@ class _PagerHarianState extends State<_PagerHarian> {
 
     if (!widget.adaData) {
       return Center(
-        child: Text(
-          'Belum ada transaksi.',
-          style: tema.textTheme.bodySmall,
-        ),
+        child: Text('Belum ada transaksi.', style: tema.textTheme.bodySmall),
       );
     }
 
@@ -505,10 +503,7 @@ class _PagerHarianState extends State<_PagerHarian> {
               child: TextButton.icon(
                 onPressed: _pilihTanggal,
                 icon: const Icon(Icons.event_outlined, size: 18),
-                label: Text(
-                  labelHari(hari),
-                  style: tema.textTheme.labelLarge,
-                ),
+                label: Text(labelHari(hari), style: tema.textTheme.labelLarge),
               ),
             ),
             IconButton(
@@ -523,9 +518,8 @@ class _PagerHarianState extends State<_PagerHarian> {
             controller: _pager,
             itemCount: _total,
             onPageChanged: (indeks) => setState(() => _indeks = indeks),
-            itemBuilder: (_, indeks) => _DaftarHari(
-              hari: widget.awal.add(Duration(days: indeks)),
-            ),
+            itemBuilder: (_, indeks) =>
+                _DaftarHari(hari: widget.awal.add(Duration(days: indeks))),
           ),
         ),
       ],
@@ -547,7 +541,8 @@ class _DaftarHari extends ConsumerWidget {
 
     return transaksi.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) => const Center(child: Text('Transaksi tidak dapat dimuat.')),
+      error: (_, _) =>
+          const Center(child: Text('Transaksi tidak dapat dimuat.')),
       data: (baris) {
         if (baris.isEmpty) {
           return Center(

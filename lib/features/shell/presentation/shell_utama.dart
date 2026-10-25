@@ -158,10 +158,7 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
 
     _formTerbuka = true;
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => halaman,
-        fullscreenDialog: true,
-      ),
+      MaterialPageRoute<void>(builder: (_) => halaman, fullscreenDialog: true),
     );
     _formTerbuka = false;
     if (mounted) unawaited(_segarkanWidget());
@@ -185,6 +182,12 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
       floatingActionButton: FloatingActionButton(
         onPressed: _bukaTambah,
         tooltip: 'Tambah transaksi',
+        // Warna eksplisit: tanpa ini tombol memakai warna surface yang tembus
+        // pandang di atas konten sehingga terlihat transparan.
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
+        elevation: 2,
+        shape: const CircleBorder(),
         child: const Icon(Icons.add, size: 28),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,

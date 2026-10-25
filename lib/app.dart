@@ -6,8 +6,9 @@ import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
 import 'features/onboarding/presentation/onboarding_gate.dart';
 
-final navigatorKeyProvider =
-    Provider<GlobalKey<NavigatorState>>((ref) => GlobalKey<NavigatorState>());
+final navigatorKeyProvider = Provider<GlobalKey<NavigatorState>>(
+  (ref) => GlobalKey<NavigatorState>(),
+);
 
 /// Kerangka aplikasi.
 ///

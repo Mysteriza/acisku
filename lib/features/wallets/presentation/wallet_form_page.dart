@@ -39,7 +39,8 @@ class WalletFormPage extends ConsumerWidget {
       ),
       body: dompetSemua.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(child: Text('Dompet tidak dapat dimuat.')),
+        error: (_, _) =>
+            const Center(child: Text('Dompet tidak dapat dimuat.')),
         data: (daftar) {
           if (daftar.isEmpty) {
             return const Center(child: Text('Belum ada dompet.'));
@@ -56,7 +57,9 @@ class WalletFormPage extends ConsumerWidget {
               return ListTile(
                 leading: Icon(ikonDari(d.ikon), color: Color(d.warna)),
                 title: Text(d.nama),
-                subtitle: Text('${d.tipe} · ${formatRupiah(peta[d.id] ?? d.saldoAwal)}'),
+                subtitle: Text(
+                  '${d.tipe} · ${formatRupiah(peta[d.id] ?? d.saldoAwal)}',
+                ),
                 trailing: IconButton(
                   icon: const Icon(Icons.edit_outlined),
                   tooltip: 'Ubah',
@@ -140,7 +143,7 @@ class _SheetDompetState extends ConsumerState<_SheetDompet> {
         content: Text(
           jumlah > 0
               ? 'Dompet ini punya $jumlah transaksi. Transaksi tetap tersimpan, '
-                  'tetapi dompet tidak muncul di pilihan baru.'
+                    'tetapi dompet tidak muncul di pilihan baru.'
               : 'Dompet ini akan dihapus dari daftar.',
         ),
         actions: [

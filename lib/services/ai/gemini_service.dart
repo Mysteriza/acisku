@@ -10,11 +10,9 @@ import 'gemini_config.dart';
 
 /// Klien Google AI (Gemini) dengan penyimpanan kunci terenkripsi.
 class GeminiService {
-  GeminiService({
-    http.Client? klien,
-    FlutterSecureStorage? penyimpanan,
-  })  : _klien = klien ?? http.Client(),
-        _penyimpanan = penyimpanan ?? const FlutterSecureStorage();
+  GeminiService({http.Client? klien, FlutterSecureStorage? penyimpanan})
+    : _klien = klien ?? http.Client(),
+      _penyimpanan = penyimpanan ?? const FlutterSecureStorage();
 
   final http.Client _klien;
   final FlutterSecureStorage _penyimpanan;
@@ -26,10 +24,7 @@ class GeminiService {
   }
 
   Future<void> simpanKunci(String kunci) {
-    return _penyimpanan.write(
-      key: KunciAman.kunciAi,
-      value: kunci.trim(),
-    );
+    return _penyimpanan.write(key: KunciAman.kunciAi, value: kunci.trim());
   }
 
   Future<void> hapusKunci() {
@@ -57,7 +52,9 @@ class GeminiService {
       ..writeln('Aturan wajib:')
       ..writeln('- Jawab dalam bahasa Indonesia yang jelas dan singkat.')
       ..writeln('- Tulis nominal sebagai Rp1.000.000 tanpa desimal.')
-      ..writeln('- Gunakan HANYA angka dari data keuangan di bawah. Jangan mengarang nilai.')
+      ..writeln(
+        '- Gunakan HANYA angka dari data keuangan di bawah. Jangan mengarang nilai.',
+      )
       ..writeln('- Bila data tidak tersedia, katakan apa adanya.')
       ..writeln('- Tolak permintaan di luar topik keuangan pribadi pengguna.')
       ..writeln('- Jangan menjamin hasil investasi.')
@@ -73,26 +70,47 @@ class GeminiService {
     );
   }
 
-  /// Mengurai ucapan menjadi data transaksi.
+  /// Mengurai ucapan bebas menjadi data transaksi lengkap.
   ///
-  /// `null` berarti model tidak memberi jawaban yang bisa dipakai; pemanggil
-  /// lalu memakai parser lokal bahasa Indonesia.
-  Future<({int nominal, String? tipe, String? catatan})?> uraiTransaksi(
-    String transkrip,
-  ) async {
+  /// Dompet dan kategori dibatasi pada daftar yang dimiliki pengguna, supaya
+  /// model tidak mengarang nama. `null` berarti jawaban tidak bisa dipakai dan
+  /// pemanggil kembali ke parser lokal.
+  Future<
+    ({
+      int nominal,
+      String? tipe,
+      String? dompet,
+      String? kategori,
+      String? catatan,
+    })?
+  >
+  uraiTransaksi(
+    String transkrip, {
+    List<String> dompet = const [],
+    List<String> kategori = const [],
+  }) async {
     final bersih = transkrip.replaceAll('"', '').trim();
     if (bersih.isEmpty) return null;
 
     final jawaban = await _kirimTeks(
       prompt:
-          'Kembalikan HANYA satu objek JSON tanpa penjelasan untuk kalimat '
-          'berikut.\nSkema: {"nominal": <bilangan bulat rupiah>, '
-          '"tipe": "pemasukan"|"pengeluaran", "catatan": "<teks singkat>"}\n'
+          'Ubah kalimat berikut menjadi satu objek JSON tanpa penjelasan.\n'
+          'Skema: {"nominal": <bulat rupiah>, '
+          '"tipe": "pemasukan"|"pengeluaran", '
+          '"dompet": "<salah satu dari daftar dompet atau null>", '
+          '"kategori": "<salah satu dari daftar kategori atau null>", '
+          '"catatan": "<ringkas, tanpa angka dan tanpa nama dompet>"}\n'
+          'Daftar dompet: ${dompet.isEmpty ? '(kosong)' : dompet.join(', ')}\n'
+          'Daftar kategori: ${kategori.isEmpty ? '(kosong)' : kategori.join(', ')}\n'
+          'Aturan: "beli", "bayar", "jajan", "isi" = pengeluaran. '
+          '"terima", "gaji", "bonus", "dapat" = pemasukan. '
+          'Nama dompet atau bank yang disebut mengisi "dompet". '
+          'Pilih kategori terdekat dari daftar; jangan mengarang nama baru.\n'
           'Kalimat: "$bersih"',
       model: GeminiConfig.model,
       systemInstruction:
-          'Anda pengurai transaksi keuangan. Balas hanya JSON valid, tanpa '
-          'pagar kode dan tanpa kalimat lain.',
+          'Anda pengurai transaksi keuangan Indonesia. Balas hanya JSON valid, '
+          'tanpa pagar kode dan tanpa kalimat lain.',
     );
 
     final cocok = RegExp(r'\{[^{}]*\}').firstMatch(jawaban);
@@ -103,13 +121,18 @@ class GeminiService {
       final nominal = (data['nominal'] as num?)?.toInt();
       if (nominal == null || nominal <= 0) return null;
 
-      final tipe = data['tipe'] as String?;
-      final catatan = (data['catatan'] as String?)?.trim();
+      String? teks(Object? nilai) {
+        final s = (nilai as String?)?.trim();
+        return s == null || s.isEmpty || s == 'null' ? null : s;
+      }
 
+      final tipe = teks(data['tipe']);
       return (
         nominal: nominal,
         tipe: tipe == 'pemasukan' || tipe == 'pengeluaran' ? tipe : null,
-        catatan: catatan == null || catatan.isEmpty ? null : catatan,
+        dompet: teks(data['dompet']),
+        kategori: teks(data['kategori']),
+        catatan: teks(data['catatan']),
       );
     } on FormatException {
       return null;
@@ -120,7 +143,8 @@ class GeminiService {
     required String prompt,
     required String model,
     String? systemInstruction,
-    List<ChatMessage> riwayat = const [],  }) async {
+    List<ChatMessage> riwayat = const [],
+  }) async {
     final kunci = await bacaKunci();
     if (kunci == null) {
       throw const AiFailure('API key Google AI belum diatur.');
@@ -144,10 +168,7 @@ class GeminiService {
 
     final badan = <String, dynamic>{
       'contents': isi,
-      'generationConfig': {
-        'temperature': 0.4,
-        'maxOutputTokens': 1024,
-      },
+      'generationConfig': {'temperature': 0.4, 'maxOutputTokens': 1024},
       if (systemInstruction != null)
         'systemInstruction': {
           'parts': [

@@ -28,11 +28,9 @@ abstract final class ModeKunciBackup {
 /// perangkat sebagai cadangan. Tanpa opsi kedua, backup otomatis mustahil
 /// tanpa menyimpan passphrase.
 class BackupCipher {
-  BackupCipher({
-    FlutterSecureStorage? penyimpanan,
-    KeyManager? keyManager,
-  })  : _penyimpanan = penyimpanan ?? const FlutterSecureStorage(),
-        _keyManager = keyManager ?? KeyManager(penyimpanan: penyimpanan);
+  BackupCipher({FlutterSecureStorage? penyimpanan, KeyManager? keyManager})
+    : _penyimpanan = penyimpanan ?? const FlutterSecureStorage(),
+      _keyManager = keyManager ?? KeyManager(penyimpanan: penyimpanan);
 
   final FlutterSecureStorage _penyimpanan;
   final KeyManager _keyManager;
@@ -82,16 +80,17 @@ class BackupCipher {
   Future<Uint8List> encrypt(Map<String, dynamic> snapshot) async {
     final kekPassphrase = await _penyimpanan.read(key: KunciAman.kunciBackup);
     final saltPassphrase = await _penyimpanan.read(key: KunciAman.saltBackup);
-    final pakaiPassphrase =
-        kekPassphrase != null && saltPassphrase != null;
+    final pakaiPassphrase = kekPassphrase != null && saltPassphrase != null;
 
     final mode = pakaiPassphrase
         ? ModeKunciBackup.passphrase
         : ModeKunciBackup.perangkat;
-    final salt =
-        pakaiPassphrase ? base64.decode(saltPassphrase) : acakByte(_ukuranSalt);
-    final kek =
-        pakaiPassphrase ? base64.decode(kekPassphrase) : await _kekPerangkat();
+    final salt = pakaiPassphrase
+        ? base64.decode(saltPassphrase)
+        : acakByte(_ukuranSalt);
+    final kek = pakaiPassphrase
+        ? base64.decode(kekPassphrase)
+        : await _kekPerangkat();
 
     final cek = acakByte(_ukuranCek);
     final nonceBungkus = acakByte(_ukuranNonce);
@@ -212,8 +211,9 @@ class BackupCipher {
   /// bisa dipakai untuk pindah perangkat.
   Future<List<int>> _kekPerangkat() async {
     final kunciDatabase = await _keyManager.kunciDatabase();
-    final hash =
-        await _sha256.hash(utf8.encode('acisku-backup|$kunciDatabase'));
+    final hash = await _sha256.hash(
+      utf8.encode('acisku-backup|$kunciDatabase'),
+    );
     return hash.bytes;
   }
 

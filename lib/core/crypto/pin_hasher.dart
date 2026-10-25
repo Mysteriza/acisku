@@ -13,7 +13,7 @@ import 'key_manager.dart';
 /// sendiri sudah dilindungi Android Keystore.
 class PinHasher {
   PinHasher({FlutterSecureStorage? penyimpanan})
-      : _penyimpanan = penyimpanan ?? const FlutterSecureStorage();
+    : _penyimpanan = penyimpanan ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _penyimpanan;
 
@@ -71,13 +71,11 @@ class PinHasher {
       _ => 900,
     };
 
-    await _penyimpanan.write(
-      key: KunciAman.pinGagalBerturut,
-      value: '$jumlah',
-    );
+    await _penyimpanan.write(key: KunciAman.pinGagalBerturut, value: '$jumlah');
     if (jeda > 0) {
-      final sampai =
-          DateTime.now().add(Duration(seconds: jeda)).millisecondsSinceEpoch;
+      final sampai = DateTime.now()
+          .add(Duration(seconds: jeda))
+          .millisecondsSinceEpoch;
       await _penyimpanan.write(
         key: KunciAman.pinTerkunciSampai,
         value: '$sampai',
@@ -92,8 +90,8 @@ class PinHasher {
     if (teks == null) return Duration.zero;
     final sampai = int.tryParse(teks);
     if (sampai == null) return Duration.zero;
-    final sisa =
-        DateTime.fromMillisecondsSinceEpoch(sampai).difference(DateTime.now());
+    final sisa = DateTime.fromMillisecondsSinceEpoch(sampai)
+        .difference(DateTime.now());
     return sisa.isNegative ? Duration.zero : sisa;
   }
 

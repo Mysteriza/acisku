@@ -97,6 +97,39 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     super.dispose();
   }
 
+  /// Mencari nama kandidat yang paling mendekati sebutan model.
+  String? _cocokkanNama(String? sebutan, List<String> kandidat) {
+    if (sebutan == null || sebutan.trim().isEmpty) return null;
+    final cari = sebutan.toLowerCase().trim();
+
+    for (final k in kandidat) {
+      if (k.toLowerCase() == cari) return k;
+    }
+    for (final k in kandidat) {
+      final nama = k.toLowerCase();
+      if (nama.contains(cari) || cari.contains(nama)) return k;
+    }
+    return null;
+  }
+
+  /// Membuang angka dan kata kerja dari ucapan supaya catatan enak dibaca.
+  String _rapikanCatatan(String teks) {
+    final hasil = teks
+        .replaceAll(RegExp(r'\d[\d.,]*'), ' ')
+        .replaceAll(
+          RegExp(
+            r'\b(beli|bayar|jajan|terima|nerima|dapat|pakai|pake)\b',
+            caseSensitive: false,
+          ),
+          ' ',
+        )
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+
+    if (hasil.isEmpty) return teks;
+    return hasil[0].toUpperCase() + hasil.substring(1);
+  }
+
   Future<void> _pilihWaktu() async {
     final tanggal = await showDatePicker(
       context: context,
@@ -163,35 +196,68 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     var nominal = TransaksiParser.nominal(hasil);
     var catatan = hasil;
     String? tipeAi;
+    String? dompetAi;
+    String? kategoriAi;
+
+    final daftarDompet = ref.read(dompetAktifProvider).value ?? [];
+    final daftarKategori = ref.read(kategoriSemuaProvider).value ?? [];
 
     // AI lebih toleran terhadap ucapan bebas; parser lokal tetap menjadi
     // cadangan bila API key belum diatur atau panggilan gagal.
     try {
-      final ai = await ref.read(geminiServiceProvider).uraiTransaksi(hasil);
+      final ai = await ref
+          .read(geminiServiceProvider)
+          .uraiTransaksi(
+            hasil,
+            dompet: [for (final d in daftarDompet) d.nama],
+            kategori: [for (final k in daftarKategori) k.nama],
+          );
       if (ai != null) {
         nominal = ai.nominal;
         tipeAi = ai.tipe;
         catatan = ai.catatan ?? catatan;
+
+        dompetAi = _cocokkanNama(ai.dompet, [
+          for (final d in daftarDompet) d.nama,
+        ]);
+        kategoriAi = _cocokkanNama(ai.kategori, [
+          for (final k in daftarKategori) k.nama,
+        ]);
       }
     } on Object {
       // Diamkan: input suara tidak boleh gagal total karena AI.
     }
     if (!mounted) return;
 
-    final kategori = ref.read(kategoriTipeProvider(_tipe)).value ?? [];
-    final cocok = TransaksiParser.cocokNama(hasil, kategori.map((k) => k.nama));
+    final tipeBaru = tipeAi ?? _tipe;
+    final jenisKategori = daftarKategori
+        .where((k) => k.tipe == tipeBaru)
+        .toList(growable: false);
+    final cocokLokal = TransaksiParser.cocokNama(hasil, [
+      for (final k in jenisKategori) k.nama,
+    ]);
 
     setState(() {
       _sumber = SumberTransaksi.suara;
-      if (tipeAi != null) _tipe = tipeAi;
+      _tipe = tipeBaru;
       if (nominal != null) {
         _nilai = nominal;
         _nominal.text = formatRupiah(nominal, denganSimbol: false);
       }
-      if (cocok != null) {
-        _categoryId = kategori.firstWhere((k) => k.nama == cocok).id;
-      }
-      if (_catatan.text.isEmpty) _catatan.text = catatan;
+
+      final dompetId = daftarDompet
+          .where((d) => d.nama == dompetAi)
+          .map((d) => d.id)
+          .firstOrNull;
+      if (dompetId != null) _walletId = dompetId;
+
+      final kategoriId = jenisKategori
+          .where((k) => k.nama == (kategoriAi ?? cocokLokal))
+          .map((k) => k.id)
+          .firstOrNull;
+      if (kategoriId != null) _categoryId = kategoriId;
+
+      if (_catatan.text.isEmpty) _catatan.text = _rapikanCatatan(catatan);
     });
   }
 
@@ -203,7 +269,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.transaksiId == null ? 'Tambah Transaksi' : 'Ubah Transaksi'),
+        title: Text(
+          widget.transaksiId == null ? 'Tambah Transaksi' : 'Ubah Transaksi',
+        ),
         actions: [
           IconButton(
             onPressed: _bukaSuara,
@@ -253,11 +321,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
               const RupiahInputFormatter(),
             ],
             style: tema.textTheme.displayLarge,
-            decoration: const InputDecoration(
-              prefixText: 'Rp ',
-              hintText: '0',
-            ),
-            onChanged: (teks) => setState(() => _nilai = parseRupiah(teks) ?? 0),
+            decoration: const InputDecoration(prefixText: 'Rp ', hintText: '0'),
+            onChanged: (teks) =>
+                setState(() => _nilai = parseRupiah(teks) ?? 0),
           ),
           const SizedBox(height: Spacing.xl),
           Text('Dompet', style: tema.textTheme.labelMedium),

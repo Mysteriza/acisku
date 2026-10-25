@@ -17,7 +17,7 @@ abstract final class KunciAman {
 /// Mengelola kunci database yang disimpan di Android Keystore.
 class KeyManager {
   KeyManager({FlutterSecureStorage? penyimpanan})
-      : _penyimpanan = penyimpanan ?? const FlutterSecureStorage();
+    : _penyimpanan = penyimpanan ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _penyimpanan;
 
@@ -46,7 +46,8 @@ class KeyManager {
 }
 
 /// Byte acak kriptografis dalam bentuk hex.
-String acakHex(int panjangByte) {  final acak = Random.secure();
+String acakHex(int panjangByte) {
+  final acak = Random.secure();
   final byte = List<int>.generate(panjangByte, (_) => acak.nextInt(256));
   return byte.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
 }

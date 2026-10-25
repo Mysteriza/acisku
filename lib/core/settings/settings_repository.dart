@@ -73,9 +73,9 @@ class SettingsRepository {
       _tulisBool(MetaKey.pengingatAktif, nilai);
 
   Future<({int jam, int menit})> pengingatWaktu() async => (
-        jam: await _bacaInt(MetaKey.pengingatJam, bawaan: 20),
-        menit: await _bacaInt(MetaKey.pengingatMenit, bawaan: 0),
-      );
+    jam: await _bacaInt(MetaKey.pengingatJam, bawaan: 20),
+    menit: await _bacaInt(MetaKey.pengingatMenit, bawaan: 0),
+  );
 
   Future<void> setPengingatWaktu(int jam, int menit) async {
     await _tulis(MetaKey.pengingatJam, '$jam');
@@ -109,8 +109,10 @@ class SettingsRepository {
     return DateTime.fromMillisecondsSinceEpoch(nilai);
   }
 
-  Future<void> setBackupPercobaanTerakhir(DateTime waktu) =>
-      _tulis(MetaKey.backupPercobaanTerakhir, '${waktu.millisecondsSinceEpoch}');
+  Future<void> setBackupPercobaanTerakhir(DateTime waktu) => _tulis(
+    MetaKey.backupPercobaanTerakhir,
+    '${waktu.millisecondsSinceEpoch}',
+  );
 
   Future<DateTime?> backupGagalTerakhir() async {
     final nilai = await _bacaInt(MetaKey.backupGagalTerakhir);

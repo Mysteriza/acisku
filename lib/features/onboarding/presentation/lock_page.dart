@@ -137,11 +137,7 @@ class _LockPageState extends ConsumerState<LockPage> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Image.asset(
-                  'assets/branding/logo.png',
-                  width: 64,
-                  height: 64,
-                ),
+                Image.asset('assets/branding/logo.png', width: 64, height: 64),
                 const SizedBox(height: Spacing.lg),
                 Text('Masukkan PIN', style: tema.textTheme.headlineSmall),
                 const SizedBox(height: Spacing.xs),

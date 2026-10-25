@@ -91,7 +91,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (!mounted) return;
     ref.read(appLockProvider.notifier).kunci();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Anda sudah keluar. Data lokal tetap utuh.')),
+      const SnackBar(
+        content: Text('Anda sudah keluar. Data lokal tetap utuh.'),
+      ),
     );
   }
 
@@ -108,10 +110,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         final token = await GoogleAuthService.instance.mintaTokenAkses();
         if (token != null) {
           final db = await ref.read(appDatabaseProvider.future);
-          final layanan = BackupService(
-            db,
-            ref.read(backupCipherProvider),
-          );
+          final layanan = BackupService(db, ref.read(backupCipherProvider));
           await layanan.hapusSemuaDiDrive(token);
           driveBersih = true;
         }
@@ -130,9 +129,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     await db.delete(db.appMeta).go();
 
     await ref.read(pinHasherProvider).hapus();
-    await ref.read(settingsRepositoryProvider.future).then(
-          (repo) => repo.setTema('sistem'),
-        );
+    await ref
+        .read(settingsRepositoryProvider.future)
+        .then((repo) => repo.setTema('sistem'));
 
     if (denganDrive) {
       await ref.read(keyManagerProvider).hapusKunciDatabase();
@@ -163,7 +162,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           driveBersih
               ? 'Akun dan seluruh data telah dihapus, termasuk cadangan di Drive.'
               : 'Data lokal terhapus, tetapi cadangan di Drive belum terhapus. '
-                  'Hapus manual di drive.google.com bila perlu.',
+                    'Hapus manual di drive.google.com bila perlu.',
         ),
       ),
     );
@@ -245,9 +244,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             subtitle: const Text('Saat aplikasi ditinggalkan.'),
             trailing: DropdownButton<int>(
               value: _autoLock,
-              onChanged: _muat
-                  ? (nilai) => _setAutoLock(nilai ?? 0)
-                  : null,
+              onChanged: _muat ? (nilai) => _setAutoLock(nilai ?? 0) : null,
               items: const [
                 DropdownMenuItem(value: 0, child: Text('Segera')),
                 DropdownMenuItem(value: 30, child: Text('30 detik')),
@@ -283,9 +280,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           _Tautan(
             ikon: Icons.backup_outlined,
             judul: 'Cadangan dan pemulihan',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const BackupPage()),
-            ),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute<void>(builder: (_) => const BackupPage())),
           ),
           _Tautan(
             ikon: Icons.notifications_outlined,
@@ -347,11 +344,7 @@ class _Judul extends StatelessWidget {
 }
 
 class _Tautan extends StatelessWidget {
-  const _Tautan({
-    required this.ikon,
-    required this.judul,
-    required this.onTap,
-  });
+  const _Tautan({required this.ikon, required this.judul, required this.onTap});
 
   final IconData ikon;
   final String judul;

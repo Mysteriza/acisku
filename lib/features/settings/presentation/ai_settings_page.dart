@@ -154,7 +154,9 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
               suffixIcon: IconButton(
                 tooltip: _sembunyi ? 'Tampilkan' : 'Sembunyikan',
                 icon: Icon(
-                  _sembunyi ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                  _sembunyi
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
                 ),
                 onPressed: () => setState(() => _sembunyi = !_sembunyi),
               ),

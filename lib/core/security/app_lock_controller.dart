@@ -6,7 +6,7 @@ enum StatusKunci { terkunci, terbuka }
 /// Pembungkus `local_auth` dengan penanganan galat yang tidak melempar ke UI.
 class BiometricService {
   BiometricService({LocalAuthentication? auth})
-      : _auth = auth ?? LocalAuthentication();
+    : _auth = auth ?? LocalAuthentication();
 
   final LocalAuthentication _auth;
 
@@ -34,8 +34,9 @@ class BiometricService {
   }
 }
 
-final biometricServiceProvider =
-    Provider<BiometricService>((ref) => BiometricService());
+final biometricServiceProvider = Provider<BiometricService>(
+  (ref) => BiometricService(),
+);
 
 /// Status kunci aplikasi. Awal selalu terkunci supaya isi tidak pernah
 /// terlihat sebelum autentikasi.
@@ -48,5 +49,6 @@ class AppLockController extends Notifier<StatusKunci> {
   void kunci() => state = StatusKunci.terkunci;
 }
 
-final appLockProvider =
-    NotifierProvider<AppLockController, StatusKunci>(AppLockController.new);
+final appLockProvider = NotifierProvider<AppLockController, StatusKunci>(
+  AppLockController.new,
+);

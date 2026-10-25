@@ -13,14 +13,14 @@ enum PeriodeLaporan {
 
 extension LabelPeriode on PeriodeLaporan {
   String get label => switch (this) {
-        PeriodeLaporan.hariIni => 'Hari ini',
-        PeriodeLaporan.tujuhHari => '7 hari',
-        PeriodeLaporan.bulanIni => 'Bulan ini',
-        PeriodeLaporan.bulanLalu => 'Bulan lalu',
-        PeriodeLaporan.tigaBulan => '3 bulan',
-        PeriodeLaporan.duaBelasBulan => '12 bulan',
-        PeriodeLaporan.khusus => 'Khusus',
-      };
+    PeriodeLaporan.hariIni => 'Hari ini',
+    PeriodeLaporan.tujuhHari => '7 hari',
+    PeriodeLaporan.bulanIni => 'Bulan ini',
+    PeriodeLaporan.bulanLalu => 'Bulan lalu',
+    PeriodeLaporan.tigaBulan => '3 bulan',
+    PeriodeLaporan.duaBelasBulan => '12 bulan',
+    PeriodeLaporan.khusus => 'Khusus',
+  };
 }
 
 /// Rentang tanggal inklusif dengan batas hari lokal.
@@ -38,9 +38,8 @@ class RentangPeriode {
   /// perbandingan periode.
   RentangPeriode get sebelumnya {
     final akhirLalu = awal.subtract(const Duration(milliseconds: 1));
-    final awalLalu = awalHari(akhirLalu).subtract(
-      Duration(days: jumlahHari - 1),
-    );
+    final awalLalu = awalHari(akhirLalu)
+        .subtract(Duration(days: jumlahHari - 1));
     return RentangPeriode(awal: awalLalu, akhir: akhirLalu);
   }
 }
@@ -56,37 +55,40 @@ RentangPeriode hitungRentang(
     // Tanpa pilihan pengguna, rentang khusus jatuh ke bulan berjalan supaya
     // layar tidak kosong saat chip dipilih lebih dulu.
     return khusus ??
-        RentangPeriode(awal: DateTime(kini.year, kini.month), akhir: akhirHari(kini));
+        RentangPeriode(
+          awal: DateTime(kini.year, kini.month),
+          akhir: akhirHari(kini),
+        );
   }
 
   return switch (periode) {
     PeriodeLaporan.hariIni => RentangPeriode(
-        awal: awalHari(kini),
-        akhir: akhirHari(kini),
-      ),
+      awal: awalHari(kini),
+      akhir: akhirHari(kini),
+    ),
     PeriodeLaporan.tujuhHari => RentangPeriode(
-        awal: awalHari(kini).subtract(const Duration(days: 6)),
-        akhir: akhirHari(kini),
-      ),
+      awal: awalHari(kini).subtract(const Duration(days: 6)),
+      akhir: akhirHari(kini),
+    ),
     PeriodeLaporan.bulanIni => RentangPeriode(
-        awal: DateTime(kini.year, kini.month),
-        akhir: akhirHari(kini),
-      ),
+      awal: DateTime(kini.year, kini.month),
+      akhir: akhirHari(kini),
+    ),
     PeriodeLaporan.bulanLalu => RentangPeriode(
-        awal: DateTime(kini.year, kini.month - 1),
-        akhir: akhirHari(DateTime(kini.year, kini.month, 0)),
-      ),
+      awal: DateTime(kini.year, kini.month - 1),
+      akhir: akhirHari(DateTime(kini.year, kini.month, 0)),
+    ),
     PeriodeLaporan.tigaBulan => RentangPeriode(
-        awal: DateTime(kini.year, kini.month - 2),
-        akhir: akhirHari(kini),
-      ),
+      awal: DateTime(kini.year, kini.month - 2),
+      akhir: akhirHari(kini),
+    ),
     PeriodeLaporan.duaBelasBulan => RentangPeriode(
-        awal: DateTime(kini.year, kini.month - 11),
-        akhir: akhirHari(kini),
-      ),
+      awal: DateTime(kini.year, kini.month - 11),
+      akhir: akhirHari(kini),
+    ),
     PeriodeLaporan.khusus => RentangPeriode(
-        awal: DateTime(kini.year, kini.month),
-        akhir: akhirHari(kini),
-      ),
+      awal: DateTime(kini.year, kini.month),
+      akhir: akhirHari(kini),
+    ),
   };
 }

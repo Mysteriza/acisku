@@ -18,7 +18,7 @@ sealed class AciskuFailure implements Exception {
 /// passphrase-nya mendekati benar.
 class BackupAuthException extends AciskuFailure {
   const BackupAuthException()
-      : super('Berkas backup rusak atau passphrase salah.');
+    : super('Berkas backup rusak atau passphrase salah.');
 }
 
 /// Berkas bukan backup Acisku, atau versinya tidak dikenal.

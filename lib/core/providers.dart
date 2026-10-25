@@ -36,8 +36,9 @@ final kunciAiProvider = FutureProvider<String?>((ref) {
 });
 
 /// Preferensi aplikasi. Bergantung pada database, jadi asinkron.
-final settingsRepositoryProvider =
-    FutureProvider<SettingsRepository>((ref) async {
+final settingsRepositoryProvider = FutureProvider<SettingsRepository>((
+  ref,
+) async {
   final db = await ref.watch(appDatabaseProvider.future);
   return SettingsRepository(db);
 });
@@ -47,13 +48,15 @@ final walletRepositoryProvider = FutureProvider<WalletRepository>((ref) async {
   return WalletRepository(await ref.watch(appDatabaseProvider.future));
 });
 
-final categoryRepositoryProvider =
-    FutureProvider<CategoryRepository>((ref) async {
+final categoryRepositoryProvider = FutureProvider<CategoryRepository>((
+  ref,
+) async {
   return CategoryRepository(await ref.watch(appDatabaseProvider.future));
 });
 
-final transactionRepositoryProvider =
-    FutureProvider<TransactionRepository>((ref) async {
+final transactionRepositoryProvider = FutureProvider<TransactionRepository>((
+  ref,
+) async {
   return TransactionRepository(await ref.watch(appDatabaseProvider.future));
 });
 
@@ -61,8 +64,7 @@ final goalRepositoryProvider = FutureProvider<GoalRepository>((ref) async {
   return GoalRepository(await ref.watch(appDatabaseProvider.future));
 });
 
-final reportRepositoryProvider =
-    FutureProvider<ReportRepository>((ref) async {
+final reportRepositoryProvider = FutureProvider<ReportRepository>((ref) async {
   return ReportRepository(await ref.watch(appDatabaseProvider.future));
 });
 

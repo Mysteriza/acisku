@@ -27,12 +27,15 @@ class CategoryPage extends ConsumerWidget {
       ),
       body: kategori.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(child: Text('Kategori tidak dapat dimuat.')),
+        error: (_, _) =>
+            const Center(child: Text('Kategori tidak dapat dimuat.')),
         data: (daftar) {
-          final pengeluaran =
-              daftar.where((k) => k.tipe == TipeTransaksi.pengeluaran).toList();
-          final pemasukan =
-              daftar.where((k) => k.tipe == TipeTransaksi.pemasukan).toList();
+          final pengeluaran = daftar
+              .where((k) => k.tipe == TipeTransaksi.pengeluaran)
+              .toList();
+          final pemasukan = daftar
+              .where((k) => k.tipe == TipeTransaksi.pemasukan)
+              .toList();
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(
@@ -52,11 +55,8 @@ class CategoryPage extends ConsumerWidget {
                   subtitle: k.bawaan ? const Text('Bawaan') : null,
                   trailing: IconButton(
                     icon: const Icon(Icons.edit_outlined),
-                    onPressed: () => _bukaSheet(
-                      context,
-                      TipeTransaksi.pengeluaran,
-                      awal: k,
-                    ),
+                    onPressed: () =>
+                        _bukaSheet(context, TipeTransaksi.pengeluaran, awal: k),
                   ),
                 ),
               const SizedBox(height: Spacing.lg),
@@ -70,11 +70,8 @@ class CategoryPage extends ConsumerWidget {
                   subtitle: k.bawaan ? const Text('Bawaan') : null,
                   trailing: IconButton(
                     icon: const Icon(Icons.edit_outlined),
-                    onPressed: () => _bukaSheet(
-                      context,
-                      TipeTransaksi.pemasukan,
-                      awal: k,
-                    ),
+                    onPressed: () =>
+                        _bukaSheet(context, TipeTransaksi.pemasukan, awal: k),
                   ),
                 ),
             ],
@@ -196,11 +193,14 @@ class _SheetKategoriState extends ConsumerState<_SheetKategori> {
                   final yakin = await konfirmasiSederhana(
                     context,
                     judul: 'Hapus kategori?',
-                    pesan: 'Transaksi lama tetap tersimpan, tetapi kategori ini '
+                    pesan:
+                        'Transaksi lama tetap tersimpan, tetapi kategori ini '
                         'hilang dari pilihan baru.',
                   );
                   if (!yakin || !context.mounted) return;
-                  final repo = await ref.read(categoryRepositoryProvider.future);
+                  final repo = await ref.read(
+                    categoryRepositoryProvider.future,
+                  );
                   await repo.hapus(widget.awal!.id);
                   if (context.mounted) Navigator.of(context).pop();
                 },

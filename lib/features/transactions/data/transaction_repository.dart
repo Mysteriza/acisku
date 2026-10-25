@@ -6,7 +6,11 @@ import '../../../core/db/tables.dart';
 
 /// Baris transaksi lengkap dengan kategori dan dompetnya, supaya UI tidak
 /// perlu query tambahan per baris.
-typedef BarisTransaksi = ({Transaksi transaksi, Kategori kategori, Dompet dompet});
+typedef BarisTransaksi = ({
+  Transaksi transaksi,
+  Kategori kategori,
+  Dompet dompet,
+});
 
 class TransactionRepository {
   TransactionRepository(this._db);
@@ -100,9 +104,9 @@ class TransactionRepository {
     return kueri.watch().map(_petakan);
   }
 
-  Future<Transaksi?> cariSatu(String id) => (_db.select(_db.transactions)
-        ..where((t) => t.id.equals(id)))
-      .getSingleOrNull();
+  Future<Transaksi?> cariSatu(String id) => (_db.select(
+    _db.transactions,
+  )..where((t) => t.id.equals(id))).getSingleOrNull();
 
   Future<String> simpan({
     String? id,
@@ -119,7 +123,9 @@ class TransactionRepository {
 
     if (id == null) {
       final baru = _uuid.v4();
-      await _db.into(_db.transactions).insert(
+      await _db
+          .into(_db.transactions)
+          .insert(
             TransactionsCompanion.insert(
               id: baru,
               tipe: tipe,
@@ -173,7 +179,9 @@ class TransactionRepository {
 
     if (id == null) {
       final baru = _uuid.v4();
-      await _db.into(_db.transfers).insert(
+      await _db
+          .into(_db.transfers)
+          .insert(
             TransfersCompanion.insert(
               id: baru,
               dariWalletId: dariWalletId,
@@ -203,10 +211,12 @@ class TransactionRepository {
 
   /// Tanggal transaksi paling awal, dipakai sebagai batas geser hari.
   Future<DateTime?> tanggalTerawal() async {
-    final hasil = await _db.customSelect(
-      'SELECT MIN(terjadi_pada) AS awal FROM transactions WHERE dihapus_pada IS NULL',
-      readsFrom: {_db.transactions},
-    ).getSingle();
+    final hasil = await _db
+        .customSelect(
+          'SELECT MIN(terjadi_pada) AS awal FROM transactions WHERE dihapus_pada IS NULL',
+          readsFrom: {_db.transactions},
+        )
+        .getSingle();
     final nilai = hasil.data['awal'];
     if (nilai is! int) return null;
     return DateTime.fromMillisecondsSinceEpoch(nilai);

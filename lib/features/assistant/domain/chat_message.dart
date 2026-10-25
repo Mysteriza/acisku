@@ -12,16 +12,14 @@ class ChatMessage {
   });
 
   const ChatMessage.pengguna(this.teks)
-      : peran = PeranPesan.pengguna,
-        gagal = false;
+    : peran = PeranPesan.pengguna,
+      gagal = false;
 
   const ChatMessage.asisten(this.teks)
-      : peran = PeranPesan.asisten,
-        gagal = false;
+    : peran = PeranPesan.asisten,
+      gagal = false;
 
-  const ChatMessage.galat(this.teks)
-      : peran = PeranPesan.asisten,
-        gagal = true;
+  const ChatMessage.galat(this.teks) : peran = PeranPesan.asisten, gagal = true;
 
   final PeranPesan peran;
   final String teks;

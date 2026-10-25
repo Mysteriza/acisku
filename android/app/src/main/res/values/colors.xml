@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- Tile ikon memakai hijau tua merek; tanda di atasnya putih. -->
+    <color name="ic_launcher_background">#17513C</color>
     <color name="latar_aplikasi">#FBF8F2</color>
 </resources>

@@ -90,8 +90,10 @@ class TransaksiParser {
 
   /// Angka yang ditulis dengan digit, misalnya "25000" atau "25.000".
   static int? _dariDigit(String teks) {
-    final cocok =
-        RegExp(r'\d[\d.,]*').allMatches(teks).map((m) => m.group(0)!).toList();
+    final cocok = RegExp(r'\d[\d.,]*')
+        .allMatches(teks)
+        .map((m) => m.group(0)!)
+        .toList();
     if (cocok.isEmpty) return null;
 
     // Ambil angka terpanjang supaya "di indomaret 2" tidak menang atas "25000".

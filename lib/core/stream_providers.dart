@@ -14,10 +14,13 @@ final saldoDompetProvider = StreamProvider<List<SaldoDompet>>((ref) async* {
 });
 
 final ringkasanHariProvider =
-    StreamProvider.family<({int masuk, int keluar}), DateTime>((ref, hari) async* {
-  final db = await ref.watch(appDatabaseProvider.future);
-  yield* db.watchRingkasanHari(hari);
-});
+    StreamProvider.family<({int masuk, int keluar}), DateTime>((
+      ref,
+      hari,
+    ) async* {
+      final db = await ref.watch(appDatabaseProvider.future);
+      yield* db.watchRingkasanHari(hari);
+    });
 
 final dompetAktifProvider = StreamProvider<List<Dompet>>((ref) async* {
   final repo = await ref.watch(walletRepositoryProvider.future);
@@ -34,17 +37,19 @@ final kategoriSemuaProvider = StreamProvider<List<Kategori>>((ref) async* {
   yield* repo.watchSemua();
 });
 
-final kategoriTipeProvider =
-    StreamProvider.family<List<Kategori>, String>((ref, tipe) async* {
+final kategoriTipeProvider = StreamProvider.family<List<Kategori>, String>((
+  ref,
+  tipe,
+) async* {
   final repo = await ref.watch(categoryRepositoryProvider.future);
   yield* repo.watchTipe(tipe);
 });
 
 final transaksiHariProvider =
     StreamProvider.family<List<BarisTransaksi>, DateTime>((ref, hari) async* {
-  final repo = await ref.watch(transactionRepositoryProvider.future);
-  yield* repo.watchHari(hari);
-});
+      final repo = await ref.watch(transactionRepositoryProvider.future);
+      yield* repo.watchHari(hari);
+    });
 
 final targetProvider = StreamProvider<List<TargetTabungan>>((ref) async* {
   final repo = await ref.watch(goalRepositoryProvider.future);
