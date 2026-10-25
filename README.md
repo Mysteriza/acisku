@@ -43,8 +43,7 @@ transaksi berulang, lampiran struk, ekspor CSV/Excel/PDF, multi-currency, iOS/we
 | Flutter | 3.47.8 (stable) |
 | Dart | 3.13.7 |
 | Android SDK | 36 (compileSdk & targetSdk 36, minSdk 26) |
-| JDK | 17 |
-| Python (opsional, hanya untuk ikon) | 3.x + Pillow |
+| JDK | 17 atau lebih baru (diuji dengan Temurin 21) |
 
 Periksa dengan:
 
@@ -67,6 +66,23 @@ Uji dan analisis:
 flutter test
 flutter analyze
 ```
+
+### Pembukaan aplikasi
+
+Android 12+ **selalu** menggambar splash sistem berisi ikon aplikasi sebelum
+Flutter siap; splash itu tidak bisa dimatikan. Karena itu urutannya dibuat
+supaya terasa sebagai satu splash, bukan dua:
+
+1. Splash sistem: ikon di atas warna `latar_aplikasi` (krem, atau `#121316` saat gelap).
+2. Frame jembatan `_SplashAwal` di `lib/features/onboarding/presentation/onboarding_gate.dart`
+   menggambar ikon bulat berukuran sama di latar yang sama, tanpa teks, sehingga
+   peralihan ke frame Flutter pertama tidak terbaca sebagai splash kedua.
+3. Layar kunci PIN muncul segera setelah status PIN terbaca.
+
+Yang sengaja **tidak** menahan frame pertama: pemulihan sesi Google (berjalan di
+belakang layar; hanya dipakai cadangan otomatis) dan penyiapan widget layar
+utama. Pengukuran `adb shell am start -W` pada perangkat uji: **TotalTime ≈ 390 ms**
+untuk cold start build rilis.
 
 Build rilis (tiga APK per ABI):
 

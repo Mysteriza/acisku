@@ -1,10 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../core/auth/google_auth_service.dart';
 import '../../../core/providers.dart';
-import '../../../core/theme/metrics.dart';
 import '../../shell/presentation/shell_utama.dart';
 import 'lock_page.dart';
 import 'login_page.dart';
@@ -50,30 +51,36 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
   }
 
   Future<void> _periksa() async {
+    // Hanya pembacaan status PIN yang menahan frame pertama. Ini satu
+    // pembacaan penyimpanan aman, jadi layar kunci bisa muncul segera.
     _pinAda = await ref.read(pinHasherProvider).sudahDiatur();
 
-    // Login Google bisa gagal karena OAuth belum dikonfigurasi. Kegagalan itu
-    // tidak boleh membuat aplikasi berhenti di layar kosong.
+    if (!mounted) return;
+    setState(() {
+      // Aplikasi sudah pernah disiapkan: cukup buka kunci. Layar login
+      // Google tidak boleh muncul lagi di pembukaan berikutnya.
+      _tahap = _pinAda ? _Tahap.terkunci : _Tahap.login;
+    });
+
+    // Pemulihan sesi Google hanya dipakai cadangan otomatis, jadi berjalan di
+    // belakang layar. Menunggunya di sini dulu membuat splash terasa lambat.
+    unawaited(_pulihkanSesi());
+  }
+
+  /// Memulihkan sesi Google tanpa UI dan tanpa menahan pembukaan aplikasi.
+  Future<void> _pulihkanSesi() async {
     GoogleSignInAccount? akun;
     try {
       akun = await GoogleAuthService.instance.cobaMasukDiam();
     } on Object {
-      akun = null;
+      // OAuth belum dikonfigurasi atau layanan Google tidak siap; abaikan.
+      return;
     }
 
-    if (!mounted) return;
+    if (!mounted || akun == null) return;
     setState(() {
-      if (_pinAda) {
-        // Aplikasi sudah pernah disiapkan: cukup buka kunci. Layar login
-        // Google tidak boleh muncul lagi di pembukaan berikutnya.
-        _tahap = _Tahap.terkunci;
-      } else if (akun != null) {
-        // Sudah login tetapi setup belum tuntas: lanjutkan ke pembuatan PIN.
-        _tahap = _Tahap.buatPin;
-      } else {
-        // Hanya di sinilah login Google diminta, yaitu setup pertama.
-        _tahap = _Tahap.login;
-      }
+      // Sudah login tetapi PIN belum dibuat: lanjutkan setup, bukan login ulang.
+      if (_tahap == _Tahap.login) _tahap = _Tahap.buatPin;
     });
   }
 
@@ -112,13 +119,18 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
   }
 }
 
-/// Frame pertama saat sesi masih diperiksa.
+/// Frame pertama saat status aplikasi masih dibaca.
 ///
-/// Sebelumnya tahap ini memakai latar transparan, sehingga yang terlihat
-/// adalah windowBackground tema gelap: layar hitam tanpa penjelasan. Sekarang
-/// latar dan logo tampil langsung, jadi peralihan dari splash sistem mulus.
+/// Android 12+ tetap menampilkan splash sistem berisi ikon aplikasi sebelum
+/// Flutter siap; splash itu tidak bisa dihilangkan. Karena itu frame pertama di
+/// sini **meniru** tampilan tersebut: latar yang sama dan ikon bulat berukuran
+/// sama, tanpa teks tambahan. Hasilnya pengguna melihat satu splash yang mulus,
+/// bukan dua splash berbeda.
 class _SplashAwal extends StatelessWidget {
   const _SplashAwal();
+
+  /// Android 12+ menggambar ikon splash sekitar 192 dp.
+  static const double _ukuranIkon = 192;
 
   @override
   Widget build(BuildContext context) {
@@ -127,18 +139,21 @@ class _SplashAwal extends StatelessWidget {
     return ColoredBox(
       color: tema.scaffoldBackgroundColor,
       child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset('assets/branding/logo.png', width: 88, height: 88),
-            const SizedBox(height: Spacing.md),
-            Text(
-              'Acisku',
-              style: tema.textTheme.titleMedium?.copyWith(
-                color: tema.colorScheme.onSurfaceVariant,
+        child: SizedBox(
+          width: _ukuranIkon,
+          height: _ukuranIkon,
+          child: ClipOval(
+            child: Transform.scale(
+              // logo.png menyisakan margin putih lebih lebar daripada ikon
+              // adaptive, jadi artwork-nya dibesarkan sedikit agar besar yang
+              // terlihat sama dengan gambar milik sistem.
+              scale: 1.33,
+              child: Image.asset(
+                'assets/branding/logo.png',
+                fit: BoxFit.cover,
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
