@@ -46,8 +46,16 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   String _sumber = SumberTransaksi.manual;
   bool _sibuk = false;
 
+  /// Rantai isian: jumlah → dompet → kategori → catatan.
+  ///
+  /// Setiap langkah hanya terbuka bila langkah sebelumnya sudah sah, jadi
+  /// pengguna tidak bisa menyimpan kombinasi yang setengah jadi.
+  bool get _jumlahTerisi => _nilai > 0;
+  bool get _dompetTerpilih => _walletId != null;
+  bool get _kategoriTerpilih => _categoryId != null;
+
   bool get _valid =>
-      _nilai > 0 && _walletId != null && _categoryId != null && !_sibuk;
+      _jumlahTerisi && _dompetTerpilih && _kategoriTerpilih && !_sibuk;
 
   @override
   void initState() {
@@ -247,19 +255,29 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
         _nominal.text = formatRupiah(nominal, denganSimbol: false);
       }
 
+      // Rantai isian yang sama berlaku untuk hasil suara: dompet hanya terisi
+      // bila nominalnya sudah ada, kategori hanya bila dompetnya sudah terisi,
+      // dan catatan hanya bila kategorinya sudah terisi. Dengan begitu hasil
+      // suara yang tidak lengkap tidak meninggalkan isian setengah jadi.
       final dompetId = daftarDompet
           .where((d) => d.nama == dompetAi)
           .map((d) => d.id)
           .firstOrNull;
-      if (dompetId != null) _walletId = dompetId;
+      if (_jumlahTerisi) {
+        _walletId = dompetId ?? _walletId;
+      }
 
       final kategoriId = jenisKategori
           .where((k) => k.nama == (kategoriAi ?? cocokLokal))
           .map((k) => k.id)
           .firstOrNull;
-      if (kategoriId != null) _categoryId = kategoriId;
+      if (_dompetTerpilih) {
+        _categoryId = kategoriId ?? _categoryId;
+      }
 
-      if (_catatan.text.isEmpty) _catatan.text = _rapikanCatatan(catatan);
+      if (_kategoriTerpilih && _catatan.text.isEmpty) {
+        _catatan.text = _rapikanCatatan(catatan);
+      }
     });
   }
 
@@ -374,14 +392,27 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
                   ),
-                  onChanged: (teks) =>
-                      setState(() => _nilai = parseRupiah(teks) ?? 0),
+                  onChanged: (teks) {
+                    final nilai = parseRupiah(teks) ?? 0;
+                    setState(() {
+                      _nilai = nilai;
+                      // Jumlah dikosongkan: pilihan dompet dan kategori tidak
+                      // lagi sah, jadi ikut dibersihkan.
+                      if (nilai <= 0) {
+                        _walletId = null;
+                        _categoryId = null;
+                      }
+                    });
+                  },
                 ),
               ],
             ),
           ),
           const SizedBox(height: Spacing.lg),
-          Text('Dompet', style: tema.textTheme.labelMedium),
+          _JudulLangkah(
+            judul: 'Dompet',
+            petunjuk: _jumlahTerisi ? null : 'Isi jumlah dulu',
+          ),
           const SizedBox(height: Spacing.sm),
           dompet.when(
             loading: () => const LinearProgressIndicator(),
@@ -411,14 +442,26 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                       ),
                       label: Text(d.nama),
                       selected: _walletId == d.id,
-                      onSelected: (_) => setState(() => _walletId = d.id),
+                      // `null` membuat chip benar-benar tidak bisa ditekan
+                      // sekaligus tampil redup selama jumlah belum diisi.
+                      onSelected: _jumlahTerisi
+                          ? (_) => setState(() {
+                              _walletId = d.id;
+                              _categoryId = null;
+                            })
+                          : null,
                     ),
                 ],
               );
             },
           ),
           const SizedBox(height: Spacing.lg),
-          Text('Kategori', style: tema.textTheme.labelMedium),
+          _JudulLangkah(
+            judul: 'Kategori',
+            petunjuk: !_jumlahTerisi
+                ? 'Isi jumlah dulu'
+                : (!_dompetTerpilih ? 'Pilih dompet dulu' : null),
+          ),
           const SizedBox(height: Spacing.sm),
           kategori.when(
             loading: () => const LinearProgressIndicator(),
@@ -435,7 +478,10 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                   _PetakKategori(
                     kategori: k,
                     aktif: _categoryId == k.id,
-                    onTap: () => setState(() => _categoryId = k.id),
+                    // Kategori baru terbuka setelah dompet dipilih.
+                    onTap: _dompetTerpilih
+                        ? () => setState(() => _categoryId = k.id)
+                        : null,
                   ),
               ],
             ),
@@ -444,9 +490,13 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
           TextField(
             controller: _catatan,
             maxLength: 200,
-            decoration: const InputDecoration(
+            // Catatan baru bisa diketik setelah kategori dipilih.
+            enabled: _kategoriTerpilih,
+            decoration: InputDecoration(
               labelText: 'Catatan (opsional)',
-              hintText: 'Misal: makan siang',
+              hintText: _kategoriTerpilih
+                  ? 'Misal: makan siang'
+                  : 'Pilih kategori dulu',
             ),
           ),
           const SizedBox(height: Spacing.sm),
@@ -464,7 +514,47 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   }
 }
 
+/// Judul langkah dengan petunjuk singkat di kanan saat langkah masih terkunci.
+class _JudulLangkah extends StatelessWidget {
+  const _JudulLangkah({required this.judul, this.petunjuk});
+
+  final String judul;
+  final String? petunjuk;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final kunci = petunjuk != null;
+
+    return Row(
+      children: [
+        Text(
+          judul,
+          style: tema.textTheme.labelMedium?.copyWith(
+            color: kunci ? tema.colorScheme.onSurfaceVariant : null,
+          ),
+        ),
+        if (kunci) ...[
+          const SizedBox(width: Spacing.sm),
+          Expanded(
+            child: Text(
+              petunjuk!,
+              textAlign: TextAlign.end,
+              style: tema.textTheme.labelSmall?.copyWith(
+                color: tema.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 /// Petak kategori dua kolom dengan lencana ikon dan tanda pilih.
+///
+/// [onTap] `null` berarti petak belum boleh dipakai; petak tampil redup agar
+/// urutan pengisian terlihat jelas.
 class _PetakKategori extends StatelessWidget {
   const _PetakKategori({
     required this.kategori,
@@ -474,14 +564,14 @@ class _PetakKategori extends StatelessWidget {
 
   final Kategori kategori;
   final bool aktif;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final warna = Color(kategori.warna);
 
-    return InkWell(
+    final isi = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(Radii.kontrol),
       child: Container(
@@ -521,6 +611,9 @@ class _PetakKategori extends StatelessWidget {
         ),
       ),
     );
+
+    // Belum boleh dipakai: redupkan tanpa mengubah tata letak.
+    return Opacity(opacity: onTap == null ? 0.45 : 1, child: isi);
   }
 }
 
