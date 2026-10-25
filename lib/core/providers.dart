@@ -6,6 +6,7 @@ import '../services/ai/gemini_service.dart';
 import 'crypto/backup_cipher.dart';
 import 'crypto/key_manager.dart';
 import 'crypto/pin_hasher.dart';
+import 'network/koneksi_service.dart';
 import 'db/app_database.dart';
 import 'settings/settings_repository.dart';
 import '../features/categories/data/category_repository.dart';
@@ -18,6 +19,13 @@ import '../features/wallets/data/wallet_repository.dart';
 final keyManagerProvider = Provider<KeyManager>((ref) => KeyManager());
 final pinHasherProvider = Provider<PinHasher>((ref) => PinHasher());
 final backupCipherProvider = Provider<BackupCipher>((ref) => BackupCipher());
+
+/// Pemantau konektivitas. Mulai memeriksa begitu pertama kali dibaca.
+final koneksiProvider = Provider<KoneksiService>((ref) {
+  final layanan = KoneksiService()..mulai();
+  ref.onDispose(layanan.dispose);
+  return layanan;
+});
 
 /// Database dibuka malas: layar kunci tampil dulu, data menyusul.
 final appDatabaseProvider = FutureProvider<AppDatabase>((ref) async {

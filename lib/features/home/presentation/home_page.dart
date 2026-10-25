@@ -1,6 +1,5 @@
 import 'dart:async';
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +7,7 @@ import '../../../core/format/ikon.dart';
 import '../../../core/format/label_tipe_dompet.dart';
 import '../../../core/format/rupiah.dart';
 import '../../../core/format/tanggal.dart';
+import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/komponen.dart';
@@ -118,6 +118,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                         const SizedBox(width: Spacing.sm),
                         // Detik ikut ditampilkan supaya jam terlihat hidup.
                         const _JamBerjalan(),
+                        const _LencanaOffline(),
                       ],
                     ),
                   ),
@@ -398,6 +399,38 @@ class _JamBerjalanState extends State<_JamBerjalan> {
       '${dua(_sekarang.second)}',
       style: Theme.of(context).textTheme.bodySmall
           ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+    );
+  }
+}
+
+/// Penanda kecil saat perangkat tidak terhubung internet.
+///
+/// Aplikasi tetap berfungsi penuh secara lokal; lencana ini menjelaskan kenapa
+/// cadangan otomatis sedang dijeda. Hilang sendiri begitu koneksi kembali.
+class _LencanaOffline extends ConsumerWidget {
+  const _LencanaOffline();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final koneksi = ref.watch(koneksiProvider);
+    final tema = Theme.of(context);
+
+    return ValueListenableBuilder<bool>(
+      valueListenable: koneksi.online,
+      builder: (_, online, _) {
+        if (online) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(left: Spacing.xs),
+          child: Tooltip(
+            message: 'Offline — cadangan otomatis dijeda sampai online',
+            child: Icon(
+              Icons.cloud_off_outlined,
+              size: 15,
+              color: tema.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        );
+      },
     );
   }
 }

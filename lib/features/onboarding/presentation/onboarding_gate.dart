@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../core/auth/google_auth_service.dart';
+import '../../../core/network/koneksi_service.dart';
 import '../../../core/providers.dart';
 import '../../shell/presentation/shell_utama.dart';
 import 'lock_page.dart';
@@ -36,15 +37,24 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
   _Tahap _tahap = _Tahap.memeriksa;
   bool _pinAda = false;
 
+  /// Sesi Google belum berhasil dipulihkan (mis. sedang offline); dicoba lagi
+  /// begitu koneksi kembali.
+  bool _sesiTertunda = false;
+
+  /// Disimpan sebagai field supaya bisa dilepas di `dispose`.
+  late final KoneksiService _koneksi = ref.read(koneksiProvider);
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _koneksi.online.addListener(_saatKoneksiBerubah);
     _periksa();
   }
 
   @override
   void dispose() {
+    _koneksi.online.removeListener(_saatKoneksiBerubah);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -67,10 +77,12 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     final pinAda = await ref.read(pinHasherProvider).sudahDiatur();
     _pinAda = pinAda;
 
-    // Pemulihan sesi Google dijalankan **selama splash**. Lembar "Signing you
-    // in" milik Play Services muncul di sini, bukan di atas layar kunci, jadi
-    // dialog sidik jari tidak lagi tersela atau muncul dua kali.
-    final akun = await _pulihkanSesi();
+    // Tanpa jaringan, pemulihan sesi pasti gagal dan hanya memunculkan lembar
+    // error milik Play Services. Lebih baik lewati: aplikasi tetap terbuka
+    // dengan data lokal, lalu sesi dicoba lagi saat koneksi kembali.
+    final online = await ref.read(koneksiProvider).periksaSekarang();
+    final akun = online ? await _pulihkanSesi() : null;
+    _sesiTertunda = akun == null && !GoogleAuthService.instance.sudahMasuk;
 
     if (!mounted) return;
     setState(() {
@@ -85,6 +97,22 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
         // Setup pertama: inilah satu-satunya tempat login diminta.
         _tahap = _Tahap.login;
       }
+    });
+  }
+
+  /// Koneksi kembali: pulihkan sesi yang tadi tertunda, tanpa mengganggu UI.
+  Future<void> _saatKoneksiBerubah() async {
+    if (!mounted || !_koneksi.online.value) return;
+    if (!_sesiTertunda || GoogleAuthService.instance.sudahMasuk) return;
+
+    final akun = await _pulihkanSesi();
+    if (!mounted) return;
+    if (akun == null) return;
+
+    _sesiTertunda = false;
+    setState(() {
+      // Sudah login tetapi PIN belum dibuat: lanjutkan setup.
+      if (_tahap == _Tahap.login) _tahap = _Tahap.buatPin;
     });
   }
 
@@ -165,10 +193,7 @@ class _SplashAwal extends StatelessWidget {
               // adaptive, jadi artwork-nya dibesarkan sedikit agar besar yang
               // terlihat sama dengan gambar milik sistem.
               scale: 1.33,
-              child: Image.asset(
-                'assets/branding/logo.png',
-                fit: BoxFit.cover,
-              ),
+              child: Image.asset('assets/branding/logo.png', fit: BoxFit.cover),
             ),
           ),
         ),

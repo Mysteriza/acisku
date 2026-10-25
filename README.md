@@ -117,12 +117,29 @@ Bila `serverClientId` kosong, aplikasi tetap terbuka dan menampilkan pesan
 | Situasi | Yang terjadi |
 |---|---|
 | Setup pertama (belum ada PIN) | layar login Google → PIN → passphrase |
-| Pembukaan berikutnya | layar kunci PIN → aplikasi. **Tidak ada pemilih akun** |
-| Sesi Google kedaluwarsa | aplikasi tetap terbuka; cadangan otomatis berhenti sampai login ulang |
+| Pembukaan berikutnya | splash memulihkan sesi Google, lalu layar kunci PIN → aplikasi |
+| Sesi Google kedaluwarsa | aplikasi tetap terbuka; cadangan berhenti sampai login ulang |
 | Login ulang | **Pengaturan → kartu akun → Masuk dengan Google** |
 
-Sesi lama dipulihkan diam-diam (`attemptLightweightAuthentication`) hanya untuk
-menyalakan cadangan otomatis; jalur itu tidak pernah menampilkan dialog akun.
+Sesi lama dipulihkan lewat `attemptLightweightAuthentication`. Android tetap
+menampilkan lembar "Signing you in" milik Play Services selama proses ini; splash
+sengaja ditahan sampai selesai supaya lembar itu tidak menimpa layar kunci atau
+dialog sidik jari.
+
+### Tanpa internet
+
+Seluruh pencatatan berjalan lokal, jadi aplikasi tetap bisa dipakai penuh saat
+offline. Yang berubah hanya dua hal:
+
+- pemulihan sesi Google dilewati (tidak memunculkan lembar gagal milik Play
+  Services); ikon awan bergaris di Beranda menandakan status offline
+- cadangan otomatis ditahan, karena percobaan tanpa jaringan hanya akan tercatat
+  sebagai kegagalan harian
+
+Koneksi dipantau `KoneksiService` (`lib/core/network/koneksi_service.dart`) dengan
+pengecekan ringan ke endpoint 204 Google: tiap 15 detik saat offline, tiap 60
+detik saat online, plus saat aplikasi kembali ke depan. Begitu online kembali,
+sesi Google dipulihkan dan cadangan langsung dicoba tanpa membuka ulang aplikasi.
 
 ---
 
