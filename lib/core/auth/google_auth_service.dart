@@ -1,5 +1,20 @@
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'oauth_config.dart';
+
+/// Terjadi ketika konfigurasi OAuth belum lengkap di sisi aplikasi.
+///
+/// Dipisahkan dari `GoogleSignInException` supaya pesannya bisa menunjuk
+/// langkah perbaikan yang tepat, bukan "login gagal" yang tidak berguna.
+class OAuthConfigException implements Exception {
+  const OAuthConfigException(this.pesan);
+
+  final String pesan;
+
+  @override
+  String toString() => pesan;
+}
+
 /// Login Google dengan scope Drive `appDataFolder`.
 ///
 /// Client ID tidak ditulis di kode. Android mengambil konfigurasi OAuth dari
@@ -29,7 +44,13 @@ class GoogleAuthService {
 
   Future<void> siapkan() async {
     if (_siap) return;
-    await _masuk.initialize();
+    if (!OAuthConfig.terkonfigurasi) {
+      throw const OAuthConfigException(
+        'serverClientId belum diisi. Buat OAuth Client ID bertipe '
+        'Web application, lalu tempel di lib/core/auth/oauth_config.dart.',
+      );
+    }
+    await _masuk.initialize(serverClientId: OAuthConfig.serverClientId);
     _siap = true;
   }
 
@@ -77,12 +98,14 @@ class GoogleAuthService {
 
   /// Pesan Indonesia untuk kegagalan login.
   static String pesanGalat(Object galat) {
+    if (galat is OAuthConfigException) return galat.pesan;
     if (galat is GoogleSignInException) {
       return switch (galat.code) {
         GoogleSignInExceptionCode.canceled => 'Login dibatalkan.',
         GoogleSignInExceptionCode.clientConfigurationError =>
-          'Login Google belum dikonfigurasi. Daftarkan OAuth Client ID Android '
-              'sesuai README.',
+          'Konfigurasi OAuth belum cocok. Periksa package name, SHA-1, dan '
+              'serverClientId. Bila client ID baru dibuat, tunggu beberapa '
+              'menit lalu coba lagi.',
         GoogleSignInExceptionCode.providerConfigurationError =>
           'Konfigurasi penyedia Google bermasalah.',
         GoogleSignInExceptionCode.uiUnavailable =>

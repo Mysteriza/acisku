@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/auth/google_auth_service.dart';
@@ -26,7 +27,13 @@ class _LoginPageState extends State<LoginPage> {
     try {
       await GoogleAuthService.instance.masuk();
       if (mounted) widget.onMasuk();
-    } on Object catch (e) {
+    } on Object catch (e, jejak) {
+      // Kode asli Google sangat menentukan saat mendiagnosis OAuth, jadi
+      // dicetak di mode debug dan tidak pernah ditampilkan ke pengguna.
+      if (kDebugMode) {
+        debugPrint('[Acisku] Login Google gagal: $e');
+        debugPrintStack(stackTrace: jejak);
+      }
       if (!mounted) return;
       setState(() => _galat = GoogleAuthService.pesanGalat(e));
     } finally {
