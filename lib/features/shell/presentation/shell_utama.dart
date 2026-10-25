@@ -7,8 +7,8 @@ import '../../../core/auth/google_auth_service.dart';
 import '../../../core/backup/backup_service.dart';
 import '../../../core/backup/pemicu_otomatis.dart';
 import '../../../core/providers.dart';
-import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/lebar_konten.dart';
+import '../../../core/widgets/takik_tombol.dart';
 import '../../../services/widget_bridge/home_widget_service.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 import '../../assistant/presentation/assistant_page.dart';
@@ -27,6 +27,13 @@ class ShellUtama extends ConsumerStatefulWidget {
 
 class _ShellUtamaState extends ConsumerState<ShellUtama>
     with WidgetsBindingObserver {
+  /// Diameter tombol tambah dan jarak turunnya dari tepi atas bilah. Kedua
+  /// angka ini juga dipakai takik navigasi, jadi lengkungan selalu pas.
+  static const double _ukuranTombol = 68;
+  static const double _turunTombol = 10;
+  static const double _marginTakik = 8;
+  static const double _tinggiBilah = 68;
+
   int _indeks = 0;
   bool _formTerbuka = false;
   StreamSubscription<Uri?>? _ketukanWidget;
@@ -136,27 +143,40 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _bukaTambah,
-        tooltip: 'Catat transaksi',
-        // Warna eksplisit: tanpa ini tombol memakai warna surface yang tembus
-        // pandang di atas konten sehingga terlihat transparan.
-        backgroundColor: tema.colorScheme.primary,
-        foregroundColor: tema.colorScheme.onPrimary,
-        elevation: 2,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add, size: 28),
+      floatingActionButton: Transform.translate(
+        // Tombol digeser turun tanpa mengubah titik doknya, lalu takik
+        // navigasi memakai angka yang sama supaya lekukannya ikut turun.
+        offset: const Offset(0, _turunTombol),
+        child: SizedBox(
+          width: _ukuranTombol,
+          height: _ukuranTombol,
+          child: FloatingActionButton(
+            onPressed: _bukaTambah,
+            tooltip: 'Catat transaksi',
+            // Warna eksplisit: tanpa ini tombol memakai warna surface yang
+            // tembus pandang di atas konten sehingga terlihat transparan.
+            backgroundColor: tema.colorScheme.primary,
+            foregroundColor: tema.colorScheme.onPrimary,
+            elevation: 3,
+            shape: const CircleBorder(),
+            child: const Icon(Icons.add, size: 32),
+          ),
+        ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: BottomAppBar(
-        shape: const CircularNotchedRectangle(),
-        notchMargin: Spacing.sm,
+        // Takik dihitung dari ukuran dan posisi tombol di atas.
+        shape: const TakikTombol(
+          radius: _ukuranTombol / 2,
+          turun: _turunTombol,
+          margin: _marginTakik,
+        ),
         elevation: 0,
         // Warna solid. Versi pil sebelumnya digantung di atas `extendBody`,
         // sehingga konten terlihat menembus bilah navigasi.
         color: tema.colorScheme.surfaceContainerHigh,
         padding: EdgeInsets.zero,
-        height: 68,
+        height: _tinggiBilah,
         child: Row(
           children: [
             _ItemNav(
@@ -173,7 +193,8 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
               aktif: _indeks == 1,
               onTap: () => setState(() => _indeks = 1),
             ),
-            const SizedBox(width: 64),
+            // Ruang tengah mengikuti lebar tombol plus takiknya.
+            const SizedBox(width: _ukuranTombol + _marginTakik),
             _ItemNav(
               ikon: Icons.bar_chart_outlined,
               ikonAktif: Icons.bar_chart,

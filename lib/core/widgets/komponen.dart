@@ -141,7 +141,7 @@ class KosongSeksi extends StatelessWidget {
     return KartuLembut(
       padding: const EdgeInsets.symmetric(
         horizontal: Spacing.md,
-        vertical: Spacing.md,
+        vertical: Spacing.sm,
       ),
       child: Row(
         children: [

@@ -119,6 +119,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   onPressed: () => _geserHari(-1),
                   icon: const Icon(Icons.chevron_left),
                   tooltip: 'Hari sebelumnya',
+                  visualDensity: VisualDensity.compact,
                 ),
                 Expanded(
                   child: Text(
@@ -133,6 +134,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       : null,
                   icon: const Icon(Icons.chevron_right),
                   tooltip: 'Hari berikutnya',
+                  visualDensity: VisualDensity.compact,
                 ),
               ],
             ),
