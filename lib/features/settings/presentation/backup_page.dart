@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:googleapis/drive/v3.dart' as drive;
 
 import '../../../core/auth/google_auth_service.dart';
 import '../../../core/backup/backup_service.dart';
@@ -153,7 +152,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         return;
       }
 
-      final dipilih = await showDialog<drive.File>(
+      final dipilih = await showDialog<BerkasCadangan>(
         context: context,
         builder: (konteks) => SimpleDialog(
           title: const Text('Pilih cadangan'),
@@ -162,13 +161,13 @@ class _BackupPageState extends ConsumerState<BackupPage> {
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(konteks, f),
                 child: Text(
-                  '${f.name}\n${f.modifiedTime?.toLocal() ?? ''}',
+                  '${f.nama}\n${f.diubahPada ?? ''}',
                 ),
               ),
           ],
         ),
       );
-      if (dipilih?.id == null) return;
+      if (dipilih == null || dipilih.id.isEmpty) return;
       if (!mounted) return;
 
       final pengendali = TextEditingController();
@@ -198,7 +197,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       pengendali.dispose();
       if (passphrase == null) return;
 
-      final Uint8List berkas = await layanan.unduh(token, dipilih!.id!);
+      final Uint8List berkas = await layanan.unduh(token, dipilih.id);
       final isi = await ref.read(backupCipherProvider).decrypt(
             berkas,
             passphrase: passphrase.isEmpty ? null : passphrase,

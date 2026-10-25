@@ -57,6 +57,10 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+            // R8 membuang kode Java/Kotlin yang tidak terpakai dan merapatkan
+            // resource. Plugin Flutter menyumbang keep-rule sendiri.
+            isMinifyEnabled = true
+            isShrinkResources = true
         }
     }
 }

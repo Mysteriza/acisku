@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Foreground wajib transparan (tanpa kotak putih di dalam PNG). Latar diisi
+    layer background, sehingga mask launcher memotong bentuknya dengan mulus
+    dan ikon tidak terlihat seperti stiker tempelan.
+-->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@mipmap/ic_launcher_foreground" />
-    <monochrome android:drawable="@mipmap/ic_launcher_foreground" />
 </adaptive-icon>

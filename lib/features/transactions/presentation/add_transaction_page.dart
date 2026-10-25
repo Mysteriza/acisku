@@ -160,12 +160,30 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     );
     if (hasil == null || hasil.isEmpty || !mounted) return;
 
-    final nominal = TransaksiParser.nominal(hasil);
+    var nominal = TransaksiParser.nominal(hasil);
+    var catatan = hasil;
+    String? tipeAi;
+
+    // AI lebih toleran terhadap ucapan bebas; parser lokal tetap menjadi
+    // cadangan bila API key belum diatur atau panggilan gagal.
+    try {
+      final ai = await ref.read(geminiServiceProvider).uraiTransaksi(hasil);
+      if (ai != null) {
+        nominal = ai.nominal;
+        tipeAi = ai.tipe;
+        catatan = ai.catatan ?? catatan;
+      }
+    } on Object {
+      // Diamkan: input suara tidak boleh gagal total karena AI.
+    }
+    if (!mounted) return;
+
     final kategori = ref.read(kategoriTipeProvider(_tipe)).value ?? [];
     final cocok = TransaksiParser.cocokNama(hasil, kategori.map((k) => k.nama));
 
     setState(() {
       _sumber = SumberTransaksi.suara;
+      if (tipeAi != null) _tipe = tipeAi;
       if (nominal != null) {
         _nilai = nominal;
         _nominal.text = formatRupiah(nominal, denganSimbol: false);
@@ -173,7 +191,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
       if (cocok != null) {
         _categoryId = kategori.firstWhere((k) => k.nama == cocok).id;
       }
-      if (_catatan.text.isEmpty) _catatan.text = hasil;
+      if (_catatan.text.isEmpty) _catatan.text = catatan;
     });
   }
 

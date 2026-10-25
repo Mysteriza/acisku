@@ -73,12 +73,54 @@ class GeminiService {
     );
   }
 
+  /// Mengurai ucapan menjadi data transaksi.
+  ///
+  /// `null` berarti model tidak memberi jawaban yang bisa dipakai; pemanggil
+  /// lalu memakai parser lokal bahasa Indonesia.
+  Future<({int nominal, String? tipe, String? catatan})?> uraiTransaksi(
+    String transkrip,
+  ) async {
+    final bersih = transkrip.replaceAll('"', '').trim();
+    if (bersih.isEmpty) return null;
+
+    final jawaban = await _kirimTeks(
+      prompt:
+          'Kembalikan HANYA satu objek JSON tanpa penjelasan untuk kalimat '
+          'berikut.\nSkema: {"nominal": <bilangan bulat rupiah>, '
+          '"tipe": "pemasukan"|"pengeluaran", "catatan": "<teks singkat>"}\n'
+          'Kalimat: "$bersih"',
+      model: GeminiConfig.model,
+      systemInstruction:
+          'Anda pengurai transaksi keuangan. Balas hanya JSON valid, tanpa '
+          'pagar kode dan tanpa kalimat lain.',
+    );
+
+    final cocok = RegExp(r'\{[^{}]*\}').firstMatch(jawaban);
+    if (cocok == null) return null;
+
+    try {
+      final data = jsonDecode(cocok.group(0)!) as Map<String, dynamic>;
+      final nominal = (data['nominal'] as num?)?.toInt();
+      if (nominal == null || nominal <= 0) return null;
+
+      final tipe = data['tipe'] as String?;
+      final catatan = (data['catatan'] as String?)?.trim();
+
+      return (
+        nominal: nominal,
+        tipe: tipe == 'pemasukan' || tipe == 'pengeluaran' ? tipe : null,
+        catatan: catatan == null || catatan.isEmpty ? null : catatan,
+      );
+    } on FormatException {
+      return null;
+    }
+  }
+
   Future<String> _kirimTeks({
     required String prompt,
     required String model,
     String? systemInstruction,
-    List<ChatMessage> riwayat = const [],
-  }) async {
+    List<ChatMessage> riwayat = const [],  }) async {
     final kunci = await bacaKunci();
     if (kunci == null) {
       throw const AiFailure('API key Google AI belum diatur.');

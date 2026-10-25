@@ -18,13 +18,14 @@ abstract final class AciskuPalette {
   static const Color tanahLiat = Color(0xFFB4553C);
   static const Color bahaya = Color(0xFFA93B32);
 
-  // Tema gelap
-  static const Color latarGelap = Color(0xFF0C1512);
-  static const Color permukaanGelap = Color(0xFF12201A);
-  static const Color permukaanTinggiGelap = Color(0xFF1A2B23);
-  static const Color garisGelap = Color(0xFF26382E);
-  static const Color tintaGelap = Color(0xFFEDEAE2);
-  static const Color tintaRedupGelap = Color(0xFF9BAFA4);
-  static const Color hijauGelap = Color(0xFF7FC3A4);
-  static const Color tanahLiatGelap = Color(0xFFE8A98F);
+  // Tema gelap: netral abu-abu. Hijau hanya dipakai sebagai aksen tipis,
+  // supaya tidak ada nuansa neon di layar gelap.
+  static const Color latarGelap = Color(0xFF121316);
+  static const Color permukaanGelap = Color(0xFF1A1C20);
+  static const Color permukaanTinggiGelap = Color(0xFF23262B);
+  static const Color garisGelap = Color(0xFF2E3238);
+  static const Color tintaGelap = Color(0xFFE8E9EB);
+  static const Color tintaRedupGelap = Color(0xFFA0A4AB);
+  static const Color hijauGelap = Color(0xFF8FB59A);
+  static const Color tanahLiatGelap = Color(0xFFE0A18F);
 }

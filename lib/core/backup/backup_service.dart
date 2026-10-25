@@ -1,11 +1,12 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
-import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
 
 import '../crypto/backup_cipher.dart';
 import '../db/app_database.dart';
+import '../errors/failure.dart';
 
 /// Snapshot, restore, dan transfer berkas backup ke Google Drive.
 ///
@@ -246,100 +247,140 @@ class BackupService {
   }
 
   // ── Google Drive ────────────────────────────────────────────────
+  //
+  // Memakai REST Drive v3 langsung lewat `http`, bukan paket `googleapis`.
+  // Paket itu membawa seluruh API Google (beberapa MB) hanya untuk empat
+  // panggilan, sementara yang dibutuhkan di sini hanya list/create/delete/get.
 
-  drive.DriveApi _api(String token) =>
-      drive.DriveApi(_KlienToken(token, http.Client()));
+  static const String _akarDrive = 'https://www.googleapis.com/drive/v3/files';
+  static const String _akarUnggah =
+      'https://www.googleapis.com/upload/drive/v3/files';
 
-  Future<List<drive.File>> daftarBerkas(String token) async {
-    final hasil = await _api(token).files.list(
-          spaces: folderAplikasi,
-          q: "name contains 'acisku_backup' and trashed = false",
-          orderBy: 'modifiedTime desc',
-          $fields: 'files(id,name,modifiedTime,size)',
-        );
-    return hasil.files ?? const [];
+  Map<String, String> _kepala(String token) => {
+        'Authorization': 'Bearer $token',
+      };
+
+  Future<List<BerkasCadangan>> daftarBerkas(String token) async {
+    final uri = Uri.parse(_akarDrive).replace(
+      queryParameters: {
+        'spaces': folderAplikasi,
+        'q': "name contains '$awalanNama' and trashed = false",
+        'orderBy': 'modifiedTime desc',
+        'pageSize': '50',
+        'fields': 'files(id,name,modifiedTime)',
+      },
+    );
+
+    final respons = await http.get(uri, headers: _kepala(token));
+    _pastikan(respons, 'membaca daftar cadangan');
+
+    final isi = jsonDecode(respons.body) as Map<String, dynamic>;
+    final daftar = (isi['files'] as List<dynamic>? ?? const []);
+
+    return [
+      for (final f in daftar.cast<Map<String, dynamic>>())
+        BerkasCadangan(
+          id: f['id'] as String? ?? '',
+          nama: f['name'] as String? ?? '',
+          diubahPada: DateTime.tryParse('${f['modifiedTime'] ?? ''}')?.toLocal(),
+        ),
+    ];
   }
 
   Future<String> unggah(String token, Uint8List bytes) async {
-    final api = _api(token);
-    final nama =
-        '$awalanNama${DateTime.now().millisecondsSinceEpoch}.enc';
+    final nama = '$awalanNama${DateTime.now().millisecondsSinceEpoch}.enc';
+    const batas = 'acisku-backup-batas';
 
-    final berkas = drive.File()
-      ..name = nama
-      ..parents = [folderAplikasi];
+    final meta = jsonEncode({
+      'name': nama,
+      'parents': [folderAplikasi],
+    });
 
-    final dibuat = await api.files.create(
-      berkas,
-      uploadMedia: drive.Media(Stream.value(bytes), bytes.length),
-      $fields: 'id,name',
+    final badan = BytesBuilder(copy: false)
+      ..add(utf8.encode('--$batas\r\n'))
+      ..add(utf8.encode('Content-Type: application/json; charset=UTF-8\r\n\r\n'))
+      ..add(utf8.encode(meta))
+      ..add(utf8.encode('\r\n--$batas\r\n'))
+      ..add(utf8.encode('Content-Type: application/octet-stream\r\n\r\n'))
+      ..add(bytes)
+      ..add(utf8.encode('\r\n--$batas--\r\n'));
+
+    final uri = Uri.parse(_akarUnggah).replace(
+      queryParameters: {'uploadType': 'multipart', 'fields': 'id,name'},
     );
 
-    // Rotasi dilakukan setelah unggahan sukses, supaya kegagalan di tengah
-    // proses tidak menghapus backup lama.
+    final respons = await http.post(
+      uri,
+      headers: {
+        ..._kepala(token),
+        'Content-Type': 'multipart/related; boundary=$batas',
+      },
+      body: badan.takeBytes(),
+    );
+    _pastikan(respons, 'mengunggah cadangan');
+
+    final dibuat = jsonDecode(respons.body) as Map<String, dynamic>;
+    final id = dibuat['id'] as String? ?? nama;
+
+    // Rotasi setelah unggahan sukses, supaya kegagalan di tengah proses tidak
+    // menghapus backup lama.
     final semua = await daftarBerkas(token);
     for (final lama in semua.skip(maksBerkas)) {
-      if (lama.id != null) {
-        try {
-          await api.files.delete(lama.id!);
-        } on drive.DetailedApiRequestError {
-          // Berkas gagal dihapus bukan alasan membatalkan backup yang sudah
-          // berhasil diunggah.
-        }
-      }
+      await _hapusSatu(token, lama.id);
     }
 
-    return dibuat.id ?? nama;
+    return id;
   }
 
   /// Menghapus seluruh cadangan milik akun ini dari Drive.
   Future<int> hapusSemuaDiDrive(String token) async {
-    final api = _api(token);
     final semua = await daftarBerkas(token);
     var terhapus = 0;
     for (final berkas in semua) {
-      final id = berkas.id;
-      if (id == null) continue;
-      try {
-        await api.files.delete(id);
-        terhapus++;
-      } on drive.DetailedApiRequestError {
-        // Satu berkas gagal dihapus tidak menghentikan sisanya.
-      }
+      if (await _hapusSatu(token, berkas.id)) terhapus++;
     }
     return terhapus;
   }
 
-  Future<Uint8List> unduh(String token, String fileId) async {
-    final media = await _api(token).files.get(
-      fileId,
-      downloadOptions: drive.DownloadOptions.fullMedia,
-    ) as drive.Media;
+  /// Satu berkas gagal dihapus bukan alasan membatalkan sisanya.
+  Future<bool> _hapusSatu(String token, String id) async {
+    if (id.isEmpty) return false;
+    final respons = await http.delete(
+      Uri.parse('$_akarDrive/$id'),
+      headers: _kepala(token),
+    );
+    return respons.statusCode == 200 || respons.statusCode == 204;
+  }
 
-    final pembangun = BytesBuilder(copy: false);
-    await for (final potongan in media.stream) {
-      pembangun.add(potongan);
-    }
-    return pembangun.takeBytes();
+  Future<Uint8List> unduh(String token, String fileId) async {
+    final uri = Uri.parse('$_akarDrive/$fileId')
+        .replace(queryParameters: {'alt': 'media'});
+    final respons = await http.get(uri, headers: _kepala(token));
+    _pastikan(respons, 'mengunduh cadangan');
+    return respons.bodyBytes;
+  }
+
+  void _pastikan(http.Response respons, String aksi) {
+    if (respons.statusCode >= 200 && respons.statusCode < 300) return;
+
+    final pesan = switch (respons.statusCode) {
+      401 || 403 => 'Izin Drive ditolak. Masuk ulang dengan akun Google.',
+      404 => 'Cadangan tidak ditemukan di Drive.',
+      _ => 'Gagal $aksi (kode ${respons.statusCode}).',
+    };
+    throw DriveFailure(pesan);
   }
 }
 
-/// Klien HTTP yang menyisipkan token OAuth pada setiap permintaan.
-class _KlienToken extends http.BaseClient {
-  _KlienToken(this._token, this._dalam);
+/// Satu berkas cadangan di Drive.
+class BerkasCadangan {
+  const BerkasCadangan({
+    required this.id,
+    required this.nama,
+    required this.diubahPada,
+  });
 
-  final String _token;
-  final http.Client _dalam;
-
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest permintaan) {
-    permintaan.headers['Authorization'] = 'Bearer $_token';
-    return _dalam.send(permintaan);
-  }
-
-  @override
-  void close() {
-    _dalam.close();
-    super.close();
-  }
+  final String id;
+  final String nama;
+  final DateTime? diubahPada;
 }

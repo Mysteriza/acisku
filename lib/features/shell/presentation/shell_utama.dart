@@ -9,6 +9,7 @@ import '../../../core/auth/google_auth_service.dart';
 import '../../../core/backup/backup_service.dart';
 import '../../../core/backup/pemicu_otomatis.dart';
 import '../../../core/providers.dart';
+import '../../../core/widgets/lebar_konten.dart';
 import '../../assistant/presentation/assistant_page.dart';
 import '../../home/presentation/home_page.dart';
 import '../../reports/presentation/reports_page.dart';
@@ -169,14 +170,17 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _indeks,
-        children: const [
-          HomePage(),
-          AssistantPage(),
-          ReportsPage(),
-          SettingsPage(),
-        ],
+      body: LebarKonten(
+        maks: 720,
+        child: IndexedStack(
+          index: _indeks,
+          children: const [
+            HomePage(),
+            AssistantPage(),
+            ReportsPage(),
+            SettingsPage(),
+          ],
+        ),
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _bukaTambah,

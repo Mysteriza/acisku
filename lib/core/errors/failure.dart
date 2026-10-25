@@ -36,3 +36,9 @@ class DatabaseException extends AciskuFailure {
 class AiFailure extends AciskuFailure {
   const AiFailure(super.pesan);
 }
+
+/// Kegagalan operasi Google Drive: izin ditolak, berkas hilang, atau
+/// layanan menolak permintaan.
+class DriveFailure extends AciskuFailure {
+  const DriveFailure(super.pesan);
+}

@@ -4,6 +4,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../core/auth/google_auth_service.dart';
 import '../../../core/providers.dart';
+import '../../../core/theme/metrics.dart';
 import '../../shell/presentation/shell_utama.dart';
 import 'lock_page.dart';
 import 'login_page.dart';
@@ -91,11 +92,44 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
   @override
   Widget build(BuildContext context) {
     return switch (_tahap) {
-      _Tahap.memeriksa => const ColoredBox(color: Colors.transparent),
+      _Tahap.memeriksa => const _SplashAwal(),
       _Tahap.terkunci => LockPage(onTerbuka: _setelahTerbuka),
       _Tahap.login => LoginPage(onMasuk: _setelahMasuk),
       _Tahap.buatPin => PinSetupPage(onSelesai: _setelahPin),
       _Tahap.siap => const ShellUtama(),
     };
+  }
+}
+
+/// Frame pertama saat sesi masih diperiksa.
+///
+/// Sebelumnya tahap ini memakai latar transparan, sehingga yang terlihat
+/// adalah windowBackground tema gelap: layar hitam tanpa penjelasan. Sekarang
+/// latar dan logo tampil langsung, jadi peralihan dari splash sistem mulus.
+class _SplashAwal extends StatelessWidget {
+  const _SplashAwal();
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+
+    return ColoredBox(
+      color: tema.scaffoldBackgroundColor,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset('assets/branding/logo.png', width: 88, height: 88),
+            const SizedBox(height: Spacing.md),
+            Text(
+              'Acisku',
+              style: tema.textTheme.titleMedium?.copyWith(
+                color: tema.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

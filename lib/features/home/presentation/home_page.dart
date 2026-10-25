@@ -42,7 +42,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             Spacing.lg,
             Spacing.lg,
             Spacing.lg,
-            96,
+            120,
           ),
           children: [
             Text('Acisku', style: tema.textTheme.headlineSmall),
@@ -168,14 +168,22 @@ class _KartuSaldo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final latar = tema.colorScheme.primary;
-    final atas = tema.colorScheme.onPrimary;
+    // Di tema gelap kartu hijau terang terbaca sebagai blok neon, jadi
+    // permukaan gelap netral dipakai dan hijau hanya menjadi aksen.
+    final gelap = tema.brightness == Brightness.dark;
+    final latar = gelap
+        ? tema.colorScheme.surfaceContainerHigh
+        : tema.colorScheme.primary;
+    final atas = gelap
+        ? tema.colorScheme.onSurface
+        : tema.colorScheme.onPrimary;
 
     return Container(
       padding: const EdgeInsets.all(Spacing.lg),
       decoration: BoxDecoration(
         color: latar,
         borderRadius: BorderRadius.circular(Radii.kartu),
+        border: gelap ? Border.all(color: tema.colorScheme.outline) : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
