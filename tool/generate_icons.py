@@ -10,17 +10,31 @@ lebih dulu supaya logo benar-benar di tengah, bukan mengikuti padding asli.
 
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 SUMBER = Path(r"%USERPROFILE%\Pictures\Acisku Icons\Green Wallet Growth Icon.png")
 AKAR = Path(__file__).resolve().parents[1]
 RES = AKAR / "android" / "app" / "src" / "main" / "res"
 
-# Latar krem hangat dari DESIGN.md.
-LATAR = (0xFB, 0xF8, 0xF2, 255)
+# Latar putih sesuai permintaan: lingkaran putih di belakang logo.
+LATAR = (0xFF, 0xFF, 0xFF, 255)
 
 LEGACY = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 ADAPTIVE = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
+
+# Logo sebelumnya 0,60 dari kanvas sehingga terlihat kecil di homescreen.
+# 0,74 masih di dalam safe zone adaptive icon (66% area tengah) karena logo
+# sudah dipangkas ke batas alphanya, bukan mengikuti padding asli.
+RASIO_LOGO = 0.74
+RASIO_LEGACY = 0.72
+
+
+def lingkaran_putih(kanvas: int) -> Image.Image:
+    """Latar lingkaran putih penuh, dipakai ikon legacy."""
+    im = Image.new("RGBA", (kanvas, kanvas), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(im)
+    draw.ellipse((0, 0, kanvas - 1, kanvas - 1), fill=(255, 255, 255, 255))
+    return im
 
 
 def potong(im: Image.Image) -> Image.Image:
@@ -46,13 +60,17 @@ def main() -> None:
     for kepadatan, ukuran in LEGACY.items():
         folder = RES / f"mipmap-{kepadatan}"
         folder.mkdir(parents=True, exist_ok=True)
-        tempel(logo, ukuran, 0.86, LATAR).save(folder / "ic_launcher.png")
+        dasar = lingkaran_putih(ukuran)
+        sisi = max(1, round(ukuran * RASIO_LEGACY))
+        skala = logo.resize((sisi, sisi), Image.LANCZOS)
+        geser = (ukuran - sisi) // 2
+        dasar.alpha_composite(skala, (geser, geser))
+        dasar.save(folder / "ic_launcher.png")
 
     for kepadatan, ukuran in ADAPTIVE.items():
         folder = RES / f"mipmap-{kepadatan}"
         folder.mkdir(parents=True, exist_ok=True)
-        # 0,60 dari 108dp berada di dalam safe zone 66% adaptive icon.
-        tempel(logo, ukuran, 0.60, (0, 0, 0, 0)).save(
+        tempel(logo, ukuran, RASIO_LOGO, (0, 0, 0, 0)).save(
             folder / "ic_launcher_foreground.png"
         )
 
@@ -73,7 +91,7 @@ def main() -> None:
     (values / "colors.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n'
         "<resources>\n"
-        '    <color name="ic_launcher_background">#FBF8F2</color>\n'
+        '    <color name="ic_launcher_background">#FFFFFF</color>\n'
         '    <color name="latar_aplikasi">#FBF8F2</color>\n'
         "</resources>\n",
         encoding="utf-8",
@@ -84,7 +102,7 @@ def main() -> None:
     (values_night / "colors.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n'
         "<resources>\n"
-        '    <color name="ic_launcher_background">#FBF8F2</color>\n'
+        '    <color name="ic_launcher_background">#FFFFFF</color>\n'
         '    <color name="latar_aplikasi">#0C1512</color>\n'
         "</resources>\n",
         encoding="utf-8",
@@ -99,6 +117,16 @@ def main() -> None:
     tempel(logo, 512, 0.86, LATAR).convert("RGB").save(
         toko / "ic_launcher_512.png"
     )
+
+    # Pratinjau seperti tampil di homescreen: ikon legacy di dalam topeng
+    # lingkaran, supaya ukuran dan posisinya bisa diperiksa tanpa memasang APK.
+    pratinjau = Image.new("RGBA", (256, 256), (18, 26, 22, 255))
+    ikon = Image.open(RES / "mipmap-xxxhdpi" / "ic_launcher.png").convert("RGBA")
+    ikon = ikon.resize((216, 216), Image.LANCZOS)
+    topeng = Image.new("L", (216, 216), 0)
+    ImageDraw.Draw(topeng).ellipse((0, 0, 215, 215), fill=255)
+    pratinjau.paste(ikon, (20, 20), topeng)
+    pratinjau.save(branding / "preview_ikon.png")
 
     print("Aset launcher dibuat.")
     for kepadatan in LEGACY:
