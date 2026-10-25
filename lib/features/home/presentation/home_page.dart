@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/format/ikon.dart';
+import '../../../core/format/label_tipe_dompet.dart';
 import '../../../core/format/rupiah.dart';
 import '../../../core/format/tanggal.dart';
 import '../../../core/stream_providers.dart';
@@ -11,9 +12,9 @@ import '../../goals/presentation/goal_form_page.dart';
 import '../../transactions/presentation/history_page.dart';
 import '../../transactions/presentation/transaction_tile.dart';
 import '../../transfers/presentation/transfer_form_page.dart';
-import '../../wallets/presentation/wallet_form_page.dart';
+import 'tumpukan_saldo.dart';
 
-/// Beranda: saldo, dompet, target, dan transaksi hari terpilih.
+/// Beranda: tumpukan kartu saldo, target tabungan, dan transaksi hari terpilih.
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
@@ -35,111 +36,151 @@ class _HomePageState extends ConsumerState<HomePage> {
     MaterialPageRoute<void>(builder: (_) => halaman),
   );
 
+  /// Kartu pertama selalu total saldo, diikuti tiap dompet sesuai urutan.
+  ///
+  /// Dompet tidak lagi punya daftar terpisah di bawah: semuanya hidup di dalam
+  /// tumpukan kartu yang sama.
+  List<IsiKartu> _susunKartu(BuildContext context) {
+    final tema = Theme.of(context);
+    final dompet = ref.watch(dompetAktifProvider).value ?? const [];
+    final saldo = ref.watch(saldoDompetProvider).value ?? const [];
+    final ringkasan = ref.watch(ringkasanHariProvider(_hari)).value;
+
+    final peta = {for (final s in saldo) s.walletId: s.saldo};
+    final total = saldo.fold<int>(0, (a, b) => a + b.saldo);
+
+    return [
+      IsiKartu(
+        judul: 'Total Saldo',
+        nominal: total,
+        warna: tema.colorScheme.primary,
+        ikon: 'wallet',
+        keterangan: 'Seluruh dompet',
+        rincianKiri: 'Masuk ${formatRupiah(ringkasan?.masuk ?? 0)}',
+        rincianKanan: 'Keluar ${formatRupiah(ringkasan?.keluar ?? 0)}',
+      ),
+      for (final d in dompet)
+        IsiKartu(
+          judul: d.nama,
+          nominal: peta[d.id] ?? d.saldoAwal,
+          warna: Color(d.warna),
+          ikon: d.ikon,
+          // Jenis dompet hanya ditulis bila berbeda dari namanya, supaya kaki
+          // kartu tidak mengulang teks yang sama.
+          rincianKiri: labelTipe(d.tipe) == d.nama ? null : labelTipe(d.tipe),
+          bisaTransfer: true,
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final saldo = ref.watch(saldoDompetProvider);
-    final ringkasan = ref.watch(ringkasanHariProvider(_hari));
-
-    final total = saldo.maybeWhen(
-      data: (baris) => baris.fold<int>(0, (a, b) => a + b.saldo),
-      orElse: () => 0,
-    );
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            Spacing.lg,
-            Spacing.sm,
-            Spacing.lg,
-            // Ruang ekstra agar kartu terakhir bisa digulir melewati tombol
-            // tengah, bukan berhenti di bawahnya.
-            Spacing.xxl + 64,
-          ),
+        // Judul dan tumpukan kartu diam di tempat; hanya daftar di bawahnya
+        // yang bisa digulir. Dengan begitu geseran vertikal pada kartu tidak
+        // berebut gestur dengan daftar.
+        child: Column(
           children: [
-            // Judul dan tanggal berbagi satu baris: sudut kanan atas tidak
-            // kosong, dan keduanya duduk di garis dasar teks yang sama.
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text('Acisku', style: tema.textTheme.headlineSmall),
-                const Spacer(),
-                Flexible(
-                  child: Text(
-                    '${formatTanggalPendek(DateTime.now())} '
-                    '${DateTime.now().year}',
-                    textAlign: TextAlign.end,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: tema.textTheme.bodySmall,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Spacing.lg,
+                Spacing.sm,
+                Spacing.lg,
+                0,
+              ),
+              // Judul di kiri, tanggal menempel rata kanan pada baris yang sama.
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text('Acisku', style: tema.textTheme.headlineSmall),
+                  const SizedBox(width: Spacing.md),
+                  Expanded(
+                    child: Text(
+                      '${formatTanggalPendek(DateTime.now())} '
+                      '${DateTime.now().year}',
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: tema.textTheme.bodySmall,
+                    ),
                   ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Spacing.lg,
+                Spacing.lg,
+                Spacing.lg,
+                0,
+              ),
+              child: TumpukanSaldo(
+                kartu: _susunKartu(context),
+                tersembunyi: _sembunyikan,
+                onToggleSembunyi: () =>
+                    setState(() => _sembunyikan = !_sembunyikan),
+                onTransfer: () => _buka(const TransferFormPage()),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  Spacing.lg,
+                  Spacing.xl,
+                  Spacing.lg,
+                  // Ruang ekstra agar kartu terakhir bisa digulir melewati
+                  // tombol tengah, bukan berhenti di bawahnya.
+                  Spacing.xxl + 64,
                 ),
-              ],
-            ),
-            const SizedBox(height: Spacing.lg),
-            _KartuSaldo(
-              total: total,
-              masuk: ringkasan.value?.masuk ?? 0,
-              keluar: ringkasan.value?.keluar ?? 0,
-              tersembunyi: _sembunyikan,
-              onToggle: () => setState(() => _sembunyikan = !_sembunyikan),
-            ),
-            const SizedBox(height: Spacing.lg),
-            KepalaSeksi(
-              judul: 'Dompet Saya',
-              aksi: 'Kelola',
-              onAksi: () => _buka(const WalletFormPage()),
-              // Transfer hanya bisa dimulai dari sini: halaman dompet tidak
-              // punya tombol pindah dana.
-              ikonAksi: Icons.swap_horiz,
-              tooltipIkonAksi: 'Transfer antar dompet',
-              onIkonAksi: () => _buka(const TransferFormPage()),
-            ),
-            _DaftarDompet(tersembunyi: _sembunyikan),
-            const SizedBox(height: Spacing.lg),
-            KepalaSeksi(
-              judul: 'Target Tabungan',
-              aksi: 'Kelola',
-              onAksi: () => _buka(const GoalFormPage()),
-            ),
-            _DaftarTarget(),
-            const SizedBox(height: Spacing.lg),
-            KepalaSeksi(
-              judul: _hari.isSameDayAs(DateTime.now())
-                  ? 'Transaksi Hari Ini'
-                  : labelHari(_hari),
-              aksi: 'Lihat semua',
-              onAksi: () => _buka(const HistoryPage()),
-            ),
-            Row(
-              children: [
-                IconButton(
-                  onPressed: () => _geserHari(-1),
-                  icon: const Icon(Icons.chevron_left),
-                  tooltip: 'Hari sebelumnya',
-                  visualDensity: VisualDensity.compact,
-                ),
-                Expanded(
-                  child: Text(
-                    formatTanggalPendek(_hari),
-                    textAlign: TextAlign.center,
-                    style: tema.textTheme.labelMedium,
+                children: [
+                  KepalaSeksi(
+                    judul: 'Target Tabungan',
+                    aksi: 'Kelola',
+                    onAksi: () => _buka(const GoalFormPage()),
                   ),
-                ),
-                IconButton(
-                  onPressed: _hari.isBefore(DateTime.now())
-                      ? () => _geserHari(1)
-                      : null,
-                  icon: const Icon(Icons.chevron_right),
-                  tooltip: 'Hari berikutnya',
-                  visualDensity: VisualDensity.compact,
-                ),
-              ],
+                  _DaftarTarget(),
+                  const SizedBox(height: Spacing.lg),
+                  KepalaSeksi(
+                    judul: _hari.isSameDayAs(DateTime.now())
+                        ? 'Transaksi Hari Ini'
+                        : labelHari(_hari),
+                    aksi: 'Lihat semua',
+                    onAksi: () => _buka(const HistoryPage()),
+                  ),
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => _geserHari(-1),
+                        icon: const Icon(Icons.chevron_left),
+                        tooltip: 'Hari sebelumnya',
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      Expanded(
+                        child: Text(
+                          formatTanggalPendek(_hari),
+                          textAlign: TextAlign.center,
+                          style: tema.textTheme.labelMedium,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: _hari.isBefore(DateTime.now())
+                            ? () => _geserHari(1)
+                            : null,
+                        icon: const Icon(Icons.chevron_right),
+                        tooltip: 'Hari berikutnya',
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Spacing.xs),
+                  _DaftarTransaksi(hari: _hari, tersembunyi: _sembunyikan),
+                ],
+              ),
             ),
-            const SizedBox(height: Spacing.xs),
-            _DaftarTransaksi(hari: _hari, tersembunyi: _sembunyikan),
           ],
         ),
       ),
@@ -150,273 +191,6 @@ class _HomePageState extends ConsumerState<HomePage> {
 extension on DateTime {
   bool isSameDayAs(DateTime lain) =>
       year == lain.year && month == lain.month && day == lain.day;
-}
-
-/// Kartu saldo: nominal besar, pemasukan dan pengeluaran hari ini.
-class _KartuSaldo extends StatelessWidget {
-  const _KartuSaldo({
-    required this.total,
-    required this.masuk,
-    required this.keluar,
-    required this.tersembunyi,
-    required this.onToggle,
-  });
-
-  final int total;
-  final int masuk;
-  final int keluar;
-  final bool tersembunyi;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final gelap = tema.brightness == Brightness.dark;
-    final latar = gelap
-        ? tema.colorScheme.surfaceContainerHigh
-        : tema.colorScheme.primary;
-    final atas = gelap
-        ? tema.colorScheme.onSurface
-        : tema.colorScheme.onPrimary;
-    final redup = atas.withValues(alpha: 0.72);
-
-    return Container(
-      padding: const EdgeInsets.all(Spacing.lg),
-      decoration: BoxDecoration(
-        color: latar,
-        borderRadius: BorderRadius.circular(Radii.sheet),
-        border: gelap ? Border.all(color: tema.colorScheme.outline) : null,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                'TOTAL SALDO',
-                style: tema.textTheme.labelSmall?.copyWith(
-                  color: redup,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const Spacer(),
-              IconButton(
-                onPressed: onToggle,
-                visualDensity: VisualDensity.compact,
-                icon: Icon(
-                  tersembunyi ? Icons.visibility_off : Icons.visibility,
-                  color: redup,
-                  size: 20,
-                ),
-                tooltip: tersembunyi ? 'Tampilkan saldo' : 'Sembunyikan saldo',
-              ),
-            ],
-          ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              tersembunyi ? 'Rp••••••' : formatRupiah(total),
-              style: tema.textTheme.displayLarge?.copyWith(color: atas),
-            ),
-          ),
-          const SizedBox(height: Spacing.xs),
-          Text(
-            'Seluruh dompet',
-            style: tema.textTheme.bodySmall?.copyWith(color: redup),
-          ),
-          const SizedBox(height: Spacing.sm),
-          Divider(color: atas.withValues(alpha: 0.18), height: 1),
-          const SizedBox(height: Spacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: _KolomSaldo(
-                  label: 'Pemasukan',
-                  nilai: masuk,
-                  positif: true,
-                  warnaAtas: atas,
-                  redup: redup,
-                  tersembunyi: tersembunyi,
-                ),
-              ),
-              Container(
-                width: 1,
-                height: 34,
-                color: atas.withValues(alpha: 0.18),
-              ),
-              const SizedBox(width: Spacing.md),
-              Expanded(
-                child: _KolomSaldo(
-                  label: 'Pengeluaran',
-                  nilai: keluar,
-                  positif: false,
-                  warnaAtas: atas,
-                  redup: redup,
-                  tersembunyi: tersembunyi,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _KolomSaldo extends StatelessWidget {
-  const _KolomSaldo({
-    required this.label,
-    required this.nilai,
-    required this.positif,
-    required this.warnaAtas,
-    required this.redup,
-    required this.tersembunyi,
-  });
-
-  final String label;
-  final int nilai;
-  final bool positif;
-  final Color warnaAtas;
-  final Color redup;
-  final bool tersembunyi;
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: positif
-                    ? tema.colorScheme.secondary
-                    : tema.colorScheme.error,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: Spacing.xs),
-            Text(
-              label,
-              style: tema.textTheme.labelMedium?.copyWith(color: redup),
-            ),
-          ],
-        ),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            tersembunyi
-                ? 'Rp•••'
-                : formatRupiahBertanda(nilai, pemasukan: positif),
-            style: tema.textTheme.titleMedium?.copyWith(color: warnaAtas),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _DaftarDompet extends ConsumerWidget {
-  const _DaftarDompet({required this.tersembunyi});
-
-  final bool tersembunyi;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final dompet = ref.watch(dompetAktifProvider);
-    final saldo = ref.watch(saldoDompetProvider);
-    final tema = Theme.of(context);
-
-    return dompet.when(
-      loading: () => const SizedBox(
-        height: 96,
-        child: Center(child: CircularProgressIndicator()),
-      ),
-      error: (_, _) => const SizedBox.shrink(),
-      data: (baris) {
-        if (baris.isEmpty) {
-          return const KosongSeksi(
-            ikon: Icons.account_balance_wallet_outlined,
-            judul: 'Belum ada dompet',
-          );
-        }
-
-        final peta = {
-          for (final s in saldo.value ?? const []) s.walletId: s.saldo,
-        };
-
-        return SizedBox(
-          height: 104,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: baris.length,
-            separatorBuilder: (_, _) => const SizedBox(width: Spacing.md),
-            itemBuilder: (_, i) {
-              final d = baris[i];
-              final warna = Color(d.warna);
-
-              return Container(
-                width: 168,
-                padding: const EdgeInsets.all(Spacing.md),
-                decoration: BoxDecoration(
-                  color: tema.colorScheme.surfaceContainer,
-                  borderRadius: BorderRadius.circular(Radii.sheet),
-                  border: Border.all(
-                    color: warna.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: warna.withValues(alpha: 0.14),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(ikonDari(d.ikon), size: 17, color: warna),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          d.nama,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: tema.textTheme.labelSmall?.copyWith(
-                            color: tema.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            tersembunyi
-                                ? 'Rp•••'
-                                : formatRupiah(peta[d.id] ?? d.saldoAwal),
-                            style: tema.textTheme.titleSmall,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        );
-      },
-    );
-  }
 }
 
 class _DaftarTarget extends ConsumerWidget {
