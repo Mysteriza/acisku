@@ -168,7 +168,6 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     final keluar = await konfirmasiSederhana(
       context,
       judul: 'Keluar dari Acisku?',
-      pesan: 'Aplikasi akan ditutup. Datamu tetap tersimpan.',
       labelYa: 'Keluar',
     );
     if (keluar) await SystemNavigator.pop();

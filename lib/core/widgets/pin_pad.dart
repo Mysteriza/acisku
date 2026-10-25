@@ -10,6 +10,7 @@ class PinPad extends StatelessWidget {
     required this.terisi,
     required this.onKetik,
     required this.onHapus,
+    this.onBiometrik,
     this.galat,
     this.nonaktif = false,
   });
@@ -18,6 +19,10 @@ class PinPad extends StatelessWidget {
   final int terisi;
   final ValueChanged<String> onKetik;
   final VoidCallback onHapus;
+
+  /// Bila diisi, tombol sidik jari mengisi slot di kiri angka 0.
+  final VoidCallback? onBiometrik;
+
   final String? galat;
   final bool nonaktif;
 
@@ -76,9 +81,12 @@ class PinPad extends StatelessWidget {
                   padding: const EdgeInsets.all(Spacing.sm),
                   child: _Tombol(
                     label: tombol,
+                    // Slot kiri angka 0 dipakai tombol sidik jari bila aktif.
+                    ikon: tombol.isEmpty ? Icons.fingerprint : null,
+                    tooltip: tombol.isEmpty ? 'Gunakan sidik jari' : null,
                     nonaktif: nonaktif,
                     onTap: tombol.isEmpty
-                        ? null
+                        ? onBiometrik
                         : tombol == '<'
                         ? onHapus
                         : () => onKetik(tombol),
@@ -96,20 +104,27 @@ class _Tombol extends StatelessWidget {
     required this.label,
     required this.nonaktif,
     required this.onTap,
+    this.ikon,
+    this.tooltip,
   });
 
   final String label;
   final bool nonaktif;
   final VoidCallback? onTap;
+  final IconData? ikon;
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    if (label.isEmpty) {
+
+    // Slot kosong tanpa aksi (mis. sidik jari tidak aktif): sisakan ruang
+    // supaya tata letak tombol tidak bergeser.
+    if (label.isEmpty && (ikon == null || onTap == null)) {
       return const SizedBox(width: 72, height: 72);
     }
 
-    return SizedBox(
+    final isi = SizedBox(
       width: 72,
       height: 72,
       child: Material(
@@ -119,7 +134,9 @@ class _Tombol extends StatelessWidget {
         child: InkWell(
           onTap: nonaktif ? null : onTap,
           child: Center(
-            child: label == '<'
+            child: ikon != null
+                ? Icon(ikon, size: 26, color: tema.colorScheme.primary)
+                : label == '<'
                 ? Icon(
                     Icons.backspace_outlined,
                     size: 22,
@@ -135,5 +152,9 @@ class _Tombol extends StatelessWidget {
         ),
       ),
     );
+
+    final pesan = tooltip;
+    if (pesan == null) return isi;
+    return Tooltip(message: pesan, child: isi);
   }
 }

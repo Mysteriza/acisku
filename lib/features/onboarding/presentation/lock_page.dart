@@ -234,14 +234,12 @@ class _LockPageState extends ConsumerState<LockPage>
                     nonaktif: _sibuk || _sisaDetik > 0,
                     onKetik: _ketik,
                     onHapus: _hapus,
+                    // Tombol sidik jari menempati slot kosong di kiri angka 0,
+                    // jadi tidak ada ruang terbuang di bawah papan angka.
+                    onBiometrik: _biometrikSiap && !_sibuk
+                        ? () => _cobaBiometrik()
+                        : null,
                   ),
-                  const SizedBox(height: Spacing.lg),
-                  if (_biometrikSiap)
-                    TextButton.icon(
-                      onPressed: _sibuk ? null : () => _cobaBiometrik(),
-                      icon: const Icon(Icons.fingerprint),
-                      label: const Text('Gunakan sidik jari'),
-                    ),
                 ],
               ),
             ),

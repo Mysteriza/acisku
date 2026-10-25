@@ -73,17 +73,19 @@ Future<bool> konfirmasiHapus(
 
 /// Konfirmasi satu lapis untuk penghapusan kecil yang masih bisa dipulihkan
 /// secara manual, misalnya satu transaksi.
+///
+/// [pesan] opsional: beberapa konfirmasi cukup judul saja.
 Future<bool> konfirmasiSederhana(
   BuildContext context, {
   required String judul,
-  required String pesan,
+  String? pesan,
   String labelYa = 'Hapus',
 }) async {
   final hasil = await showDialog<bool>(
     context: context,
     builder: (konteks) => AlertDialog(
       title: Text(judul),
-      content: Text(pesan),
+      content: pesan == null ? null : Text(pesan),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(konteks, false),
