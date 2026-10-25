@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/google_auth_service.dart';
@@ -9,6 +10,7 @@ import '../../../core/backup/pemicu_otomatis.dart';
 import '../../../core/providers.dart';
 import '../../../core/widgets/lebar_konten.dart';
 import '../../../core/widgets/takik_tombol.dart';
+import '../../../core/widgets/konfirmasi_hapus.dart';
 import '../../../services/widget_bridge/home_widget_service.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 import '../../assistant/presentation/assistant_page.dart';
@@ -136,88 +138,116 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     if (mounted) unawaited(_segarkanWidget());
   }
 
+  /// Menangani tombol kembali Android.
+  ///
+  /// Aturannya: kembali ke Beranda dulu bila sedang di tab lain; di Beranda
+  /// aplikasi hanya keluar setelah pengguna mengonfirmasi.
+  Future<void> _tanganiKembali() async {
+    if (_indeks != 0) {
+      setState(() => _indeks = 0);
+      return;
+    }
+
+    final keluar = await konfirmasiSederhana(
+      context,
+      judul: 'Keluar dari Acisku?',
+      pesan: 'Aplikasi akan ditutup. Datamu tetap tersimpan.',
+      labelYa: 'Keluar',
+    );
+    if (keluar) await SystemNavigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
 
-    return Scaffold(
-      body: LebarKonten(
-        maks: 720,
-        child: IndexedStack(
-          index: _indeks,
-          children: const [
-            HomePage(),
-            AssistantPage(),
-            ReportsPage(),
-            SettingsPage(),
-          ],
-        ),
-      ),
-      floatingActionButton: Transform.translate(
-        // Tombol digeser turun tanpa mengubah titik doknya; takik navigasi
-        // memakai angka yang sama supaya lekukannya ikut turun.
-        offset: const Offset(0, _turunTombol),
-        child: SizedBox(
-          width: _ukuranTombol,
-          height: _ukuranTombol,
-          child: FloatingActionButton(
-            onPressed: _bukaTambah,
-            tooltip: 'Catat transaksi',
-            backgroundColor: tema.colorScheme.primary,
-            foregroundColor: tema.colorScheme.onPrimary,
-            elevation: 3,
-            shape: const CircleBorder(),
-            child: const Icon(Icons.add, size: 32),
+    return PopScope(
+      // Rute ini tidak pernah ditutup sistem secara langsung; setiap tekanan
+      // tombol kembali diarahkan lewat [_tanganiKembali].
+      canPop: false,
+      onPopInvokedWithResult: (sudahPop, _) {
+        if (sudahPop) return;
+        unawaited(_tanganiKembali());
+      },
+      child: Scaffold(
+        body: LebarKonten(
+          maks: 720,
+          child: IndexedStack(
+            index: _indeks,
+            children: const [
+              HomePage(),
+              AssistantPage(),
+              ReportsPage(),
+              SettingsPage(),
+            ],
           ),
         ),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      bottomNavigationBar: BottomAppBar(
-        // Takik dihitung dari ukuran dan posisi tombol di atas.
-        shape: const TakikTombol(
-          radius: _ukuranTombol / 2,
-          turun: _turunTombol,
-          margin: _marginTakik,
+        floatingActionButton: Transform.translate(
+          // Tombol digeser turun tanpa mengubah titik doknya; takik navigasi
+          // memakai angka yang sama supaya lekukannya ikut turun.
+          offset: const Offset(0, _turunTombol),
+          child: SizedBox(
+            width: _ukuranTombol,
+            height: _ukuranTombol,
+            child: FloatingActionButton(
+              onPressed: _bukaTambah,
+              tooltip: 'Catat transaksi',
+              backgroundColor: tema.colorScheme.primary,
+              foregroundColor: tema.colorScheme.onPrimary,
+              elevation: 3,
+              shape: const CircleBorder(),
+              child: const Icon(Icons.add, size: 32),
+            ),
+          ),
         ),
-        elevation: 0,
-        // Warna solid. Versi pil sebelumnya digantung di atas `extendBody`,
-        // sehingga konten terlihat menembus bilah navigasi.
-        color: tema.colorScheme.surfaceContainerHigh,
-        padding: EdgeInsets.zero,
-        height: 68,
-        child: Row(
-          children: [
-            _ItemNav(
-              ikon: Icons.home_outlined,
-              ikonAktif: Icons.home,
-              label: 'Beranda',
-              aktif: _indeks == 0,
-              onTap: () => setState(() => _indeks = 0),
-            ),
-            _ItemNav(
-              ikon: Icons.auto_awesome_outlined,
-              ikonAktif: Icons.auto_awesome,
-              label: 'Asisten',
-              aktif: _indeks == 1,
-              onTap: () => setState(() => _indeks = 1),
-            ),
-            // Ruang tengah mengikuti lebar tombol plus takiknya.
-            const SizedBox(width: _ukuranTombol + _marginTakik),
-            _ItemNav(
-              ikon: Icons.bar_chart_outlined,
-              ikonAktif: Icons.bar_chart,
-              label: 'Laporan',
-              aktif: _indeks == 2,
-              onTap: () => setState(() => _indeks = 2),
-            ),
-            _ItemNav(
-              ikon: Icons.settings_outlined,
-              ikonAktif: Icons.settings,
-              label: 'Pengaturan',
-              aktif: _indeks == 3,
-              onTap: () => setState(() => _indeks = 3),
-            ),
-          ],
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+        bottomNavigationBar: BottomAppBar(
+          // Takik dihitung dari ukuran dan posisi tombol di atas.
+          shape: const TakikTombol(
+            radius: _ukuranTombol / 2,
+            turun: _turunTombol,
+            margin: _marginTakik,
+          ),
+          elevation: 0,
+          // Warna solid. Versi pil sebelumnya digantung di atas `extendBody`,
+          // sehingga konten terlihat menembus bilah navigasi.
+          color: tema.colorScheme.surfaceContainerHigh,
+          padding: EdgeInsets.zero,
+          height: 68,
+          child: Row(
+            children: [
+              _ItemNav(
+                ikon: Icons.home_outlined,
+                ikonAktif: Icons.home,
+                label: 'Beranda',
+                aktif: _indeks == 0,
+                onTap: () => setState(() => _indeks = 0),
+              ),
+              _ItemNav(
+                ikon: Icons.auto_awesome_outlined,
+                ikonAktif: Icons.auto_awesome,
+                label: 'Asisten',
+                aktif: _indeks == 1,
+                onTap: () => setState(() => _indeks = 1),
+              ),
+              // Ruang tengah mengikuti lebar tombol plus takiknya.
+              const SizedBox(width: _ukuranTombol + _marginTakik),
+              _ItemNav(
+                ikon: Icons.bar_chart_outlined,
+                ikonAktif: Icons.bar_chart,
+                label: 'Laporan',
+                aktif: _indeks == 2,
+                onTap: () => setState(() => _indeks = 2),
+              ),
+              _ItemNav(
+                ikon: Icons.settings_outlined,
+                ikonAktif: Icons.settings,
+                label: 'Pengaturan',
+                aktif: _indeks == 3,
+                onTap: () => setState(() => _indeks = 3),
+              ),
+            ],
+          ),
         ),
       ),
     );

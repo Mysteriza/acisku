@@ -3,12 +3,18 @@ package com.acisku.acisku
 import android.content.pm.PackageManager
 import android.os.Build
 import android.view.WindowManager
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.security.MessageDigest
 
-class MainActivity : FlutterActivity() {
+/**
+ * Turunan `FlutterFragmentActivity`, bukan `FlutterActivity`, karena
+ * `local_auth` memasang `BiometricPrompt` pada FragmentActivity. Dengan
+ * `FlutterActivity` dialog sidik jari tidak pernah muncul dan `authenticate()`
+ * gagal tanpa pesan.
+ */
+class MainActivity : FlutterFragmentActivity() {
     /**
      * Cuplikan layar di daftar aplikasi terbaru bisa membocorkan saldo, jadi
      * jendela ditandai aman selama aplikasi tidak di depan. Tangkapan layar

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 
@@ -10,6 +11,10 @@ class BiometricService {
 
   final LocalAuthentication _auth;
 
+  /// Pesan terakhir saat permintaan gagal karena masalah teknis/perangkat,
+  /// bukan karena pengguna menutup dialog. `null` berarti senyap.
+  String? pesanGalat;
+
   Future<bool> tersedia() async {
     try {
       if (!await _auth.isDeviceSupported()) return false;
@@ -20,14 +25,33 @@ class BiometricService {
     }
   }
 
+  /// Menampilkan dialog sidik jari.
+  ///
+  /// `persistAcrossBackgrounding: false` penting: dengan nilai `true`, dialog
+  /// ikut menunggu saat aplikasi kehilangan fokus (mis. lembar "Signing you in"
+  /// milik Play Services), sehingga future-nya menggantung dan tombol sidik
+  /// jari terasa tidak merespons.
   Future<bool> minta() async {
+    pesanGalat = null;
     try {
-      // local_auth 3.x memakai parameter langsung, bukan AuthenticationOptions.
       return await _auth.authenticate(
         localizedReason: 'Buka Acisku',
         biometricOnly: true,
-        persistAcrossBackgrounding: true,
+        persistAcrossBackgrounding: false,
       );
+    } on PlatformException catch (galat) {
+      pesanGalat = switch (galat.code) {
+        'no_fragment_activity' =>
+          'Pembaca sidik jari butuh activity berbasis fragment. Pasang ulang '
+              'aplikasi versi terbaru.',
+        'NotAvailable' ||
+        'NotEnrolled' ||
+        'PasscodeNotSet' => 'Sidik jari belum terdaftar di perangkat ini.',
+        'LockedOut' || 'PermanentlyLockedOut' =>
+          'Sidik jari terkunci sementara. Pakai PIN dulu.',
+        _ => null,
+      };
+      return false;
     } on Exception {
       return false;
     }

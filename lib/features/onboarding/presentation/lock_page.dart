@@ -10,7 +10,10 @@ import '../../../core/widgets/pin_pad.dart';
 
 /// Layar kunci. Dirender pada frame pertama, tanpa splash.
 ///
-/// Bila biometrik aktif, prompt langsung diminta setelah preferensi terbaca.
+/// Sidik jari adalah cara utama: dialog diminta **sekali** secara otomatis,
+/// setelah jeda singkat agar lembar "Signing you in" milik Google sempat
+/// tertutup. Setelah itu dialog hanya muncul bila pengguna menekan tombolnya
+/// sendiri — dengan begitu menutup dialog tidak pernah memicu dialog baru.
 class LockPage extends ConsumerStatefulWidget {
   const LockPage({super.key, required this.onTerbuka});
 
@@ -20,32 +23,71 @@ class LockPage extends ConsumerStatefulWidget {
   ConsumerState<LockPage> createState() => _LockPageState();
 }
 
-class _LockPageState extends ConsumerState<LockPage> {
+class _LockPageState extends ConsumerState<LockPage>
+    with WidgetsBindingObserver {
   static const int panjangPin = 6;
+
+  /// Jeda singkat setelah aplikasi benar-benar di depan, memberi waktu lembar
+  /// "Signing you in" milik Google menutup dirinya sendiri.
+  static const Duration _jedaOtomatis = Duration(milliseconds: 700);
 
   String _pin = '';
   String? _galat;
   bool _sibuk = false;
   int _sisaDetik = 0;
   Timer? _timer;
-  bool _biometrikDiminta = false;
+
+  /// Sidik jari siap dipakai (diaktifkan di pengaturan + perangkat mendukung).
+  bool _biometrikSiap = false;
+
+  /// Sedang menampilkan dialog. Mencegah dua permintaan sekaligus, dan selalu
+  /// dikembalikan ke `false` agar tombol tidak pernah "mati" permanen.
+  bool _meminta = false;
+
+  /// Percobaan otomatis hanya sekali per sesi kunci.
+  bool _otomatisDipakai = false;
+
+  bool _terbuka = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _mulai());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
+  }
+
+  /// Percobaan otomatis menunggu aplikasi benar-benar di depan.
+  ///
+  /// Saat aplikasi dibuka, lembar "Signing you in" milik Google bisa masih
+  /// menutupi layar; meminta sidik jari saat itu akan gagal atau tertutup.
+  /// Karena `_otomatisDipakai` hanya sekali per sesi kunci, menunggu di sini
+  /// tidak bisa memicu dialog berulang.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted && !_terbuka) {
+      unawaited(_cobaBiometrik(otomatis: true));
+    }
   }
 
   Future<void> _mulai() async {
     final sisa = await ref.read(pinHasherProvider).sisaTerkunci();
     if (sisa > Duration.zero) _mulaiHitung(sisa.inSeconds);
-    await _cobaBiometrik();
+
+    if (!await _siapkanBiometrik()) return;
+
+    // Bila sudah di depan sekarang, tunggu sebentar lalu minta sekali. Bila
+    // belum (lembar Google masih tampil), `didChangeAppLifecycleState` yang
+    // akan memicunya setelah lembar itu tertutup.
+    await Future<void>.delayed(_jedaOtomatis);
+    if (!mounted || _terbuka) return;
+    await _cobaBiometrik(otomatis: true);
   }
 
   void _mulaiHitung(int detik) {
@@ -65,20 +107,48 @@ class _LockPageState extends ConsumerState<LockPage> {
     });
   }
 
-  Future<void> _cobaBiometrik() async {
-    if (_biometrikDiminta) return;
-    _biometrikDiminta = true;
-
+  Future<bool> _siapkanBiometrik() async {
     final pengaturan = await ref.read(settingsRepositoryProvider.future);
-    if (!await pengaturan.biometrikAktif()) return;
+    if (!await pengaturan.biometrikAktif()) return false;
+    if (!await ref.read(biometricServiceProvider).tersedia()) return false;
+    if (mounted && !_biometrikSiap) setState(() => _biometrikSiap = true);
+    return true;
+  }
 
+  Future<void> _cobaBiometrik({bool otomatis = false}) async {
+    if (_meminta || _terbuka) return;
+    if (_sibuk || _sisaDetik > 0) return;
+
+    if (otomatis) {
+      if (_otomatisDipakai) return;
+      _otomatisDipakai = true;
+    }
+
+    if (!_biometrikSiap && !await _siapkanBiometrik()) return;
+
+    _meminta = true;
     final layanan = ref.read(biometricServiceProvider);
-    if (!await layanan.tersedia()) return;
+    var berhasil = false;
+    try {
+      berhasil = await layanan.minta();
+    } finally {
+      _meminta = false;
+    }
 
-    final berhasil = await layanan.minta();
-    if (berhasil && mounted) {
+    if (!mounted) return;
+    if (berhasil) {
+      _terbuka = true;
       await ref.read(pinHasherProvider).resetGagal();
       widget.onTerbuka();
+      return;
+    }
+
+    // Hanya kegagalan teknis yang diberitahukan; pengguna yang menutup dialog
+    // sendiri cukup melanjutkan dengan PIN tanpa pesan.
+    final pesan = layanan.pesanGalat;
+    if (pesan != null && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$pesan Pakai PIN di bawah.')));
     }
   }
 
@@ -108,6 +178,7 @@ class _LockPageState extends ConsumerState<LockPage> {
     if (!mounted) return;
 
     if (cocok) {
+      _terbuka = true;
       await hasher.resetGagal();
       widget.onTerbuka();
       return;
@@ -129,40 +200,50 @@ class _LockPageState extends ConsumerState<LockPage> {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(Spacing.lg),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Image.asset('assets/branding/logo.png', width: 64, height: 64),
-                const SizedBox(height: Spacing.lg),
-                Text('Masukkan PIN', style: tema.textTheme.headlineSmall),
-                const SizedBox(height: Spacing.xs),
-                Text(
-                  _sisaDetik > 0
-                      ? 'Coba lagi dalam $_sisaDetik detik'
-                      : 'Acisku terkunci',
-                  style: tema.textTheme.bodySmall,
-                ),
-                const SizedBox(height: Spacing.xl),
-                PinPad(
-                  panjang: panjangPin,
-                  terisi: _pin.length,
-                  galat: _galat,
-                  nonaktif: _sibuk || _sisaDetik > 0,
-                  onKetik: _ketik,
-                  onHapus: _hapus,
-                ),
-                const SizedBox(height: Spacing.lg),
-                TextButton.icon(
-                  onPressed: _sibuk ? null : _cobaBiometrik,
-                  icon: const Icon(Icons.fingerprint),
-                  label: const Text('Gunakan sidik jari'),
-                ),
-              ],
+    // Keluar dari aplikasi hanya diizinkan dari Beranda (dengan konfirmasi),
+    // jadi tombol kembali di layar kunci tidak menutup aplikasi.
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(Spacing.lg),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    'assets/branding/logo.png',
+                    width: 64,
+                    height: 64,
+                  ),
+                  const SizedBox(height: Spacing.lg),
+                  Text('Masukkan PIN', style: tema.textTheme.headlineSmall),
+                  const SizedBox(height: Spacing.xs),
+                  Text(
+                    _sisaDetik > 0
+                        ? 'Coba lagi dalam $_sisaDetik detik'
+                        : 'Acisku terkunci',
+                    style: tema.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: Spacing.xl),
+                  PinPad(
+                    panjang: panjangPin,
+                    terisi: _pin.length,
+                    galat: _galat,
+                    nonaktif: _sibuk || _sisaDetik > 0,
+                    onKetik: _ketik,
+                    onHapus: _hapus,
+                  ),
+                  const SizedBox(height: Spacing.lg),
+                  if (_biometrikSiap)
+                    TextButton.icon(
+                      onPressed: _sibuk ? null : () => _cobaBiometrik(),
+                      icon: const Icon(Icons.fingerprint),
+                      label: const Text('Gunakan sidik jari'),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
