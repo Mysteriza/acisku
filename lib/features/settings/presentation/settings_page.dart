@@ -230,11 +230,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           // Akun
           Card(
             child: ListTile(
-              leading: CircleAvatar(
-                backgroundImage: akun.fotoUrl == null
-                    ? null
-                    : NetworkImage(akun.fotoUrl!),
-                child: akun.fotoUrl == null ? const Icon(Icons.person) : null,
+              leading: _AvatarAkun(
+                nama: akun.nama,
+                fotoUrl: akun.fotoUrl,
               ),
               title: Text(akun.nama ?? 'Belum masuk'),
               subtitle: Text(akun.email ?? 'Masuk dengan Google'),
@@ -270,6 +268,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             subtitle: const Text('Saat aplikasi ditinggalkan.'),
             trailing: DropdownButton<int>(
               value: _autoLock,
+              isDense: true,
+              // DropdownButton membawa garis bawah sendiri; di sini semua
+              // kontrol lain tanpa garis, jadi garis itu dibuang.
+              underline: const SizedBox.shrink(),
               onChanged: _muat ? (nilai) => _setAutoLock(nilai ?? 0) : null,
               items: const [
                 DropdownMenuItem(value: 0, child: Text('Segera')),
@@ -380,10 +382,61 @@ class _Tautan extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
+      // Tanpa ini ikon berdiri 8 px lebih ke dalam daripada judul seksi.
+      minLeadingWidth: 0,
+      horizontalTitleGap: Spacing.md,
       leading: Icon(ikon),
       title: Text(judul),
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
+    );
+  }
+}
+
+/// Foto akun Google, dengan inisial sebagai pengganti bila foto kosong,
+/// masih dimuat, atau gagal diambil. Sebelumnya kegagalan muat menyisakan
+/// lingkaran kosong yang terlihat seperti gambar rusak.
+class _AvatarAkun extends StatelessWidget {
+  const _AvatarAkun({required this.nama, required this.fotoUrl});
+
+  final String? nama;
+  final String? fotoUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final bersih = (nama ?? '').trim();
+    final inisial = bersih.isEmpty ? '?' : bersih[0].toUpperCase();
+
+    final cadangan = Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: tema.colorScheme.primaryContainer,
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        inisial,
+        style: tema.textTheme.titleMedium?.copyWith(
+          color: tema.colorScheme.primary,
+        ),
+      ),
+    );
+
+    final url = fotoUrl;
+    if (url == null || url.isEmpty) return cadangan;
+
+    return ClipOval(
+      child: Image.network(
+        url,
+        width: 40,
+        height: 40,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => cadangan,
+        loadingBuilder: (_, anak, kemajuan) =>
+            kemajuan == null ? anak : cadangan,
+      ),
     );
   }
 }

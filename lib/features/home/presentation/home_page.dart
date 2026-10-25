@@ -51,21 +51,30 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
             Spacing.lg,
-            Spacing.md,
+            Spacing.sm,
             Spacing.lg,
             // Ruang ekstra agar kartu terakhir bisa digulir melewati tombol
             // tengah, bukan berhenti di bawahnya.
             Spacing.xxl + 64,
           ),
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            // Judul dan tanggal berbagi satu baris: sudut kanan atas tidak
+            // kosong, dan keduanya duduk di garis dasar teks yang sama.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
               children: [
                 Text('Acisku', style: tema.textTheme.headlineSmall),
-                const SizedBox(height: 2),
-                Text(
-                  formatTanggalLengkap(DateTime.now()),
-                  style: tema.textTheme.bodySmall,
+                const Spacer(),
+                Flexible(
+                  child: Text(
+                    '${formatTanggalPendek(DateTime.now())} '
+                    '${DateTime.now().year}',
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tema.textTheme.bodySmall,
+                  ),
                 ),
               ],
             ),
@@ -77,7 +86,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               tersembunyi: _sembunyikan,
               onToggle: () => setState(() => _sembunyikan = !_sembunyikan),
             ),
-            const SizedBox(height: Spacing.xl),
+            const SizedBox(height: Spacing.lg),
             KepalaSeksi(
               judul: 'Dompet Saya',
               aksi: 'Kelola',
@@ -89,14 +98,14 @@ class _HomePageState extends ConsumerState<HomePage> {
               onIkonAksi: () => _buka(const TransferFormPage()),
             ),
             _DaftarDompet(tersembunyi: _sembunyikan),
-            const SizedBox(height: Spacing.xl),
+            const SizedBox(height: Spacing.lg),
             KepalaSeksi(
               judul: 'Target Tabungan',
               aksi: 'Kelola',
               onAksi: () => _buka(const GoalFormPage()),
             ),
             _DaftarTarget(),
-            const SizedBox(height: Spacing.xl),
+            const SizedBox(height: Spacing.lg),
             KepalaSeksi(
               judul: _hari.isSameDayAs(DateTime.now())
                   ? 'Transaksi Hari Ini'
@@ -110,11 +119,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                   onPressed: () => _geserHari(-1),
                   icon: const Icon(Icons.chevron_left),
                   tooltip: 'Hari sebelumnya',
-                  visualDensity: VisualDensity.compact,
                 ),
-                Text(
-                  formatTanggalPendek(_hari),
-                  style: tema.textTheme.labelMedium,
+                Expanded(
+                  child: Text(
+                    formatTanggalPendek(_hari),
+                    textAlign: TextAlign.center,
+                    style: tema.textTheme.labelMedium,
+                  ),
                 ),
                 IconButton(
                   onPressed: _hari.isBefore(DateTime.now())
@@ -122,7 +133,6 @@ class _HomePageState extends ConsumerState<HomePage> {
                       : null,
                   icon: const Icon(Icons.chevron_right),
                   tooltip: 'Hari berikutnya',
-                  visualDensity: VisualDensity.compact,
                 ),
               ],
             ),
@@ -213,9 +223,9 @@ class _KartuSaldo extends StatelessWidget {
             'Seluruh dompet',
             style: tema.textTheme.bodySmall?.copyWith(color: redup),
           ),
-          const SizedBox(height: Spacing.md),
+          const SizedBox(height: Spacing.sm),
           Divider(color: atas.withValues(alpha: 0.18), height: 1),
-          const SizedBox(height: Spacing.md),
+          const SizedBox(height: Spacing.sm),
           Row(
             children: [
               Expanded(
@@ -333,7 +343,6 @@ class _DaftarDompet extends ConsumerWidget {
           return const KosongSeksi(
             ikon: Icons.account_balance_wallet_outlined,
             judul: 'Belum ada dompet',
-            keterangan: 'Tambahkan dompet lewat tombol Kelola di atas.',
           );
         }
 
@@ -425,7 +434,6 @@ class _DaftarTarget extends ConsumerWidget {
           return const KosongSeksi(
             ikon: Icons.savings_outlined,
             judul: 'Belum ada target tabungan',
-            keterangan: 'Tambahkan target lewat tombol Kelola di atas.',
           );
         }
 
@@ -513,10 +521,8 @@ class _DaftarTransaksi extends ConsumerWidget {
           return const KosongSeksi(
             ikon: Icons.receipt_long_outlined,
             judul: 'Belum ada transaksi',
-            keterangan: 'Transaksi pada hari ini akan muncul di sini.',
           );
         }
-
         if (tersembunyi) {
           return KartuLembut(
             child: Text(

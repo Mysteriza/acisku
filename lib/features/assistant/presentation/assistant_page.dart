@@ -7,6 +7,7 @@ import '../../../core/format/tanggal.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../services/ai/gemini_config.dart';
+import '../../settings/presentation/ai_settings_page.dart';
 import '../domain/chat_message.dart';
 
 /// Percakapan Asisten AI.
@@ -175,22 +176,49 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.auto_awesome_outlined,
-                      size: 40,
-                      color: tema.colorScheme.onSurfaceVariant,
+                    Container(
+                      width: 88,
+                      height: 88,
+                      decoration: BoxDecoration(
+                        color: tema.colorScheme.surfaceContainerHigh,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.auto_awesome_outlined,
+                        size: 36,
+                        color: tema.colorScheme.primary,
+                      ),
                     ),
-                    const SizedBox(height: Spacing.md),
+                    const SizedBox(height: Spacing.lg),
                     Text(
-                      'Asisten AI belum aktif.',
+                      'Asisten AI belum aktif',
+                      textAlign: TextAlign.center,
                       style: tema.textTheme.titleMedium,
                     ),
                     const SizedBox(height: Spacing.xs),
                     Text(
-                      'Masukkan API key Google AI di Pengaturan untuk mulai '
-                      'bertanya tentang keuangan Anda.',
+                      'Masukkan API key Google AI untuk bertanya tentang '
+                      'keuangan Anda.',
                       textAlign: TextAlign.center,
                       style: tema.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: Spacing.lg),
+                    FilledButton.tonalIcon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AiSettingsPage(),
+                        ),
+                      ),
+                      // Tema memberi minimumSize selebar layar; tombol ajakan
+                      // di tengah begini cukup selebar isinya.
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, Spacing.targetSentuh),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Spacing.lg,
+                        ),
+                      ),
+                      icon: const Icon(Icons.key_outlined, size: 18),
+                      label: const Text('Isi API key'),
                     ),
                   ],
                 ),

@@ -67,69 +67,93 @@ class ReportsPage extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          Spacing.lg,
-          0,
-          Spacing.lg,
-          Spacing.xxl + 64,
-        ),
+      body: Column(
         children: [
-          SizedBox(
-            height: 40,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.only(right: Spacing.lg),
-              itemCount: PeriodeLaporan.values.length,
-              separatorBuilder: (_, _) => const SizedBox(width: Spacing.sm),
-              itemBuilder: (_, i) {
-                final p = PeriodeLaporan.values[i];
-                return _PilPeriode(
-                  label: p.label,
-                  aktif: periode == p,
-                  onTap: () => _pilihPeriode(context, ref, p),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              // Wrap, bukan deret menggulir: ketujuh periode selalu terlihat
+              // utuh dan tidak ada pil yang terpotong tepi layar.
+              child: Wrap(
+                spacing: Spacing.sm,
+                runSpacing: Spacing.sm,
+                children: [
+                  for (final p in PeriodeLaporan.values)
+                    _PilPeriode(
+                      label: p.label,
+                      aktif: periode == p,
+                      onTap: () => _pilihPeriode(context, ref, p),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (periode == PeriodeLaporan.khusus && khusus != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Spacing.lg,
+                Spacing.sm,
+                Spacing.lg,
+                0,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${formatTanggalPendek(khusus.awal)} – '
+                  '${formatTanggalPendek(khusus.akhir)}'
+                  '  ·  ubah',
+                  style: tema.textTheme.labelSmall,
+                ),
+              ),
+            ),
+          if (!filter.kosong)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Spacing.lg,
+                Spacing.sm,
+                Spacing.lg,
+                0,
+              ),
+              child: _ChipFilterAktif(filter: filter, ref: ref),
+            ),
+          Expanded(
+            child: laporan.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (_, _) => Center(
+                child: Text(
+                  'Laporan tidak dapat dihitung.',
+                  style: tema.textTheme.bodySmall,
+                ),
+              ),
+              data: (data) {
+                if (data.kosong) {
+                  // Keadaan kosong ditaruh di tengah sisa ruang supaya halaman
+                  // tidak menyisakan separuh layar kosong di bawah.
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(Spacing.lg),
+                      child: KosongSeksi(
+                        ikon: Icons.bar_chart_outlined,
+                        judul: 'Belum ada transaksi',
+                        keterangan:
+                            'Tidak ada catatan pada periode ini. Coba ganti '
+                            'periode atau hapus filter.',
+                      ),
+                    ),
+                  );
+                }
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    Spacing.lg,
+                    Spacing.lg,
+                    Spacing.lg,
+                    Spacing.xxl + 64,
+                  ),
+                  children: [_IsiLaporan(laporan: data)],
                 );
               },
             ),
-          ),
-          if (periode == PeriodeLaporan.khusus && khusus != null) ...[
-            const SizedBox(height: Spacing.sm),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                '${formatTanggalPendek(khusus.awal)} – '
-                '${formatTanggalPendek(khusus.akhir)}'
-                '  ·  ubah',
-                style: tema.textTheme.labelSmall,
-              ),
-            ),
-          ],
-          if (!filter.kosong) ...[
-            const SizedBox(height: Spacing.sm),
-            _ChipFilterAktif(filter: filter, ref: ref),
-          ],
-          const SizedBox(height: Spacing.lg),
-          laporan.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, _) => Text(
-              'Laporan tidak dapat dihitung.',
-              style: tema.textTheme.bodySmall,
-            ),
-            data: (data) {
-              if (data.kosong) {
-                return const Padding(
-                  padding: EdgeInsets.only(top: Spacing.lg),
-                  child: KosongSeksi(
-                    ikon: Icons.bar_chart_outlined,
-                    judul: 'Belum ada transaksi',
-                    keterangan:
-                        'Tidak ada catatan pada periode ini. Coba ganti '
-                        'periode atau hapus filter.',
-                  ),
-                );
-              }
-              return _IsiLaporan(laporan: data);
-            },
           ),
         ],
       ),
@@ -631,8 +655,12 @@ class _PilPeriode extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(Radii.kontrol),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: Spacing.md),
-        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(
+          horizontal: Spacing.md,
+          vertical: Spacing.sm,
+        ),
+        // Tanpa `alignment`, Container tidak melebar mengikuti sisa baris,
+        // sehingga pil bisa berderet rapat di dalam Wrap.
         decoration: BoxDecoration(
           color: aktif
               ? tema.colorScheme.primaryContainer

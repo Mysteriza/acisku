@@ -43,9 +43,16 @@ class KepalaSeksi extends StatelessWidget {
             IconButton(
               onPressed: onIkonAksi,
               tooltip: tooltipIkonAksi,
-              visualDensity: VisualDensity.compact,
-              icon: Icon(ikonAksi, size: 20),
-              color: tema.colorScheme.onSurfaceVariant,
+              // Latar tonal membuat ikon terbaca sebagai tombol, bukan glyph
+              // yang menyelip di antara judul dan aksi teks.
+              style: IconButton.styleFrom(
+                backgroundColor: tema.colorScheme.surfaceContainerHigh,
+                foregroundColor: tema.colorScheme.primary,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(32, 32),
+                maximumSize: const Size(32, 32),
+              ),
+              icon: Icon(ikonAksi, size: 18),
             ),
           if (aksi != null)
             TextButton(
@@ -104,7 +111,12 @@ class KartuLembut extends StatelessWidget {
   }
 }
 
-/// Keadaan kosong satu seksi: ikon dalam lingkaran, judul, keterangan.
+/// Keadaan kosong satu seksi.
+///
+/// Disusun mendatar: lencana ikon di kiri, teks di kanan. Versi bertumpuk
+/// sebelumnya memakan tinggi hampir dua ratus piksel untuk dua baris teks,
+/// sehingga halaman penuh ruang kosong dan kartu terakhir tertutup tombol
+/// tengah.
 class KosongSeksi extends StatelessWidget {
   const KosongSeksi({
     super.key,
@@ -127,44 +139,48 @@ class KosongSeksi extends StatelessWidget {
 
     return KartuLembut(
       padding: const EdgeInsets.symmetric(
-        horizontal: Spacing.lg,
-        vertical: Spacing.xl,
+        horizontal: Spacing.md,
+        vertical: Spacing.md,
       ),
-      child: Column(
-        // Tanpa ini kartu ikut setinggi layar bila dipakai di luar ListView.
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
           Container(
-            width: 56,
-            height: 56,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               color: tema.colorScheme.surfaceContainerHigh,
               shape: BoxShape.circle,
             ),
             child: Icon(
               ikon,
-              size: 26,
+              size: 20,
               color: tema.colorScheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: Spacing.md),
-          Text(
-            judul,
-            textAlign: TextAlign.center,
-            style: tema.textTheme.titleSmall,
-          ),
-          if (keterangan != null) ...[
-            const SizedBox(height: Spacing.xs),
-            Text(
-              keterangan!,
-              textAlign: TextAlign.center,
-              style: tema.textTheme.bodySmall,
+          const SizedBox(width: Spacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(judul, style: tema.textTheme.bodyLarge),
+                if (keterangan != null)
+                  Text(keterangan!, style: tema.textTheme.bodySmall),
+              ],
             ),
-          ],
-          if (aksi != null) ...[
-            const SizedBox(height: Spacing.sm),
-            TextButton(onPressed: onAksi, child: Text(aksi!)),
-          ],
+          ),
+          if (aksi != null)
+            TextButton(
+              onPressed: onAksi,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Spacing.sm,
+                  vertical: Spacing.xs,
+                ),
+              ),
+              child: Text(aksi!),
+            ),
         ],
       ),
     );
