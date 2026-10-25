@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/db/tables.dart';
 import '../../../core/format/ikon.dart';
+import '../../../core/format/label_tipe_dompet.dart';
 import '../../../core/format/rupiah.dart';
 import '../../../core/format/rupiah_input_formatter.dart';
 import '../../../core/providers.dart';
@@ -22,6 +23,9 @@ class WalletFormPage extends ConsumerWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      // Lembar bisa setinggi layar ketika daftar ikon dibuka, jadi judulnya
+      // harus berhenti di bawah status bar.
+      useSafeArea: true,
       builder: (_) => _SheetDompet(awal: awal),
     );
   }
@@ -93,7 +97,8 @@ class WalletFormPage extends ConsumerWidget {
                             style: Theme.of(context).textTheme.bodyLarge,
                           ),
                           Text(
-                            '${d.tipe} · ${formatRupiah(peta[d.id] ?? d.saldoAwal)}',
+                            '${labelTipe(d.tipe)} · '
+                            '${formatRupiah(peta[d.id] ?? d.saldoAwal)}',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -254,16 +259,17 @@ class _SheetDompetState extends ConsumerState<_SheetDompet> {
               decoration: const InputDecoration(labelText: 'Nama dompet'),
             ),
             const SizedBox(height: Spacing.sm),
-            Wrap(
-              spacing: Spacing.sm,
-              children: [
-                for (final t in TipeDompet.semua)
-                  ChoiceChip(
-                    label: Text(t),
-                    selected: _tipe == t,
-                    onSelected: (_) => setState(() => _tipe = t),
-                  ),
+            DropdownButtonFormField<String>(
+              initialValue: _tipe,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Jenis dompet'),
+              items: [
+                for (final t in labelTipeDompet.keys)
+                  DropdownMenuItem(value: t, child: Text(labelTipe(t))),
               ],
+              onChanged: (nilai) {
+                if (nilai != null) setState(() => _tipe = nilai);
+              },
             ),
             const SizedBox(height: Spacing.md),
             TextField(

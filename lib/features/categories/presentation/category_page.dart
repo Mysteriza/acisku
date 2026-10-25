@@ -61,6 +61,7 @@ class CategoryPage extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => _SheetKategori(tipe: tipe, awal: awal),
     );
   }
