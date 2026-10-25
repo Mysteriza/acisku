@@ -1,0 +1,6 @@
+# Salin berkas ini menjadi android/key.properties lalu isi nilainya.
+# Berkas key.properties dan keystore tidak boleh masuk repositori.
+storePassword=isi_password_keystore
+keyPassword=isi_password_key
+keyAlias=acisku
+storeFile=C:/path/ke/keystore.jks

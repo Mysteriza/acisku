@@ -14,6 +14,7 @@ abstract final class MetaKey {
   static const backupTerakhir = 'backup_terakhir';
   static const backupPerlu = 'backup_perlu';
   static const backupPercobaanTerakhir = 'backup_percobaan_terakhir';
+  static const backupGagalTerakhir = 'backup_gagal_terakhir';
   static const modelAi = 'model_ai';
   static const saldoTersembunyi = 'saldo_tersembunyi';
 }
@@ -110,6 +111,15 @@ class SettingsRepository {
 
   Future<void> setBackupPercobaanTerakhir(DateTime waktu) =>
       _tulis(MetaKey.backupPercobaanTerakhir, '${waktu.millisecondsSinceEpoch}');
+
+  Future<DateTime?> backupGagalTerakhir() async {
+    final nilai = await _bacaInt(MetaKey.backupGagalTerakhir);
+    if (nilai <= 0) return null;
+    return DateTime.fromMillisecondsSinceEpoch(nilai);
+  }
+
+  Future<void> setBackupGagalTerakhir(DateTime waktu) =>
+      _tulis(MetaKey.backupGagalTerakhir, '${waktu.millisecondsSinceEpoch}');
 
   // Model AI
   Future<String?> modelAi() => _baca(MetaKey.modelAi);

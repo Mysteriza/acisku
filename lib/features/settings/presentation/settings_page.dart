@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/google_auth_service.dart';
+import '../../../core/backup/backup_service.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/app_lock_controller.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/konfirmasi_hapus.dart';
 import '../../categories/presentation/category_page.dart';
 import '../../goals/presentation/goal_form_page.dart';
 import '../../wallets/presentation/wallet_form_page.dart';
@@ -93,43 +95,32 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  Future<void> _hapusAkun() async {
-    final teks = TextEditingController();
-    final yakin = await showDialog<bool>(
-      context: context,
-      builder: (konteks) => AlertDialog(
-        title: const Text('Hapus akun dan seluruh data?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Semua catatan, dompet, kategori, dan target akan dihapus dari '
-              'perangkat ini. Ketik HAPUS untuk melanjutkan.',
-            ),
-            const SizedBox(height: Spacing.md),
-            TextField(controller: teks),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(konteks, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(konteks, teks.text.trim() == 'HAPUS'),
-            child: const Text('Hapus permanen'),
-          ),
-        ],
-      ),
-    );
-    teks.dispose();
-    if (yakin != true) return;
+  /// Menghapus data lokal, dan bila diminta juga cadangan di Drive.
+  ///
+  /// Penghapusan Drive bersifat best-effort: bila token tidak tersedia,
+  /// data lokal tetap dihapus, dan pengguna diberi tahu bahwa cadangan Drive
+  /// mungkin masih ada.
+  Future<bool> _bersihkan({required bool denganDrive}) async {
+    var driveBersih = false;
+
+    if (denganDrive) {
+      try {
+        final token = await GoogleAuthService.instance.mintaTokenAkses();
+        if (token != null) {
+          final db = await ref.read(appDatabaseProvider.future);
+          final layanan = BackupService(
+            db,
+            ref.read(backupCipherProvider),
+          );
+          await layanan.hapusSemuaDiDrive(token);
+          driveBersih = true;
+        }
+      } on Object {
+        driveBersih = false;
+      }
+    }
 
     final db = await ref.read(appDatabaseProvider.future);
-    final repo = await ref.read(settingsRepositoryProvider.future);
-
     await db.delete(db.savingContributions).go();
     await db.delete(db.transactions).go();
     await db.delete(db.transfers).go();
@@ -137,16 +128,63 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     await db.delete(db.categories).go();
     await db.delete(db.wallets).go();
     await db.delete(db.appMeta).go();
-    await repo.setTema('sistem');
 
     await ref.read(pinHasherProvider).hapus();
-    await ref.read(keyManagerProvider).hapusKunciDatabase();
-    await GoogleAuthService.instance.keluar();
+    await ref.read(settingsRepositoryProvider.future).then(
+          (repo) => repo.setTema('sistem'),
+        );
 
+    if (denganDrive) {
+      await ref.read(keyManagerProvider).hapusKunciDatabase();
+      await GoogleAuthService.instance.keluar();
+    }
+
+    return driveBersih;
+  }
+
+  Future<void> _hapusAkun() async {
+    final lanjut = await konfirmasiHapus(
+      context,
+      judul: 'Hapus akun dan seluruh data?',
+      pesan:
+          'Cadangan di Google Drive, seluruh transaksi, dompet, kategori, '
+          'target, PIN, dan sesi login akan dihapus. Data tidak bisa '
+          'dipulihkan.',
+    );
+    if (!lanjut || !mounted) return;
+
+    final driveBersih = await _bersihkan(denganDrive: true);
     if (!mounted) return;
+
     ref.read(appLockProvider.notifier).kunci();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Seluruh data telah dihapus.')),
+      SnackBar(
+        content: Text(
+          driveBersih
+              ? 'Akun dan seluruh data telah dihapus, termasuk cadangan di Drive.'
+              : 'Data lokal terhapus, tetapi cadangan di Drive belum terhapus. '
+                  'Hapus manual di drive.google.com bila perlu.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _resetData() async {
+    final lanjut = await konfirmasiHapus(
+      context,
+      judul: 'Reset seluruh catatan?',
+      pesan:
+          'Semua transaksi, dompet, kategori, dan target dihapus, tetapi akun '
+          'Google dan PIN Anda tetap. Cadangan terakhir di Drive tidak '
+          'disentuh.',
+    );
+    if (!lanjut || !mounted) return;
+
+    await _bersihkan(denganDrive: false);
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Seluruh catatan telah direset.')),
     );
   }
 
@@ -273,6 +311,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             child: const Text('Keluar dari akun Google'),
           ),
           const SizedBox(height: Spacing.sm),
+          TextButton(
+            onPressed: _resetData,
+            child: Text(
+              'Reset seluruh catatan',
+              style: TextStyle(color: tema.colorScheme.error),
+            ),
+          ),
           TextButton(
             onPressed: _hapusAkun,
             child: Text(

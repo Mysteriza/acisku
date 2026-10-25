@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/auth/diagnostik_service.dart';
 import '../../../core/auth/google_auth_service.dart';
 import '../../../core/theme/metrics.dart';
 
@@ -36,9 +37,46 @@ class _LoginPageState extends State<LoginPage> {
       }
       if (!mounted) return;
       setState(() => _galat = GoogleAuthService.pesanGalat(e));
+      if (GoogleAuthService.galatKonfigurasi(e)) {
+        await _tampilkanSidikJari();
+      }
     } finally {
       if (mounted) setState(() => _sibuk = false);
     }
+  }
+
+  /// Menampilkan package dan SHA-1 APK yang sedang berjalan. Tanpa ini,
+  /// pengguna harus menebak sidik jari mana yang harus didaftarkan.
+  Future<void> _tampilkanSidikJari() async {
+    final sidik = await DiagnostikService.sidikJari();
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (konteks) => AlertDialog(
+        title: const Text('Google menolak konfigurasi'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Daftarkan package dan SHA-1 di bawah sebagai OAuth client '
+              'Android, pada proyek Google Cloud yang sama dengan client Web.',
+            ),
+            const SizedBox(height: Spacing.md),
+            SelectableText('Package: ${sidik?.paket ?? 'tidak terbaca'}'),
+            const SizedBox(height: Spacing.xs),
+            SelectableText('SHA-1: ${sidik?.sha1 ?? 'tidak terbaca'}'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(konteks),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override

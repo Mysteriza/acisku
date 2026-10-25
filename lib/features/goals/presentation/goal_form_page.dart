@@ -9,6 +9,8 @@ import '../../../core/format/rupiah_input_formatter.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/konfirmasi_hapus.dart';
+import '../../../services/widget_bridge/widget_sync.dart';
 
 /// Kelola target tabungan beserta setoran dananya.
 class GoalFormPage extends ConsumerWidget {
@@ -101,6 +103,13 @@ class GoalFormPage extends ConsumerWidget {
                           IconButton(
                             tooltip: 'Hapus target',
                             onPressed: () async {
+                              final yakin = await konfirmasiSederhana(
+                                context,
+                                judul: 'Hapus target?',
+                                pesan: 'Setoran yang sudah tercatat tetap '
+                                    'tersimpan di riwayat dompet.',
+                              );
+                              if (!yakin) return;
                               final repo =
                                   await ref.read(goalRepositoryProvider.future);
                               await repo.hapus(g.id);
@@ -238,6 +247,7 @@ class _SheetDanaState extends ConsumerState<_SheetDana> {
       walletId: _walletId!,
       nominal: nominal,
     );
+    await sinkronkanWidget(ref);
     if (mounted) Navigator.of(context).pop();
   }
 

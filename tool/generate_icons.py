@@ -22,19 +22,42 @@ LATAR = (0xFF, 0xFF, 0xFF, 255)
 LEGACY = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 ADAPTIVE = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
 
-# Logo sebelumnya 0,60 dari kanvas sehingga terlihat kecil di homescreen.
-# 0,74 masih di dalam safe zone adaptive icon (66% area tengah) karena logo
-# sudah dipangkas ke batas alphanya, bukan mengikuti padding asli.
-RASIO_LOGO = 0.74
-RASIO_LEGACY = 0.72
+# Area yang benar-benar terlihat setelah mask launcher kira-kira 66% kanvas.
+# 0,54 menyisakan terlalu banyak putih, jadi logo dinaikkan sampai mendekati
+# tepi area terlihat; sudut artwork yang terpotong mengikuti bentuk mask.
+RASIO_LOGO = 0.72
+RASIO_LEGACY = 0.80
+RASIO_SUDUT = 0.22
 
 
-def lingkaran_putih(kanvas: int) -> Image.Image:
-    """Latar lingkaran putih penuh, dipakai ikon legacy."""
+def kotak_putih(kanvas: int) -> Image.Image:
+    """Kotak putih penuh bersudut tumpul, pengganti lingkaran."""
     im = Image.new("RGBA", (kanvas, kanvas), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(im)
-    draw.ellipse((0, 0, kanvas - 1, kanvas - 1), fill=(255, 255, 255, 255))
+    ImageDraw.Draw(im).rounded_rectangle(
+        (0, 0, kanvas - 1, kanvas - 1),
+        radius=round(kanvas * RASIO_SUDUT),
+        fill=(255, 255, 255, 255),
+    )
     return im
+
+
+def pusat_massa_alpha(im: Image.Image) -> tuple[float, float]:
+    """Titik berat alpha, bukan titik tengah kotak pembatas."""
+    lebar, tinggi = im.size
+    data = im.getchannel("A").load()
+    total = 0
+    jumlah_x = 0
+    jumlah_y = 0
+    for y in range(tinggi):
+        for x in range(lebar):
+            nilai = data[x, y]
+            if nilai:
+                total += nilai
+                jumlah_x += x * nilai
+                jumlah_y += y * nilai
+    if not total:
+        return (lebar / 2, tinggi / 2)
+    return (jumlah_x / total, jumlah_y / total)
 
 
 def potong(im: Image.Image) -> Image.Image:
@@ -43,11 +66,21 @@ def potong(im: Image.Image) -> Image.Image:
 
 
 def tempel(logo: Image.Image, kanvas: int, rasio: float, latar) -> Image.Image:
-    dasar = Image.new("RGBA", (kanvas, kanvas), latar)
+    """Tempel logo sehingga pusat massa alphanya jatuh tepat di tengah."""
+    if isinstance(latar, Image.Image):
+        dasar = latar.convert("RGBA").copy()
+    else:
+        dasar = Image.new("RGBA", (kanvas, kanvas), latar)
     sisi = max(1, round(kanvas * rasio))
     skala = logo.resize((sisi, sisi), Image.LANCZOS)
-    geser = (kanvas - sisi) // 2
-    dasar.alpha_composite(skala, (geser, geser))
+
+    cx, cy = pusat_massa_alpha(skala)
+    kiri = round(kanvas / 2 - cx)
+    atas = round(kanvas / 2 - cy)
+    kiri = min(max(kiri, 0), kanvas - sisi)
+    atas = min(max(atas, 0), kanvas - sisi)
+
+    dasar.alpha_composite(skala, (kiri, atas))
     return dasar
 
 
@@ -60,12 +93,9 @@ def main() -> None:
     for kepadatan, ukuran in LEGACY.items():
         folder = RES / f"mipmap-{kepadatan}"
         folder.mkdir(parents=True, exist_ok=True)
-        dasar = lingkaran_putih(ukuran)
-        sisi = max(1, round(ukuran * RASIO_LEGACY))
-        skala = logo.resize((sisi, sisi), Image.LANCZOS)
-        geser = (ukuran - sisi) // 2
-        dasar.alpha_composite(skala, (geser, geser))
-        dasar.save(folder / "ic_launcher.png")
+        tempel(logo, ukuran, RASIO_LEGACY, kotak_putih(ukuran)).save(
+            folder / "ic_launcher.png"
+        )
 
     for kepadatan, ukuran in ADAPTIVE.items():
         folder = RES / f"mipmap-{kepadatan}"

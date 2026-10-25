@@ -1,0 +1,212 @@
+import 'package:drift/drift.dart' show Variable;
+
+import '../../../core/db/app_database.dart';
+import '../domain/laporan.dart';
+import '../domain/periode.dart';
+
+/// Filter laporan. `null` berarti semua.
+class FilterLaporan {
+  const FilterLaporan({this.walletId, this.tipe, this.categoryIds = const []});
+
+  final String? walletId;
+  final String? tipe;
+  final List<String> categoryIds;
+
+  bool get kosong =>
+      walletId == null && tipe == null && categoryIds.isEmpty;
+}
+
+/// Agregasi laporan.
+///
+/// Total, per kategori, dan pengeluaran terbesar dihitung di SQL supaya
+/// ribuan baris tidak perlu dipindahkan ke Dart. Hanya tren yang dikelompokkan
+/// di Dart, karena pengelompokan per hari lokal butuh zona waktu perangkat.
+class ReportRepository {
+  ReportRepository(this._db);
+
+  final AppDatabase _db;
+
+  Future<Laporan> hitung({
+    required RentangPeriode rentang,
+    FilterLaporan filter = const FilterLaporan(),
+    DateTime? sekarang,
+  }) async {
+    final total = await _total(rentang, filter);
+    final sebelumnya = await _total(rentang.sebelumnya, filter);
+    final perKategori = await _perKategori(rentang, filter);
+    final terbesar = await _terbesar(rentang, filter);
+    final tren = await _tren(rentang, filter, sekarang ?? DateTime.now());
+
+    return Laporan(
+      pemasukan: total.masuk,
+      pengeluaran: total.keluar,
+      jumlahTransaksi: total.jumlah,
+      jumlahHari: rentang.jumlahHari,
+      pengeluaranSebelumnya: sebelumnya.keluar,
+      perKategori: perKategori,
+      terbesar: terbesar,
+      tren: tren,
+    );
+  }
+
+  ({String klausa, List<Variable<Object>> nilai}) _saring(
+    RentangPeriode rentang,
+    FilterLaporan filter,
+  ) {
+    final bagian = <String>[
+      't.dihapus_pada IS NULL',
+      't.terjadi_pada BETWEEN ? AND ?',
+    ];
+    final nilai = <Variable<Object>>[
+      Variable.withInt(rentang.awal.millisecondsSinceEpoch),
+      Variable.withInt(rentang.akhir.millisecondsSinceEpoch),
+    ];
+
+    if (filter.tipe != null && filter.tipe!.isNotEmpty) {
+      bagian.add('t.tipe = ?');
+      nilai.add(Variable.withString(filter.tipe!));
+    }
+    if (filter.walletId != null && filter.walletId!.isNotEmpty) {
+      bagian.add('t.wallet_id = ?');
+      nilai.add(Variable.withString(filter.walletId!));
+    }
+    if (filter.categoryIds.isNotEmpty) {
+      final slot = List.filled(filter.categoryIds.length, '?').join(', ');
+      bagian.add('t.category_id IN ($slot)');
+      for (final id in filter.categoryIds) {
+        nilai.add(Variable.withString(id));
+      }
+    }
+
+    return (klausa: bagian.join(' AND '), nilai: nilai);
+  }
+
+  Future<({int masuk, int keluar, int jumlah})> _total(
+    RentangPeriode rentang,
+    FilterLaporan filter,
+  ) async {
+    final saring = _saring(rentang, filter);
+    final baris = await _db.customSelect(
+      '''
+SELECT
+  COALESCE(SUM(CASE WHEN t.tipe = 'pemasukan' THEN t.nominal ELSE 0 END), 0) AS masuk,
+  COALESCE(SUM(CASE WHEN t.tipe = 'pengeluaran' THEN t.nominal ELSE 0 END), 0) AS keluar,
+  COUNT(*) AS jumlah
+FROM transactions t
+WHERE ${saring.klausa}
+''',
+      variables: saring.nilai,
+      readsFrom: {_db.transactions},
+    ).getSingle();
+
+    return (
+      masuk: baris.read<int>('masuk'),
+      keluar: baris.read<int>('keluar'),
+      jumlah: baris.read<int>('jumlah'),
+    );
+  }
+
+  Future<List<BarisKategori>> _perKategori(
+    RentangPeriode rentang,
+    FilterLaporan filter,
+  ) async {
+    final saring = _saring(rentang, filter);
+    final baris = await _db.customSelect(
+      '''
+SELECT c.nama AS nama, c.warna AS warna, SUM(t.nominal) AS total
+FROM transactions t
+JOIN categories c ON c.id = t.category_id
+WHERE ${saring.klausa} AND t.tipe = 'pengeluaran'
+GROUP BY c.id
+ORDER BY total DESC
+''',
+      variables: saring.nilai,
+      readsFrom: {_db.transactions, _db.categories},
+    ).get();
+
+    return [
+      for (final b in baris)
+        BarisKategori(
+          nama: b.read<String>('nama'),
+          total: b.read<int>('total'),
+          warna: b.read<int>('warna'),
+        ),
+    ];
+  }
+
+  Future<List<BarisTerbesar>> _terbesar(
+    RentangPeriode rentang,
+    FilterLaporan filter,
+  ) async {
+    final saring = _saring(rentang, filter);
+    final baris = await _db.customSelect(
+      '''
+SELECT t.id AS id, c.nama AS kategori, t.nominal AS nominal,
+       t.terjadi_pada AS waktu
+FROM transactions t
+JOIN categories c ON c.id = t.category_id
+WHERE ${saring.klausa} AND t.tipe = 'pengeluaran'
+ORDER BY t.nominal DESC
+LIMIT 5
+''',
+      variables: saring.nilai,
+      readsFrom: {_db.transactions, _db.categories},
+    ).get();
+
+    return [
+      for (final b in baris)
+        BarisTerbesar(
+          transaksiId: b.read<String>('id'),
+          kategori: b.read<String>('kategori'),
+          nominal: b.read<int>('nominal'),
+          waktu: DateTime.fromMillisecondsSinceEpoch(b.read<int>('waktu')),
+        ),
+    ];
+  }
+
+  Future<List<TitikTren>> _tren(
+    RentangPeriode rentang,
+    FilterLaporan filter,
+    DateTime sekarang,
+  ) async {
+    final saring = _saring(rentang, filter);
+    final baris = await _db.customSelect(
+      '''
+SELECT t.terjadi_pada AS waktu, t.nominal AS nominal, t.tipe AS tipe
+FROM transactions t
+WHERE ${saring.klausa}
+ORDER BY t.terjadi_pada ASC
+''',
+      variables: saring.nilai,
+      readsFrom: {_db.transactions},
+    ).get();
+
+    final bulanan = rentang.jumlahHari > 31;
+    final masuk = <DateTime, int>{};
+    final keluar = <DateTime, int>{};
+
+    for (final b in baris) {
+      final waktu =
+          DateTime.fromMillisecondsSinceEpoch(b.read<int>('waktu'));
+      final kunci = bulanan
+          ? DateTime(waktu.year, waktu.month)
+          : DateTime(waktu.year, waktu.month, waktu.day);
+      final nominal = b.read<int>('nominal');
+      final target =
+          b.read<String>('tipe') == 'pemasukan' ? masuk : keluar;
+      target[kunci] = (target[kunci] ?? 0) + nominal;
+    }
+
+    final kunci = {...masuk.keys, ...keluar.keys}.toList()..sort();
+
+    return [
+      for (final k in kunci)
+        TitikTren(
+          tanggal: k,
+          masuk: masuk[k] ?? 0,
+          keluar: keluar[k] ?? 0,
+          bulanan: bulanan,
+        ),
+    ];
+  }
+}

@@ -9,6 +9,7 @@ import '../../../core/format/rupiah_input_formatter.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../services/widget_bridge/widget_sync.dart';
 
 /// Kelola dompet: daftar, tambah, ubah, hapus.
 class WalletFormPage extends ConsumerWidget {
@@ -122,6 +123,7 @@ class _SheetDompetState extends ConsumerState<_SheetDompet> {
       ikon: _ikon,
       warna: _warna,
     );
+    await sinkronkanWidget(ref);
 
     if (mounted) Navigator.of(context).pop();
   }
@@ -156,6 +158,7 @@ class _SheetDompetState extends ConsumerState<_SheetDompet> {
 
     if (yakin != true) return;
     await repo.hapus(widget.awal!.id);
+    await sinkronkanWidget(ref);
     if (mounted) Navigator.of(context).pop();
   }
 

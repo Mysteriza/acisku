@@ -427,14 +427,14 @@ test('transfer tidak mengubah total saldo gabungan', () async {
 - Test: `test/core/backup/rotation_test.dart`, `test/core/backup/snapshot_test.dart`
 
 **Interfaces:**
-- Produces: `BackupService.buatSnapshot()`, `.unggahKeDrive()`, `.pulihkanDariDrive()`, `.eksporBerkas()`, `.imporBerkas(String path)`; `PemicuOtomatis.mungkinJalankan()`
+- Produces: `BackupService.buatSnapshot()`, `.unggahKeDrive()`, `.pulihkanDariDrive()`; `PemicuOtomatis.mungkinJalankan()`
 
 - [ ] **Step 1: Implementasi `buatSnapshot`** — mengambil semua tabel aktif menjadi `Map<String,dynamic>` berversi.
 - [ ] **Step 2: Implementasi `DriveClient`** dengan `googleapis` dan `appDataFolder`: `list`, `upload`, `download`, `delete`.
 - [ ] **Step 3: Implementasi rotasi 3 berkas** dan uji urutannya (`_2`→`_3`, `_1`→`_2`, baru→`_1`) termasuk kasus hanya ada 1 atau 2 berkas.
 - [ ] **Step 4: Implementasi restore** dalam satu transaksi database; gagal di tengah berarti rollback penuh. Uji dengan snapshot yang mengandung kategori tak dikenal.
 - [ ] **Step 5: Implementasi `PemicuOtomatis`** sesuai spec: koneksi ada, passphrase ada, `backup_perlu` bernilai 1 atau lewat 24 jam, dan minimal 10 menit sejak percobaan terakhir. Kegagalan dicatat sekali per hari.
-- [ ] **Step 6: Implementasi ekspor/impor berkas** dengan `share_plus` dan `file_picker`.
+- [x] **Step 6: Ekspor/impor berkas lokal dibatalkan** oleh pemilik produk. Tidak ada `share_plus` maupun `file_picker`; cadangan hanya lewat Drive.
 - [ ] **Step 7: Jalankan** `flutter test test/core/backup/` → PASS. Uji backup lalu restore ke database kosong di perangkat. Commit `feat: add encrypted drive and local backup with rotation`.
 
 ---
@@ -484,3 +484,26 @@ Expected: tiga APK terbentuk, masing-masing di bawah 30 MB.
 ## Urutan Pengerjaan
 
 Task 1 wajib selesai dan terbukti sebelum yang lain. Setelah itu urutan 2→5 bersifat fondasi dan tidak bisa ditukar. Task 6 sampai 9 bisa dikerjakan berurutan tanpa menunggu laporan. Task 10 sampai 11 bergantung pada 8 dan 9. Task 12 bergantung pada 8 dan 13. Task 15 dan 16 terakhir sebelum penyelesaian.
+
+---
+
+## Status Implementasi (2026-10-25)
+
+Task 1-17 sudah diimplementasikan dan diverifikasi: `flutter analyze` nol isu,
+`flutter test` 41 uji lulus, `flutter build apk --debug` dan
+`flutter build apk --release --split-per-abi` menghasilkan APK.
+
+Penyimpangan dari spec yang masih terbuka:
+
+| Spec | Keadaan |
+|---|---|
+| 9.3 filter rentang nominal dan kategori di Riwayat | belum ada |
+| 9.3 geser hari di Riwayat | diganti daftar berkelompok per tanggal dengan subtotal |
+| 9.6 Rentang Khusus | belum ada, hanya enam periode preset |
+| 8 ekspor/impor berkas lokal | diputuskan tidak dipakai, dependensinya tidak dipasang |
+| 9.1 passphrase pada onboarding | dibuat di Pengaturan - Cadangan |
+| 13 ekstraksi suara lewat Gemini | hanya parser lokal |
+| 3 go_router | memakai Navigator dan penanganan manual `acisku://add` |
+| 17 connectivity_plus, package_info_plus, drift_flutter | tidak dipasang dan tidak dipakai |
+
+Catatan build: APK x86_64 30,1 MB, sedikit di atas target 30 MB di spec.

@@ -33,7 +33,11 @@ class KeyManager {
 
   /// Bentuk yang diterima `PRAGMA key`. Raw key menghindari PBKDF2 SQLCipher
   /// karena kunci ini sudah acak penuh, bukan passphrase manusia.
-  Future<String> pragmaKey() async => "x'${await kunciDatabase()}'";
+  ///
+  /// Nilainya harus berupa *string* berkutip yang memuat literal `x'…'`.
+  /// Menulis `PRAGMA key = x'…'` tanpa kutip menghasilkan syntax error karena
+  /// pragma tidak menerima blob literal.
+  Future<String> pragmaKey() async => formatPragmaKey(await kunciDatabase());
 
   Future<bool> hapusKunciDatabase() async {
     await _penyimpanan.delete(key: KunciAman.kunciDatabase);
@@ -42,8 +46,7 @@ class KeyManager {
 }
 
 /// Byte acak kriptografis dalam bentuk hex.
-String acakHex(int panjangByte) {
-  final acak = Random.secure();
+String acakHex(int panjangByte) {  final acak = Random.secure();
   final byte = List<int>.generate(panjangByte, (_) => acak.nextInt(256));
   return byte.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
 }
@@ -53,3 +56,9 @@ List<int> acakByte(int panjang) {
   final acak = Random.secure();
   return List<int>.generate(panjang, (_) => acak.nextInt(256));
 }
+
+/// Membungkus hex kunci menjadi nilai `PRAGMA key` yang sah.
+///
+/// Keluarannya berbentuk `"x'hex'"`, yaitu string berkutip berisi literal hex.
+/// Dipisah dari [KeyManager] supaya formatnya bisa diuji tanpa secure storage.
+String formatPragmaKey(String hex) => '"x\'$hex\'"';

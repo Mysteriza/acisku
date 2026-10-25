@@ -1,0 +1,58 @@
+import 'package:acisku/services/voice/transaksi_parser.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('nominal dari kata', () {
+    test('lima puluh ribu', () {
+      expect(TransaksiParser.nominal('makan siang lima puluh ribu'), 50000);
+    });
+
+    test('dua juta lima ratus ribu', () {
+      expect(
+        TransaksiParser.nominal('gaji dua juta lima ratus ribu'),
+        2500000,
+      );
+    });
+
+    test('seratus dua puluh lima ribu', () {
+      expect(
+        TransaksiParser.nominal('bayar seratus dua puluh lima ribu'),
+        125000,
+      );
+    });
+
+    test('teks tanpa angka mengembalikan null', () {
+      expect(TransaksiParser.nominal('belanja di pasar'), isNull);
+    });
+  });
+
+  group('nominal dari digit', () {
+    test('angka polos', () {
+      expect(TransaksiParser.nominal('belanja 250000 di indomaret'), 250000);
+    });
+
+    test('angka bertitik', () {
+      expect(TransaksiParser.nominal('transfer 1.250.000'), 1250000);
+    });
+
+    test('angka terpanjang yang menang', () {
+      expect(TransaksiParser.nominal('beli 2 kopi 25000'), 25000);
+    });
+  });
+
+  group('cocokNama', () {
+    test('menemukan nama kategori yang disebut', () {
+      expect(
+        TransaksiParser.cocokNama('beli makanan kucing', [
+          'Transportasi',
+          'Makanan',
+        ]),
+        'Makanan',
+      );
+    });
+
+    test('null bila tidak ada yang cocok', () {
+      expect(TransaksiParser.cocokNama('makan siang', ['Transportasi']), isNull);
+    });
+  });
+}

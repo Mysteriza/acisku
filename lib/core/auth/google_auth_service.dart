@@ -96,6 +96,10 @@ class GoogleAuthService {
     _akun = null;
   }
 
+  /// Google menolak karena package atau SHA-1 tidak terdaftar di console
+  /// (kode 28444). Kasus ini butuh sidik jari APK, bukan sekadar coba lagi.
+  static bool galatKonfigurasi(Object galat) => '$galat'.contains('28444');
+
   /// Pesan Indonesia untuk kegagalan login.
   static String pesanGalat(Object galat) {
     if (galat is OAuthConfigException) return galat.pesan;

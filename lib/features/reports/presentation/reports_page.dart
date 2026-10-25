@@ -1,153 +1,113 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/format/rupiah.dart';
 import '../../../core/format/tanggal.dart';
 import '../../../core/providers.dart';
+import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
+import '../../transactions/presentation/add_transaction_page.dart';
+import '../data/report_repository.dart';
+import '../domain/laporan.dart';
+import '../domain/periode.dart';
 
-typedef _Ringkasan = ({
-  int masuk,
-  int keluar,
-  int jumlah,
-  List<({String nama, int total, int warna})> perKategori,
-  List<({String kategori, int nominal, DateTime waktu})> terbesar,
-});
+final _periodeProvider = StateProvider.autoDispose<PeriodeLaporan>(
+  (ref) => PeriodeLaporan.bulanIni,
+);
 
-final _periodeProvider = StateProvider.autoDispose<int>((ref) => 0);
+final _filterProvider = StateProvider.autoDispose<FilterLaporan>(
+  (ref) => const FilterLaporan(),
+);
 
-final _laporanProvider = FutureProvider.autoDispose<_Ringkasan>((ref) async {
-  final indeks = ref.watch(_periodeProvider);
-  final db = await ref.watch(appDatabaseProvider.future);
+/// Rentang pilihan pengguna untuk mode [PeriodeLaporan.khusus].
+final _khususProvider = StateProvider.autoDispose<RentangPeriode?>((ref) => null);
 
-  final sekarang = DateTime.now();
-  final (awal, akhir) = switch (indeks) {
-    0 => (DateTime(sekarang.year, sekarang.month), sekarang),
-    1 => (
-        DateTime(sekarang.year, sekarang.month - 1),
-        DateTime(sekarang.year, sekarang.month, 0, 23, 59, 59),
-      ),
-    2 => (
-        DateTime(sekarang.year, sekarang.month, sekarang.day)
-            .subtract(const Duration(days: 6)),
-        sekarang,
-      ),
-    _ => (DateTime(sekarang.year, sekarang.month - 11), sekarang),
-  };
+final _laporanProvider = FutureProvider.autoDispose<Laporan>((ref) async {
+  final periode = ref.watch(_periodeProvider);
+  final filter = ref.watch(_filterProvider);
+  final khusus = ref.watch(_khususProvider);
+  final repo = await ref.watch(reportRepositoryProvider.future);
 
-  final a = awal.millisecondsSinceEpoch;
-  final b = akhir.millisecondsSinceEpoch;
-
-  final total = await db.customSelect(
-    '''
-SELECT
-  COALESCE(SUM(CASE WHEN tipe='pemasukan' THEN nominal ELSE 0 END),0) AS masuk,
-  COALESCE(SUM(CASE WHEN tipe='pengeluaran' THEN nominal ELSE 0 END),0) AS keluar,
-  COUNT(*) AS jumlah
-FROM transactions
-WHERE dihapus_pada IS NULL AND terjadi_pada BETWEEN ? AND ?
-''',
-    variables: [Variable.withInt(a), Variable.withInt(b)],
-  ).getSingle();
-
-  final kategori = await db.customSelect(
-    '''
-SELECT c.nama AS nama, c.warna AS warna, SUM(t.nominal) AS total
-FROM transactions t
-JOIN categories c ON c.id = t.category_id
-WHERE t.dihapus_pada IS NULL AND t.tipe='pengeluaran' AND t.terjadi_pada BETWEEN ? AND ?
-GROUP BY c.id
-ORDER BY total DESC
-''',
-    variables: [Variable.withInt(a), Variable.withInt(b)],
-  ).get();
-
-  final terbesar = await db.customSelect(
-    '''
-SELECT c.nama AS kategori, t.nominal AS nominal, t.terjadi_pada AS waktu
-FROM transactions t
-JOIN categories c ON c.id = t.category_id
-WHERE t.dihapus_pada IS NULL AND t.tipe='pengeluaran' AND t.terjadi_pada BETWEEN ? AND ?
-ORDER BY t.nominal DESC
-LIMIT 5
-''',
-    variables: [Variable.withInt(a), Variable.withInt(b)],
-  ).get();
-
-  return (
-    masuk: total.read<int>('masuk'),
-    keluar: total.read<int>('keluar'),
-    jumlah: total.read<int>('jumlah'),
-    perKategori: kategori
-        .map(
-          (r) => (
-            nama: r.read<String>('nama'),
-            total: r.read<int>('total'),
-            warna: r.read<int>('warna'),
-          ),
-        )
-        .toList(),
-    terbesar: terbesar
-        .map(
-          (r) => (
-            kategori: r.read<String>('kategori'),
-            nominal: r.read<int>('nominal'),
-            waktu: DateTime.fromMillisecondsSinceEpoch(r.read<int>('waktu')),
-          ),
-        )
-        .toList(),
+  return repo.hitung(
+    rentang: hitungRentang(periode, khusus: khusus),
+    filter: filter,
   );
 });
 
-/// Laporan keuangan dengan filter periode, donut kategori, dan pengeluaran
-/// terbesar.
+/// Laporan keuangan: ringkasan angka, perbandingan periode, donut kategori,
+/// tren, dan pengeluaran terbesar.
 class ReportsPage extends ConsumerWidget {
   const ReportsPage({super.key});
-
-  static const _label = ['Bulan ini', 'Bulan lalu', '7 hari', '12 bulan'];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tema = Theme.of(context);
-    final indeks = ref.watch(_periodeProvider);
+    final periode = ref.watch(_periodeProvider);
+    final filter = ref.watch(_filterProvider);
+    final khusus = ref.watch(_khususProvider);
     final laporan = ref.watch(_laporanProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Laporan')),
+      appBar: AppBar(
+        title: const Text('Laporan'),
+        actions: [
+          IconButton(
+            onPressed: () => _bukaFilter(context, ref),
+            icon: Badge(
+              isLabelVisible: !filter.kosong,
+              child: const Icon(Icons.tune),
+            ),
+            tooltip: 'Filter laporan',
+          ),
+        ],
+      ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          Spacing.lg,
-          0,
-          Spacing.lg,
-          Spacing.xxl,
-        ),
+        padding: const EdgeInsets.fromLTRB(Spacing.lg, 0, Spacing.lg, Spacing.xxl),
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                for (var i = 0; i < _label.length; i++)
+                for (final p in PeriodeLaporan.values)
                   Padding(
                     padding: const EdgeInsets.only(right: Spacing.sm),
                     child: ChoiceChip(
-                      label: Text(_label[i]),
-                      selected: indeks == i,
-                      onSelected: (_) =>
-                          ref.read(_periodeProvider.notifier).state = i,
+                      label: Text(p.label),
+                      selected: periode == p,
+                      onSelected: (_) => _pilihPeriode(context, ref, p),
                     ),
                   ),
               ],
             ),
           ),
+          if (periode == PeriodeLaporan.khusus && khusus != null) ...[
+            const SizedBox(height: Spacing.sm),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${formatTanggalPendek(khusus.awal)} – '
+                '${formatTanggalPendek(khusus.akhir)}'
+                '  ·  ubah',
+                style: tema.textTheme.labelSmall,
+              ),
+            ),
+          ],
+          if (!filter.kosong) ...[
+            const SizedBox(height: Spacing.sm),
+            _ChipFilterAktif(filter: filter, ref: ref),
+          ],
           const SizedBox(height: Spacing.lg),
           laporan.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, _) => const Text('Laporan tidak dapat dihitung.'),
+            error: (_, _) => Text(
+              'Laporan tidak dapat dihitung.',
+              style: tema.textTheme.bodySmall,
+            ),
             data: (data) {
-              if (data.jumlah == 0) {
+              if (data.kosong) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: Spacing.xxl),
                   child: Center(
@@ -158,97 +118,476 @@ class ReportsPage extends ConsumerWidget {
                   ),
                 );
               }
+              return _IsiLaporan(laporan: data);
+            },
+          ),
+        ],
+      ),
+    );
+  }
 
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+  /// Periode khusus menuntut dua tanggal, jadi picker dibuka lebih dulu.
+  /// Bila pengguna membatalkan, periode sebelumnya tetap dipakai.
+  Future<void> _pilihPeriode(
+    BuildContext context,
+    WidgetRef ref,
+    PeriodeLaporan periode,
+  ) async {
+    if (periode != PeriodeLaporan.khusus) {
+      ref.read(_periodeProvider.notifier).state = periode;
+      return;
+    }
+
+    final sekarang = awalHari(DateTime.now());
+    final rentangLama = ref.read(_khususProvider);
+    final terpilih = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: sekarang,
+      initialDateRange: rentangLama == null
+          ? DateTimeRange(
+              start: sekarang.subtract(const Duration(days: 29)),
+              end: sekarang,
+            )
+          : DateTimeRange(start: rentangLama.awal, end: rentangLama.akhir),
+      locale: const Locale('id', 'ID'),
+    );
+    if (terpilih == null || !context.mounted) return;
+
+    ref.read(_khususProvider.notifier).state = RentangPeriode(
+      awal: awalHari(terpilih.start),
+      akhir: akhirHari(terpilih.end),
+    );
+    ref.read(_periodeProvider.notifier).state = PeriodeLaporan.khusus;
+  }
+
+  Future<void> _bukaFilter(BuildContext context, WidgetRef ref) async {
+    final awal = ref.read(_filterProvider);
+    var tipe = awal.tipe;
+    var wallet = awal.walletId;
+    final kategori = {...awal.categoryIds};
+
+    final tersimpan = await showModalBottomSheet<FilterLaporan>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (konteks) => StatefulBuilder(
+        builder: (konteks, setState) {
+          final dompet = ref.watch(dompetSemuaProvider);
+          final daftarKategori = ref.watch(kategoriSemuaProvider);
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              Spacing.lg,
+              0,
+              Spacing.lg,
+              MediaQuery.of(konteks).viewInsets.bottom + Spacing.lg,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
+                  Text('Filter', style: Theme.of(konteks).textTheme.titleMedium),
+                  const SizedBox(height: Spacing.md),
+                  Text('Tipe', style: Theme.of(konteks).textTheme.labelMedium),
+                  const SizedBox(height: Spacing.xs),
+                  Wrap(
+                    spacing: Spacing.sm,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Semua'),
+                        selected: tipe == null,
+                        onSelected: (_) => setState(() => tipe = null),
+                      ),
+                      for (final t in ['pengeluaran', 'pemasukan'])
+                        ChoiceChip(
+                          label: Text(
+                            t == 'pengeluaran' ? 'Pengeluaran' : 'Pemasukan',
+                          ),
+                          selected: tipe == t,
+                          onSelected: (_) => setState(() => tipe = t),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: Spacing.md),
+                  Text('Dompet', style: Theme.of(konteks).textTheme.labelMedium),
+                  const SizedBox(height: Spacing.xs),
+                  dompet.maybeWhen(
+                    data: (daftar) => Wrap(
+                      spacing: Spacing.sm,
+                      runSpacing: Spacing.sm,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Semua'),
+                          selected: wallet == null,
+                          onSelected: (_) => setState(() => wallet = null),
+                        ),
+                        for (final d in daftar)
+                          ChoiceChip(
+                            label: Text(d.nama),
+                            selected: wallet == d.id,
+                            onSelected: (_) => setState(() => wallet = d.id),
+                          ),
+                      ],
+                    ),
+                    orElse: () => const SizedBox.shrink(),
+                  ),
+                  const SizedBox(height: Spacing.md),
+                  Text(
+                    'Kategori',
+                    style: Theme.of(konteks).textTheme.labelMedium,
+                  ),
+                  const SizedBox(height: Spacing.xs),
+                  daftarKategori.maybeWhen(
+                    data: (daftar) => Wrap(
+                      spacing: Spacing.sm,
+                      runSpacing: Spacing.sm,
+                      children: [
+                        for (final k in daftar)
+                          FilterChip(
+                            label: Text(k.nama),
+                            selected: kategori.contains(k.id),
+                            onSelected: (pilih) => setState(() {
+                              if (pilih) {
+                                kategori.add(k.id);
+                              } else {
+                                kategori.remove(k.id);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                    orElse: () => const SizedBox.shrink(),
+                  ),
+                  const SizedBox(height: Spacing.lg),
                   Row(
                     children: [
                       Expanded(
-                        child: _Angka(
-                          label: 'Pemasukan',
-                          nilai: data.masuk,
-                          warna: tema.colorScheme.secondary,
+                        child: OutlinedButton(
+                          onPressed: () => setState(() {
+                            tipe = null;
+                            wallet = null;
+                            kategori.clear();
+                          }),
+                          child: const Text('Bersihkan'),
                         ),
                       ),
                       const SizedBox(width: Spacing.md),
                       Expanded(
-                        child: _Angka(
-                          label: 'Pengeluaran',
-                          nilai: data.keluar,
-                          warna: tema.colorScheme.error,
+                        child: FilledButton(
+                          onPressed: () => Navigator.pop(
+                            konteks,
+                            FilterLaporan(
+                              walletId: wallet,
+                              tipe: tipe,
+                              categoryIds: kategori.toList(),
+                            ),
+                          ),
+                          child: const Text('Terapkan'),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: Spacing.md),
-                  _Angka(
-                    label: 'Selisih',
-                    nilai: data.masuk - data.keluar,
-                    warna: tema.colorScheme.onSurface,
-                  ),
-                  const SizedBox(height: Spacing.xl),
-                  if (data.perKategori.isNotEmpty) ...[
-                    Text('Pengeluaran per kategori',
-                        style: tema.textTheme.titleMedium),
-                    const SizedBox(height: Spacing.md),
-                    SizedBox(
-                      height: 180,
-                      child: PieChart(
-                        PieChartData(
-                          sectionsSpace: 2,
-                          centerSpaceRadius: 48,
-                          sections: [
-                            for (final k in data.perKategori.take(6))
-                              PieChartSectionData(
-                                value: k.total.toDouble(),
-                                color: Color(k.warna),
-                                radius: 32,
-                                showTitle: false,
-                              ),
-                          ],
-                        ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (tersimpan != null) {
+      ref.read(_filterProvider.notifier).state = tersimpan;
+    }
+  }
+}
+
+/// Ringkasan filter aktif dalam bentuk chip yang bisa dilepas satu per satu.
+class _ChipFilterAktif extends StatelessWidget {
+  const _ChipFilterAktif({required this.filter, required this.ref});
+
+  final FilterLaporan filter;
+  final WidgetRef ref;
+
+  @override
+  Widget build(BuildContext context) {
+    void ubah(FilterLaporan baru) =>
+        ref.read(_filterProvider.notifier).state = baru;
+
+    return Wrap(
+      spacing: Spacing.sm,
+      runSpacing: Spacing.sm,
+      children: [
+        if (filter.tipe != null)
+          InputChip(
+            label: Text(
+              filter.tipe == 'pengeluaran' ? 'Pengeluaran' : 'Pemasukan',
+            ),
+            onDeleted: () => ubah(
+              FilterLaporan(
+                walletId: filter.walletId,
+                categoryIds: filter.categoryIds,
+              ),
+            ),
+          ),
+        if (filter.walletId != null)
+          InputChip(
+            label: const Text('Satu dompet'),
+            onDeleted: () => ubah(
+              FilterLaporan(tipe: filter.tipe, categoryIds: filter.categoryIds),
+            ),
+          ),
+        if (filter.categoryIds.isNotEmpty)
+          InputChip(
+            label: Text('${filter.categoryIds.length} kategori'),
+            onDeleted: () => ubah(
+              FilterLaporan(tipe: filter.tipe, walletId: filter.walletId),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _IsiLaporan extends StatelessWidget {
+  const _IsiLaporan({required this.laporan});
+
+  final Laporan laporan;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final persen = laporan.perubahanPersen;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _Angka(
+                label: 'Pemasukan',
+                nilai: laporan.pemasukan,
+                warna: tema.colorScheme.secondary,
+              ),
+            ),
+            const SizedBox(width: Spacing.md),
+            Expanded(
+              child: _Angka(
+                label: 'Pengeluaran',
+                nilai: laporan.pengeluaran,
+                warna: tema.colorScheme.error,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Spacing.md),
+        _Angka(
+          label: 'Selisih',
+          nilai: laporan.selisih,
+          warna: tema.colorScheme.onSurface,
+        ),
+        const SizedBox(height: Spacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: _Angka(
+                label: 'Rata-rata pengeluaran/hari',
+                nilai: laporan.rataHarian,
+                warna: tema.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: Spacing.md),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(Spacing.md),
+                decoration: BoxDecoration(
+                  color: tema.colorScheme.surfaceContainer,
+                  borderRadius: BorderRadius.circular(Radii.kontrol),
+                  border: Border.all(color: tema.colorScheme.outline),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${laporan.jumlahTransaksi} transaksi',
+                      style: tema.textTheme.labelMedium,
+                    ),
+                    const SizedBox(height: Spacing.xs),
+                    Text(
+                      persen == null
+                          ? 'Tanpa pembanding'
+                          : '${persen > 0 ? '+' : ''}$persen% vs periode lalu',
+                      style: tema.textTheme.bodySmall?.copyWith(
+                        color: persen == null
+                            ? tema.colorScheme.onSurfaceVariant
+                            : tema.colorScheme.error,
                       ),
                     ),
-                    const SizedBox(height: Spacing.md),
-                    for (final k in data.perKategori.take(6))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: Spacing.xs),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 10,
-                              height: 10,
-                              decoration: BoxDecoration(
-                                color: Color(k.warna),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: Spacing.sm),
-                            Expanded(child: Text(k.nama)),
-                            Text(
-                              '${formatRupiah(k.total)}  '
-                              '(${(k.total / data.keluar * 100).toStringAsFixed(0)}%)',
-                              style: tema.textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    const SizedBox(height: Spacing.xl),
                   ],
-                  Text('Pengeluaran terbesar', style: tema.textTheme.titleMedium),
-                  const SizedBox(height: Spacing.sm),
-                  for (final t in data.terbesar)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(t.kategori),
-                      subtitle: Text(formatTanggalPendek(t.waktu)),
-                      trailing: Text(formatRupiah(t.nominal)),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: Spacing.xl),
+        if (laporan.perKategori.isNotEmpty) ...[
+          Text('Pengeluaran per kategori', style: tema.textTheme.titleMedium),
+          const SizedBox(height: Spacing.md),
+          SizedBox(
+            height: 180,
+            child: PieChart(
+              PieChartData(
+                sectionsSpace: 2,
+                centerSpaceRadius: 48,
+                sections: [
+                  for (final k in laporan.perKategori.take(5))
+                    PieChartSectionData(
+                      value: k.total.toDouble(),
+                      color: Color(k.warna),
+                      radius: 32,
+                      showTitle: false,
+                    ),
+                  if (laporan.perKategori.length > 5)
+                    PieChartSectionData(
+                      value: laporan.perKategori
+                          .skip(5)
+                          .fold<int>(0, (jumlah, k) => jumlah + k.total)
+                          .toDouble(),
+                      color: tema.colorScheme.outlineVariant,
+                      radius: 32,
+                      showTitle: false,
                     ),
                 ],
-              );
-            },
+              ),
+            ),
           ),
+          const SizedBox(height: Spacing.md),
+          for (final k in laporan.perKategori.take(5))
+            Padding(
+              padding: const EdgeInsets.only(bottom: Spacing.xs),
+              child: Row(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: Color(k.warna),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: Spacing.sm),
+                  Expanded(child: Text(k.nama)),
+                  Text(
+                    '${formatRupiah(k.total)}  '
+                    '(${(k.total / laporan.pengeluaran * 100).toStringAsFixed(0)}%)',
+                    style: tema.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: Spacing.xl),
+        ],
+        if (laporan.tren.isNotEmpty) ...[
+          Text('Tren', style: tema.textTheme.titleMedium),
+          const SizedBox(height: Spacing.md),
+          SizedBox(height: 180, child: _GrafikTren(titik: laporan.tren)),
+          const SizedBox(height: Spacing.xl),
+        ],
+        Text('Pengeluaran terbesar', style: tema.textTheme.titleMedium),
+        const SizedBox(height: Spacing.sm),
+        for (final t in laporan.terbesar)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(t.kategori),
+            subtitle: Text(formatTanggalPendek(t.waktu)),
+            trailing: Text(formatRupiah(t.nominal)),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AddTransactionPage(transaksiId: t.transaksiId),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Grafik batang tren. Periode sampai 31 hari memakai batang harian, periode
+/// lebih panjang memakai batang bulanan supaya tetap terbaca.
+class _GrafikTren extends StatelessWidget {
+  const _GrafikTren({required this.titik});
+
+  final List<TitikTren> titik;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final bulanan = titik.first.bulanan;
+    final format = DateFormat(bulanan ? 'MMM' : 'd/M', kLocaleId);
+    final maksimum = titik.fold<int>(
+      1,
+      (nilai, t) => t.keluar > nilai ? t.keluar : nilai,
+    );
+
+    return BarChart(
+      BarChartData(
+        alignment: BarChartAlignment.spaceAround,
+        maxY: maksimum * 1.2,
+        barTouchData: BarTouchData(
+          touchTooltipData: BarTouchTooltipData(
+            getTooltipItem: (grup, _, batang, _) => BarTooltipItem(
+              formatRupiah(batang.toY.round()),
+              tema.textTheme.bodySmall ?? const TextStyle(),
+            ),
+          ),
+        ),
+        gridData: const FlGridData(show: false),
+        borderData: FlBorderData(show: false),
+        titlesData: FlTitlesData(
+          leftTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 24,
+              getTitlesWidget: (nilai, meta) {
+                final indeks = nilai.toInt();
+                if (indeks < 0 || indeks >= titik.length) {
+                  return const SizedBox.shrink();
+                }
+                // Label tiap batang akan bertumpuk untuk periode panjang.
+                final langkah = (titik.length / 6).ceil();
+                if (indeks % langkah != 0) return const SizedBox.shrink();
+                return Text(
+                  format.format(titik[indeks].tanggal),
+                  style: tema.textTheme.labelSmall,
+                );
+              },
+            ),
+          ),
+        ),
+        barGroups: [
+          for (var i = 0; i < titik.length; i++)
+            BarChartGroupData(
+              x: i,
+              barRods: [
+                BarChartRodData(
+                  toY: titik[i].keluar.toDouble(),
+                  width: titik.length > 20 ? 6 : 12,
+                  color: tema.colorScheme.error,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ],
+            ),
         ],
       ),
     );

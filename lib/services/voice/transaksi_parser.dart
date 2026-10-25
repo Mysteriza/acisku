@@ -41,41 +41,49 @@ class TransaksiParser {
         .toList();
 
     var total = 0;
-    var sekarang = 0;
+    var grup = 0;
+    var terakhir = 0;
     var adaAngka = false;
 
     for (final k in kata) {
       if (_satuan.containsKey(k)) {
-        sekarang += _satuan[k]!;
+        final nilai = _satuan[k]!;
+        grup += nilai;
+        terakhir = nilai;
         adaAngka = true;
         continue;
       }
 
       switch (k) {
         case 'seratus':
-          sekarang += 100;
+          grup += 100;
+          terakhir = 100;
           adaAngka = true;
         case 'ratus':
         case 'ratusan':
-          sekarang *= 100;
+          // "dua ratus" berarti 2 menjadi 200, bukan 100 + 2 menjadi 200.
+          grup = grup - terakhir + terakhir * 100;
+          terakhir *= 100;
         case 'puluh':
-          sekarang *= 10;
+          grup = grup - terakhir + terakhir * 10;
+          terakhir *= 10;
         case 'belas':
-          sekarang += 10;
+          grup += 10;
+          terakhir += 10;
         case 'setengah':
           continue;
         default:
           if (_skala.containsKey(k)) {
             final skala = _skala[k]!;
-            if (sekarang == 0) sekarang = 1;
-            total += sekarang * skala;
-            sekarang = 0;
+            total += (grup == 0 ? 1 : grup) * skala;
+            grup = 0;
+            terakhir = 0;
             adaAngka = true;
           }
       }
     }
 
-    total += sekarang;
+    total += grup;
     if (!adaAngka || total <= 0) return null;
     return total;
   }

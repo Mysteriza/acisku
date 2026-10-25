@@ -29,7 +29,7 @@ Aplikasi menampilkan ringkasan saldo di Beranda, mencatat transaksi manual atau 
 | Pengaturan | Login Google, tema, privasi (PIN + biometrik), API key AI, kelola entitas, notifikasi, backup/restore, reset, hapus akun |
 | Master data | CRUD Dompet, Target Tabungan, Kategori |
 | Keamanan | SQLCipher, PIN Argon2id, biometrik, auto-lock, backup AES-256-GCM |
-| Backup | Otomatis saat aplikasi dibuka, manual, rotasi 3 berkas di Drive, ekspor/impor berkas lokal |
+| Backup | Otomatis saat aplikasi dibuka, manual, rotasi 3 berkas di Drive |
 | Notifikasi | Pengingat harian dengan jam dan pesan yang bisa diubah |
 | Widget | Widget layar utama 4x2 |
 | Ekstra | Transfer antar dompet, pencarian & filter riwayat, mode gelap, grafik tren |
@@ -337,11 +337,9 @@ Tombol **Cadangkan sekarang** di Pengaturan. Tidak meminta passphrase. Menampilk
 
 ### Backup berkas lokal
 
-Berguna saat akun Google hilang atau Drive tidak dapat diakses.
-
-- **Cadangkan ke berkas**: hasil enkripsi yang sama dibagikan lewat `share_plus` dengan nama `acisku_backup_YYYYMMDD_HHmmss.enc`. Pengguna memilih sendiri tujuannya (Penyimpanan, Drive pribadi, atau aplikasi lain).
-- **Pulihkan dari berkas**: `file_picker` membuka pemilih berkas `.enc`, lalu alur passphrase dan pratinjau yang sama dengan restore Drive.
-- Format berkas identik dengan backup Drive, sehingga kedua jalur saling menggantikan.
+Dibatalkan oleh pemilik produk. Acisku tidak menyediakan ekspor/impor berkas
+`.enc` ke penyimpanan lokal, sehingga tidak ada `share_plus` maupun `file_picker`
+di dependensi. Satu-satunya jalur cadangan adalah Google Drive.
 
 ### Hapus akun
 
@@ -564,8 +562,6 @@ Versi diambil dari pub.dev pada 2026-10-25.
 | speech_to_text | 7.5.0 | Input suara |
 | uuid | 4.6.0 | ID |
 | path_provider | 2.1.6 | Lokasi berkas |
-| share_plus | 13.3.1 | Bagikan berkas backup lokal |
-| file_picker | 13.2.0 | Pilih berkas backup untuk dipulihkan |
 | connectivity_plus | 7.3.2 | Deteksi koneksi untuk backup otomatis |
 | package_info_plus | 10.2.2 | Versi aplikasi |
 | flutter_lints | 6.0.0 (dev) | Lint |

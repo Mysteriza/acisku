@@ -10,15 +10,23 @@ import '../../../core/format/tanggal.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/konfirmasi_hapus.dart';
 import '../../../services/voice/speech_service.dart';
 import '../../../services/voice/transaksi_parser.dart';
-import '../../../services/widget_bridge/home_widget_service.dart';
+import '../../../services/widget_bridge/widget_sync.dart';
 
 /// Form tambah dan ubah transaksi.
 class AddTransactionPage extends ConsumerStatefulWidget {
-  const AddTransactionPage({super.key, this.transaksiId});
+  const AddTransactionPage({
+    super.key,
+    this.transaksiId,
+    this.mulaiDenganSuara = false,
+  });
 
   final String? transaksiId;
+
+  /// Membuka lembar rekam suara segera setelah layar tampil.
+  final bool mulaiDenganSuara;
 
   @override
   ConsumerState<AddTransactionPage> createState() => _AddTransactionPageState();
@@ -38,6 +46,49 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
 
   bool get _valid =>
       _nilai > 0 && _walletId != null && _categoryId != null && !_sibuk;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.transaksiId != null) _muat();
+    if (widget.mulaiDenganSuara) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _bukaSuara();
+      });
+    }
+  }
+
+  /// Mengisi form dengan data lama supaya menyimpan tidak menimpa dengan
+  /// nilai kosong.
+  Future<void> _muat() async {
+    final repo = await ref.read(transactionRepositoryProvider.future);
+    final t = await repo.cariSatu(widget.transaksiId!);
+    if (t == null || !mounted) return;
+    setState(() {
+      _tipe = t.tipe;
+      _nilai = t.nominal;
+      _nominal.text = formatRupiah(t.nominal, denganSimbol: false);
+      _walletId = t.walletId;
+      _categoryId = t.categoryId;
+      _catatan.text = t.catatan ?? '';
+      _waktu = DateTime.fromMillisecondsSinceEpoch(t.terjadiPada);
+      _sumber = t.sumber;
+    });
+  }
+
+  Future<void> _hapus() async {
+    final yakin = await konfirmasiSederhana(
+      context,
+      judul: 'Hapus transaksi?',
+      pesan: 'Transaksi ini akan hilang dari riwayat dan laporan.',
+    );
+    if (!yakin || !mounted) return;
+
+    final repo = await ref.read(transactionRepositoryProvider.future);
+    await repo.hapus(widget.transaksiId!);
+    await repo.tandaiPerluBackup();
+    if (mounted) Navigator.of(context).pop();
+  }
 
   @override
   void dispose() {
@@ -88,15 +139,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
         sumber: _sumber,
       );
       await repo.tandaiPerluBackup();
-
-      final db = await ref.read(appDatabaseProvider.future);
-      final ringkasan = await db.watchRingkasanHari(DateTime.now()).first;
-      final saldo = await db.watchSaldoSemua().first;
-      await HomeWidgetService.sinkronkan(
-        totalSaldo: saldo.fold<int>(0, (a, b) => a + b.saldo),
-        pengeluaranHariIni: ringkasan.keluar,
-        pemasukanHariIni: ringkasan.masuk,
-      );
+      await sinkronkanWidget(ref);
 
       if (mounted) Navigator.of(context).pop();
     } on Object {
@@ -149,6 +192,12 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
             icon: const Icon(Icons.mic_none),
             tooltip: 'Input suara',
           ),
+          if (widget.transaksiId != null)
+            IconButton(
+              onPressed: _hapus,
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Hapus transaksi',
+            ),
         ],
       ),
       body: ListView(

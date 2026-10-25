@@ -33,10 +33,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
   Future<BackupService> _layanan() async {
     final db = await ref.read(appDatabaseProvider.future);
-    return BackupService(
-      db: db,
-      cipher: ref.read(backupCipherProvider),
-    );
+    return BackupService(db, ref.read(backupCipherProvider));
   }
 
   Future<void> _muat() async {

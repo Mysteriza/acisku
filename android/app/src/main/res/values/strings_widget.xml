@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Acisku · saldo</string>
+    <string name="widget_masuk">Masuk</string>
+    <string name="widget_keluar">Keluar</string>
+    <string name="widget_tambah">Catat Transaksi</string>
+</resources>

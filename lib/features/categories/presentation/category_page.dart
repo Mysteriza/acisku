@@ -7,6 +7,7 @@ import '../../../core/format/ikon.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/konfirmasi_hapus.dart';
 
 /// Kelola kategori. Kategori bawaan hanya bisa diubah ikon dan warnanya.
 class CategoryPage extends ConsumerWidget {
@@ -192,6 +193,13 @@ class _SheetKategoriState extends ConsumerState<_SheetKategori> {
             if (widget.awal != null && !widget.awal!.bawaan)
               TextButton(
                 onPressed: () async {
+                  final yakin = await konfirmasiSederhana(
+                    context,
+                    judul: 'Hapus kategori?',
+                    pesan: 'Transaksi lama tetap tersimpan, tetapi kategori ini '
+                        'hilang dari pilihan baru.',
+                  );
+                  if (!yakin || !context.mounted) return;
                   final repo = await ref.read(categoryRepositoryProvider.future);
                   await repo.hapus(widget.awal!.id);
                   if (context.mounted) Navigator.of(context).pop();

@@ -38,7 +38,7 @@ class HomeWidgetService {
     );
     await HomeWidget.saveWidgetData<String>(
       kunciDiperbarui,
-      formatJam(waktu ?? DateTime.now()),
+      'Diperbarui ${formatJam(waktu ?? DateTime.now())}',
     );
     await HomeWidget.updateWidget(androidName: namaWidgetAndroid);
   }
@@ -46,4 +46,7 @@ class HomeWidgetService {
   /// Dipakai saat aplikasi dibuka dari tombol pada widget.
   static Future<Uri?> peluncuranAwal() =>
       HomeWidget.initiallyLaunchedFromHomeWidget();
+
+  /// Ketukan pada widget saat aplikasi sudah berjalan.
+  static Stream<Uri?> get ketukan => HomeWidget.widgetClicked;
 }

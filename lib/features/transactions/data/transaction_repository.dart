@@ -62,7 +62,9 @@ class TransactionRepository {
     String? kata,
     String? tipe,
     String? walletId,
-    String? categoryId,
+    List<String> categoryIds = const [],
+    int? minNominal,
+    int? maxNominal,
     int limit = 50,
   }) {
     final kueri = _dasar()..where(_db.transactions.dihapusPada.isNull());
@@ -73,8 +75,14 @@ class TransactionRepository {
     if (walletId != null && walletId.isNotEmpty) {
       kueri.where(_db.transactions.walletId.equals(walletId));
     }
-    if (categoryId != null && categoryId.isNotEmpty) {
-      kueri.where(_db.transactions.categoryId.equals(categoryId));
+    if (categoryIds.isNotEmpty) {
+      kueri.where(_db.transactions.categoryId.isIn(categoryIds));
+    }
+    if (minNominal != null) {
+      kueri.where(_db.transactions.nominal.isBiggerOrEqualValue(minNominal));
+    }
+    if (maxNominal != null) {
+      kueri.where(_db.transactions.nominal.isSmallerOrEqualValue(maxNominal));
     }
     if (kata != null && kata.trim().isNotEmpty) {
       final pola = '%${kata.trim()}%';

@@ -104,6 +104,9 @@ ThemeData _base({
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: latar,
+    splashColor: tinta.withValues(alpha: 0.10),
+    highlightColor: Colors.transparent,
+    hoverColor: tinta.withValues(alpha: 0.04),
     textTheme: buildTextTheme(tinta: tinta, tintaRedup: tintaRedup),
     // Kedalaman dibangun dari garis dan warna permukaan, bukan bayangan.
     cardTheme: CardThemeData(
@@ -182,6 +185,8 @@ ThemeData _base({
       surfaceTintColor: Colors.transparent,
       elevation: 0,
     ),
-    splashFactory: InkSparkle.splashFactory,
+    // InkSparkle terbaca sebagai kilatan putih terang di atas permukaan gelap,
+    // jadi diganti ripple yang memakai warna tinta tema.
+    splashFactory: InkRipple.splashFactory,
   );
 }

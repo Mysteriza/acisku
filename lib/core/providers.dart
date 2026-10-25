@@ -10,6 +10,7 @@ import 'db/app_database.dart';
 import 'settings/settings_repository.dart';
 import '../features/categories/data/category_repository.dart';
 import '../features/goals/data/goal_repository.dart';
+import '../features/reports/data/report_repository.dart';
 import '../features/transactions/data/transaction_repository.dart';
 import '../features/wallets/data/wallet_repository.dart';
 
@@ -58,6 +59,11 @@ final transactionRepositoryProvider =
 
 final goalRepositoryProvider = FutureProvider<GoalRepository>((ref) async {
   return GoalRepository(await ref.watch(appDatabaseProvider.future));
+});
+
+final reportRepositoryProvider =
+    FutureProvider<ReportRepository>((ref) async {
+  return ReportRepository(await ref.watch(appDatabaseProvider.future));
 });
 
 /// Tema aktif. Dimuat dari database setelah layar pertama tampil, sehingga

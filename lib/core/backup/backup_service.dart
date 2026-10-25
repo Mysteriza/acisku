@@ -12,9 +12,7 @@ import '../db/app_database.dart';
 /// Berkas ditulis ke `appDataFolder`, ruang tersembunyi yang hanya bisa
 /// diakses aplikasi ini. Maksimal tiga berkas disimpan.
 class BackupService {
-  BackupService({required AppDatabase db, required BackupCipher cipher})
-      : _db = db,
-        _cipher = cipher;
+  BackupService(this._db, this._cipher);
 
   final AppDatabase _db;
   final BackupCipher _cipher;
@@ -292,6 +290,24 @@ class BackupService {
     }
 
     return dibuat.id ?? nama;
+  }
+
+  /// Menghapus seluruh cadangan milik akun ini dari Drive.
+  Future<int> hapusSemuaDiDrive(String token) async {
+    final api = _api(token);
+    final semua = await daftarBerkas(token);
+    var terhapus = 0;
+    for (final berkas in semua) {
+      final id = berkas.id;
+      if (id == null) continue;
+      try {
+        await api.files.delete(id);
+        terhapus++;
+      } on drive.DetailedApiRequestError {
+        // Satu berkas gagal dihapus tidak menghentikan sisanya.
+      }
+    }
+    return terhapus;
   }
 
   Future<Uint8List> unduh(String token, String fileId) async {
