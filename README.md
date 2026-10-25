@@ -184,13 +184,14 @@ gunakan `flutter build appbundle` dengan flag yang sama.
 
 ## Ikon aplikasi
 
-Seluruh ukuran launcher dihasilkan dari satu berkas sumber:
+Ikon launcher dibuat sebagai vektor Android, bukan PNG hasil skrip:
 
-```powershell
-python tool/generate_icons.py
-```
+- `android/app/src/main/res/drawable/ic_launcher_foreground.xml` — bentuk dompet
+- `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` — adaptive icon
+- `android/app/src/main/res/values/colors.xml` — warna latar ikon (`#17513C`)
 
-Sesuaikan `SUMBER` di skrip bila lokasi logo berubah.
+Ubah berkas vektor itu lalu build ulang; tidak ada skrip pembuat aset yang perlu
+dijalankan.
 
 ---
 
