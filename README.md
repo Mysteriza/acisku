@@ -112,6 +112,18 @@ aplikasi mobile.
 Bila `serverClientId` kosong, aplikasi tetap terbuka dan menampilkan pesan
 "Login Google belum dikonfigurasi" alih-alih gagal diam-diam.
 
+### Kapan login Google diminta
+
+| Situasi | Yang terjadi |
+|---|---|
+| Setup pertama (belum ada PIN) | layar login Google → PIN → passphrase |
+| Pembukaan berikutnya | layar kunci PIN → aplikasi. **Tidak ada pemilih akun** |
+| Sesi Google kedaluwarsa | aplikasi tetap terbuka; cadangan otomatis berhenti sampai login ulang |
+| Login ulang | **Pengaturan → kartu akun → Masuk dengan Google** |
+
+Sesi lama dipulihkan diam-diam (`attemptLightweightAuthentication`) hanya untuk
+menyalakan cadangan otomatis; jalur itu tidak pernah menampilkan dialog akun.
+
 ---
 
 ## API key Gemini

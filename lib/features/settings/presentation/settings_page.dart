@@ -97,6 +97,30 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
+  /// Satu-satunya jalan masuk Google setelah setup awal.
+  ///
+  /// Aplikasi tidak pernah membuka pemilih akun sendiri saat dibuka, jadi
+  /// login ulang harus datang dari aksi pengguna di sini.
+  Future<void> _masuk() async {
+    try {
+      await GoogleAuthService.instance.masuk();
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Masuk sebagai ${GoogleAuthService.instance.email ?? 'akun Google'}.',
+          ),
+        ),
+      );
+    } on Object catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(GoogleAuthService.pesanGalat(e))));
+    }
+  }
+
   /// Menghapus data lokal, dan bila diminta juga cadangan di Drive.
   ///
   /// Penghapusan Drive bersifat best-effort: bila token tidak tersedia,
@@ -214,6 +238,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
               title: Text(akun.nama ?? 'Belum masuk'),
               subtitle: Text(akun.email ?? 'Masuk dengan Google'),
+              trailing: akun.sudahMasuk ? null : const Icon(Icons.login),
+              onTap: akun.sudahMasuk ? null : _masuk,
             ),
           ),
           const SizedBox(height: Spacing.lg),

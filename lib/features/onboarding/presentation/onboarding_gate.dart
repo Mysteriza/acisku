@@ -64,21 +64,26 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     if (!mounted) return;
     setState(() {
       if (_pinAda) {
+        // Aplikasi sudah pernah disiapkan: cukup buka kunci. Layar login
+        // Google tidak boleh muncul lagi di pembukaan berikutnya.
         _tahap = _Tahap.terkunci;
       } else if (akun != null) {
-        _tahap = _Tahap.siap;
+        // Sudah login tetapi setup belum tuntas: lanjutkan ke pembuatan PIN.
+        _tahap = _Tahap.buatPin;
       } else {
+        // Hanya di sinilah login Google diminta, yaitu setup pertama.
         _tahap = _Tahap.login;
       }
     });
   }
 
+  /// Setelah PIN benar, aplikasi selalu langsung terbuka.
+  ///
+  /// Sesi Google tidak lagi menjadi syarat masuk. Kalau sesinya kedaluwarsa,
+  /// pengguna tetap bisa memakai aplikasi dan login ulang dari Pengaturan saat
+  /// ingin mencadangkan data.
   void _setelahTerbuka() {
-    setState(() {
-      _tahap = GoogleAuthService.instance.sudahMasuk
-          ? _Tahap.siap
-          : _Tahap.login;
-    });
+    setState(() => _tahap = _Tahap.siap);
   }
 
   void _setelahMasuk() {
