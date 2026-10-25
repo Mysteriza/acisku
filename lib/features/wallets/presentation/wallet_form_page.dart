@@ -7,6 +7,7 @@ import '../../../core/format/ikon.dart';
 import '../../../core/format/label_tipe_dompet.dart';
 import '../../../core/format/rupiah.dart';
 import '../../../core/format/rupiah_input_formatter.dart';
+import '../../../core/format/warna.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
@@ -120,22 +121,21 @@ class WalletFormPage extends ConsumerWidget {
   }
 }
 
-/// Label kecil di atas kelompok isian.
-class _LabelIsian extends StatelessWidget {
-  const _LabelIsian(this.teks);
+/// Bulatan kecil sebagai cuplikan warna aktif.
+class _BulatanWarna extends StatelessWidget {
+  const _BulatanWarna({required this.warna});
 
-  final String teks;
+  final int warna;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Spacing.sm),
-      child: Text(
-        teks.toUpperCase(),
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          letterSpacing: 1.1,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: Color(warna),
+        shape: BoxShape.circle,
+        border: Border.all(color: Theme.of(context).colorScheme.outline),
       ),
     );
   }
@@ -157,6 +157,8 @@ class _SheetDompetState extends ConsumerState<_SheetDompet> {
   late String _ikon;
   late int _warna;
   bool _sibuk = false;
+  bool _ikonTerbuka = false;
+  bool _warnaTerbuka = false;
 
   @override
   void initState() {
@@ -282,16 +284,40 @@ class _SheetDompetState extends ConsumerState<_SheetDompet> {
               ),
             ),
             const SizedBox(height: Spacing.lg),
-            const _LabelIsian('Ikon'),
-            PemilihIkon(
-              aktif: _ikon,
-              onPilih: (nama) => setState(() => _ikon = nama),
+            BagianLipat(
+              judul: 'Ikon',
+              ringkasan: 'Ketuk untuk memilih',
+              pratinjau: PetakIkon(
+                ikon: _ikon,
+                aktif: true,
+                onTap: () => setState(() => _ikonTerbuka = !_ikonTerbuka),
+              ),
+              terbuka: _ikonTerbuka,
+              onToggle: () => setState(() => _ikonTerbuka = !_ikonTerbuka),
+              anak: PemilihIkon(
+                aktif: _ikon,
+                // Setelah dipilih, bagian dilipat kembali agar lembar tetap
+                // ringkas dan tombol simpan tidak terdorong jauh ke bawah.
+                onPilih: (nama) => setState(() {
+                  _ikon = nama;
+                  _ikonTerbuka = false;
+                }),
+              ),
             ),
-            const SizedBox(height: Spacing.lg),
-            const _LabelIsian('Warna'),
-            PemilihWarna(
-              aktif: _warna,
-              onPilih: (warna) => setState(() => _warna = warna),
+            const SizedBox(height: Spacing.sm),
+            BagianLipat(
+              judul: 'Warna',
+              ringkasan: heksWarna(_warna),
+              pratinjau: _BulatanWarna(warna: _warna),
+              terbuka: _warnaTerbuka,
+              onToggle: () => setState(() => _warnaTerbuka = !_warnaTerbuka),
+              anak: PemilihWarna(
+                aktif: _warna,
+                onPilih: (warna) => setState(() {
+                  _warna = warna;
+                  _warnaTerbuka = false;
+                }),
+              ),
             ),
             const SizedBox(height: Spacing.xl),
             FilledButton(

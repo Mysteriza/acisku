@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/db/tables.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/format/ikon.dart';
+import '../../../core/format/warna.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
@@ -132,6 +133,8 @@ class _SheetKategoriState extends ConsumerState<_SheetKategori> {
   late final TextEditingController _nama;
   late String _ikon;
   late int _warna;
+  bool _ikonTerbuka = false;
+  bool _warnaTerbuka = false;
   String? _galat;
 
   @override
@@ -203,22 +206,46 @@ class _SheetKategoriState extends ConsumerState<_SheetKategori> {
               ),
             ),
             const SizedBox(height: Spacing.sm),
-            PemilihIkon(
-              aktif: _ikon,
-              onPilih: (nama) => setState(() => _ikon = nama),
-            ),
-            const SizedBox(height: Spacing.lg),
-            Text(
-              'WARNA',
-              style: tema.textTheme.labelSmall?.copyWith(
-                letterSpacing: 1.1,
-                color: tema.colorScheme.onSurfaceVariant,
+            BagianLipat(
+              judul: 'Ikon',
+              ringkasan: 'Ketuk untuk memilih',
+              pratinjau: PetakIkon(
+                ikon: _ikon,
+                aktif: true,
+                onTap: () => setState(() => _ikonTerbuka = !_ikonTerbuka),
+              ),
+              terbuka: _ikonTerbuka,
+              onToggle: () => setState(() => _ikonTerbuka = !_ikonTerbuka),
+              anak: PemilihIkon(
+                aktif: _ikon,
+                onPilih: (nama) => setState(() {
+                  _ikon = nama;
+                  _ikonTerbuka = false;
+                }),
               ),
             ),
             const SizedBox(height: Spacing.sm),
-            PemilihWarna(
-              aktif: _warna,
-              onPilih: (warna) => setState(() => _warna = warna),
+            BagianLipat(
+              judul: 'Warna',
+              ringkasan: heksWarna(_warna),
+              pratinjau: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: Color(_warna),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: tema.colorScheme.outline),
+                ),
+              ),
+              terbuka: _warnaTerbuka,
+              onToggle: () => setState(() => _warnaTerbuka = !_warnaTerbuka),
+              anak: PemilihWarna(
+                aktif: _warna,
+                onPilih: (warna) => setState(() {
+                  _warna = warna;
+                  _warnaTerbuka = false;
+                }),
+              ),
             ),
             const SizedBox(height: Spacing.xl),
             FilledButton(onPressed: _simpan, child: const Text('Simpan')),

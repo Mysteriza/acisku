@@ -684,3 +684,112 @@ class _SliderRona extends StatelessWidget {
     );
   }
 }
+
+/// Bagian isian yang bisa dilipat.
+///
+/// Dipakai untuk pemilih ikon dan warna: saat tertutup hanya satu baris yang
+/// terlihat, jadi lembar formulir tidak langsung memenuhi layar.
+class BagianLipat extends StatelessWidget {
+  const BagianLipat({
+    super.key,
+    required this.judul,
+    required this.pratinjau,
+    required this.terbuka,
+    required this.onToggle,
+    required this.anak,
+    this.ringkasan,
+  });
+
+  final String judul;
+
+  /// Cuplikan pilihan saat ini, ditampilkan di sisi kiri judul.
+  final Widget pratinjau;
+
+  /// Teks kecil di bawah judul, misalnya kode warna aktif.
+  final String? ringkasan;
+
+  final bool terbuka;
+  final VoidCallback onToggle;
+  final Widget anak;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final sudut = BorderRadius.circular(Radii.kontrol);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: tema.colorScheme.surfaceContainer,
+        borderRadius: sudut,
+        border: Border.all(color: tema.colorScheme.outline),
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            onTap: onToggle,
+            borderRadius: sudut,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Spacing.md,
+                vertical: Spacing.sm,
+              ),
+              child: Row(
+                children: [
+                  pratinjau,
+                  const SizedBox(width: Spacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(judul, style: tema.textTheme.bodyLarge),
+                        if (ringkasan != null)
+                          Text(
+                            ringkasan!,
+                            style: tema.textTheme.bodySmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                      ],
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: terbuka ? 0.5 : 0,
+                    duration: Motion.standar,
+                    curve: Curves.easeOut,
+                    child: Icon(
+                      Icons.expand_more,
+                      color: tema.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: Motion.standar,
+            curve: Curves.easeOut,
+            alignment: Alignment.topCenter,
+            child: terbuka
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Spacing.md,
+                      0,
+                      Spacing.md,
+                      Spacing.md,
+                    ),
+                    child: Column(
+                      children: [
+                        Divider(color: tema.colorScheme.outline, height: 1),
+                        const SizedBox(height: Spacing.md),
+                        anak,
+                      ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+}
