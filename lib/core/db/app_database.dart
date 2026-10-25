@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../errors/failure.dart';
 import 'seed.dart';
 import 'tables.dart';
 
@@ -195,17 +196,36 @@ WHERE dihapus_pada IS NULL AND terjadi_pada BETWEEN ? AND ?
 /// Membuka database terenkripsi SQLCipher.
 ///
 /// [pragmaKey] harus berbentuk `x'<hex 32 byte>'` dari `KeyManager`.
+///
+/// Kunci yang salah tidak ditolak oleh `PRAGMA key`; SQLCipher baru gagal saat
+/// halaman pertama dibaca. Karena itu skema langsung diprobe di sini supaya
+/// kegagalan muncul sebagai [DatabaseException] yang jelas, bukan
+/// "file is not a database" jauh di dalam query fitur.
 Future<AppDatabase> bukaDatabaseTerenkripsi({required String pragmaKey}) async {
   final dir = await getApplicationSupportDirectory();
   final berkas = File(p.join(dir.path, 'acisku.db'));
+  final sudahAda = berkas.existsSync();
 
-  return AppDatabase(
+  final db = AppDatabase(
     NativeDatabase.createInBackground(
       berkas,
       setup: (db) {
         db.execute('PRAGMA key = $pragmaKey;');
         db.execute('PRAGMA cipher_memory_security = ON;');
+        db.select('SELECT count(*) FROM sqlite_master;');
       },
     ),
   );
+
+  try {
+    await db.customSelect('SELECT count(*) FROM sqlite_master;').get();
+  } on SqliteException {
+    await db.close();
+    // Berkas lama dengan kunci baru berarti kunci di Keystore hilang. Data
+    // tidak dihapus: pengguna masih bisa memulihkan dari cadangan.
+    if (sudahAda) throw const DatabaseException();
+    rethrow;
+  }
+
+  return db;
 }

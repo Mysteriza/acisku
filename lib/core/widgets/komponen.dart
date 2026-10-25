@@ -224,6 +224,8 @@ class KosongSeksi extends StatelessWidget {
         vertical: Spacing.xl,
       ),
       child: Column(
+        // Tanpa ini kartu ikut setinggi layar bila dipakai di luar ListView.
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
             width: 56,

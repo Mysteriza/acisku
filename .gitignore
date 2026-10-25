@@ -84,3 +84,7 @@ yarn-error.log*
 .venv/
 __pycache__/
 *.pyc
+
+# ── Indeks lokal, bukan bagian dari aplikasi ──────────────────
+.codebase-memory/
+

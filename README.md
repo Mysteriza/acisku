@@ -134,9 +134,13 @@ transaksi terakhir) dikirim ke Google. Pemberitahuan privasi muncul sekali per s
 
 | Lapis | Mekanisme |
 |---|---|
-| Database | SQLCipher AES-256, kunci 32 byte acak dari `Random.secure()`, disimpan di Android Keystore |
-| Akses aplikasi | PIN 6 digit (Argon2id 64 MiB, 3 iterasi, paralelisme 2) + biometrik opsional, auto-lock saat `paused` |
-| Cadangan | AES-256-GCM; kunci diturunkan dari passphrase pemulihan lewat Argon2id |
+| Database | SQLCipher AES-256, kunci 32 byte acak dari `Random.secure()`, disimpan di Android Keystore, `cipher_memory_security = ON` |
+| Akses aplikasi | PIN 6 digit (Argon2id 19 MiB, 2 iterasi, paralelisme 1 sesuai OWASP) + biometrik opsional, auto-lock saat `paused`, jeda percobaan berjenjang 30 dtk → 15 mnt |
+| Cadangan | AES-256-GCM dengan envelope key; KEK diturunkan dari passphrase pemulihan lewat Argon2id 64 MiB / 3 iterasi |
+| Jaringan | HTTPS saja; `usesCleartextTraffic="false"` + `network_security_config` menolak trafik terbuka di tingkat platform |
+| Data di disk | `allowBackup="false"`, `fullBackupContent="false"`; tidak ada salinan otomatis ke Google Backup |
+| Cuplikan layar | `FLAG_SECURE` dipasang selama aplikasi di latar belakang, jadi thumbnail di daftar aplikasi terbaru kosong |
+| Rilis | R8 `minifyEnabled` + `shrinkResources`, build dengan `--obfuscate --split-debug-info` |
 
 Passphrase pemulihan dibuat di **Pengaturan → Cadangan**. Tanpa passphrase,
 cadangan memakai kunci perangkat dan hanya bisa dibuka di HP yang sama. Acisku
@@ -164,6 +168,17 @@ storeFile=C:/path/ke/keystore.jks
 
 Tanpa berkas itu, build rilis tetap berhasil tetapi ditandatangani kunci debug.
 Keystore dan password tidak boleh masuk repositori.
+
+Build rilis untuk distribusi:
+
+```bash
+flutter build apk --release --obfuscate --split-debug-info=build/symbols \
+  --target-platform android-arm64
+```
+
+Simpan folder `build/symbols` (di-gitignore) di tempat aman. Tanpa berkas itu,
+stack trace rilis hanya berisi nama simbol yang sudah diacak. Untuk Play Store
+gunakan `flutter build appbundle` dengan flag yang sama.
 
 ---
 

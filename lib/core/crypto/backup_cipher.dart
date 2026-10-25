@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../errors/failure.dart';
@@ -92,6 +92,23 @@ class BackupCipher {
         ? base64.decode(kekPassphrase)
         : await _kekPerangkat();
 
+    return bungkusDenganKek(
+      snapshot: snapshot,
+      kek: kek,
+      salt: salt,
+      mode: mode,
+    );
+  }
+
+  /// Bagian murni dari [encrypt]: tidak menyentuh penyimpanan platform,
+  /// sehingga bisa diuji tanpa Android Keystore.
+  @visibleForTesting
+  static Future<Uint8List> bungkusDenganKek({
+    required Map<String, dynamic> snapshot,
+    required List<int> kek,
+    required List<int> salt,
+    required int mode,
+  }) async {
     final cek = acakByte(_ukuranCek);
     final nonceBungkus = acakByte(_ukuranNonce);
     final nonceData = acakByte(_ukuranNonce);
@@ -217,7 +234,16 @@ class BackupCipher {
     return hash.bytes;
   }
 
-  Future<List<int>> _turunanKek(String passphrase, List<int> salt) async {
+  Future<List<int>> _turunanKek(String passphrase, List<int> salt) =>
+      turunanKekPassphrase(passphrase, salt);
+
+  /// Derivasi Argon2id yang dipakai untuk mengubah passphrase menjadi KEK.
+  /// Dipisah supaya pengujian bisa membangun berkas dengan kunci yang sama.
+  @visibleForTesting
+  static Future<List<int>> turunanKekPassphrase(
+    String passphrase,
+    List<int> salt,
+  ) async {
     final kunci = await _argon.deriveKeyFromPassword(
       password: passphrase,
       nonce: salt,

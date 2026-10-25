@@ -9,6 +9,7 @@ import '../../../core/format/tanggal.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/komponen.dart';
 import '../../transactions/presentation/add_transaction_page.dart';
 import '../data/report_repository.dart';
 import '../domain/laporan.dart';
@@ -74,20 +75,21 @@ class ReportsPage extends ConsumerWidget {
           Spacing.xxl,
         ),
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final p in PeriodeLaporan.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: Spacing.sm),
-                    child: ChoiceChip(
-                      label: Text(p.label),
-                      selected: periode == p,
-                      onSelected: (_) => _pilihPeriode(context, ref, p),
-                    ),
-                  ),
-              ],
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(right: Spacing.lg),
+              itemCount: PeriodeLaporan.values.length,
+              separatorBuilder: (_, _) => const SizedBox(width: Spacing.sm),
+              itemBuilder: (_, i) {
+                final p = PeriodeLaporan.values[i];
+                return _PilPeriode(
+                  label: p.label,
+                  aktif: periode == p,
+                  onTap: () => _pilihPeriode(context, ref, p),
+                );
+              },
             ),
           ),
           if (periode == PeriodeLaporan.khusus && khusus != null) ...[
@@ -115,13 +117,14 @@ class ReportsPage extends ConsumerWidget {
             ),
             data: (data) {
               if (data.kosong) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: Spacing.xxl),
-                  child: Center(
-                    child: Text(
-                      'Belum ada transaksi pada periode ini.',
-                      style: tema.textTheme.bodySmall,
-                    ),
+                return const Padding(
+                  padding: EdgeInsets.only(top: Spacing.lg),
+                  child: KosongSeksi(
+                    ikon: Icons.bar_chart_outlined,
+                    judul: 'Belum ada transaksi',
+                    keterangan:
+                        'Tidak ada catatan pada periode ini. Coba ganti '
+                        'periode atau hapus filter.',
                   ),
                 );
               }
@@ -602,6 +605,52 @@ class _GrafikTren extends StatelessWidget {
               ],
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Pil periode. Menggantikan ChoiceChip yang terlalu tinggi untuk deretan
+/// tujuh pilihan.
+class _PilPeriode extends StatelessWidget {
+  const _PilPeriode({
+    required this.label,
+    required this.aktif,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool aktif;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Radii.kontrol),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: Spacing.md),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: aktif
+              ? tema.colorScheme.primaryContainer
+              : tema.colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(Radii.kontrol),
+          border: Border.all(
+            color: aktif ? tema.colorScheme.primary : tema.colorScheme.outline,
+          ),
+        ),
+        child: Text(
+          label,
+          style: tema.textTheme.labelMedium?.copyWith(
+            color: aktif
+                ? tema.colorScheme.primary
+                : tema.colorScheme.onSurfaceVariant,
+            fontWeight: aktif ? FontWeight.w600 : FontWeight.w500,
+          ),
+        ),
       ),
     );
   }

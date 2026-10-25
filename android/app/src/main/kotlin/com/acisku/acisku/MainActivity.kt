@@ -2,12 +2,40 @@ package com.acisku.acisku
 
 import android.content.pm.PackageManager
 import android.os.Build
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
+    /**
+     * Cuplikan layar di daftar aplikasi terbaru bisa membocorkan saldo, jadi
+     * jendela ditandai aman selama aplikasi tidak di depan. Tangkapan layar
+     * saat aplikasi terbuka tetap diizinkan agar pengguna bisa membagikan
+     * laporannya sendiri.
+     */
+    override fun onResume() {
+        super.onResume()
+        aturLayarAman(false)
+    }
+
+    override fun onPause() {
+        aturLayarAman(true)
+        super.onPause()
+    }
+
+    private fun aturLayarAman(aman: Boolean) {
+        if (aman) {
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE,
+            )
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
