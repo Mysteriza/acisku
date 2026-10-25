@@ -310,7 +310,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
           Spacing.lg,
           Spacing.lg,
           Spacing.lg,
-          Spacing.xxl + 96,
+          Spacing.xxl + 72,
         ),
         children: [
           SegmentedButton<String>(
@@ -349,45 +349,38 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                     color: tema.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Text('Rp', style: tema.textTheme.titleMedium),
-                    const SizedBox(width: Spacing.sm),
-                    Expanded(
-                      child: TextField(
-                        controller: _nominal,
-                        keyboardType: TextInputType.number,
-                        textAlign: TextAlign.center,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          const RupiahInputFormatter(),
-                        ],
-                        style: tema.textTheme.displaySmall,
-                        // Kartu ini sudah menjadi kotak isian. Tema memberi
-                        // enabledBorder dan filled, jadi keduanya harus
-                        // dimatikan eksplisit; `border` saja tidak cukup.
-                        decoration: const InputDecoration(
-                          hintText: '0',
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          errorBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          filled: false,
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                        onChanged: (teks) =>
-                            setState(() => _nilai = parseRupiah(teks) ?? 0),
-                      ),
-                    ),
+                // Tanpa awalan "Rp", angka bisa rata tengah terhadap kartu.
+                // Satuannya sudah jelas dari konteks aplikasi.
+                TextField(
+                  controller: _nominal,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    const RupiahInputFormatter(),
                   ],
+                  style: tema.textTheme.displaySmall,
+                  // Kartu ini sudah menjadi kotak isian. Tema memberi
+                  // enabledBorder dan filled, jadi keduanya harus
+                  // dimatikan eksplisit; `border` saja tidak cukup.
+                  decoration: const InputDecoration(
+                    hintText: '0',
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    filled: false,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  onChanged: (teks) =>
+                      setState(() => _nilai = parseRupiah(teks) ?? 0),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: Spacing.xl),
+          const SizedBox(height: Spacing.lg),
           Text('Dompet', style: tema.textTheme.labelMedium),
           const SizedBox(height: Spacing.sm),
           dompet.when(
@@ -424,7 +417,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
               );
             },
           ),
-          const SizedBox(height: Spacing.xl),
+          const SizedBox(height: Spacing.lg),
           Text('Kategori', style: tema.textTheme.labelMedium),
           const SizedBox(height: Spacing.sm),
           kategori.when(
@@ -436,7 +429,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: Spacing.sm,
               crossAxisSpacing: Spacing.sm,
-              childAspectRatio: 3.4,
+              childAspectRatio: 3.8,
               children: [
                 for (final k in daftar)
                   _PetakKategori(
@@ -447,7 +440,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
               ],
             ),
           ),
-          const SizedBox(height: Spacing.xl),
+          const SizedBox(height: Spacing.lg),
           TextField(
             controller: _catatan,
             maxLength: 200,
@@ -464,7 +457,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
               '${formatTanggalPanjang(_waktu)} · ${formatJam(_waktu)}',
             ),
           ),
-          const SizedBox(height: Spacing.xl),
+          const SizedBox(height: Spacing.lg),
         ],
       ),
     );
