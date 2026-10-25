@@ -20,6 +20,12 @@ import '../features/wallets/data/wallet_repository.dart';
 final keyManagerProvider = Provider<KeyManager>((ref) => KeyManager());
 final pinHasherProvider = Provider<PinHasher>((ref) => PinHasher());
 
+/// Dinaikkan setiap PIN diubah atau dimatikan.
+///
+/// Gerbang aplikasi mendengarkan nilai ini supaya status PIN pada sesi yang
+/// sedang berjalan ikut menyesuaikan tanpa perlu membuka ulang aplikasi.
+final pembaruanKeamananProvider = StateProvider<int>((ref) => 0);
+
 /// Pemantau konektivitas. Mulai memeriksa begitu pertama kali dibaca.
 final koneksiProvider = Provider<KoneksiService>((ref) {
   final layanan = KoneksiService()..mulai();

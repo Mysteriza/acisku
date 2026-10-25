@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Ikon launcher memakai artwork yang sama dengan logo di dalam aplikasi.
-    Foreground berupa PNG tanpa latar, latar tile putih, sehingga mask launcher
-    memotong bentuknya dengan mulus tanpa kotak atau bingkai tambahan.
+    Artwork ikon kini satu kesatuan: bidang hijau membulat dengan logo di
+    tengahnya. Karena itu bidangnya dipakai sebagai lapisan latar (penuh sampai
+    108 dp), dan lapisan depan dibiarkan transparan. Mask launcher — bulat,
+    squircle, atau kotak — hanya memotong tepi artwork, sementara logo tetap di
+    dalam zona aman 72 dp sehingga tidak ikut terpotong.
 -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/ic_launcher_background" />
-    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <background android:drawable="@mipmap/ic_launcher_background" />
+    <foreground android:drawable="@android:color/transparent" />
 </adaptive-icon>

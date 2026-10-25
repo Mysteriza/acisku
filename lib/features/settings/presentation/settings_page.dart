@@ -11,6 +11,7 @@ import '../../goals/presentation/goal_form_page.dart';
 import '../../wallets/presentation/wallet_form_page.dart';
 import 'ai_settings_page.dart';
 import 'backup_page.dart';
+import 'pin_page.dart';
 import 'reminder_page.dart';
 
 /// Pengaturan aplikasi.
@@ -25,6 +26,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   bool _biometrik = false;
   int _autoLock = 0;
   bool _muat = false;
+  bool _pinAktif = false;
   DateTime? _terakhirBackup;
 
   @override
@@ -48,11 +50,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final bio = await repo.biometrikAktif();
     final lock = await repo.autoLockDetik();
     final terakhirBackup = await repo.backupTerakhir();
+    final pinAktif = await ref.read(pinHasherProvider).sudahDiatur();
     if (!mounted) return;
     setState(() {
       _biometrik = bio;
       _autoLock = lock;
       _terakhirBackup = terakhirBackup;
+      _pinAktif = pinAktif;
       _muat = true;
     });
   }
@@ -184,12 +188,29 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           const SizedBox(height: Spacing.lg),
 
           _Judul('Privasi', tema),
+          _Tautan(
+            ikon: Icons.pin_outlined,
+            judul: 'PIN aplikasi',
+            keterangan: _pinAktif
+                ? 'Aktif · bisa diganti atau dimatikan'
+                : 'Tidak aktif · Acisku terbuka tanpa kunci',
+            onTap: () async {
+              await Navigator.of(
+                context,
+              ).push(MaterialPageRoute<void>(builder: (_) => const PinPage()));
+              if (mounted) await _muatPreferensi();
+            },
+          ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Buka dengan sidik jari'),
-            subtitle: const Text('PIN tetap dipakai sebagai cadangan.'),
+            subtitle: Text(
+              _pinAktif
+                  ? 'PIN tetap dipakai sebagai cadangan.'
+                  : 'Aktifkan PIN dulu untuk memakai sidik jari.',
+            ),
             value: _biometrik,
-            onChanged: _muat ? _setBiometrik : null,
+            onChanged: _muat && _pinAktif ? _setBiometrik : null,
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,

@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Latar tile ikon sama dengan latar gambar ikon, supaya tepi artwork
-         menyatu dengan mask launcher. -->
-    <color name="ic_launcher_background">#FFFFFF</color>
     <color name="latar_aplikasi">#FBF8F2</color>
 </resources>

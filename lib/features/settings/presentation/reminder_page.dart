@@ -117,8 +117,6 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                     ikon: Icons.alarm_outlined,
                     judul: 'Belum ada pengingat',
                     keterangan: 'Tambahkan lewat tombol + di kanan bawah.',
-                    aksi: 'Tambah',
-                    onAksi: () => _bukaForm(),
                   )
                 else
                   for (final p in _daftar)

@@ -1,0 +1,61 @@
+import 'package:acisku/core/security/auto_lock.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  final keluar = DateTime(2026, 10, 25, 9, 0, 0);
+
+  test('setelan Segera mengunci tanpa tenggang', () {
+    expect(
+      perluKunciUlang(
+        jeda: Duration.zero,
+        keluarPada: keluar,
+        kembaliPada: keluar,
+      ),
+      isTrue,
+    );
+  });
+
+  test('kembali sebelum jeda 30 detik tidak mengunci', () {
+    expect(
+      perluKunciUlang(
+        jeda: const Duration(seconds: 30),
+        keluarPada: keluar,
+        kembaliPada: keluar.add(const Duration(seconds: 4)),
+      ),
+      isFalse,
+    );
+  });
+
+  test('kembali tepat di batas jeda mengunci', () {
+    expect(
+      perluKunciUlang(
+        jeda: const Duration(seconds: 30),
+        keluarPada: keluar,
+        kembaliPada: keluar.add(const Duration(seconds: 30)),
+      ),
+      isTrue,
+    );
+  });
+
+  test('jeda 5 menit tetap terbuka pada 4 menit 59 detik', () {
+    expect(
+      perluKunciUlang(
+        jeda: const Duration(minutes: 5),
+        keluarPada: keluar,
+        kembaliPada: keluar.add(const Duration(minutes: 4, seconds: 59)),
+      ),
+      isFalse,
+    );
+  });
+
+  test('jeda negatif diperlakukan seperti Segera', () {
+    expect(
+      perluKunciUlang(
+        jeda: const Duration(seconds: -1),
+        keluarPada: keluar,
+        kembaliPada: keluar,
+      ),
+      isTrue,
+    );
+  });
+}

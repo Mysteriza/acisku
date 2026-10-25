@@ -26,7 +26,7 @@ disimpan terenkripsi di perangkat.
 | Laporan | Periode preset, filter tipe/dompet/kategori, rata-rata harian, perbandingan periode, donut kategori, tren batang, 5 pengeluaran terbesar |
 | Asisten AI | Chat Gemini dengan konteks keuangan nyata (20 transaksi terakhir, 5 kategori teratas, saldo per dompet). **Hanya membaca**: tidak punya kemampuan menambah, mengubah, atau menghapus catatan. Prompt sistem memisahkan blok DATA dari instruksi dan mengabaikan perintah yang menyusup lewat catatan atau nama kategori |
 | Input suara | `speech_to_text` locale `id_ID`; hasil selalu masuk form konfirmasi, tidak pernah tersimpan otomatis |
-| Keamanan | PIN 6 digit Argon2id, biometrik, kunci otomatis saat aplikasi ditinggalkan |
+| Keamanan | PIN 6 digit Argon2id, biometrik, kunci otomatis sesuai jeda pilihan (Segera / 30 dtk / 1 mnt / 5 mnt). PIN bisa diganti atau dimatikan di **Pengaturan → PIN aplikasi** |
 | Cadangan | **Manual**: tarik Beranda ke bawah → konfirmasi → kirim. Dilewati bila isi tidak berubah sejak backup terakhir. Waktu backup terakhir tampil di Pengaturan. Pemulihan dari cadangan terbaru lewat **Pengaturan → Cadangan** |
 | Pengaturan | Tema, privasi, API key AI, pengingat harian (banyak jam sekaligus, tiap jam punya pesan sendiri, bisa diubah/dihapus/dinonaktifkan), reset data, hapus seluruh data |
 | Widget | Widget layar utama 4x2 dengan tombol "Catat Transaksi" |
@@ -210,7 +210,8 @@ transaksi terakhir) dikirim ke Google. Pemberitahuan privasi muncul sekali per s
 | Lapis | Mekanisme |
 |---|---|
 | Database | SQLCipher AES-256, kunci 32 byte acak dari `Random.secure()`, disimpan di Android Keystore, `cipher_memory_security = ON` |
-| Akses aplikasi | PIN 6 digit (Argon2id 19 MiB, 2 iterasi, paralelisme 1 sesuai OWASP) + biometrik opsional, auto-lock saat `paused`, jeda percobaan berjenjang 30 dtk → 15 mnt |
+| Akses aplikasi | PIN 6 digit (Argon2id 19 MiB, 2 iterasi, paralelisme 1 sesuai OWASP) + biometrik opsional; kunci otomatis mengikuti jeda pilihan pengguna; jeda percobaan berjenjang 30 dtk → 15 mnt |
+| Ganti / matikan PIN | Wajib memasukkan PIN yang sedang berlaku lebih dulu, dan salah masukan terkena jeda percobaan yang sama dengan layar kunci. Mematikan PIN ikut mematikan biometrik. Kunci database tetap di Android Keystore, jadi data tidak berubah dan tidak perlu dienkripsi ulang |
 | Cadangan | HTTPS + token Bearer, token di Android Keystore; penggantian data lokal dalam satu transaksi database |
 | Jaringan | HTTPS saja; `usesCleartextTraffic="false"` + `network_security_config` menolak trafik terbuka di tingkat platform |
 | Data di disk | `allowBackup="false"`, `fullBackupContent="false"`; tidak ada salinan otomatis ke Google Backup |
@@ -262,14 +263,17 @@ ada dua wajah berbeda untuk aplikasi ini.
 | Berkas | Peran |
 |---|---|
 | `assets/store/ic_launcher_512.png` | sumber artwork 512 px (juga dipakai untuk aset toko) |
-| `assets/branding/logo.png` | logo di layar kunci |
-| `res/mipmap-*/ic_launcher_foreground.png` | artwork tanpa latar, sudah diskalakan ke zona aman 72/108 dp |
-| `res/mipmap-anydpi-v26/ic_launcher.xml` | adaptive icon: latar `@color/ic_launcher_background` (`#FFFFFF`) + foreground PNG |
+| `assets/branding/logo.png` | logo tanpa latar di layar kunci |
+| `res/mipmap-*/ic_launcher.png` | ikon biasa (pra-Android 8) pada 48/72/96/144/192 px |
+| `res/mipmap-*/ic_launcher_background.png` | artwork penuh 108 dp untuk adaptive icon (108/162/216/324/432 px) |
+| `res/mipmap-anydpi-v26/ic_launcher.xml` | adaptive icon: latar PNG artwork, lapisan depan dibiarkan transparan |
 
-Zona aman penting: mask launcher bisa bulat, squircle, atau kotak. Artwork
-diskalakan ke 72 dp di kanvas 108 dp sehingga tidak terpotong oleh bentuk mask
-apa pun. Kalau artwork diganti, hasilkan ulang kelima ukuran foreground
-(108/162/216/324/432 px) dengan isi tetap 72% kanvas, lalu build ulang.
+Artwork ikon sekarang satu kesatuan — bidang hijau membulat dengan logo di
+tengah — jadi bidangnya dipakai apa adanya sebagai lapisan latar. Mask launcher
+(bulat, squircle, atau kotak) hanya memotong tepi artwork, sementara logo tetap
+di dalam zona aman 72 dp sehingga tidak ikut terpotong. Kalau artwork diganti,
+hasilkan ulang kelima ukuran `ic_launcher_background.png` dan kelima
+`ic_launcher.png` dari sumber 512 px, lalu build ulang.
 
 ---
 
