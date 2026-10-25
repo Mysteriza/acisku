@@ -1,21 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
-import 'features/settings/presentation/ai_settings_page.dart';
+import 'features/onboarding/presentation/onboarding_gate.dart';
+
+final navigatorKeyProvider =
+    Provider<GlobalKey<NavigatorState>>((ref) => GlobalKey<NavigatorState>());
 
 /// Kerangka aplikasi.
 ///
-/// Untuk sementara beranda menuju Pengaturan Asisten AI, satu-satunya layar
-/// yang sudah selesai. Router lengkap dipasang pada task berikutnya.
-class AciskuApp extends StatelessWidget {
+/// Tidak ada splash: widget pertama yang dirender adalah [OnboardingGate],
+/// yang langsung menampilkan layar kunci bila PIN sudah dipasang.
+class AciskuApp extends ConsumerWidget {
   const AciskuApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
       title: 'Acisku',
       debugShowCheckedModeBanner: false,
+      navigatorKey: ref.watch(navigatorKeyProvider),
       locale: const Locale('id', 'ID'),
       supportedLocales: const [Locale('id', 'ID')],
       localizationsDelegates: const [
@@ -25,8 +31,8 @@ class AciskuApp extends StatelessWidget {
       ],
       theme: buildLightTheme(),
       darkTheme: buildDarkTheme(),
-      themeMode: ThemeMode.system,
-      home: const AiSettingsPage(),
+      themeMode: ref.watch(temaProvider),
+      home: const OnboardingGate(),
     );
   }
 }

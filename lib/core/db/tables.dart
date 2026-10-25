@@ -21,6 +21,7 @@ abstract final class SumberTransaksi {
   static const suara = 'suara';
 }
 
+@DataClassName('Dompet')
 class Wallets extends Table {
   TextColumn get id => text()();
   TextColumn get nama => text().withLength(min: 1, max: 40)();
@@ -38,6 +39,7 @@ class Wallets extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+@DataClassName('Kategori')
 class Categories extends Table {
   TextColumn get id => text()();
   TextColumn get nama => text().withLength(min: 1, max: 40)();
@@ -54,6 +56,7 @@ class Categories extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+@DataClassName('Transaksi')
 class Transactions extends Table {
   TextColumn get id => text()();
   TextColumn get tipe => text()();
@@ -72,6 +75,7 @@ class Transactions extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+@DataClassName('Transfer')
 class Transfers extends Table {
   TextColumn get id => text()();
 
@@ -93,6 +97,7 @@ class Transfers extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+@DataClassName('TargetTabungan')
 class SavingGoals extends Table {
   TextColumn get id => text()();
   TextColumn get nama => text().withLength(min: 1, max: 60)();
@@ -109,6 +114,7 @@ class SavingGoals extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+@DataClassName('KontribusiTabungan')
 class SavingContributions extends Table {
   TextColumn get id => text()();
   TextColumn get goalId => text().references(SavingGoals, #id)();
@@ -125,6 +131,7 @@ class SavingContributions extends Table {
 }
 
 /// Preferensi non-rahasia. Rahasia tidak pernah masuk tabel ini.
+@DataClassName('MetaBaris')
 class AppMeta extends Table {
   TextColumn get kunci => text()();
   TextColumn get nilai => text()();
@@ -132,3 +139,4 @@ class AppMeta extends Table {
   @override
   Set<Column<Object>> get primaryKey => {kunci};
 }
+

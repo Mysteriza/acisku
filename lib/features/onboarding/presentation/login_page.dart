@@ -1,0 +1,108 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/auth/google_auth_service.dart';
+import '../../../core/theme/metrics.dart';
+
+/// Layar login Google pada pembukaan pertama.
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key, required this.onMasuk});
+
+  final VoidCallback onMasuk;
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  bool _sibuk = false;
+  String? _galat;
+
+  Future<void> _masuk() async {
+    setState(() {
+      _sibuk = true;
+      _galat = null;
+    });
+
+    try {
+      await GoogleAuthService.instance.masuk();
+      if (mounted) widget.onMasuk();
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() => _galat = GoogleAuthService.pesanGalat(e));
+    } finally {
+      if (mounted) setState(() => _sibuk = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(Spacing.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(flex: 2),
+              Center(
+                child: Image.asset(
+                  'assets/branding/logo.png',
+                  width: 96,
+                  height: 96,
+                ),
+              ),
+              const SizedBox(height: Spacing.xl),
+              Text(
+                'Acisku',
+                textAlign: TextAlign.center,
+                style: tema.textTheme.headlineSmall,
+              ),
+              const SizedBox(height: Spacing.xs),
+              Text(
+                'Catatan keuangan pribadi yang tersimpan di perangkat Anda, '
+                'bukan di server kami.',
+                textAlign: TextAlign.center,
+                style: tema.textTheme.bodyMedium?.copyWith(
+                  color: tema.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const Spacer(flex: 3),
+              if (_galat != null) ...[
+                Text(
+                  _galat!,
+                  textAlign: TextAlign.center,
+                  style: tema.textTheme.bodySmall?.copyWith(
+                    color: tema.colorScheme.error,
+                  ),
+                ),
+                const SizedBox(height: Spacing.md),
+              ],
+              FilledButton.icon(
+                onPressed: _sibuk ? null : _masuk,
+                icon: _sibuk
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.account_circle_outlined),
+                label: Text(_sibuk ? 'Menghubungkan…' : 'Masuk dengan Google'),
+              ),
+              const SizedBox(height: Spacing.md),
+              Text(
+                'Google dipakai untuk mengidentifikasi akun dan menyimpan '
+                'cadangan terenkripsi di Drive. Acisku tidak membaca berkas '
+                'lain di Drive Anda.',
+                textAlign: TextAlign.center,
+                style: tema.textTheme.bodySmall,
+              ),
+              const Spacer(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

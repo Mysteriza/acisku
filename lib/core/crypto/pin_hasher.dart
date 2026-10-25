@@ -58,6 +58,50 @@ class PinHasher {
     await _penyimpanan.delete(key: KunciAman.pinTerkunciSampai);
   }
 
+  /// Mencatat percobaan PIN yang gagal dan mengembalikan lama jeda dalam
+  /// detik. 0 berarti masih boleh mencoba lagi segera.
+  Future<int> catatGagal() async {
+    final teks = await _penyimpanan.read(key: KunciAman.pinGagalBerturut);
+    final jumlah = (int.tryParse(teks ?? '') ?? 0) + 1;
+
+    final jeda = switch (jumlah) {
+      < 5 => 0,
+      < 10 => 30,
+      < 15 => 300,
+      _ => 900,
+    };
+
+    await _penyimpanan.write(
+      key: KunciAman.pinGagalBerturut,
+      value: '$jumlah',
+    );
+    if (jeda > 0) {
+      final sampai =
+          DateTime.now().add(Duration(seconds: jeda)).millisecondsSinceEpoch;
+      await _penyimpanan.write(
+        key: KunciAman.pinTerkunciSampai,
+        value: '$sampai',
+      );
+    }
+    return jeda;
+  }
+
+  /// Sisa waktu sebelum PIN boleh dicoba lagi.
+  Future<Duration> sisaTerkunci() async {
+    final teks = await _penyimpanan.read(key: KunciAman.pinTerkunciSampai);
+    if (teks == null) return Duration.zero;
+    final sampai = int.tryParse(teks);
+    if (sampai == null) return Duration.zero;
+    final sisa =
+        DateTime.fromMillisecondsSinceEpoch(sampai).difference(DateTime.now());
+    return sisa.isNegative ? Duration.zero : sisa;
+  }
+
+  Future<void> resetGagal() async {
+    await _penyimpanan.delete(key: KunciAman.pinGagalBerturut);
+    await _penyimpanan.delete(key: KunciAman.pinTerkunciSampai);
+  }
+
   Future<List<int>> _hitung(String pin, List<int> salt) async {
     final kunci = await _argon.deriveKeyFromPassword(
       password: pin,

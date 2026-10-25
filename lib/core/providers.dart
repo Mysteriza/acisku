@@ -1,6 +1,30 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 import '../services/ai/gemini_service.dart';
+import 'crypto/backup_cipher.dart';
+import 'crypto/key_manager.dart';
+import 'crypto/pin_hasher.dart';
+import 'db/app_database.dart';
+import 'settings/settings_repository.dart';
+import '../features/categories/data/category_repository.dart';
+import '../features/goals/data/goal_repository.dart';
+import '../features/transactions/data/transaction_repository.dart';
+import '../features/wallets/data/wallet_repository.dart';
+
+/// Kunci dan hasher. Semua rahasia lewat sini, tidak pernah lewat tabel.
+final keyManagerProvider = Provider<KeyManager>((ref) => KeyManager());
+final pinHasherProvider = Provider<PinHasher>((ref) => PinHasher());
+final backupCipherProvider = Provider<BackupCipher>((ref) => BackupCipher());
+
+/// Database dibuka malas: layar kunci tampil dulu, data menyusul.
+final appDatabaseProvider = FutureProvider<AppDatabase>((ref) async {
+  final kunci = await ref.watch(keyManagerProvider).pragmaKey();
+  final db = await bukaDatabaseTerenkripsi(pragmaKey: kunci);
+  ref.onDispose(() => db.close());
+  return db;
+});
 
 /// Layanan AI dipakai bersama oleh Pengaturan dan Asisten.
 final geminiServiceProvider = Provider<GeminiService>((ref) => GeminiService());
@@ -9,3 +33,33 @@ final geminiServiceProvider = Provider<GeminiService>((ref) => GeminiService());
 final kunciAiProvider = FutureProvider<String?>((ref) {
   return ref.watch(geminiServiceProvider).bacaKunci();
 });
+
+/// Preferensi aplikasi. Bergantung pada database, jadi asinkron.
+final settingsRepositoryProvider =
+    FutureProvider<SettingsRepository>((ref) async {
+  final db = await ref.watch(appDatabaseProvider.future);
+  return SettingsRepository(db);
+});
+
+/// Repository per fitur. Semua berbagi satu koneksi database.
+final walletRepositoryProvider = FutureProvider<WalletRepository>((ref) async {
+  return WalletRepository(await ref.watch(appDatabaseProvider.future));
+});
+
+final categoryRepositoryProvider =
+    FutureProvider<CategoryRepository>((ref) async {
+  return CategoryRepository(await ref.watch(appDatabaseProvider.future));
+});
+
+final transactionRepositoryProvider =
+    FutureProvider<TransactionRepository>((ref) async {
+  return TransactionRepository(await ref.watch(appDatabaseProvider.future));
+});
+
+final goalRepositoryProvider = FutureProvider<GoalRepository>((ref) async {
+  return GoalRepository(await ref.watch(appDatabaseProvider.future));
+});
+
+/// Tema aktif. Dimuat dari database setelah layar pertama tampil, sehingga
+/// pembukaan aplikasi tidak tertahan menunggu disk.
+final temaProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);

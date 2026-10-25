@@ -1,0 +1,378 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/db/tables.dart';
+import '../../../core/format/ikon.dart';
+import '../../../core/format/rupiah.dart';
+import '../../../core/format/rupiah_input_formatter.dart';
+import '../../../core/format/tanggal.dart';
+import '../../../core/providers.dart';
+import '../../../core/stream_providers.dart';
+import '../../../core/theme/metrics.dart';
+import '../../../services/voice/speech_service.dart';
+import '../../../services/voice/transaksi_parser.dart';
+import '../../../services/widget_bridge/home_widget_service.dart';
+
+/// Form tambah dan ubah transaksi.
+class AddTransactionPage extends ConsumerStatefulWidget {
+  const AddTransactionPage({super.key, this.transaksiId});
+
+  final String? transaksiId;
+
+  @override
+  ConsumerState<AddTransactionPage> createState() => _AddTransactionPageState();
+}
+
+class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
+  final _catatan = TextEditingController();
+  final _nominal = TextEditingController();
+
+  String _tipe = TipeTransaksi.pengeluaran;
+  int _nilai = 0;
+  String? _walletId;
+  String? _categoryId;
+  DateTime _waktu = DateTime.now();
+  String _sumber = SumberTransaksi.manual;
+  bool _sibuk = false;
+
+  bool get _valid =>
+      _nilai > 0 && _walletId != null && _categoryId != null && !_sibuk;
+
+  @override
+  void dispose() {
+    _catatan.dispose();
+    _nominal.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pilihWaktu() async {
+    final tanggal = await showDatePicker(
+      context: context,
+      initialDate: _waktu,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+      locale: const Locale('id', 'ID'),
+    );
+    if (tanggal == null || !mounted) return;
+
+    final jam = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_waktu),
+    );
+    setState(() {
+      _waktu = DateTime(
+        tanggal.year,
+        tanggal.month,
+        tanggal.day,
+        jam?.hour ?? _waktu.hour,
+        jam?.minute ?? _waktu.minute,
+      );
+    });
+  }
+
+  Future<void> _simpan() async {
+    if (!_valid) return;
+    setState(() => _sibuk = true);
+
+    try {
+      final repo = await ref.read(transactionRepositoryProvider.future);
+      await repo.simpan(
+        id: widget.transaksiId,
+        tipe: _tipe,
+        nominal: _nilai,
+        walletId: _walletId!,
+        categoryId: _categoryId!,
+        catatan: _catatan.text.trim().isEmpty ? null : _catatan.text.trim(),
+        terjadiPada: _waktu,
+        sumber: _sumber,
+      );
+      await repo.tandaiPerluBackup();
+
+      final db = await ref.read(appDatabaseProvider.future);
+      final ringkasan = await db.watchRingkasanHari(DateTime.now()).first;
+      final saldo = await db.watchSaldoSemua().first;
+      await HomeWidgetService.sinkronkan(
+        totalSaldo: saldo.fold<int>(0, (a, b) => a + b.saldo),
+        pengeluaranHariIni: ringkasan.keluar,
+        pemasukanHariIni: ringkasan.masuk,
+      );
+
+      if (mounted) Navigator.of(context).pop();
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Transaksi gagal disimpan. Coba lagi.')),
+        );
+        setState(() => _sibuk = false);
+      }
+    }
+  }
+
+  Future<void> _bukaSuara() async {
+    final hasil = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const _LembarSuara(),
+    );
+    if (hasil == null || hasil.isEmpty || !mounted) return;
+
+    final nominal = TransaksiParser.nominal(hasil);
+    final kategori = ref.read(kategoriTipeProvider(_tipe)).value ?? [];
+    final cocok = TransaksiParser.cocokNama(hasil, kategori.map((k) => k.nama));
+
+    setState(() {
+      _sumber = SumberTransaksi.suara;
+      if (nominal != null) {
+        _nilai = nominal;
+        _nominal.text = formatRupiah(nominal, denganSimbol: false);
+      }
+      if (cocok != null) {
+        _categoryId = kategori.firstWhere((k) => k.nama == cocok).id;
+      }
+      if (_catatan.text.isEmpty) _catatan.text = hasil;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final dompet = ref.watch(dompetAktifProvider);
+    final kategori = ref.watch(kategoriTipeProvider(_tipe));
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.transaksiId == null ? 'Tambah Transaksi' : 'Ubah Transaksi'),
+        actions: [
+          IconButton(
+            onPressed: _bukaSuara,
+            icon: const Icon(Icons.mic_none),
+            tooltip: 'Input suara',
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(Spacing.lg),
+        children: [
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(
+                value: TipeTransaksi.pengeluaran,
+                label: Text('Pengeluaran'),
+                icon: Icon(Icons.arrow_upward),
+              ),
+              ButtonSegment(
+                value: TipeTransaksi.pemasukan,
+                label: Text('Pemasukan'),
+                icon: Icon(Icons.arrow_downward),
+              ),
+            ],
+            selected: {_tipe},
+            onSelectionChanged: (pilihan) {
+              setState(() {
+                _tipe = pilihan.first;
+                _categoryId = null;
+              });
+            },
+          ),
+          const SizedBox(height: Spacing.xl),
+          Text('Nominal', style: tema.textTheme.labelMedium),
+          const SizedBox(height: Spacing.xs),
+          TextField(
+            controller: _nominal,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              const RupiahInputFormatter(),
+            ],
+            style: tema.textTheme.displayLarge,
+            decoration: const InputDecoration(
+              prefixText: 'Rp ',
+              hintText: '0',
+            ),
+            onChanged: (teks) => setState(() => _nilai = parseRupiah(teks) ?? 0),
+          ),
+          const SizedBox(height: Spacing.xl),
+          Text('Dompet', style: tema.textTheme.labelMedium),
+          const SizedBox(height: Spacing.xs),
+          dompet.when(
+            loading: () => const LinearProgressIndicator(),
+            error: (_, _) => const Text('Dompet tidak dapat dimuat.'),
+            data: (daftar) {
+              if (daftar.isEmpty) {
+                return Text(
+                  'Belum ada dompet. Buat dompet dulu di Beranda.',
+                  style: tema.textTheme.bodySmall,
+                );
+              }
+              return Wrap(
+                spacing: Spacing.sm,
+                children: [
+                  for (final d in daftar)
+                    ChoiceChip(
+                      label: Text(d.nama),
+                      selected: _walletId == d.id,
+                      onSelected: (_) => setState(() => _walletId = d.id),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: Spacing.xl),
+          Text('Kategori', style: tema.textTheme.labelMedium),
+          const SizedBox(height: Spacing.sm),
+          kategori.when(
+            loading: () => const LinearProgressIndicator(),
+            error: (_, _) => const Text('Kategori tidak dapat dimuat.'),
+            data: (daftar) => Wrap(
+              spacing: Spacing.sm,
+              runSpacing: Spacing.sm,
+              children: [
+                for (final k in daftar)
+                  FilterChip(
+                    avatar: Icon(ikonDari(k.ikon), size: 16),
+                    label: Text(k.nama),
+                    selected: _categoryId == k.id,
+                    onSelected: (_) => setState(() => _categoryId = k.id),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Spacing.xl),
+          TextField(
+            controller: _catatan,
+            maxLength: 200,
+            decoration: const InputDecoration(
+              labelText: 'Catatan (opsional)',
+              hintText: 'Misal: makan siang',
+            ),
+          ),
+          const SizedBox(height: Spacing.sm),
+          OutlinedButton.icon(
+            onPressed: _pilihWaktu,
+            icon: const Icon(Icons.event_outlined),
+            label: Text(
+              '${formatTanggalPanjang(_waktu)} · ${formatJam(_waktu)}',
+            ),
+          ),
+          const SizedBox(height: Spacing.xl),
+          FilledButton(
+            onPressed: _valid ? _simpan : null,
+            child: Text(_sibuk ? 'Menyimpan…' : 'Simpan'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lembar rekam suara. Menampilkan transkrip berjalan, tidak menyimpan sendiri.
+class _LembarSuara extends StatefulWidget {
+  const _LembarSuara();
+
+  @override
+  State<_LembarSuara> createState() => _LembarSuaraState();
+}
+
+class _LembarSuaraState extends State<_LembarSuara> {
+  final SpeechService _layanan = SpeechService();
+  String _teks = '';
+  String? _galat;
+  bool _merekam = false;
+  bool _siap = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _siapkan();
+  }
+
+  Future<void> _siapkan() async {
+    final ok = await _layanan.siapkan();
+    if (!mounted) return;
+    setState(() {
+      _siap = ok;
+      if (!ok) {
+        _galat = 'Mikrofon tidak tersedia. Periksa izin aplikasi.';
+      }
+    });
+  }
+
+  Future<void> _mulai() async {
+    if (!_siap) return;
+    setState(() {
+      _merekam = true;
+      _galat = null;
+    });
+    await _layanan.mulai((teks) {
+      if (mounted) setState(() => _teks = teks);
+    });
+  }
+
+  Future<void> _berhenti() async {
+    await _layanan.berhenti();
+    if (mounted) setState(() => _merekam = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        Spacing.lg,
+        Spacing.lg,
+        Spacing.lg,
+        MediaQuery.of(context).viewInsets.bottom + Spacing.lg,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Input suara', style: tema.textTheme.titleMedium),
+          const SizedBox(height: Spacing.sm),
+          Text(
+            'Sebutkan transaksi, misal "makan siang lima puluh ribu".',
+            style: tema.textTheme.bodySmall,
+          ),
+          const SizedBox(height: Spacing.lg),
+          Container(
+            constraints: const BoxConstraints(minHeight: 72),
+            padding: const EdgeInsets.all(Spacing.md),
+            decoration: BoxDecoration(
+              color: tema.colorScheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(Radii.kontrol),
+              border: Border.all(color: tema.colorScheme.outline),
+            ),
+            child: Text(
+              _teks.isEmpty ? 'Belum ada ucapan.' : _teks,
+              style: tema.textTheme.bodyMedium,
+            ),
+          ),
+          if (_galat != null) ...[
+            const SizedBox(height: Spacing.sm),
+            Text(
+              _galat!,
+              style: tema.textTheme.bodySmall?.copyWith(
+                color: tema.colorScheme.error,
+              ),
+            ),
+          ],
+          const SizedBox(height: Spacing.lg),
+          FilledButton.icon(
+            onPressed: _merekam ? _berhenti : _mulai,
+            icon: Icon(_merekam ? Icons.stop : Icons.mic),
+            label: Text(_merekam ? 'Berhenti' : 'Mulai merekam'),
+          ),
+          const SizedBox(height: Spacing.sm),
+          OutlinedButton(
+            onPressed: _teks.isEmpty
+                ? null
+                : () => Navigator.of(context).pop(_teks),
+            child: const Text('Gunakan hasil ini'),
+          ),
+        ],
+      ),
+    );
+  }
+}

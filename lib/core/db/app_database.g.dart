@@ -3,7 +3,7 @@
 part of 'app_database.dart';
 
 // ignore_for_file: type=lint
-class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
+class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Dompet> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -151,7 +151,7 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
   static const String $name = 'wallets';
   @override
   VerificationContext validateIntegrity(
-    Insertable<Wallet> instance, {
+    Insertable<Dompet> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -236,9 +236,9 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Wallet map(Map<String, dynamic> data, {String? tablePrefix}) {
+  Dompet map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Wallet(
+    return Dompet(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -292,7 +292,7 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
   }
 }
 
-class Wallet extends DataClass implements Insertable<Wallet> {
+class Dompet extends DataClass implements Insertable<Dompet> {
   final String id;
   final String nama;
   final String tipe;
@@ -304,7 +304,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
   final int dibuatPada;
   final int diubahPada;
   final int? dihapusPada;
-  const Wallet({
+  const Dompet({
     required this.id,
     required this.nama,
     required this.tipe,
@@ -354,12 +354,12 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     );
   }
 
-  factory Wallet.fromJson(
+  factory Dompet.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Wallet(
+    return Dompet(
       id: serializer.fromJson<String>(json['id']),
       nama: serializer.fromJson<String>(json['nama']),
       tipe: serializer.fromJson<String>(json['tipe']),
@@ -391,7 +391,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     };
   }
 
-  Wallet copyWith({
+  Dompet copyWith({
     String? id,
     String? nama,
     String? tipe,
@@ -403,7 +403,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     int? dibuatPada,
     int? diubahPada,
     Value<int?> dihapusPada = const Value.absent(),
-  }) => Wallet(
+  }) => Dompet(
     id: id ?? this.id,
     nama: nama ?? this.nama,
     tipe: tipe ?? this.tipe,
@@ -416,8 +416,8 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     diubahPada: diubahPada ?? this.diubahPada,
     dihapusPada: dihapusPada.present ? dihapusPada.value : this.dihapusPada,
   );
-  Wallet copyWithCompanion(WalletsCompanion data) {
-    return Wallet(
+  Dompet copyWithCompanion(WalletsCompanion data) {
+    return Dompet(
       id: data.id.present ? data.id.value : this.id,
       nama: data.nama.present ? data.nama.value : this.nama,
       tipe: data.tipe.present ? data.tipe.value : this.tipe,
@@ -442,7 +442,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
 
   @override
   String toString() {
-    return (StringBuffer('Wallet(')
+    return (StringBuffer('Dompet(')
           ..write('id: $id, ')
           ..write('nama: $nama, ')
           ..write('tipe: $tipe, ')
@@ -475,7 +475,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is Wallet &&
+      (other is Dompet &&
           other.id == this.id &&
           other.nama == this.nama &&
           other.tipe == this.tipe &&
@@ -489,7 +489,7 @@ class Wallet extends DataClass implements Insertable<Wallet> {
           other.dihapusPada == this.dihapusPada);
 }
 
-class WalletsCompanion extends UpdateCompanion<Wallet> {
+class WalletsCompanion extends UpdateCompanion<Dompet> {
   final Value<String> id;
   final Value<String> nama;
   final Value<String> tipe;
@@ -533,7 +533,7 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
        nama = Value(nama),
        dibuatPada = Value(dibuatPada),
        diubahPada = Value(diubahPada);
-  static Insertable<Wallet> custom({
+  static Insertable<Dompet> custom({
     Expression<String>? id,
     Expression<String>? nama,
     Expression<String>? tipe,
@@ -656,7 +656,7 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
 }
 
 class $CategoriesTable extends Categories
-    with TableInfo<$CategoriesTable, Category> {
+    with TableInfo<$CategoriesTable, Kategori> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -786,7 +786,7 @@ class $CategoriesTable extends Categories
   static const String $name = 'categories';
   @override
   VerificationContext validateIntegrity(
-    Insertable<Category> instance, {
+    Insertable<Kategori> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -871,9 +871,9 @@ class $CategoriesTable extends Categories
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Category map(Map<String, dynamic> data, {String? tablePrefix}) {
+  Kategori map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Category(
+    return Kategori(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -923,7 +923,7 @@ class $CategoriesTable extends Categories
   }
 }
 
-class Category extends DataClass implements Insertable<Category> {
+class Kategori extends DataClass implements Insertable<Kategori> {
   final String id;
   final String nama;
   final String tipe;
@@ -934,7 +934,7 @@ class Category extends DataClass implements Insertable<Category> {
   final int dibuatPada;
   final int diubahPada;
   final int? dihapusPada;
-  const Category({
+  const Kategori({
     required this.id,
     required this.nama,
     required this.tipe,
@@ -981,12 +981,12 @@ class Category extends DataClass implements Insertable<Category> {
     );
   }
 
-  factory Category.fromJson(
+  factory Kategori.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Category(
+    return Kategori(
       id: serializer.fromJson<String>(json['id']),
       nama: serializer.fromJson<String>(json['nama']),
       tipe: serializer.fromJson<String>(json['tipe']),
@@ -1016,7 +1016,7 @@ class Category extends DataClass implements Insertable<Category> {
     };
   }
 
-  Category copyWith({
+  Kategori copyWith({
     String? id,
     String? nama,
     String? tipe,
@@ -1027,7 +1027,7 @@ class Category extends DataClass implements Insertable<Category> {
     int? dibuatPada,
     int? diubahPada,
     Value<int?> dihapusPada = const Value.absent(),
-  }) => Category(
+  }) => Kategori(
     id: id ?? this.id,
     nama: nama ?? this.nama,
     tipe: tipe ?? this.tipe,
@@ -1039,8 +1039,8 @@ class Category extends DataClass implements Insertable<Category> {
     diubahPada: diubahPada ?? this.diubahPada,
     dihapusPada: dihapusPada.present ? dihapusPada.value : this.dihapusPada,
   );
-  Category copyWithCompanion(CategoriesCompanion data) {
-    return Category(
+  Kategori copyWithCompanion(CategoriesCompanion data) {
+    return Kategori(
       id: data.id.present ? data.id.value : this.id,
       nama: data.nama.present ? data.nama.value : this.nama,
       tipe: data.tipe.present ? data.tipe.value : this.tipe,
@@ -1062,7 +1062,7 @@ class Category extends DataClass implements Insertable<Category> {
 
   @override
   String toString() {
-    return (StringBuffer('Category(')
+    return (StringBuffer('Kategori(')
           ..write('id: $id, ')
           ..write('nama: $nama, ')
           ..write('tipe: $tipe, ')
@@ -1093,7 +1093,7 @@ class Category extends DataClass implements Insertable<Category> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is Category &&
+      (other is Kategori &&
           other.id == this.id &&
           other.nama == this.nama &&
           other.tipe == this.tipe &&
@@ -1106,7 +1106,7 @@ class Category extends DataClass implements Insertable<Category> {
           other.dihapusPada == this.dihapusPada);
 }
 
-class CategoriesCompanion extends UpdateCompanion<Category> {
+class CategoriesCompanion extends UpdateCompanion<Kategori> {
   final Value<String> id;
   final Value<String> nama;
   final Value<String> tipe;
@@ -1150,7 +1150,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
        warna = Value(warna),
        dibuatPada = Value(dibuatPada),
        diubahPada = Value(diubahPada);
-  static Insertable<Category> custom({
+  static Insertable<Kategori> custom({
     Expression<String>? id,
     Expression<String>? nama,
     Expression<String>? tipe,
@@ -1265,7 +1265,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
 }
 
 class $TransactionsTable extends Transactions
-    with TableInfo<$TransactionsTable, Transaction> {
+    with TableInfo<$TransactionsTable, Transaksi> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -1417,7 +1417,7 @@ class $TransactionsTable extends Transactions
   static const String $name = 'transactions';
   @override
   VerificationContext validateIntegrity(
-    Insertable<Transaction> instance, {
+    Insertable<Transaksi> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -1513,9 +1513,9 @@ class $TransactionsTable extends Transactions
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Transaction map(Map<String, dynamic> data, {String? tablePrefix}) {
+  Transaksi map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Transaction(
+    return Transaksi(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -1569,7 +1569,7 @@ class $TransactionsTable extends Transactions
   }
 }
 
-class Transaction extends DataClass implements Insertable<Transaction> {
+class Transaksi extends DataClass implements Insertable<Transaksi> {
   final String id;
   final String tipe;
   final int nominal;
@@ -1581,7 +1581,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   final int dibuatPada;
   final int diubahPada;
   final int? dihapusPada;
-  const Transaction({
+  const Transaksi({
     required this.id,
     required this.tipe,
     required this.nominal,
@@ -1635,12 +1635,12 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     );
   }
 
-  factory Transaction.fromJson(
+  factory Transaksi.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Transaction(
+    return Transaksi(
       id: serializer.fromJson<String>(json['id']),
       tipe: serializer.fromJson<String>(json['tipe']),
       nominal: serializer.fromJson<int>(json['nominal']),
@@ -1672,7 +1672,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     };
   }
 
-  Transaction copyWith({
+  Transaksi copyWith({
     String? id,
     String? tipe,
     int? nominal,
@@ -1684,7 +1684,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     int? dibuatPada,
     int? diubahPada,
     Value<int?> dihapusPada = const Value.absent(),
-  }) => Transaction(
+  }) => Transaksi(
     id: id ?? this.id,
     tipe: tipe ?? this.tipe,
     nominal: nominal ?? this.nominal,
@@ -1697,8 +1697,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     diubahPada: diubahPada ?? this.diubahPada,
     dihapusPada: dihapusPada.present ? dihapusPada.value : this.dihapusPada,
   );
-  Transaction copyWithCompanion(TransactionsCompanion data) {
-    return Transaction(
+  Transaksi copyWithCompanion(TransactionsCompanion data) {
+    return Transaksi(
       id: data.id.present ? data.id.value : this.id,
       tipe: data.tipe.present ? data.tipe.value : this.tipe,
       nominal: data.nominal.present ? data.nominal.value : this.nominal,
@@ -1725,7 +1725,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
 
   @override
   String toString() {
-    return (StringBuffer('Transaction(')
+    return (StringBuffer('Transaksi(')
           ..write('id: $id, ')
           ..write('tipe: $tipe, ')
           ..write('nominal: $nominal, ')
@@ -1758,7 +1758,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is Transaction &&
+      (other is Transaksi &&
           other.id == this.id &&
           other.tipe == this.tipe &&
           other.nominal == this.nominal &&
@@ -1772,7 +1772,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           other.dihapusPada == this.dihapusPada);
 }
 
-class TransactionsCompanion extends UpdateCompanion<Transaction> {
+class TransactionsCompanion extends UpdateCompanion<Transaksi> {
   final Value<String> id;
   final Value<String> tipe;
   final Value<int> nominal;
@@ -1820,7 +1820,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
        terjadiPada = Value(terjadiPada),
        dibuatPada = Value(dibuatPada),
        diubahPada = Value(diubahPada);
-  static Insertable<Transaction> custom({
+  static Insertable<Transaksi> custom({
     Expression<String>? id,
     Expression<String>? tipe,
     Expression<int>? nominal,
@@ -2542,7 +2542,7 @@ class TransfersCompanion extends UpdateCompanion<Transfer> {
 }
 
 class $SavingGoalsTable extends SavingGoals
-    with TableInfo<$SavingGoalsTable, SavingGoal> {
+    with TableInfo<$SavingGoalsTable, TargetTabungan> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -2675,7 +2675,7 @@ class $SavingGoalsTable extends SavingGoals
   static const String $name = 'saving_goals';
   @override
   VerificationContext validateIntegrity(
-    Insertable<SavingGoal> instance, {
+    Insertable<TargetTabungan> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -2762,9 +2762,9 @@ class $SavingGoalsTable extends SavingGoals
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  SavingGoal map(Map<String, dynamic> data, {String? tablePrefix}) {
+  TargetTabungan map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return SavingGoal(
+    return TargetTabungan(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -2814,7 +2814,7 @@ class $SavingGoalsTable extends SavingGoals
   }
 }
 
-class SavingGoal extends DataClass implements Insertable<SavingGoal> {
+class TargetTabungan extends DataClass implements Insertable<TargetTabungan> {
   final String id;
   final String nama;
   final int targetNominal;
@@ -2825,7 +2825,7 @@ class SavingGoal extends DataClass implements Insertable<SavingGoal> {
   final int dibuatPada;
   final int diubahPada;
   final int? dihapusPada;
-  const SavingGoal({
+  const TargetTabungan({
     required this.id,
     required this.nama,
     required this.targetNominal,
@@ -2880,12 +2880,12 @@ class SavingGoal extends DataClass implements Insertable<SavingGoal> {
     );
   }
 
-  factory SavingGoal.fromJson(
+  factory TargetTabungan.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return SavingGoal(
+    return TargetTabungan(
       id: serializer.fromJson<String>(json['id']),
       nama: serializer.fromJson<String>(json['nama']),
       targetNominal: serializer.fromJson<int>(json['targetNominal']),
@@ -2915,7 +2915,7 @@ class SavingGoal extends DataClass implements Insertable<SavingGoal> {
     };
   }
 
-  SavingGoal copyWith({
+  TargetTabungan copyWith({
     String? id,
     String? nama,
     int? targetNominal,
@@ -2926,7 +2926,7 @@ class SavingGoal extends DataClass implements Insertable<SavingGoal> {
     int? dibuatPada,
     int? diubahPada,
     Value<int?> dihapusPada = const Value.absent(),
-  }) => SavingGoal(
+  }) => TargetTabungan(
     id: id ?? this.id,
     nama: nama ?? this.nama,
     targetNominal: targetNominal ?? this.targetNominal,
@@ -2938,8 +2938,8 @@ class SavingGoal extends DataClass implements Insertable<SavingGoal> {
     diubahPada: diubahPada ?? this.diubahPada,
     dihapusPada: dihapusPada.present ? dihapusPada.value : this.dihapusPada,
   );
-  SavingGoal copyWithCompanion(SavingGoalsCompanion data) {
-    return SavingGoal(
+  TargetTabungan copyWithCompanion(SavingGoalsCompanion data) {
+    return TargetTabungan(
       id: data.id.present ? data.id.value : this.id,
       nama: data.nama.present ? data.nama.value : this.nama,
       targetNominal: data.targetNominal.present
@@ -2965,7 +2965,7 @@ class SavingGoal extends DataClass implements Insertable<SavingGoal> {
 
   @override
   String toString() {
-    return (StringBuffer('SavingGoal(')
+    return (StringBuffer('TargetTabungan(')
           ..write('id: $id, ')
           ..write('nama: $nama, ')
           ..write('targetNominal: $targetNominal, ')
@@ -2996,7 +2996,7 @@ class SavingGoal extends DataClass implements Insertable<SavingGoal> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is SavingGoal &&
+      (other is TargetTabungan &&
           other.id == this.id &&
           other.nama == this.nama &&
           other.targetNominal == this.targetNominal &&
@@ -3009,7 +3009,7 @@ class SavingGoal extends DataClass implements Insertable<SavingGoal> {
           other.dihapusPada == this.dihapusPada);
 }
 
-class SavingGoalsCompanion extends UpdateCompanion<SavingGoal> {
+class SavingGoalsCompanion extends UpdateCompanion<TargetTabungan> {
   final Value<String> id;
   final Value<String> nama;
   final Value<int> targetNominal;
@@ -3051,7 +3051,7 @@ class SavingGoalsCompanion extends UpdateCompanion<SavingGoal> {
        targetNominal = Value(targetNominal),
        dibuatPada = Value(dibuatPada),
        diubahPada = Value(diubahPada);
-  static Insertable<SavingGoal> custom({
+  static Insertable<TargetTabungan> custom({
     Expression<String>? id,
     Expression<String>? nama,
     Expression<int>? targetNominal,
@@ -3166,7 +3166,7 @@ class SavingGoalsCompanion extends UpdateCompanion<SavingGoal> {
 }
 
 class $SavingContributionsTable extends SavingContributions
-    with TableInfo<$SavingContributionsTable, SavingContribution> {
+    with TableInfo<$SavingContributionsTable, KontribusiTabungan> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -3295,7 +3295,7 @@ class $SavingContributionsTable extends SavingContributions
   static const String $name = 'saving_contributions';
   @override
   VerificationContext validateIntegrity(
-    Insertable<SavingContribution> instance, {
+    Insertable<KontribusiTabungan> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -3377,9 +3377,9 @@ class $SavingContributionsTable extends SavingContributions
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  SavingContribution map(Map<String, dynamic> data, {String? tablePrefix}) {
+  KontribusiTabungan map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return SavingContribution(
+    return KontribusiTabungan(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -3425,8 +3425,8 @@ class $SavingContributionsTable extends SavingContributions
   }
 }
 
-class SavingContribution extends DataClass
-    implements Insertable<SavingContribution> {
+class KontribusiTabungan extends DataClass
+    implements Insertable<KontribusiTabungan> {
   final String id;
   final String goalId;
   final String walletId;
@@ -3436,7 +3436,7 @@ class SavingContribution extends DataClass
   final int dibuatPada;
   final int diubahPada;
   final int? dihapusPada;
-  const SavingContribution({
+  const KontribusiTabungan({
     required this.id,
     required this.goalId,
     required this.walletId,
@@ -3484,12 +3484,12 @@ class SavingContribution extends DataClass
     );
   }
 
-  factory SavingContribution.fromJson(
+  factory KontribusiTabungan.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return SavingContribution(
+    return KontribusiTabungan(
       id: serializer.fromJson<String>(json['id']),
       goalId: serializer.fromJson<String>(json['goalId']),
       walletId: serializer.fromJson<String>(json['walletId']),
@@ -3517,7 +3517,7 @@ class SavingContribution extends DataClass
     };
   }
 
-  SavingContribution copyWith({
+  KontribusiTabungan copyWith({
     String? id,
     String? goalId,
     String? walletId,
@@ -3527,7 +3527,7 @@ class SavingContribution extends DataClass
     int? dibuatPada,
     int? diubahPada,
     Value<int?> dihapusPada = const Value.absent(),
-  }) => SavingContribution(
+  }) => KontribusiTabungan(
     id: id ?? this.id,
     goalId: goalId ?? this.goalId,
     walletId: walletId ?? this.walletId,
@@ -3538,8 +3538,8 @@ class SavingContribution extends DataClass
     diubahPada: diubahPada ?? this.diubahPada,
     dihapusPada: dihapusPada.present ? dihapusPada.value : this.dihapusPada,
   );
-  SavingContribution copyWithCompanion(SavingContributionsCompanion data) {
-    return SavingContribution(
+  KontribusiTabungan copyWithCompanion(SavingContributionsCompanion data) {
+    return KontribusiTabungan(
       id: data.id.present ? data.id.value : this.id,
       goalId: data.goalId.present ? data.goalId.value : this.goalId,
       walletId: data.walletId.present ? data.walletId.value : this.walletId,
@@ -3562,7 +3562,7 @@ class SavingContribution extends DataClass
 
   @override
   String toString() {
-    return (StringBuffer('SavingContribution(')
+    return (StringBuffer('KontribusiTabungan(')
           ..write('id: $id, ')
           ..write('goalId: $goalId, ')
           ..write('walletId: $walletId, ')
@@ -3591,7 +3591,7 @@ class SavingContribution extends DataClass
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is SavingContribution &&
+      (other is KontribusiTabungan &&
           other.id == this.id &&
           other.goalId == this.goalId &&
           other.walletId == this.walletId &&
@@ -3603,7 +3603,7 @@ class SavingContribution extends DataClass
           other.dihapusPada == this.dihapusPada);
 }
 
-class SavingContributionsCompanion extends UpdateCompanion<SavingContribution> {
+class SavingContributionsCompanion extends UpdateCompanion<KontribusiTabungan> {
   final Value<String> id;
   final Value<String> goalId;
   final Value<String> walletId;
@@ -3644,7 +3644,7 @@ class SavingContributionsCompanion extends UpdateCompanion<SavingContribution> {
        terjadiPada = Value(terjadiPada),
        dibuatPada = Value(dibuatPada),
        diubahPada = Value(diubahPada);
-  static Insertable<SavingContribution> custom({
+  static Insertable<KontribusiTabungan> custom({
     Expression<String>? id,
     Expression<String>? goalId,
     Expression<String>? walletId,
@@ -3750,7 +3750,7 @@ class SavingContributionsCompanion extends UpdateCompanion<SavingContribution> {
   }
 }
 
-class $AppMetaTable extends AppMeta with TableInfo<$AppMetaTable, AppMetaData> {
+class $AppMetaTable extends AppMeta with TableInfo<$AppMetaTable, MetaBaris> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -3782,7 +3782,7 @@ class $AppMetaTable extends AppMeta with TableInfo<$AppMetaTable, AppMetaData> {
   static const String $name = 'app_meta';
   @override
   VerificationContext validateIntegrity(
-    Insertable<AppMetaData> instance, {
+    Insertable<MetaBaris> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -3809,9 +3809,9 @@ class $AppMetaTable extends AppMeta with TableInfo<$AppMetaTable, AppMetaData> {
   @override
   Set<GeneratedColumn> get $primaryKey => {kunci};
   @override
-  AppMetaData map(Map<String, dynamic> data, {String? tablePrefix}) {
+  MetaBaris map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return AppMetaData(
+    return MetaBaris(
       kunci: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}kunci'],
@@ -3829,10 +3829,10 @@ class $AppMetaTable extends AppMeta with TableInfo<$AppMetaTable, AppMetaData> {
   }
 }
 
-class AppMetaData extends DataClass implements Insertable<AppMetaData> {
+class MetaBaris extends DataClass implements Insertable<MetaBaris> {
   final String kunci;
   final String nilai;
-  const AppMetaData({required this.kunci, required this.nilai});
+  const MetaBaris({required this.kunci, required this.nilai});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -3845,12 +3845,12 @@ class AppMetaData extends DataClass implements Insertable<AppMetaData> {
     return AppMetaCompanion(kunci: Value(kunci), nilai: Value(nilai));
   }
 
-  factory AppMetaData.fromJson(
+  factory MetaBaris.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return AppMetaData(
+    return MetaBaris(
       kunci: serializer.fromJson<String>(json['kunci']),
       nilai: serializer.fromJson<String>(json['nilai']),
     );
@@ -3864,10 +3864,10 @@ class AppMetaData extends DataClass implements Insertable<AppMetaData> {
     };
   }
 
-  AppMetaData copyWith({String? kunci, String? nilai}) =>
-      AppMetaData(kunci: kunci ?? this.kunci, nilai: nilai ?? this.nilai);
-  AppMetaData copyWithCompanion(AppMetaCompanion data) {
-    return AppMetaData(
+  MetaBaris copyWith({String? kunci, String? nilai}) =>
+      MetaBaris(kunci: kunci ?? this.kunci, nilai: nilai ?? this.nilai);
+  MetaBaris copyWithCompanion(AppMetaCompanion data) {
+    return MetaBaris(
       kunci: data.kunci.present ? data.kunci.value : this.kunci,
       nilai: data.nilai.present ? data.nilai.value : this.nilai,
     );
@@ -3875,7 +3875,7 @@ class AppMetaData extends DataClass implements Insertable<AppMetaData> {
 
   @override
   String toString() {
-    return (StringBuffer('AppMetaData(')
+    return (StringBuffer('MetaBaris(')
           ..write('kunci: $kunci, ')
           ..write('nilai: $nilai')
           ..write(')'))
@@ -3887,12 +3887,12 @@ class AppMetaData extends DataClass implements Insertable<AppMetaData> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is AppMetaData &&
+      (other is MetaBaris &&
           other.kunci == this.kunci &&
           other.nilai == this.nilai);
 }
 
-class AppMetaCompanion extends UpdateCompanion<AppMetaData> {
+class AppMetaCompanion extends UpdateCompanion<MetaBaris> {
   final Value<String> kunci;
   final Value<String> nilai;
   final Value<int> rowid;
@@ -3907,7 +3907,7 @@ class AppMetaCompanion extends UpdateCompanion<AppMetaData> {
     this.rowid = const Value.absent(),
   }) : kunci = Value(kunci),
        nilai = Value(nilai);
-  static Insertable<AppMetaData> custom({
+  static Insertable<MetaBaris> custom({
     Expression<String>? kunci,
     Expression<String>? nilai,
     Expression<int>? rowid,
@@ -4013,10 +4013,10 @@ typedef $$WalletsTableUpdateCompanionBuilder = WalletsCompanion Function({
 });
 
 final class $$WalletsTableReferences
-    extends BaseReferences<_$AppDatabase, $WalletsTable, Wallet> {
+    extends BaseReferences<_$AppDatabase, $WalletsTable, Dompet> {
   $$WalletsTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
-  static MultiTypedResultKey<$TransactionsTable, List<Transaction>>
+  static MultiTypedResultKey<$TransactionsTable, List<Transaksi>>
   _transactionsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.transactions,
     aliasName: 'wallets__id__transactions__wallet_id',
@@ -4072,7 +4072,7 @@ final class $$WalletsTableReferences
 
   static MultiTypedResultKey<
     $SavingContributionsTable,
-    List<SavingContribution>
+    List<KontribusiTabungan>
   >
   _savingContributionsRefsTable(_$AppDatabase db) =>
       MultiTypedResultKey.fromTable(
@@ -4482,14 +4482,14 @@ class $$WalletsTableTableManager
         RootTableManager<
           _$AppDatabase,
           $WalletsTable,
-          Wallet,
+          Dompet,
           $$WalletsTableFilterComposer,
           $$WalletsTableOrderingComposer,
           $$WalletsTableAnnotationComposer,
           $$WalletsTableCreateCompanionBuilder,
           $$WalletsTableUpdateCompanionBuilder,
-          (Wallet, $$WalletsTableReferences),
-          Wallet,
+          (Dompet, $$WalletsTableReferences),
+          Dompet,
           PrefetchHooks Function({
             bool transactionsRefs,
             bool transferKeluar,
@@ -4567,7 +4567,7 @@ class $$WalletsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$WalletsTable, Wallet>(table),
+                  e.readTable<$WalletsTable, Dompet>(table),
                   $$WalletsTableReferences(db, table, e),
                 ),
               )
@@ -4592,9 +4592,9 @@ class $$WalletsTableTableManager
                     return [
                       if (transactionsRefs)
                         await $_getPrefetchedDataByColumns<
-                          Wallet,
+                          Dompet,
                           $WalletsTable,
-                          Transaction,
+                          Transaksi,
                           $TransactionsTable
                         >(
                           currentTable: table,
@@ -4612,7 +4612,7 @@ class $$WalletsTableTableManager
                         ),
                       if (transferKeluar)
                         await $_getPrefetchedDataByColumns<
-                          Wallet,
+                          Dompet,
                           $WalletsTable,
                           Transfer,
                           $TransfersTable
@@ -4632,7 +4632,7 @@ class $$WalletsTableTableManager
                         ),
                       if (transferMasuk)
                         await $_getPrefetchedDataByColumns<
-                          Wallet,
+                          Dompet,
                           $WalletsTable,
                           Transfer,
                           $TransfersTable
@@ -4652,9 +4652,9 @@ class $$WalletsTableTableManager
                         ),
                       if (savingContributionsRefs)
                         await $_getPrefetchedDataByColumns<
-                          Wallet,
+                          Dompet,
                           $WalletsTable,
-                          SavingContribution,
+                          KontribusiTabungan,
                           $SavingContributionsTable
                         >(
                           currentTable: table,
@@ -4682,14 +4682,14 @@ typedef $$WalletsTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
       $WalletsTable,
-      Wallet,
+      Dompet,
       $$WalletsTableFilterComposer,
       $$WalletsTableOrderingComposer,
       $$WalletsTableAnnotationComposer,
       $$WalletsTableCreateCompanionBuilder,
       $$WalletsTableUpdateCompanionBuilder,
-      (Wallet, $$WalletsTableReferences),
-      Wallet,
+      (Dompet, $$WalletsTableReferences),
+      Dompet,
       PrefetchHooks Function({
         bool transactionsRefs,
         bool transferKeluar,
@@ -4725,10 +4725,10 @@ typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
 });
 
 final class $$CategoriesTableReferences
-    extends BaseReferences<_$AppDatabase, $CategoriesTable, Category> {
+    extends BaseReferences<_$AppDatabase, $CategoriesTable, Kategori> {
   $$CategoriesTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
-  static MultiTypedResultKey<$TransactionsTable, List<Transaction>>
+  static MultiTypedResultKey<$TransactionsTable, List<Transaksi>>
   _transactionsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.transactions,
     aliasName: 'categories__id__transactions__category_id',
@@ -4968,14 +4968,14 @@ class $$CategoriesTableTableManager
         RootTableManager<
           _$AppDatabase,
           $CategoriesTable,
-          Category,
+          Kategori,
           $$CategoriesTableFilterComposer,
           $$CategoriesTableOrderingComposer,
           $$CategoriesTableAnnotationComposer,
           $$CategoriesTableCreateCompanionBuilder,
           $$CategoriesTableUpdateCompanionBuilder,
-          (Category, $$CategoriesTableReferences),
-          Category,
+          (Kategori, $$CategoriesTableReferences),
+          Kategori,
           PrefetchHooks Function({bool transactionsRefs})
         > {
   $$CategoriesTableTableManager(_$AppDatabase db, $CategoriesTable table)
@@ -5044,7 +5044,7 @@ class $$CategoriesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$CategoriesTable, Category>(table),
+                  e.readTable<$CategoriesTable, Kategori>(table),
                   $$CategoriesTableReferences(db, table, e),
                 ),
               )
@@ -5058,9 +5058,9 @@ class $$CategoriesTableTableManager
                 return [
                   if (transactionsRefs)
                     await $_getPrefetchedDataByColumns<
-                      Category,
+                      Kategori,
                       $CategoriesTable,
-                      Transaction,
+                      Transaksi,
                       $TransactionsTable
                     >(
                       currentTable: table,
@@ -5088,14 +5088,14 @@ typedef $$CategoriesTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
       $CategoriesTable,
-      Category,
+      Kategori,
       $$CategoriesTableFilterComposer,
       $$CategoriesTableOrderingComposer,
       $$CategoriesTableAnnotationComposer,
       $$CategoriesTableCreateCompanionBuilder,
       $$CategoriesTableUpdateCompanionBuilder,
-      (Category, $$CategoriesTableReferences),
-      Category,
+      (Kategori, $$CategoriesTableReferences),
+      Kategori,
       PrefetchHooks Function({bool transactionsRefs})
     >;
 typedef $$TransactionsTableCreateCompanionBuilder =
@@ -5130,7 +5130,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
     });
 
 final class $$TransactionsTableReferences
-    extends BaseReferences<_$AppDatabase, $TransactionsTable, Transaction> {
+    extends BaseReferences<_$AppDatabase, $TransactionsTable, Transaksi> {
   $$TransactionsTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
   static $WalletsTable _walletIdTable(_$AppDatabase db) =>
@@ -5466,14 +5466,14 @@ class $$TransactionsTableTableManager
         RootTableManager<
           _$AppDatabase,
           $TransactionsTable,
-          Transaction,
+          Transaksi,
           $$TransactionsTableFilterComposer,
           $$TransactionsTableOrderingComposer,
           $$TransactionsTableAnnotationComposer,
           $$TransactionsTableCreateCompanionBuilder,
           $$TransactionsTableUpdateCompanionBuilder,
-          (Transaction, $$TransactionsTableReferences),
-          Transaction,
+          (Transaksi, $$TransactionsTableReferences),
+          Transaksi,
           PrefetchHooks Function({bool walletId, bool categoryId})
         > {
   $$TransactionsTableTableManager(_$AppDatabase db, $TransactionsTable table)
@@ -5546,7 +5546,7 @@ class $$TransactionsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$TransactionsTable, Transaction>(table),
+                  e.readTable<$TransactionsTable, Transaksi>(table),
                   $$TransactionsTableReferences(db, table, e),
                 ),
               )
@@ -5609,14 +5609,14 @@ typedef $$TransactionsTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
       $TransactionsTable,
-      Transaction,
+      Transaksi,
       $$TransactionsTableFilterComposer,
       $$TransactionsTableOrderingComposer,
       $$TransactionsTableAnnotationComposer,
       $$TransactionsTableCreateCompanionBuilder,
       $$TransactionsTableUpdateCompanionBuilder,
-      (Transaction, $$TransactionsTableReferences),
-      Transaction,
+      (Transaksi, $$TransactionsTableReferences),
+      Transaksi,
       PrefetchHooks Function({bool walletId, bool categoryId})
     >;
 typedef $$TransfersTableCreateCompanionBuilder = TransfersCompanion Function({
@@ -6130,12 +6130,12 @@ typedef $$SavingGoalsTableUpdateCompanionBuilder =
     });
 
 final class $$SavingGoalsTableReferences
-    extends BaseReferences<_$AppDatabase, $SavingGoalsTable, SavingGoal> {
+    extends BaseReferences<_$AppDatabase, $SavingGoalsTable, TargetTabungan> {
   $$SavingGoalsTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
   static MultiTypedResultKey<
     $SavingContributionsTable,
-    List<SavingContribution>
+    List<KontribusiTabungan>
   >
   _savingContributionsRefsTable(_$AppDatabase db) =>
       MultiTypedResultKey.fromTable(
@@ -6384,14 +6384,14 @@ class $$SavingGoalsTableTableManager
         RootTableManager<
           _$AppDatabase,
           $SavingGoalsTable,
-          SavingGoal,
+          TargetTabungan,
           $$SavingGoalsTableFilterComposer,
           $$SavingGoalsTableOrderingComposer,
           $$SavingGoalsTableAnnotationComposer,
           $$SavingGoalsTableCreateCompanionBuilder,
           $$SavingGoalsTableUpdateCompanionBuilder,
-          (SavingGoal, $$SavingGoalsTableReferences),
-          SavingGoal,
+          (TargetTabungan, $$SavingGoalsTableReferences),
+          TargetTabungan,
           PrefetchHooks Function({bool savingContributionsRefs})
         > {
   $$SavingGoalsTableTableManager(_$AppDatabase db, $SavingGoalsTable table)
@@ -6460,7 +6460,7 @@ class $$SavingGoalsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$SavingGoalsTable, SavingGoal>(table),
+                  e.readTable<$SavingGoalsTable, TargetTabungan>(table),
                   $$SavingGoalsTableReferences(db, table, e),
                 ),
               )
@@ -6476,9 +6476,9 @@ class $$SavingGoalsTableTableManager
                 return [
                   if (savingContributionsRefs)
                     await $_getPrefetchedDataByColumns<
-                      SavingGoal,
+                      TargetTabungan,
                       $SavingGoalsTable,
-                      SavingContribution,
+                      KontribusiTabungan,
                       $SavingContributionsTable
                     >(
                       currentTable: table,
@@ -6506,14 +6506,14 @@ typedef $$SavingGoalsTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
       $SavingGoalsTable,
-      SavingGoal,
+      TargetTabungan,
       $$SavingGoalsTableFilterComposer,
       $$SavingGoalsTableOrderingComposer,
       $$SavingGoalsTableAnnotationComposer,
       $$SavingGoalsTableCreateCompanionBuilder,
       $$SavingGoalsTableUpdateCompanionBuilder,
-      (SavingGoal, $$SavingGoalsTableReferences),
-      SavingGoal,
+      (TargetTabungan, $$SavingGoalsTableReferences),
+      TargetTabungan,
       PrefetchHooks Function({bool savingContributionsRefs})
     >;
 typedef $$SavingContributionsTableCreateCompanionBuilder =
@@ -6548,7 +6548,7 @@ final class $$SavingContributionsTableReferences
         BaseReferences<
           _$AppDatabase,
           $SavingContributionsTable,
-          SavingContribution
+          KontribusiTabungan
         > {
   $$SavingContributionsTableReferences(
     super.$_db,
@@ -6863,14 +6863,14 @@ class $$SavingContributionsTableTableManager
         RootTableManager<
           _$AppDatabase,
           $SavingContributionsTable,
-          SavingContribution,
+          KontribusiTabungan,
           $$SavingContributionsTableFilterComposer,
           $$SavingContributionsTableOrderingComposer,
           $$SavingContributionsTableAnnotationComposer,
           $$SavingContributionsTableCreateCompanionBuilder,
           $$SavingContributionsTableUpdateCompanionBuilder,
-          (SavingContribution, $$SavingContributionsTableReferences),
-          SavingContribution,
+          (KontribusiTabungan, $$SavingContributionsTableReferences),
+          KontribusiTabungan,
           PrefetchHooks Function({bool goalId, bool walletId})
         > {
   $$SavingContributionsTableTableManager(
@@ -6943,7 +6943,7 @@ class $$SavingContributionsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$SavingContributionsTable, SavingContribution>(
+                  e.readTable<$SavingContributionsTable, KontribusiTabungan>(
                     table,
                   ),
                   $$SavingContributionsTableReferences(db, table, e),
@@ -7008,14 +7008,14 @@ typedef $$SavingContributionsTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
       $SavingContributionsTable,
-      SavingContribution,
+      KontribusiTabungan,
       $$SavingContributionsTableFilterComposer,
       $$SavingContributionsTableOrderingComposer,
       $$SavingContributionsTableAnnotationComposer,
       $$SavingContributionsTableCreateCompanionBuilder,
       $$SavingContributionsTableUpdateCompanionBuilder,
-      (SavingContribution, $$SavingContributionsTableReferences),
-      SavingContribution,
+      (KontribusiTabungan, $$SavingContributionsTableReferences),
+      KontribusiTabungan,
       PrefetchHooks Function({bool goalId, bool walletId})
     >;
 typedef $$AppMetaTableCreateCompanionBuilder = AppMetaCompanion Function({
@@ -7090,17 +7090,14 @@ class $$AppMetaTableTableManager
         RootTableManager<
           _$AppDatabase,
           $AppMetaTable,
-          AppMetaData,
+          MetaBaris,
           $$AppMetaTableFilterComposer,
           $$AppMetaTableOrderingComposer,
           $$AppMetaTableAnnotationComposer,
           $$AppMetaTableCreateCompanionBuilder,
           $$AppMetaTableUpdateCompanionBuilder,
-          (
-            AppMetaData,
-            BaseReferences<_$AppDatabase, $AppMetaTable, AppMetaData>,
-          ),
-          AppMetaData,
+          (MetaBaris, BaseReferences<_$AppDatabase, $AppMetaTable, MetaBaris>),
+          MetaBaris,
           PrefetchHooks Function()
         > {
   $$AppMetaTableTableManager(_$AppDatabase db, $AppMetaTable table)
@@ -7132,8 +7129,8 @@ class $$AppMetaTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$AppMetaTable, AppMetaData>(table),
-                  BaseReferences<_$AppDatabase, $AppMetaTable, AppMetaData>(
+                  e.readTable<$AppMetaTable, MetaBaris>(table),
+                  BaseReferences<_$AppDatabase, $AppMetaTable, MetaBaris>(
                     db,
                     table,
                     e,
@@ -7150,14 +7147,14 @@ typedef $$AppMetaTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
       $AppMetaTable,
-      AppMetaData,
+      MetaBaris,
       $$AppMetaTableFilterComposer,
       $$AppMetaTableOrderingComposer,
       $$AppMetaTableAnnotationComposer,
       $$AppMetaTableCreateCompanionBuilder,
       $$AppMetaTableUpdateCompanionBuilder,
-      (AppMetaData, BaseReferences<_$AppDatabase, $AppMetaTable, AppMetaData>),
-      AppMetaData,
+      (MetaBaris, BaseReferences<_$AppDatabase, $AppMetaTable, MetaBaris>),
+      MetaBaris,
       PrefetchHooks Function()
     >;
 

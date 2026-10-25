@@ -147,6 +147,30 @@ WHERE tipe = ? AND dihapus_pada IS NULL AND terjadi_pada BETWEEN ? AND ?
       AppMetaCompanion.insert(kunci: kunci, nilai: nilai),
     );
   }
+
+  /// Pemasukan dan pengeluaran pada satu hari lokal, reaktif terhadap
+  /// perubahan tabel transaksi.
+  Stream<({int masuk, int keluar})> watchRingkasanHari(DateTime hari) {
+    final awal =
+        DateTime(hari.year, hari.month, hari.day).millisecondsSinceEpoch;
+    final akhir =
+        DateTime(hari.year, hari.month, hari.day, 23, 59, 59, 999)
+            .millisecondsSinceEpoch;
+
+    return customSelect(
+      '''
+SELECT
+  COALESCE(SUM(CASE WHEN tipe = 'pemasukan' THEN nominal ELSE 0 END), 0) AS masuk,
+  COALESCE(SUM(CASE WHEN tipe = 'pengeluaran' THEN nominal ELSE 0 END), 0) AS keluar
+FROM transactions
+WHERE dihapus_pada IS NULL AND terjadi_pada BETWEEN ? AND ?
+''',
+      variables: [Variable<int>(awal), Variable<int>(akhir)],
+      readsFrom: {transactions},
+    ).watchSingle().map(
+          (r) => (masuk: r.read<int>('masuk'), keluar: r.read<int>('keluar')),
+        );
+  }
 }
 
 /// Membuka database terenkripsi SQLCipher.

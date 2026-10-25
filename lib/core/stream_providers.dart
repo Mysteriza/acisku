@@ -1,0 +1,57 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/db/app_database.dart';
+import '../core/providers.dart';
+import '../features/goals/data/goal_repository.dart';
+import '../features/transactions/data/transaction_repository.dart';
+
+/// Stream yang dipakai lintas layar. Didefinisikan sekali supaya semua layar
+/// melihat data yang sama dan tidak membuat query duplikat.
+
+final saldoDompetProvider = StreamProvider<List<SaldoDompet>>((ref) async* {
+  final db = await ref.watch(appDatabaseProvider.future);
+  yield* db.watchSaldoSemua();
+});
+
+final ringkasanHariProvider =
+    StreamProvider.family<({int masuk, int keluar}), DateTime>((ref, hari) async* {
+  final db = await ref.watch(appDatabaseProvider.future);
+  yield* db.watchRingkasanHari(hari);
+});
+
+final dompetAktifProvider = StreamProvider<List<Dompet>>((ref) async* {
+  final repo = await ref.watch(walletRepositoryProvider.future);
+  yield* repo.watchAktif();
+});
+
+final dompetSemuaProvider = StreamProvider<List<Dompet>>((ref) async* {
+  final repo = await ref.watch(walletRepositoryProvider.future);
+  yield* repo.watchSemua();
+});
+
+final kategoriSemuaProvider = StreamProvider<List<Kategori>>((ref) async* {
+  final repo = await ref.watch(categoryRepositoryProvider.future);
+  yield* repo.watchSemua();
+});
+
+final kategoriTipeProvider =
+    StreamProvider.family<List<Kategori>, String>((ref, tipe) async* {
+  final repo = await ref.watch(categoryRepositoryProvider.future);
+  yield* repo.watchTipe(tipe);
+});
+
+final transaksiHariProvider =
+    StreamProvider.family<List<BarisTransaksi>, DateTime>((ref, hari) async* {
+  final repo = await ref.watch(transactionRepositoryProvider.future);
+  yield* repo.watchHari(hari);
+});
+
+final targetProvider = StreamProvider<List<TargetTabungan>>((ref) async* {
+  final repo = await ref.watch(goalRepositoryProvider.future);
+  yield* repo.watchAktif();
+});
+
+final progresTargetProvider = StreamProvider<List<ProgresTarget>>((ref) async* {
+  final repo = await ref.watch(goalRepositoryProvider.future);
+  yield* repo.watchProgres();
+});
