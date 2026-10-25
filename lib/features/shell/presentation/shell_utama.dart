@@ -75,6 +75,9 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
 
   /// Backup otomatis dijalankan sekali saat aplikasi dibuka, tanpa menahan
   /// frame pertama dan tanpa mengganggu pengguna bila gagal.
+  ///
+  /// Hanya berjalan bila sesi Google sudah aktif di proses ini; aplikasi tidak
+  /// pernah membuka sesi sendiri di latar belakang.
   Future<void> _backupOtomatis() async {
     if (!GoogleAuthService.instance.sudahMasuk) return;
 
@@ -87,7 +90,10 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
         layanan: BackupService(db, cipher),
         repo: repo,
         punyaPassphrase: cipher.punyaPassphrase,
-        mintaToken: GoogleAuthService.instance.mintaTokenAkses,
+        // Sengaja `tokenAkses` (bukan `mintaTokenAkses`): versi ini hanya
+        // membaca izin yang sudah ada. Meminta izin baru menampilkan lembar
+        // Google, dan itu tidak boleh muncul sendiri saat aplikasi dibuka.
+        mintaToken: GoogleAuthService.instance.tokenAkses,
       ).mungkinJalankan();
     } on Object {
       return;

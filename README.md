@@ -137,8 +137,12 @@ Bila `serverClientId` kosong, aplikasi tetap terbuka dan menampilkan pesan
 | Sesi Google kedaluwarsa | aplikasi tetap terbuka; cadangan otomatis berhenti sampai login ulang |
 | Login ulang | **Pengaturan → kartu akun → Masuk dengan Google** |
 
-Sesi lama dipulihkan diam-diam (`attemptLightweightAuthentication`) hanya untuk
-menyalakan cadangan otomatis; jalur itu tidak pernah menampilkan dialog akun.
+Aplikasi **tidak** memulihkan sesi Google saat dibuka. Percobaan pemulihan
+diam-diam (`attemptLightweightAuthentication`) pun memunculkan lembar
+"Signing you in" milik Play Services di atas layar kunci, sehingga menunda
+pengguna memasukkan PIN. Konsekuensinya: sesi Google hanya aktif setelah Anda
+masuk sendiri (saat setup atau dari Pengaturan), dan cadangan otomatis berjalan
+pada sesi itu dengan token yang sudah ada — tanpa meminta izin baru.
 
 ---
 

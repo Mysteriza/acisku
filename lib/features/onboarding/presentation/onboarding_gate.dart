@@ -2,9 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 
-import '../../../core/auth/google_auth_service.dart';
 import '../../../core/providers.dart';
 import '../../shell/presentation/shell_utama.dart';
 import 'lock_page.dart';
@@ -51,36 +49,17 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
   }
 
   Future<void> _periksa() async {
-    // Hanya pembacaan status PIN yang menahan frame pertama. Ini satu
-    // pembacaan penyimpanan aman, jadi layar kunci bisa muncul segera.
+    // Hanya status PIN yang dibaca di sini. Sengaja **tidak** ada panggilan
+    // Google: pemulihan sesi otomatis memunculkan lembar "Signing you in"
+    // milik Play Services di atas layar kunci, dan itu menunda pengguna
+    // memasukkan PIN atau sidik jari.
     _pinAda = await ref.read(pinHasherProvider).sudahDiatur();
 
     if (!mounted) return;
     setState(() {
-      // Aplikasi sudah pernah disiapkan: cukup buka kunci. Layar login
-      // Google tidak boleh muncul lagi di pembukaan berikutnya.
+      // Aplikasi sudah pernah disiapkan: cukup buka kunci. Bila belum, inilah
+      // satu-satunya tempat login Google diminta.
       _tahap = _pinAda ? _Tahap.terkunci : _Tahap.login;
-    });
-
-    // Pemulihan sesi Google hanya dipakai cadangan otomatis, jadi berjalan di
-    // belakang layar. Menunggunya di sini dulu membuat splash terasa lambat.
-    unawaited(_pulihkanSesi());
-  }
-
-  /// Memulihkan sesi Google tanpa UI dan tanpa menahan pembukaan aplikasi.
-  Future<void> _pulihkanSesi() async {
-    GoogleSignInAccount? akun;
-    try {
-      akun = await GoogleAuthService.instance.cobaMasukDiam();
-    } on Object {
-      // OAuth belum dikonfigurasi atau layanan Google tidak siap; abaikan.
-      return;
-    }
-
-    if (!mounted || akun == null) return;
-    setState(() {
-      // Sudah login tetapi PIN belum dibuat: lanjutkan setup, bukan login ulang.
-      if (_tahap == _Tahap.login) _tahap = _Tahap.buatPin;
     });
   }
 
