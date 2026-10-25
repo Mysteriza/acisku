@@ -184,14 +184,20 @@ gunakan `flutter build appbundle` dengan flag yang sama.
 
 ## Ikon aplikasi
 
-Ikon launcher dibuat sebagai vektor Android, bukan PNG hasil skrip:
+Ikon launcher dan logo di dalam aplikasi memakai artwork yang sama, supaya tidak
+ada dua wajah berbeda untuk aplikasi ini.
 
-- `android/app/src/main/res/drawable/ic_launcher_foreground.xml` — bentuk dompet
-- `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` — adaptive icon
-- `android/app/src/main/res/values/colors.xml` — warna latar ikon (`#17513C`)
+| Berkas | Peran |
+|---|---|
+| `assets/store/ic_launcher_512.png` | sumber artwork 512 px (juga dipakai untuk aset toko) |
+| `assets/branding/logo.png` | logo di layar kunci, login, dan splash |
+| `res/mipmap-*/ic_launcher_foreground.png` | artwork tanpa latar, sudah diskalakan ke zona aman 72/108 dp |
+| `res/mipmap-anydpi-v26/ic_launcher.xml` | adaptive icon: latar `@color/ic_launcher_background` (`#FFFFFF`) + foreground PNG |
 
-Ubah berkas vektor itu lalu build ulang; tidak ada skrip pembuat aset yang perlu
-dijalankan.
+Zona aman penting: mask launcher bisa bulat, squircle, atau kotak. Artwork
+diskalakan ke 72 dp di kanvas 108 dp sehingga tidak terpotong oleh bentuk mask
+apa pun. Kalau artwork diganti, hasilkan ulang kelima ukuran foreground
+(108/162/216/324/432 px) dengan isi tetap 72% kanvas, lalu build ulang.
 
 ---
 

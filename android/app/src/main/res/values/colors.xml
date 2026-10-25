@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Tile ikon memakai hijau tua merek; tanda di atasnya putih. -->
-    <color name="ic_launcher_background">#17513C</color>
+    <!-- Latar tile ikon sama dengan latar gambar ikon, supaya tepi artwork
+         menyatu dengan mask launcher. -->
+    <color name="ic_launcher_background">#FFFFFF</color>
     <color name="latar_aplikasi">#FBF8F2</color>
 </resources>
