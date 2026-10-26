@@ -50,12 +50,6 @@ GROUP BY g.id
         );
   }
 
-  Stream<List<KontribusiTabungan>> watchKontribusi(String goalId) =>
-      (_db.select(_db.savingContributions)
-            ..where((t) => t.dihapusPada.isNull() & t.goalId.equals(goalId))
-            ..orderBy([(t) => OrderingTerm.desc(t.terjadiPada)]))
-          .watch();
-
   /// Riwayat setoran sebuah target, terbaru dulu, lengkap dengan nama dompet.
   ///
   /// Dompet boleh kosong (setoran tanpa memotong saldo), jadi join-nya harus

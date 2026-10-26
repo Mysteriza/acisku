@@ -106,14 +106,6 @@ WHERE w.dihapus_pada IS NULL AND w.diarsipkan = 0
     );
   }
 
-  Future<int> totalSaldo() async {
-    final hasil = await customSelect(
-      'SELECT COALESCE(SUM(saldo), 0) AS total FROM ($_sqlSaldoDompet)',
-      readsFrom: {wallets, transactions, transfers, savingContributions},
-    ).getSingle();
-    return hasil.read<int>('total');
-  }
-
   Future<int> saldoWallet(String walletId) async {
     final hasil = await customSelect(
       'SELECT COALESCE(saldo, 0) AS saldo FROM ($_sqlSaldoDompet) WHERE wallet_id = ?',
@@ -121,37 +113,6 @@ WHERE w.dihapus_pada IS NULL AND w.diarsipkan = 0
       readsFrom: {wallets, transactions, transfers, savingContributions},
     ).getSingleOrNull();
     return hasil?.read<int>('saldo') ?? 0;
-  }
-
-  /// Jumlah nominal untuk satu tipe transaksi pada satu hari lokal.
-  Future<int> totalTipeHari(String tipe, DateTime hari) async {
-    final awal = DateTime(
-      hari.year,
-      hari.month,
-      hari.day,
-    ).millisecondsSinceEpoch;
-    final akhir = DateTime(
-      hari.year,
-      hari.month,
-      hari.day,
-      23,
-      59,
-      59,
-      999,
-    ).millisecondsSinceEpoch;
-    final hasil = await customSelect(
-      '''
-SELECT COALESCE(SUM(nominal), 0) AS total FROM transactions
-WHERE tipe = ? AND dihapus_pada IS NULL AND terjadi_pada BETWEEN ? AND ?
-''',
-      variables: [
-        Variable<String>(tipe),
-        Variable<int>(awal),
-        Variable<int>(akhir),
-      ],
-      readsFrom: {transactions},
-    ).getSingle();
-    return hasil.read<int>('total');
   }
 
   Future<String?> bacaMeta(String kunci) async {

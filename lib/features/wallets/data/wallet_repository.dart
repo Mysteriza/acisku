@@ -108,13 +108,4 @@ class WalletRepository {
         .getSingle();
     return hasil.read<int>('jumlah');
   }
-
-  Future<void> setArsip(String id, bool arsip) async {
-    await (_db.update(_db.wallets)..where((t) => t.id.equals(id))).write(
-      WalletsCompanion(
-        diarsipkan: Value(arsip),
-        diubahPada: Value(DateTime.now().millisecondsSinceEpoch),
-      ),
-    );
-  }
 }
