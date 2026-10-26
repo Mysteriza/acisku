@@ -8,6 +8,7 @@ import '../../../core/backup/backup_service.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/format/tanggal.dart';
 import '../../../core/providers.dart';
+import '../../../core/settings/preferensi_runtime.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 import 'backup_aksi.dart';
@@ -131,7 +132,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   Future<void> _cadangkanSekarang() async {
     final hasil = await backupManualKeCloud(context, ref);
     if (hasil == null || !mounted) return;
-    setState(() => _terakhir = hasil.waktu);
+    // `waktu` kosong berarti belum pernah ada cadangan yang berhasil; jangan
+    // menampilkan waktu sekarang seolah-olah baru saja terkirim.
+    setState(() => _terakhir = hasil.waktu ?? _terakhir);
   }
 
   Future<void> _pulihkan() async {
@@ -172,6 +175,11 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       if (setuju != true || !mounted) return;
 
       final hasil = await layanan.pulihkanCadangan(terbaru);
+      if (!mounted) return;
+
+      // Preferensi (tema, kunci otomatis, pengingat) ikut dipulihkan, jadi
+      // lapisan tampilan dan jadwal notifikasi harus menyesuaikan sekarang.
+      await terapkanPreferensiTersimpan(ref);
       if (!mounted) return;
 
       unawaited(sinkronkanWidget(ref));
@@ -357,19 +365,30 @@ class _Baris extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
+    // Judul dan nilai ditumpuk, bukan ditaruh satu baris: nilai seperti waktu
+    // lengkap bisa panjang, dan kalau dipaksa sebaris judulnya terpotong
+    // per suku kata.
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: Spacing.xs),
+      padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(ikon, size: 20, color: tema.colorScheme.onSurfaceVariant),
           const SizedBox(width: Spacing.md),
-          Expanded(child: Text(judul, style: tema.textTheme.bodyMedium)),
-          const SizedBox(width: Spacing.md),
-          Text(
-            nilai,
-            style: tema.textTheme.bodyMedium?.copyWith(
-              color: tema.colorScheme.primary,
-              fontWeight: FontWeight.w600,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(judul, style: tema.textTheme.bodyMedium),
+                const SizedBox(height: 2),
+                Text(
+                  nilai,
+                  style: tema.textTheme.bodyMedium?.copyWith(
+                    color: tema.colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

@@ -19,6 +19,27 @@ abstract final class Radii {
   static const double tombolTengah = 28;
 }
 
+/// Geometri tombol tambah di bilah navigasi.
+///
+/// Dipakai bersama oleh bilah navigasi, takiknya, dan halaman yang punya kolom
+/// input menempel di bawah — supaya tidak ada konten yang tertutup tombol.
+abstract final class TombolTambah {
+  static const double diameter = 68;
+
+  /// Jarak pusat tombol dari tepi atas bilah; positif berarti turun.
+  static const double turun = 10;
+
+  /// Ruang bebas antara tepi tombol dan tepi takik.
+  static const double marginTakik = 8;
+
+  /// Ruang yang harus disisakan konten agar tidak tertutup tombol.
+  ///
+  /// Dihitung dari kasus terburuk: tombol tepat berada di tepi atas bilah
+  /// navigasi (tanpa jarak turun), ditambah jarak aman. Dengan begitu konten
+  /// tetap aman walau posisi tombol diatur ulang.
+  static const double ruangKonten = diameter / 2 + Spacing.sm;
+}
+
 abstract final class Motion {
   static const Duration tekan = Duration(milliseconds: 90);
   static const Duration standar = Duration(milliseconds: 220);

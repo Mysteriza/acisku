@@ -5,40 +5,17 @@ import '../../../core/backup/backup_service.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/providers.dart';
 
-/// Cadangan manual ke cloud: konfirmasi dulu, lalu kabari hasilnya.
+/// Cadangan manual ke cloud, langsung tanpa dialog konfirmasi.
 ///
-/// Dipakai dari dua tempat — tarik Beranda ke bawah dan tombol di Pengaturan →
-/// Cadangan — supaya kalimat konfirmasi dan pesan hasilnya selalu sama.
+/// Menarik Beranda ke bawah sudah merupakan niat pengguna, jadi dialog "mau
+/// backup?" hanya menambah satu ketukan. Bila isi database tidak berubah sejak
+/// cadangan terakhir, pengiriman dilewati dan pesannya menyebut hal itu.
 ///
-/// Mengembalikan hasil bila pengguna menyetujui dan pengiriman berjalan; `null`
-/// bila dibatalkan atau gagal.
+/// Mengembalikan hasil bila pengiriman berjalan; `null` bila gagal.
 Future<HasilCadangan?> backupManualKeCloud(
   BuildContext context,
   WidgetRef ref,
 ) async {
-  final setuju = await showDialog<bool>(
-    context: context,
-    builder: (konteks) => AlertDialog(
-      title: const Text('Backup ke cloud?'),
-      content: const Text(
-        'Data transaksi, dompet, kategori, dan target akan dikirim ke server '
-        'cadangan.\n\nBila isinya sama dengan backup terakhir, pengiriman '
-        'dilewati.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(konteks, false),
-          child: const Text('Batal'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(konteks, true),
-          child: const Text('Backup'),
-        ),
-      ],
-    ),
-  );
-  if (setuju != true || !context.mounted) return null;
-
   final messenger = ScaffoldMessenger.of(context);
   void pesan(String teks) {
     messenger
@@ -53,8 +30,7 @@ Future<HasilCadangan?> backupManualKeCloud(
     pesan(switch (hasil.status) {
       StatusCadangan.terkirim =>
         'Backup berhasil: ${hasil.jumlahTransaksi} transaksi terkirim.',
-      StatusCadangan.tidakBerubah =>
-        'Tidak ada perubahan sejak backup terakhir, jadi tidak dikirim ulang.',
+      StatusCadangan.tidakBerubah => 'Tidak ada yang perlu dicadangkan.',
     });
     return hasil;
   } on AciskuFailure catch (e) {

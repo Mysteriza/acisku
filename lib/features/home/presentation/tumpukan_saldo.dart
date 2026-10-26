@@ -11,11 +11,21 @@ class IsiKartu {
     required this.nominal,
     required this.warna,
     required this.ikon,
+    this.id,
+    this.onTap,
     this.keterangan,
     this.rincianKiri,
     this.rincianKanan,
+    this.sorotRincian = false,
     this.bisaTransfer = false,
+    this.posisi,
   });
+
+  /// Id dompet. Kartu Total Saldo tidak punya id karena bukan dompet.
+  final String? id;
+
+  /// Ketuk kartu dompet untuk mengubahnya. `null` berarti kartu hanya tampilan.
+  final VoidCallback? onTap;
 
   final String judul;
   final int nominal;
@@ -28,8 +38,19 @@ class IsiKartu {
   final String? rincianKiri;
   final String? rincianKanan;
 
+  /// Menampilkan kedua rincian sebagai lencana menonjol, bukan teks kecil.
+  ///
+  /// Dipakai kartu Total Saldo: pemasukan dan pengeluaran hari ini adalah
+  /// angka yang ingin dibaca cepat, jadi tidak boleh sekadar menemani kaki
+  /// kartu dengan huruf kecil.
+  final bool sorotRincian;
+
   /// Hanya kartu dompet yang bisa memulai transfer.
   final bool bisaTransfer;
+
+  /// Penanda posisi seperti `2/3`, hanya untuk kartu dompet. Kartu Total Saldo
+  /// sengaja kosong karena bukan bagian dari hitungan dompet.
+  final String? posisi;
 }
 
 /// Satu lapisan kartu yang sedang digambar.
@@ -41,6 +62,7 @@ class _Lapisan {
     required this.opasitas,
     required this.miring,
     required this.depan,
+    this.kemajuanMasuk,
   });
 
   final int indeks;
@@ -51,6 +73,12 @@ class _Lapisan {
   /// Kemiringan 3D (-1..1) yang mengikuti jari.
   final double miring;
   final bool depan;
+
+  /// 0..1 untuk kartu yang sedang naik menjadi kartu depan.
+  ///
+  /// Selama swipe, kartu ini sebenarnya sudah penuh isinya; nilainya dipakai
+  /// untuk menggerakkan nominal dari pojok kanan atas menuju tempatnya.
+  final double? kemajuanMasuk;
 }
 
 /// Tumpukan kartu saldo 3D.
@@ -110,6 +138,16 @@ class _TumpukanSaldoState extends State<TumpukanSaldo>
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(covariant TumpukanSaldo lama) {
+    super.didUpdateWidget(lama);
+    // Jumlah kartu bisa berubah selagi tumpukan dipakai: dompet ditambah,
+    // dihapus, atau diarsipkan. Indeks disesuaikan supaya penanda posisi tetap
+    // berurutan dan tidak menunjuk kartu yang sudah tidak ada.
+    final n = widget.kartu.length;
+    if (n > 0 && _indeks >= n) _indeks = n - 1;
+  }
+
   void _geserUpdate(DragUpdateDetails detail) {
     setState(() {
       _seret = (_seret + detail.delta.dy / (widget.tinggiKartu * 0.85)).clamp(
@@ -159,6 +197,12 @@ class _TumpukanSaldoState extends State<TumpukanSaldo>
   /// terakhir. Dipakai juga untuk menentukan posisi tiap lapisan.
   List<_Lapisan> _susun() {
     final n = _jumlah;
+    if (n == 0) return const [];
+    // Kartu depan selalu kartu ke-`_indeks` dari daftar, dan kartu di
+    // belakangnya adalah kartu berikutnya secara berurutan. Dengan aturan ini
+    // geser ke atas menampilkan 1/3 → 2/3 → 3/3, dan geser ke bawah
+    // menampilkan urutan sebaliknya sampai kembali ke Total Saldo.
+    final depan = _indeks % n;
     final t = widget.tinggiKartu;
     final dasar = _sela * (_lapisMaks - 1);
     final hasil = <_Lapisan>[];
@@ -170,18 +214,21 @@ class _TumpukanSaldoState extends State<TumpukanSaldo>
         final j = i - maju;
         hasil.add(
           _Lapisan(
-            indeks: (_indeks + i) % n,
+            indeks: (depan + i) % n,
             atas: dasar - _sela * j,
             skala: (1 - 0.05 * j).clamp(0.0, 1.0),
             opasitas: 1,
             miring: 0,
             depan: false,
+            // Lapisan tepat di belakang kartu depan adalah kartu yang akan
+            // menggantikannya; isinya digambar penuh sejak awal swipe.
+            kemajuanMasuk: i == 1 ? maju : null,
           ),
         );
       }
       hasil.add(
         _Lapisan(
-          indeks: _indeks,
+          indeks: depan,
           atas: dasar - maju * t * 0.55,
           skala: 1 - 0.04 * maju,
           opasitas: 1 - maju,
@@ -196,7 +243,7 @@ class _TumpukanSaldoState extends State<TumpukanSaldo>
         final j = i + mundur;
         hasil.add(
           _Lapisan(
-            indeks: (_indeks + i) % n,
+            indeks: (depan + i) % n,
             atas: dasar - _sela * j,
             skala: (1 - 0.05 * j).clamp(0.0, 1.0),
             opasitas: 1,
@@ -210,18 +257,19 @@ class _TumpukanSaldoState extends State<TumpukanSaldo>
         final j = 1 - mundur;
         hasil.add(
           _Lapisan(
-            indeks: (_indeks - 1 + n) % n,
+            indeks: (depan - 1 + n) % n,
             atas: dasar - _sela * j,
             skala: (1 - 0.05 * j).clamp(0.0, 1.0),
             opasitas: 1,
             miring: 0,
             depan: false,
+            kemajuanMasuk: mundur,
           ),
         );
       }
       hasil.add(
         _Lapisan(
-          indeks: _indeks,
+          indeks: depan,
           atas: dasar + mundur * t * 0.55,
           skala: 1 - 0.04 * mundur,
           opasitas: 1 - mundur,
@@ -271,8 +319,14 @@ class _TumpukanSaldoState extends State<TumpukanSaldo>
                                   tersembunyi: widget.tersembunyi,
                                   onToggleSembunyi: widget.onToggleSembunyi,
                                   onTransfer: widget.onTransfer,
-                                  jumlahKartu: _jumlah,
-                                  indeks: l.indeks,
+                                )
+                              : (l.kemajuanMasuk ?? 0) > 0
+                              ? _KartuDepan(
+                                  isi: widget.kartu[l.indeks],
+                                  tersembunyi: widget.tersembunyi,
+                                  onToggleSembunyi: widget.onToggleSembunyi,
+                                  onTransfer: widget.onTransfer,
+                                  kemajuanMasuk: l.kemajuanMasuk,
                                 )
                               : _KartuBelakang(
                                   isi: widget.kartu[l.indeks],
@@ -298,16 +352,17 @@ class _KartuDepan extends StatelessWidget {
     required this.tersembunyi,
     required this.onToggleSembunyi,
     required this.onTransfer,
-    required this.jumlahKartu,
-    required this.indeks,
+    this.kemajuanMasuk,
   });
 
   final IsiKartu isi;
   final bool tersembunyi;
   final VoidCallback onToggleSembunyi;
   final VoidCallback onTransfer;
-  final int jumlahKartu;
-  final int indeks;
+
+  /// 0..1 ketika kartu ini sedang naik menggantikan kartu depan. `null` untuk
+  /// kartu yang sudah menetap.
+  final double? kemajuanMasuk;
 
   @override
   Widget build(BuildContext context) {
@@ -315,117 +370,189 @@ class _KartuDepan extends StatelessWidget {
     final atas = _warnaTeks(isi.warna);
     final redup = atas.withValues(alpha: 0.74);
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        Spacing.lg,
-        Spacing.md,
-        Spacing.lg,
-        Spacing.md,
-      ),
-      decoration: BoxDecoration(
-        color: isi.warna,
-        borderRadius: BorderRadius.circular(Radii.sheet),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.20),
-            blurRadius: 22,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: atas.withValues(alpha: 0.16),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(ikonDari(isi.ikon), size: 15, color: atas),
-              ),
-              const SizedBox(width: Spacing.sm),
-              Expanded(
-                child: Text(
-                  isi.judul,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: tema.textTheme.titleSmall?.copyWith(color: atas),
-                ),
-              ),
-              IconButton(
-                onPressed: onToggleSembunyi,
-                visualDensity: VisualDensity.compact,
-                tooltip: tersembunyi
-                    ? 'Tampilkan nominal'
-                    : 'Sembunyikan nominal',
-                icon: Icon(
-                  tersembunyi ? Icons.visibility_off : Icons.visibility,
-                  size: 20,
-                  color: redup,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Spacing.xs),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              tersembunyi ? 'Rp••••••' : formatRupiah(isi.nominal),
-              style: tema.textTheme.displaySmall?.copyWith(color: atas),
+    return GestureDetector(
+      // Kartu dompet bisa diketuk untuk mengubahnya. Tombol di dalamnya
+      // (mata, Transfer) tetap menang karena punya gesturnya sendiri.
+      onTap: isi.onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(
+          Spacing.lg,
+          Spacing.md,
+          Spacing.lg,
+          Spacing.md,
+        ),
+        decoration: BoxDecoration(
+          color: isi.warna,
+          borderRadius: BorderRadius.circular(Radii.sheet),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.20),
+              blurRadius: 22,
+              offset: const Offset(0, 12),
             ),
-          ),
-          if (isi.keterangan != null)
-            Text(
-              isi.keterangan!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: tema.textTheme.bodySmall?.copyWith(color: redup),
-            ),
-          const Spacer(),
-          Row(
-            children: [
-              // Kedua rincian berbagi lebar yang sama dan memendek dengan
-              // elipsis, jadi angka panjang tidak saling menimpa.
-              Expanded(
-                child: Row(
+          ],
+        ),
+        child: LayoutBuilder(
+          builder: (context, batas) {
+            // Kartu mendatar (tinggi ±132) tidak punya ruang untuk semua baris.
+            // Keterangan disingkirkan lebih dulu supaya lencana Masuk/Keluar
+            // tetap utuh — angka itu yang paling dicari di kartu Total Saldo.
+            final ringkas = batas.maxHeight < 150;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    if (isi.rincianKiri != null)
-                      Flexible(
-                        child: _Rincian(teks: isi.rincianKiri!, warna: redup),
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: atas.withValues(alpha: 0.16),
+                        shape: BoxShape.circle,
                       ),
-                    if (isi.rincianKiri != null && isi.rincianKanan != null)
-                      const SizedBox(width: Spacing.sm),
-                    if (isi.rincianKanan != null)
-                      Flexible(
-                        child: _Rincian(teks: isi.rincianKanan!, warna: redup),
+                      child: Icon(ikonDari(isi.ikon), size: 15, color: atas),
+                    ),
+                    const SizedBox(width: Spacing.sm),
+                    Expanded(
+                      child: Text(
+                        isi.judul,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tema.textTheme.titleSmall?.copyWith(color: atas),
                       ),
+                    ),
+                    // Posisi dompet di kepala kartu, supaya tidak berebut tempat
+                    // dengan tombol Transfer di kaki kartu. Kartu Total Saldo
+                    // tidak punya posisi karena bukan bagian dari hitungan
+                    // dompet.
+                    if (isi.posisi != null) ...[
+                      Text(
+                        isi.posisi!,
+                        style: tema.textTheme.labelSmall?.copyWith(
+                          color: redup,
+                        ),
+                      ),
+                      const SizedBox(width: Spacing.xs),
+                    ],
+                    IconButton(
+                      // Kartu yang sedang bergerak belum bisa ditekan, jadi
+                      // tombol matanya tidak ditampilkan dulu.
+                      onPressed: kemajuanMasuk == null
+                          ? onToggleSembunyi
+                          : null,
+                      visualDensity: VisualDensity.compact,
+                      tooltip: tersembunyi
+                          ? 'Tampilkan nominal'
+                          : 'Sembunyikan nominal',
+                      icon: kemajuanMasuk == null
+                          ? Icon(
+                              tersembunyi
+                                  ? Icons.visibility_off
+                                  : Icons.visibility,
+                              size: 20,
+                              color: redup,
+                            )
+                          : const SizedBox(width: 20, height: 20),
+                    ),
                   ],
                 ),
-              ),
-              if (isi.bisaTransfer)
-                TextButton.icon(
-                  onPressed: onTransfer,
-                  style: TextButton.styleFrom(
-                    foregroundColor: atas,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
+                const SizedBox(height: Spacing.xs),
+                _nominal(tema, atas, batas.maxWidth),
+                if (isi.keterangan != null && !ringkas)
+                  Text(
+                    isi.keterangan!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tema.textTheme.bodySmall?.copyWith(color: redup),
                   ),
-                  icon: const Icon(Icons.swap_horiz, size: 18),
-                  label: const Text('Transfer'),
-                )
-              else if (jumlahKartu > 1)
-                Text(
-                  '${indeks + 1}/$jumlahKartu',
-                  style: tema.textTheme.labelSmall?.copyWith(color: redup),
+                const Spacer(),
+                Opacity(
+                  // Kaki kartu muncul belakangan supaya pandangan tetap pada
+                  // nominal yang sedang bergerak masuk.
+                  opacity: kemajuanMasuk == null
+                      ? 1
+                      : ((kemajuanMasuk! - 0.5) * 2).clamp(0.0, 1.0),
+                  child: Row(
+                    children: [
+                      // Kedua rincian berbagi lebar yang sama dan memendek dengan
+                      // elipsis, jadi angka panjang tidak saling menimpa.
+                      Expanded(
+                        child: Row(
+                          children: [
+                            if (isi.rincianKiri != null)
+                              Flexible(
+                                child: _Rincian(
+                                  teks: isi.rincianKiri!,
+                                  warna: isi.sorotRincian ? atas : redup,
+                                  sorot: isi.sorotRincian,
+                                  arah: _ArahRincian.masuk,
+                                ),
+                              ),
+                            if (isi.rincianKiri != null &&
+                                isi.rincianKanan != null)
+                              const SizedBox(width: Spacing.sm),
+                            if (isi.rincianKanan != null)
+                              Flexible(
+                                child: _Rincian(
+                                  teks: isi.rincianKanan!,
+                                  warna: isi.sorotRincian ? atas : redup,
+                                  sorot: isi.sorotRincian,
+                                  arah: _ArahRincian.keluar,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (isi.bisaTransfer)
+                        TextButton.icon(
+                          onPressed: onTransfer,
+                          style: TextButton.styleFrom(
+                            foregroundColor: atas,
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: Spacing.sm,
+                            ),
+                          ),
+                          icon: const Icon(Icons.swap_horiz, size: 18),
+                          label: const Text('Transfer'),
+                        ),
+                    ],
+                  ),
                 ),
-            ],
-          ),
-        ],
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Nominal besar kartu.
+  ///
+  /// Saat kartu naik menggantikan kartu depan, nominalnya bergerak dari pojok
+  /// kanan atas kartu ke tempat aslinya sambil membesar — jadi swipe terlihat
+  /// hidup, bukan kartu kosong yang tiba-tiba terisi.
+  Widget _nominal(ThemeData tema, Color atas, double lebar) {
+    final dasar = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        tersembunyi ? 'Rp••••••' : formatRupiah(isi.nominal),
+        style: tema.textTheme.displaySmall?.copyWith(color: atas),
+      ),
+    );
+
+    final p = kemajuanMasuk;
+    if (p == null) return dasar;
+
+    final sisa = 1 - p.clamp(0.0, 1.0);
+    return Transform.translate(
+      offset: Offset(lebar * 0.55 * sisa, -26 * sisa),
+      child: Transform.scale(
+        scale: 0.55 + 0.45 * p.clamp(0.0, 1.0),
+        alignment: Alignment.centerLeft,
+        child: Opacity(opacity: 0.6 + 0.4 * p.clamp(0.0, 1.0), child: dasar),
       ),
     );
   }
@@ -489,19 +616,68 @@ class _KartuBelakang extends StatelessWidget {
   }
 }
 
+/// Arah angka rincian: menentukan ikon lencana.
+enum _ArahRincian { masuk, keluar }
+
 class _Rincian extends StatelessWidget {
-  const _Rincian({required this.teks, required this.warna});
+  const _Rincian({
+    required this.teks,
+    required this.warna,
+    this.sorot = false,
+    this.arah = _ArahRincian.masuk,
+  });
 
   final String teks;
   final Color warna;
 
+  /// `true` menggambar lencana berlatar, bukan teks kecil biasa.
+  final bool sorot;
+  final _ArahRincian arah;
+
   @override
   Widget build(BuildContext context) {
-    return Text(
-      teks,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(color: warna),
+    final tema = Theme.of(context);
+
+    if (!sorot) {
+      return Text(
+        teks,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: tema.textTheme.labelSmall?.copyWith(color: warna),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Spacing.sm, vertical: 3),
+      decoration: BoxDecoration(
+        color: warna.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(Radii.kecil),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            arah == _ArahRincian.masuk ? Icons.south_west : Icons.north_east,
+            size: 13,
+            color: warna,
+          ),
+          const SizedBox(width: Spacing.xs),
+          Flexible(
+            child: Text(
+              teks,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: tema.textTheme.labelMedium?.copyWith(
+                // Teks lencana dinaikkan satu langkah dan ditebalkan: angka
+                // masuk/keluar harus terbaca sebagai angka utama, bukan
+                // keterangan tambahan.
+                color: warna,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -16,6 +16,15 @@ import '../features/reports/data/report_repository.dart';
 import '../features/transactions/data/transaction_repository.dart';
 import '../features/wallets/data/wallet_repository.dart';
 
+/// Kunci navigator akar.
+///
+/// Dipakai gerbang aplikasi untuk menutup semua halaman yang masih terbuka
+/// ketika aplikasi terkunci, sehingga layar kunci tidak pernah tertutup
+/// halaman lain.
+final navigatorKeyProvider = Provider<GlobalKey<NavigatorState>>(
+  (ref) => GlobalKey<NavigatorState>(),
+);
+
 /// Kunci dan hasher. Semua rahasia lewat sini, tidak pernah lewat tabel.
 final keyManagerProvider = Provider<KeyManager>((ref) => KeyManager());
 final pinHasherProvider = Provider<PinHasher>((ref) => PinHasher());

@@ -23,11 +23,23 @@ class SettingsPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
+  /// Pilihan kunci otomatis, dalam detik. Lima menit sengaja tidak ada:
+  /// jeda selama itu terasa seperti aplikasi yang tidak pernah mengunci.
+  static const List<int> _opsiKunci = [0, 15, 30, 60, 120, 180];
+
   bool _biometrik = false;
   int _autoLock = 0;
   bool _muat = false;
   bool _pinAktif = false;
   DateTime? _terakhirBackup;
+
+  /// Nilai tersimpan yang tidak lagi ada di daftar pilihan dipetakan ke
+  /// pilihan terdekat di bawahnya. Tanpa ini, setelan lama (mis. 5 menit)
+  /// membuat dropdown tidak menemukan itemnya dan halaman gagal dibangun.
+  static int _kunciTerdekat(int detik) {
+    if (_opsiKunci.contains(detik)) return detik;
+    return _opsiKunci.lastWhere((o) => o <= detik, orElse: () => 0);
+  }
 
   @override
   void initState() {
@@ -48,7 +60,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
 
     final bio = await repo.biometrikAktif();
-    final lock = await repo.autoLockDetik();
+    final tersimpan = await repo.autoLockDetik();
+    final lock = _kunciTerdekat(tersimpan);
+    // Setelan lama dirapikan sekali di sini, supaya nilai tersimpan selalu
+    // sama dengan salah satu pilihan yang ditampilkan.
+    if (lock != tersimpan) await repo.setAutoLockDetik(lock);
     final terakhirBackup = await repo.backupTerakhir();
     final pinAktif = await ref.read(pinHasherProvider).sudahDiatur();
     if (!mounted) return;
@@ -225,9 +241,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               onChanged: _muat ? (nilai) => _setAutoLock(nilai ?? 0) : null,
               items: const [
                 DropdownMenuItem(value: 0, child: Text('Segera')),
+                DropdownMenuItem(value: 15, child: Text('15 detik')),
                 DropdownMenuItem(value: 30, child: Text('30 detik')),
                 DropdownMenuItem(value: 60, child: Text('1 menit')),
-                DropdownMenuItem(value: 300, child: Text('5 menit')),
+                DropdownMenuItem(value: 120, child: Text('2 menit')),
+                DropdownMenuItem(value: 180, child: Text('3 menit')),
               ],
             ),
           ),

@@ -56,20 +56,35 @@ class TransactionTile extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Text(
-                    [
-                      baris.dompet.nama,
-                      if (baris.transaksi.catatan?.isNotEmpty ?? false)
-                        baris.transaksi.catatan!,
-                      formatJam(
-                        DateTime.fromMillisecondsSinceEpoch(
-                          baris.transaksi.terjadiPada,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          [
+                            baris.dompet.nama,
+                            if (baris.transaksi.catatan?.isNotEmpty ?? false)
+                              baris.transaksi.catatan!,
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tema.textTheme.bodySmall,
                         ),
                       ),
-                    ].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: tema.textTheme.bodySmall,
+                      const SizedBox(width: Spacing.sm),
+                      // Jam punya tempat sendiri dan tidak ikut dipotong:
+                      // kalau digabung dalam satu baris, dompet dan catatan
+                      // yang panjang mendorongnya sampai tersisa "09…".
+                      Text(
+                        formatJam(
+                          DateTime.fromMillisecondsSinceEpoch(
+                            baris.transaksi.terjadiPada,
+                          ),
+                        ),
+                        style: tema.textTheme.bodySmall?.copyWith(
+                          color: tema.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

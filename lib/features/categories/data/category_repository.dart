@@ -89,13 +89,12 @@ class CategoryRepository {
     return baris.any((k) => k.id != kecualiId);
   }
 
-  /// Menghapus kategori. Mengembalikan `false` bila kategori bawaan.
-  Future<bool> hapus(String id) async {
-    final kategori = await (_db.select(
-      _db.categories,
-    )..where((t) => t.id.equals(id))).getSingleOrNull();
-    if (kategori == null || kategori.bawaan) return false;
-
+  /// Menghapus kategori, baik bawaan maupun buatan pengguna.
+  ///
+  /// Penghapusan bersifat lunak: transaksi lama tetap menunjuk baris ini
+  /// sehingga riwayat dan laporan tidak berubah, sementara kategori hilang dari
+  /// pilihan baru.
+  Future<void> hapus(String id) async {
     final sekarang = DateTime.now().millisecondsSinceEpoch;
     await (_db.update(_db.categories)..where((t) => t.id.equals(id))).write(
       CategoriesCompanion(
@@ -103,7 +102,6 @@ class CategoryRepository {
         diubahPada: Value(sekarang),
       ),
     );
-    return true;
   }
 
   Future<int> jumlahTransaksi(String categoryId) async {

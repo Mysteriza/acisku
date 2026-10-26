@@ -176,7 +176,16 @@ class _TransferFormPageState extends ConsumerState<TransferFormPage> {
               const RupiahInputFormatter(),
             ],
             style: tema.textTheme.displayLarge,
-            decoration: const InputDecoration(prefixText: 'Rp ', hintText: '0'),
+            // Tanpa `prefixText`: label "Rp" berukuran display membuat teksnya
+            // nyaris tak terlihat sebelum kolom difokuskan, dan angka 0 jadi
+            // tampak bergeser. Aplikasi ini hanya memakai Rupiah, jadi angka
+            // kosong ditampilkan sebagai "0" besar seperti nominal asli.
+            decoration: InputDecoration(
+              hintText: '0',
+              hintStyle: tema.textTheme.displayLarge?.copyWith(
+                color: tema.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+              ),
+            ),
             onChanged: (teks) =>
                 setState(() => _nilai = parseRupiah(teks) ?? 0),
           ),

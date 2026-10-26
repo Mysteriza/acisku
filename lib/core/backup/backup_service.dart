@@ -10,18 +10,39 @@ import 'backup_remote.dart';
 
 /// Versi format cadangan. Dinaikkan bila susunan muatan berubah dan versi
 /// lama tidak lagi bisa dipulihkan apa adanya.
-const int versiSkemaCadangan = 1;
+///
+/// Versi 1: transaksi, dompet, kategori, transfer, target, kontribusi.
+/// Versi 2: ditambah `settings` (preferensi aplikasi yang bukan rahasia).
+/// Cadangan versi 1 tetap bisa dipulihkan: bagian yang tidak ada dilewati.
+const int versiSkemaCadangan = 2;
 
 /// Kunci tabel yang ikut menentukan sidik isi cadangan. Urutannya tetap supaya
 /// sidik selalu bisa dibandingkan.
-const List<String> _kunciTabel = [
+const List<String> _kunciIsi = [
   'transactions',
   'wallets',
   'categories',
   'transfers',
   'savingGoals',
   'savingContributions',
+  'settings',
 ];
+
+/// Preferensi yang ikut dicadangkan — hanya yang mengubah perilaku aplikasi.
+///
+/// Yang sengaja tidak ikut: token cadangan dan kunci API (keduanya di Android
+/// Keystore, tidak pernah masuk muatan), serta pembukuan perangkat seperti
+/// `onboarding_selesai`, `izin_diminta`, waktu backup terakhir, dan sidik
+/// cadangan. Memulihkan pembukuan itu akan membuat perangkat baru mengira
+/// onboarding sudah tuntas, padahal PIN belum dibuat.
+const Set<String> kunciPengaturanDicadangkan = {
+  MetaKey.tema,
+  MetaKey.autoLockDetik,
+  MetaKey.biometrikAktif,
+  MetaKey.modelAi,
+  MetaKey.saldoTersembunyi,
+  MetaKey.pengingatDaftar,
+};
 
 /// Apa yang terjadi pada satu permintaan cadangan manual.
 enum StatusCadangan {
@@ -43,9 +64,9 @@ class HasilCadangan {
   final StatusCadangan status;
   final int jumlahTransaksi;
 
-  /// Waktu cadangan berhasil tersimpan di cloud. Pada [StatusCadangan.
-  /// tidakBerubah] nilainya waktu cadangan terakhir yang masih berlaku.
-  final DateTime waktu;
+  /// Waktu cadangan yang berlaku di cloud. `null` bila belum pernah ada
+  /// cadangan yang berhasil dikirim.
+  final DateTime? waktu;
 }
 
 /// Hasil satu pemulihan.
@@ -124,7 +145,18 @@ class BackupService {
       'transfers': [for (final t in transfer) _transfer(t)],
       'savingGoals': [for (final t in target) _target(t)],
       'savingContributions': [for (final k in kontribusi) _kontribusi(k)],
+      'settings': await _pengaturanBukanRahasia(),
     };
+  }
+
+  /// Preferensi aplikasi yang layak ikut ke perangkat lain.
+  Future<Map<String, String>> _pengaturanBukanRahasia() async {
+    final hasil = <String, String>{};
+    for (final kunci in kunciPengaturanDicadangkan) {
+      final nilai = await _db.bacaMeta(kunci);
+      if (nilai != null) hasil[kunci] = nilai;
+    }
+    return hasil;
   }
 
   /// Mengirim cadangan sekarang, atau melewatinya bila isinya tidak berubah.
@@ -135,9 +167,19 @@ class BackupService {
     final isi = await muatan();
     final sidik = await _sidik(isi);
     final jumlah = (isi['transactions']! as List).length;
+    final terakhir = await _pengaturan.backupTerakhir();
+
+    // Database kosong dan belum pernah ada cadangan: tidak ada apa pun yang
+    // layak dikirim, jadi jangan buat cadangan kosong di server.
+    if (jumlah == 0 && terakhir == null) {
+      return const HasilCadangan(
+        status: StatusCadangan.tidakBerubah,
+        jumlahTransaksi: 0,
+        waktu: null,
+      );
+    }
 
     if (await _pengaturan.sidikCadangan() == sidik) {
-      final terakhir = await _pengaturan.backupTerakhir() ?? DateTime.now();
       return HasilCadangan(
         status: StatusCadangan.tidakBerubah,
         jumlahTransaksi: jumlah,
@@ -161,7 +203,7 @@ class BackupService {
   /// Sidik isi yang stabil: hanya isi tabel, tanpa cap waktu pembuatan muatan.
   Future<String> _sidik(Map<String, Object?> muatan) async {
     final bahan = jsonEncode({
-      for (final kunci in _kunciTabel) kunci: muatan[kunci],
+      for (final kunci in _kunciIsi) kunci: muatan[kunci],
     });
     final hash = await Sha256().hash(utf8.encode(bahan));
     return hash.bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
@@ -216,6 +258,7 @@ class BackupService {
     final transfer = _daftar(data['transfers']);
     final target = _daftar(data['savingGoals']);
     final kontribusi = _daftar(data['savingContributions']);
+    final pengaturan = _pengaturanDariCadangan(data['settings']);
 
     try {
       await _gantiIsi(
@@ -226,6 +269,7 @@ class BackupService {
         transfer: transfer,
         target: target,
         kontribusi: kontribusi,
+        pengaturan: pengaturan,
       );
     } on TypeError {
       // Isi cadangan dari server tidak sesuai bentuk yang diharapkan. Pesannya
@@ -247,6 +291,7 @@ class BackupService {
     required List<Map<String, dynamic>> transfer,
     required List<Map<String, dynamic>> target,
     required List<Map<String, dynamic>> kontribusi,
+    required Map<String, String> pengaturan,
   }) {
     return _db.transaction(() async {
       // Urutan hapus mengikuti kunci asing: anak dulu, induk belakangan.
@@ -364,7 +409,7 @@ class BackupService {
               SavingContributionsCompanion.insert(
                 id: k['id'] as String,
                 goalId: k['goal_id'] as String,
-                walletId: k['wallet_id'] as String,
+                walletId: Value(k['wallet_id'] as String?),
                 nominal: k['nominal'] as int,
                 catatan: Value(k['catatan'] as String?),
                 terjadiPada: k['terjadi_pada'] as int,
@@ -374,7 +419,29 @@ class BackupService {
               ),
             );
       }
+
+      // Preferensi ikut ditulis di transaksi yang sama supaya data dan
+      // pengaturannya tidak pernah terpisah: gagal di tengah berarti tidak ada
+      // yang berubah, termasuk setelannya.
+      for (final entri in pengaturan.entries) {
+        await _db.tulisMeta(entri.key, entri.value);
+      }
     });
+  }
+
+  /// Membaca bagian `settings` cadangan, hanya kunci yang boleh dipulihkan.
+  Map<String, String> _pengaturanDariCadangan(Object? nilai) {
+    if (nilai is! Map) return const {};
+    final hasil = <String, String>{};
+    for (final entri in nilai.entries) {
+      final kunci = entri.key;
+      final isi = entri.value;
+      if (kunci is! String || !kunciPengaturanDicadangkan.contains(kunci)) {
+        continue;
+      }
+      if (isi is String) hasil[kunci] = isi;
+    }
+    return hasil;
   }
 
   List<Map<String, dynamic>> _daftar(Object? nilai) {

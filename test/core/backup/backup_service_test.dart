@@ -361,6 +361,23 @@ void main() {
     );
   });
 
+  test('database kosong tidak mengirim cadangan kosong', () async {
+    var kiriman = 0;
+    final service = layanan(
+      MockClient((_) async {
+        kiriman += 1;
+        return http.Response('{"ok":true}', 200);
+      }),
+    );
+
+    final hasil = await service.cadangkan();
+
+    expect(hasil.status, StatusCadangan.tidakBerubah);
+    expect(hasil.jumlahTransaksi, 0);
+    expect(hasil.waktu, isNull);
+    expect(kiriman, 0, reason: 'belum ada data, jangan buat cadangan kosong');
+  });
+
   test('kiriman kedua dilewati bila isi tidak berubah', () async {
     final walletId = await dompetBaru();
     final kategori = await kategoriPertama(TipeTransaksi.pengeluaran);
@@ -465,5 +482,61 @@ void main() {
   test('remote.punyaToken membaca penyimpanan aman', () async {
     final klien = MockClient((_) async => http.Response('{}', 200));
     expect(await remote(klien).punyaToken(), isTrue);
+  });
+
+  test(
+    'preferensi ikut dicadangkan tanpa rahasia dan pembukuan lokal',
+    () async {
+      final pengaturan = SettingsRepository(db);
+      await pengaturan.setTema('gelap');
+      await pengaturan.setAutoLockDetik(60);
+      await pengaturan.setOnboardingSelesai(true);
+      await pengaturan.setIzinDiminta(true);
+      await pengaturan.setSidikCadangan('sidik-lama');
+
+      final muatan = await layanan(
+        MockClient((_) async => http.Response('{}', 200)),
+      ).muatan();
+
+      final settings = muatan['settings']! as Map<String, String>;
+      expect(settings['tema'], 'gelap');
+      expect(settings['auto_lock_detik'], '60');
+
+      // Pembukuan perangkat tidak boleh ikut: perangkat baru yang memulihkannya
+      // akan melewati onboarding padahal PIN belum pernah dibuat.
+      expect(settings.containsKey(MetaKey.onboardingSelesai), isFalse);
+      expect(settings.containsKey(MetaKey.izinDiminta), isFalse);
+      expect(settings.containsKey(MetaKey.sidikCadangan), isFalse);
+
+      // Tidak ada nilai rahasia yang bocor ke muatan.
+      final teks = jsonEncode(muatan);
+      expect(teks, isNot(contains('token-uji')));
+      expect(teks.toLowerCase(), isNot(contains('api')));
+    },
+  );
+
+  test('pemulihan menerapkan preferensi dari cadangan', () async {
+    final pengaturan = SettingsRepository(db);
+    await pengaturan.setTema('terang');
+
+    await layanan(MockClient((_) async => http.Response('{}', 200))).pulihkan({
+      'schemaVersion': versiSkemaCadangan,
+      'transactions': <Object?>[],
+      'settings': {'tema': 'gelap', 'auto_lock_detik': '120'},
+    });
+
+    expect(await pengaturan.tema(), 'gelap');
+    expect(await pengaturan.autoLockDetik(), 120);
+  });
+
+  test('cadangan versi 1 tanpa settings tetap bisa dipulihkan', () async {
+    final pengaturan = SettingsRepository(db);
+    await pengaturan.setTema('terang');
+
+    await layanan(MockClient((_) async => http.Response('{}', 200)))
+        .pulihkan({'schemaVersion': 1, 'transactions': <Object?>[]});
+
+    // Tidak ada bagian settings: preferensi lokal dibiarkan apa adanya.
+    expect(await pengaturan.tema(), 'terang');
   });
 }

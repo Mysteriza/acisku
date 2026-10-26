@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memori() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -40,6 +40,14 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
       await _buatIndex();
       await seedKategoriBawaan(this);
+    },
+    onUpgrade: (m, dari, ke) async {
+      if (dari < 2) {
+        // Versi 2: `saving_contributions.wallet_id` boleh kosong supaya dana
+        // bisa ditambahkan tanpa memotong saldo dompet. Drift membuat ulang
+        // tabel lalu menyalin seluruh baris lama apa adanya.
+        await m.alterTable(TableMigration(savingContributions));
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

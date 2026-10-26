@@ -3199,9 +3199,9 @@ class $SavingContributionsTable extends SavingContributions
   late final GeneratedColumn<String> walletId = GeneratedColumn<String>(
     'wallet_id',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.string,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES wallets (id)',
     ),
@@ -3318,8 +3318,6 @@ class $SavingContributionsTable extends SavingContributions
         _walletIdMeta,
         walletId.isAcceptableOrUnknown(data['wallet_id']!, _walletIdMeta),
       );
-    } else if (isInserting) {
-      context.missing(_walletIdMeta);
     }
     if (data.containsKey('nominal')) {
       context.handle(
@@ -3391,7 +3389,7 @@ class $SavingContributionsTable extends SavingContributions
       walletId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}wallet_id'],
-      )!,
+      ),
       nominal: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}nominal'],
@@ -3429,7 +3427,10 @@ class KontribusiTabungan extends DataClass
     implements Insertable<KontribusiTabungan> {
   final String id;
   final String goalId;
-  final String walletId;
+
+  /// Kosong berarti dana ditambahkan tanpa memotong saldo dompet mana pun,
+  /// misal mencatat uang yang sudah terkumpul sebelum target dibuat.
+  final String? walletId;
   final int nominal;
   final String? catatan;
   final int terjadiPada;
@@ -3439,7 +3440,7 @@ class KontribusiTabungan extends DataClass
   const KontribusiTabungan({
     required this.id,
     required this.goalId,
-    required this.walletId,
+    this.walletId,
     required this.nominal,
     this.catatan,
     required this.terjadiPada,
@@ -3452,7 +3453,9 @@ class KontribusiTabungan extends DataClass
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['goal_id'] = Variable<String>(goalId);
-    map['wallet_id'] = Variable<String>(walletId);
+    if (!nullToAbsent || walletId != null) {
+      map['wallet_id'] = Variable<String>(walletId);
+    }
     map['nominal'] = Variable<int>(nominal);
     if (!nullToAbsent || catatan != null) {
       map['catatan'] = Variable<String>(catatan);
@@ -3470,7 +3473,9 @@ class KontribusiTabungan extends DataClass
     return SavingContributionsCompanion(
       id: Value(id),
       goalId: Value(goalId),
-      walletId: Value(walletId),
+      walletId: walletId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(walletId),
       nominal: Value(nominal),
       catatan: catatan == null && nullToAbsent
           ? const Value.absent()
@@ -3492,7 +3497,7 @@ class KontribusiTabungan extends DataClass
     return KontribusiTabungan(
       id: serializer.fromJson<String>(json['id']),
       goalId: serializer.fromJson<String>(json['goalId']),
-      walletId: serializer.fromJson<String>(json['walletId']),
+      walletId: serializer.fromJson<String?>(json['walletId']),
       nominal: serializer.fromJson<int>(json['nominal']),
       catatan: serializer.fromJson<String?>(json['catatan']),
       terjadiPada: serializer.fromJson<int>(json['terjadiPada']),
@@ -3507,7 +3512,7 @@ class KontribusiTabungan extends DataClass
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'goalId': serializer.toJson<String>(goalId),
-      'walletId': serializer.toJson<String>(walletId),
+      'walletId': serializer.toJson<String?>(walletId),
       'nominal': serializer.toJson<int>(nominal),
       'catatan': serializer.toJson<String?>(catatan),
       'terjadiPada': serializer.toJson<int>(terjadiPada),
@@ -3520,7 +3525,7 @@ class KontribusiTabungan extends DataClass
   KontribusiTabungan copyWith({
     String? id,
     String? goalId,
-    String? walletId,
+    Value<String?> walletId = const Value.absent(),
     int? nominal,
     Value<String?> catatan = const Value.absent(),
     int? terjadiPada,
@@ -3530,7 +3535,7 @@ class KontribusiTabungan extends DataClass
   }) => KontribusiTabungan(
     id: id ?? this.id,
     goalId: goalId ?? this.goalId,
-    walletId: walletId ?? this.walletId,
+    walletId: walletId.present ? walletId.value : this.walletId,
     nominal: nominal ?? this.nominal,
     catatan: catatan.present ? catatan.value : this.catatan,
     terjadiPada: terjadiPada ?? this.terjadiPada,
@@ -3606,7 +3611,7 @@ class KontribusiTabungan extends DataClass
 class SavingContributionsCompanion extends UpdateCompanion<KontribusiTabungan> {
   final Value<String> id;
   final Value<String> goalId;
-  final Value<String> walletId;
+  final Value<String?> walletId;
   final Value<int> nominal;
   final Value<String?> catatan;
   final Value<int> terjadiPada;
@@ -3629,7 +3634,7 @@ class SavingContributionsCompanion extends UpdateCompanion<KontribusiTabungan> {
   SavingContributionsCompanion.insert({
     required String id,
     required String goalId,
-    required String walletId,
+    this.walletId = const Value.absent(),
     required int nominal,
     this.catatan = const Value.absent(),
     required int terjadiPada,
@@ -3639,7 +3644,6 @@ class SavingContributionsCompanion extends UpdateCompanion<KontribusiTabungan> {
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        goalId = Value(goalId),
-       walletId = Value(walletId),
        nominal = Value(nominal),
        terjadiPada = Value(terjadiPada),
        dibuatPada = Value(dibuatPada),
@@ -3673,7 +3677,7 @@ class SavingContributionsCompanion extends UpdateCompanion<KontribusiTabungan> {
   SavingContributionsCompanion copyWith({
     Value<String>? id,
     Value<String>? goalId,
-    Value<String>? walletId,
+    Value<String?>? walletId,
     Value<int>? nominal,
     Value<String?>? catatan,
     Value<int>? terjadiPada,
@@ -6520,7 +6524,7 @@ typedef $$SavingContributionsTableCreateCompanionBuilder =
     SavingContributionsCompanion Function({
       required String id,
       required String goalId,
-      required String walletId,
+      Value<String?> walletId,
       required int nominal,
       Value<String?> catatan,
       required int terjadiPada,
@@ -6533,7 +6537,7 @@ typedef $$SavingContributionsTableUpdateCompanionBuilder =
     SavingContributionsCompanion Function({
       Value<String> id,
       Value<String> goalId,
-      Value<String> walletId,
+      Value<String?> walletId,
       Value<int> nominal,
       Value<String?> catatan,
       Value<int> terjadiPada,
@@ -6576,9 +6580,9 @@ final class $$SavingContributionsTableReferences
   static $WalletsTable _walletIdTable(_$AppDatabase db) =>
       db.wallets.createAlias('saving_contributions__wallet_id__wallets__id');
 
-  $$WalletsTableProcessedTableManager get walletId {
-    final $_column = $_itemColumn<String>('wallet_id')!;
-
+  $$WalletsTableProcessedTableManager? get walletId {
+    final $_column = $_itemColumn<String>('wallet_id');
+    if ($_column == null) return null;
     final manager = $$WalletsTableTableManager(
       $_db,
       $_db.wallets,
@@ -6896,7 +6900,7 @@ class $$SavingContributionsTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> goalId = const Value.absent(),
-                Value<String> walletId = const Value.absent(),
+                Value<String?> walletId = const Value.absent(),
                 Value<int> nominal = const Value.absent(),
                 Value<String?> catatan = const Value.absent(),
                 Value<int> terjadiPada = const Value.absent(),
@@ -6920,7 +6924,7 @@ class $$SavingContributionsTableTableManager
               ({
                 required String id,
                 required String goalId,
-                required String walletId,
+                Value<String?> walletId = const Value.absent(),
                 required int nominal,
                 Value<String?> catatan = const Value.absent(),
                 required int terjadiPada,

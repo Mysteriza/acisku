@@ -6,10 +6,6 @@ import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
 import 'features/onboarding/presentation/onboarding_gate.dart';
 
-final navigatorKeyProvider = Provider<GlobalKey<NavigatorState>>(
-  (ref) => GlobalKey<NavigatorState>(),
-);
-
 /// Kerangka aplikasi.
 ///
 /// Tidak ada splash: widget pertama yang dirender adalah [OnboardingGate],

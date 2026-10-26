@@ -51,6 +51,12 @@ final transaksiHariProvider =
       yield* repo.watchHari(hari);
     });
 
+/// Catatan transaksi yang terakhir dipakai, untuk isian cepat di form.
+final catatanTerbaruProvider = StreamProvider<List<String>>((ref) async* {
+  final repo = await ref.watch(transactionRepositoryProvider.future);
+  yield* repo.watchCatatanTerbaru();
+});
+
 final targetProvider = StreamProvider<List<TargetTabungan>>((ref) async* {
   final repo = await ref.watch(goalRepositoryProvider.future);
   yield* repo.watchAktif();
@@ -60,3 +66,11 @@ final progresTargetProvider = StreamProvider<List<ProgresTarget>>((ref) async* {
   final repo = await ref.watch(goalRepositoryProvider.future);
   yield* repo.watchProgres();
 });
+
+/// Riwayat setoran satu target, terbaru dulu.
+final riwayatTargetProvider = StreamProvider.family<List<BarisSetoran>, String>(
+  (ref, goalId) async* {
+    final repo = await ref.watch(goalRepositoryProvider.future);
+    yield* repo.watchRiwayat(goalId);
+  },
+);

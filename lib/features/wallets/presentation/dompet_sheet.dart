@@ -1,0 +1,260 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/db/app_database.dart';
+import '../../../core/db/tables.dart';
+import '../../../core/format/label_tipe_dompet.dart';
+import '../../../core/format/rupiah.dart';
+import '../../../core/format/rupiah_input_formatter.dart';
+import '../../../core/format/warna.dart';
+import '../../../core/providers.dart';
+import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/komponen.dart';
+import '../../../services/widget_bridge/widget_sync.dart';
+
+/// Membuka formulir dompet dalam lembar bawah.
+///
+/// Dipakai dari halaman Dompet dan dari kartu dompet di Beranda, sehingga
+/// keduanya menawarkan isian yang sama.
+Future<void> tampilkanFormDompet(
+  BuildContext context, {
+  Dompet? awal,
+  int saldoSaatIni = 0,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => FormDompet(awal: awal, saldoSaatIni: saldoSaatIni),
+  );
+}
+
+/// Konfirmasi penghapusan dompet, dipakai dari geser-hapus maupun dari lembar
+/// ubah dompet supaya kalimatnya selalu sama.
+Future<bool> konfirmasiHapusDompet(BuildContext context, int jumlah) {
+  return showDialog<bool>(
+    context: context,
+    builder: (konteks) => AlertDialog(
+      title: const Text('Hapus dompet?'),
+      content: Text(
+        jumlah > 0
+            ? 'Dompet ini punya $jumlah transaksi. Transaksi tetap tersimpan, '
+                  'tetapi dompet tidak muncul di pilihan baru.'
+            : 'Dompet ini akan dihapus dari daftar.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(konteks, false),
+          child: const Text('Batal'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(konteks, true),
+          child: const Text('Hapus'),
+        ),
+      ],
+    ),
+  ).then((nilai) => nilai == true);
+}
+
+/// Formulir tambah/ubah dompet.
+class FormDompet extends ConsumerStatefulWidget {
+  const FormDompet({super.key, this.awal, this.saldoSaatIni = 0});
+
+  final Dompet? awal;
+
+  /// Saldo hasil hitung dari transaksi. Untuk dompet baru nilainya 0.
+  final int saldoSaatIni;
+
+  @override
+  ConsumerState<FormDompet> createState() => _FormDompetState();
+}
+
+class _FormDompetState extends ConsumerState<FormDompet> {
+  late final TextEditingController _nama;
+  late final TextEditingController _saldo;
+  late String _tipe;
+  late String _ikon;
+  late int _warna;
+  late final int _saldoAwalMula;
+  bool _sibuk = false;
+  bool _ikonTerbuka = false;
+  bool _warnaTerbuka = false;
+
+  bool get _baru => widget.awal == null;
+
+  @override
+  void initState() {
+    super.initState();
+    final awal = widget.awal;
+    _nama = TextEditingController(text: awal?.nama ?? '');
+    _saldoAwalMula = awal?.saldoAwal ?? 0;
+    // Dompet yang sudah ada dimulai dari saldo terkini, bukan saldo awalnya,
+    // supaya angka yang terlihat sama dengan yang tampil di kartu Beranda.
+    final saldoAwalIsian = _baru ? 0 : widget.saldoSaatIni;
+    _saldo = TextEditingController(
+      text: saldoAwalIsian == 0
+          ? ''
+          : formatRupiah(saldoAwalIsian, denganSimbol: false),
+    );
+    _tipe = awal?.tipe ?? TipeDompet.tunai;
+    _ikon = awal?.ikon ?? 'wallet';
+    _warna = awal?.warna ?? 0xFF1E6B4E;
+  }
+
+  @override
+  void dispose() {
+    _nama.dispose();
+    _saldo.dispose();
+    super.dispose();
+  }
+
+  Future<void> _simpan() async {
+    final nama = _nama.text.trim();
+    if (nama.isEmpty || _sibuk) return;
+    setState(() => _sibuk = true);
+
+    final saldoIsian = parseRupiah(_saldo.text) ?? 0;
+    // Menyetel saldo berarti menggeser saldo awal sebesar selisihnya. Riwayat
+    // transaksi tidak diubah, jadi laporan tetap jujur.
+    final saldoAwal = _baru
+        ? saldoIsian
+        : _saldoAwalMula + (saldoIsian - widget.saldoSaatIni);
+
+    final repo = await ref.read(walletRepositoryProvider.future);
+    await repo.simpan(
+      id: widget.awal?.id,
+      nama: nama,
+      tipe: _tipe,
+      saldoAwal: saldoAwal,
+      ikon: _ikon,
+      warna: _warna,
+    );
+    await sinkronkanWidget(ref);
+
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _hapus() async {
+    final repo = await ref.read(walletRepositoryProvider.future);
+    final jumlah = await repo.jumlahTransaksi(widget.awal!.id);
+    if (!mounted) return;
+
+    final yakin = await konfirmasiHapusDompet(context, jumlah);
+    if (!yakin) return;
+    await repo.hapus(widget.awal!.id);
+    await sinkronkanWidget(ref);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        Spacing.lg,
+        Spacing.lg,
+        Spacing.lg,
+        MediaQuery.of(context).viewInsets.bottom + Spacing.lg,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _baru ? 'Dompet baru' : 'Ubah dompet',
+              style: tema.textTheme.titleMedium,
+            ),
+            const SizedBox(height: Spacing.lg),
+            TextField(
+              controller: _nama,
+              maxLength: 40,
+              decoration: const InputDecoration(labelText: 'Nama dompet'),
+            ),
+            const SizedBox(height: Spacing.sm),
+            DropdownButtonFormField<String>(
+              initialValue: _tipe,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Jenis dompet'),
+              items: [
+                for (final t in labelTipeDompet.keys)
+                  DropdownMenuItem(value: t, child: Text(labelTipe(t))),
+              ],
+              onChanged: (nilai) {
+                if (nilai != null) setState(() => _tipe = nilai);
+              },
+            ),
+            const SizedBox(height: Spacing.md),
+            TextField(
+              controller: _saldo,
+              keyboardType: TextInputType.number,
+              inputFormatters: const [RupiahInputFormatter()],
+              decoration: InputDecoration(
+                labelText: _baru ? 'Saldo awal' : 'Saldo saat ini',
+                helperText: _baru
+                    ? null
+                    : 'Ubah angka untuk menyesuaikan saldo. Riwayat transaksi '
+                          'tidak berubah.',
+              ),
+            ),
+            const SizedBox(height: Spacing.lg),
+            BagianLipat(
+              judul: 'Ikon',
+              ringkasan: 'Ketuk untuk memilih',
+              pratinjau: PetakIkon(
+                ikon: _ikon,
+                aktif: true,
+                onTap: () => setState(() => _ikonTerbuka = !_ikonTerbuka),
+              ),
+              terbuka: _ikonTerbuka,
+              onToggle: () => setState(() => _ikonTerbuka = !_ikonTerbuka),
+              anak: PemilihIkon(
+                aktif: _ikon,
+                onPilih: (nama) => setState(() {
+                  _ikon = nama;
+                  _ikonTerbuka = false;
+                }),
+              ),
+            ),
+            const SizedBox(height: Spacing.sm),
+            BagianLipat(
+              judul: 'Warna',
+              ringkasan: heksWarna(_warna),
+              pratinjau: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: Color(_warna),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: tema.colorScheme.outline),
+                ),
+              ),
+              terbuka: _warnaTerbuka,
+              onToggle: () => setState(() => _warnaTerbuka = !_warnaTerbuka),
+              anak: PemilihWarna(
+                aktif: _warna,
+                onPilih: (warna) => setState(() {
+                  _warna = warna;
+                  _warnaTerbuka = false;
+                }),
+              ),
+            ),
+            const SizedBox(height: Spacing.xl),
+            FilledButton(
+              onPressed: _sibuk ? null : _simpan,
+              child: Text(_sibuk ? 'Menyimpan…' : 'Simpan'),
+            ),
+            if (!_baru)
+              TextButton(
+                onPressed: _sibuk ? null : _hapus,
+                child: Text(
+                  'Hapus dompet',
+                  style: TextStyle(color: tema.colorScheme.error),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

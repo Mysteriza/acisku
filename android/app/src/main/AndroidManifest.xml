@@ -60,6 +60,17 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/acisku_widget_info" />
         </receiver>
+
+        <!-- Pengaturan transparansi widget, dibuka dari layar utama. -->
+        <activity
+            android:name=".WidgetKonfigurasiActivity"
+            android:exported="true"
+            android:label="@string/widget_atribut_judul"
+            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

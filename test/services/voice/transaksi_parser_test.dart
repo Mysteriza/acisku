@@ -55,4 +55,22 @@ void main() {
       );
     });
   });
+
+  group('tipe', () {
+    test('kata belanja dianggap pengeluaran', () {
+      expect(TransaksiParser.tipe('beli kopi 25000'), 'pengeluaran');
+    });
+
+    test('kata terima dianggap pemasukan', () {
+      expect(TransaksiParser.tipe('terima gaji 5 juta'), 'pemasukan');
+    });
+
+    test('kata masuk menang atas kata keluar yang tidak ada', () {
+      expect(TransaksiParser.tipe('dapat bonus 500 ribu'), 'pemasukan');
+    });
+
+    test('tanpa kata penanda mengembalikan null', () {
+      expect(TransaksiParser.tipe('kopi 25000'), isNull);
+    });
+  });
 }

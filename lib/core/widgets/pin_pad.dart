@@ -13,6 +13,8 @@ class PinPad extends StatelessWidget {
     this.onBiometrik,
     this.galat,
     this.nonaktif = false,
+    this.ukuranTombol = 72,
+    this.padat = false,
   });
 
   final int panjang;
@@ -25,6 +27,13 @@ class PinPad extends StatelessWidget {
 
   final String? galat;
   final bool nonaktif;
+
+  /// Sisi tombol angka. Diperkecil di layar mendatar supaya seluruh papan muat.
+  final double ukuranTombol;
+
+  /// Jarak antarbaris dan antartombol diperapat, dipakai bersama
+  /// [ukuranTombol] kecil di layar mendatar.
+  final bool padat;
 
   @override
   Widget build(BuildContext context) {
@@ -54,9 +63,9 @@ class PinPad extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: Spacing.md),
+        SizedBox(height: padat ? Spacing.xs : Spacing.md),
         SizedBox(
-          height: 20,
+          height: padat ? 16 : 20,
           child: galat == null
               ? null
               : Text(
@@ -66,7 +75,7 @@ class PinPad extends StatelessWidget {
                   ),
                 ),
         ),
-        const SizedBox(height: Spacing.md),
+        SizedBox(height: padat ? Spacing.xs : Spacing.md),
         for (final baris in const [
           ['1', '2', '3'],
           ['4', '5', '6'],
@@ -78,13 +87,14 @@ class PinPad extends StatelessWidget {
             children: [
               for (final tombol in baris)
                 Padding(
-                  padding: const EdgeInsets.all(Spacing.sm),
+                  padding: EdgeInsets.all(padat ? Spacing.xs : Spacing.sm),
                   child: _Tombol(
                     label: tombol,
                     // Slot kiri angka 0 dipakai tombol sidik jari bila aktif.
                     ikon: tombol.isEmpty ? Icons.fingerprint : null,
                     tooltip: tombol.isEmpty ? 'Gunakan sidik jari' : null,
                     nonaktif: nonaktif,
+                    ukuran: ukuranTombol,
                     onTap: tombol.isEmpty
                         ? onBiometrik
                         : tombol == '<'
@@ -106,10 +116,12 @@ class _Tombol extends StatelessWidget {
     required this.onTap,
     this.ikon,
     this.tooltip,
+    this.ukuran = 72,
   });
 
   final String label;
   final bool nonaktif;
+  final double ukuran;
   final VoidCallback? onTap;
   final IconData? ikon;
   final String? tooltip;
@@ -121,12 +133,12 @@ class _Tombol extends StatelessWidget {
     // Slot kosong tanpa aksi (mis. sidik jari tidak aktif): sisakan ruang
     // supaya tata letak tombol tidak bergeser.
     if (label.isEmpty && (ikon == null || onTap == null)) {
-      return const SizedBox(width: 72, height: 72);
+      return SizedBox(width: ukuran, height: ukuran);
     }
 
     final isi = SizedBox(
-      width: 72,
-      height: 72,
+      width: ukuran,
+      height: ukuran,
       child: Material(
         color: tema.colorScheme.surfaceContainer,
         shape: const CircleBorder(),

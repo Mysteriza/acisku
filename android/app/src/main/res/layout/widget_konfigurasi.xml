@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pengaturan transparansi widget, dibuka dari layar utama. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FBF8F2"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/widget_atribut_judul"
+        android:textColor="#10241C"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/widget_atribut_ket"
+        android:textColor="#5C7368"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/konfigurasi_nilai"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:textColor="#1E6B4E"
+        android:textSize="32sp"
+        android:textStyle="bold" />
+
+    <SeekBar
+        android:id="@+id/konfigurasi_slider"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:max="90"
+        android:progress="0" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/widget_atribut_skala"
+        android:textColor="#5C7368"
+        android:textSize="12sp" />
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <Button
+        android:id="@+id/konfigurasi_simpan"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:background="@drawable/widget_tombol"
+        android:text="@string/widget_atribut_simpan"
+        android:textAllCaps="false"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <Button
+        android:id="@+id/konfigurasi_batal"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:background="@android:color/transparent"
+        android:text="@string/widget_atribut_batal"
+        android:textAllCaps="false"
+        android:textColor="#5C7368"
+        android:textSize="15sp" />
+</LinearLayout>

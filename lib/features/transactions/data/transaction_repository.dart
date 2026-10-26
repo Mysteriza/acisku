@@ -108,6 +108,32 @@ class TransactionRepository {
     _db.transactions,
   )..where((t) => t.id.equals(id))).getSingleOrNull();
 
+  /// Catatan yang terakhir dipakai, terbaru dulu, tanpa duplikat.
+  ///
+  /// Dipakai sebagai isian cepat di bawah kolom catatan: kebiasaan mencatat
+  /// berulang ("Ayam Sabana") tidak perlu diketik ulang. Sumbernya tabel
+  /// transaksi, jadi catatan yang transaksinya dihapus ikut hilang dan tidak
+  /// ada daftar terpisah yang bisa basi.
+  Stream<List<String>> watchCatatanTerbaru({int batas = 15}) {
+    return _db
+        .customSelect(
+          '''
+SELECT catatan
+FROM transactions
+WHERE dihapus_pada IS NULL
+  AND catatan IS NOT NULL
+  AND TRIM(catatan) <> ''
+GROUP BY catatan
+ORDER BY MAX(terjadi_pada) DESC
+LIMIT ?
+''',
+          variables: [Variable<int>(batas)],
+          readsFrom: {_db.transactions},
+        )
+        .watch()
+        .map((baris) => [for (final b in baris) b.read<String>('catatan')]);
+  }
+
   Future<String> simpan({
     String? id,
     required String tipe,

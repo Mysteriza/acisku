@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/koneksi_service.dart';
 import '../../../core/providers.dart';
+import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/lebar_konten.dart';
 import '../../../core/widgets/takik_tombol.dart';
 import '../../../core/widgets/konfirmasi_hapus.dart';
@@ -29,9 +30,9 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     with WidgetsBindingObserver {
   /// Diameter tombol tambah dan jarak turunnya dari tepi atas bilah. Angka ini
   /// juga dipakai takik navigasi, jadi lengkungan selalu pas.
-  static const double _ukuranTombol = 68;
-  static const double _turunTombol = 10;
-  static const double _marginTakik = 8;
+  static const double _ukuranTombol = TombolTambah.diameter;
+  static const double _turunTombol = TombolTambah.turun;
+  static const double _marginTakik = TombolTambah.marginTakik;
 
   int _indeks = 0;
   bool _formTerbuka = false;
@@ -46,6 +47,11 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     WidgetsBinding.instance.addObserver(this);
     _pasangKetukanWidget();
     unawaited(_segarkanWidget());
+    // Aplikasi yang baru dibuka dari widget harus langsung mendarat di
+    // formulir catat transaksi.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_periksaAksiWidget());
+    });
   }
 
   @override
@@ -60,6 +66,9 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     if (state == AppLifecycleState.resumed && mounted) {
       _koneksi.segarkan();
       unawaited(_segarkanWidget());
+      // Ketukan widget saat aplikasi sudah berjalan hanya sampai ke sini lewat
+      // penanda aksi: aktivitas menerima intent baru, bukan alur Dart.
+      unawaited(_periksaAksiWidget());
     }
   }
 
@@ -77,6 +86,18 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     _ketukanWidget = HomeWidgetService.ketukan.listen(_tanganiUri);
     final uri = await HomeWidgetService.peluncuranAwal();
     if (uri != null) _tanganiUri(uri);
+  }
+
+  /// Menjalankan aksi yang dititipkan widget.
+  ///
+  /// Tombol "Catat Transaksi" di widget harus langsung membuka formulir, bukan
+  /// Beranda. Penanda aksi dipakai karena intent yang meluncurkan aktivitas
+  /// tidak bisa dibaca Dart saat aplikasi masih terkunci.
+  Future<void> _periksaAksiWidget() async {
+    final aksi = await HomeWidgetService.aksiMenunggu();
+    if (aksi != HomeWidgetService.aksiTambah || !mounted) return;
+    HomeWidgetService.selesaikanAksi();
+    unawaited(_bukaTambah());
   }
 
   /// Hanya `acisku://add` yang dikenali; URI lain cukup membuka aplikasi.
@@ -126,6 +147,9 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
+    // Papan ketik terbuka mengubah tinggi layar; nilainya dibaca di sini supaya
+    // Scaffold dibangun ulang saat status itu berubah.
+    final papanKetikTerbuka = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return PopScope(
       // Rute ini tidak pernah ditutup sistem secara langsung; setiap tekanan
@@ -148,32 +172,40 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
             ],
           ),
         ),
-        floatingActionButton: Transform.translate(
-          // Tombol digeser turun tanpa mengubah titik doknya; takik navigasi
-          // memakai angka yang sama supaya lekukannya ikut turun.
-          offset: const Offset(0, _turunTombol),
-          child: SizedBox(
-            width: _ukuranTombol,
-            height: _ukuranTombol,
-            child: FloatingActionButton(
-              onPressed: _bukaTambah,
-              tooltip: 'Catat transaksi',
-              backgroundColor: tema.colorScheme.primary,
-              foregroundColor: tema.colorScheme.onPrimary,
-              elevation: 3,
-              shape: const CircleBorder(),
-              child: const Icon(Icons.add, size: 32),
-            ),
-          ),
-        ),
+        // Saat papan ketik terbuka, bilah navigasi ikut naik dan tombol tambah
+        // akan menutupi kolom input yang sedang diketik (mis. chat Asisten).
+        // Tombol disembunyikan supaya pengetikan tidak terhadap.
+        floatingActionButton: papanKetikTerbuka
+            ? null
+            : Transform.translate(
+                // Tombol digeser turun tanpa mengubah titik doknya; takik
+                // navigasi memakai angka yang sama supaya ikut turun.
+                offset: const Offset(0, _turunTombol),
+                child: SizedBox(
+                  width: _ukuranTombol,
+                  height: _ukuranTombol,
+                  child: FloatingActionButton(
+                    onPressed: _bukaTambah,
+                    tooltip: 'Catat transaksi',
+                    backgroundColor: tema.colorScheme.primary,
+                    foregroundColor: tema.colorScheme.onPrimary,
+                    elevation: 3,
+                    shape: const CircleBorder(),
+                    child: const Icon(Icons.add, size: 32),
+                  ),
+                ),
+              ),
         floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         bottomNavigationBar: BottomAppBar(
-          // Takik dihitung dari ukuran dan posisi tombol di atas.
-          shape: const TakikTombol(
-            radius: _ukuranTombol / 2,
-            turun: _turunTombol,
-            margin: _marginTakik,
-          ),
+          // Takik hanya berguna bila tombolnya ada; tanpa tombol, bilah kembali
+          // menjadi persegi supaya tidak ada lekuk kosong.
+          shape: papanKetikTerbuka
+              ? null
+              : const TakikTombol(
+                  radius: _ukuranTombol / 2,
+                  turun: _turunTombol,
+                  margin: _marginTakik,
+                ),
           elevation: 0,
           // Warna solid. Versi pil sebelumnya digantung di atas `extendBody`,
           // sehingga konten terlihat menembus bilah navigasi.

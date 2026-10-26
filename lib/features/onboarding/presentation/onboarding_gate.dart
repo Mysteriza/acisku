@@ -5,12 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers.dart';
 import '../../../core/security/auto_lock.dart';
+import '../../../core/settings/preferensi_runtime.dart';
 import '../../shell/presentation/shell_utama.dart';
+import 'izin_page.dart';
 import 'lock_page.dart';
 import 'pin_setup_page.dart';
 import 'token_page.dart';
 
-enum _Tahap { terkunci, buatPin, cadangan, siap }
+enum _Tahap { memuat, terkunci, buatPin, izin, cadangan, siap }
 
 /// Gerbang utama aplikasi.
 ///
@@ -26,10 +28,17 @@ class OnboardingGate extends ConsumerStatefulWidget {
 
 class _OnboardingGateState extends ConsumerState<OnboardingGate>
     with WidgetsBindingObserver {
-  /// Layar kunci dipakai sebagai tahap awal. Pada pemasangan baru, PIN belum
-  /// ada sehingga tahap berpindah ke pembuatan PIN dalam satu putaran.
-  _Tahap _tahap = _Tahap.terkunci;
+  /// Layar pertama adalah tahap netral, bukan layar kunci. Status PIN baru
+  /// diketahui setelah penyimpanan aman dibaca; kalau layar kunci digambar
+  /// lebih dulu, pemasangan baru sempat melihat halaman kunci sepersekian
+  /// detik sebelum dilempar ke pembuatan PIN.
+  _Tahap _tahap = _Tahap.memuat;
   bool _pinAda = false;
+
+  /// Status onboarding dan izin dibaca sekali saat pembukaan, lalu dipakai
+  /// untuk memutuskan tahap setelah layar kunci terbuka.
+  bool _onboardingSelesai = false;
+  bool _izinBelumDiminta = false;
 
   /// Kapan pengguna meninggalkan aplikasi, dan timer kunci sesuai setelan
   /// "Kunci otomatis". Keduanya dipakai bersama: timer mengunci selama
@@ -118,6 +127,11 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
 
   void _kunciSekarang() {
     if (!mounted || _tahap != _Tahap.siap) return;
+    // Tutup setiap halaman yang menumpuk di atas Beranda. Layar kunci
+    // menggantikan isi Beranda saja, sedangkan formulir dan halaman lain
+    // berada di atasnya pada navigator akar — tanpa ini layar kunci bisa
+    // tertutup halaman yang masih terbuka.
+    ref.read(navigatorKeyProvider).currentState?.popUntil((r) => r.isFirst);
     setState(() => _tahap = _Tahap.terkunci);
   }
 
@@ -134,30 +148,54 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     final pinAda = await ref.read(pinHasherProvider).sudahDiatur();
     _pinAda = pinAda;
 
-    final selesai = await ref
-        .read(settingsRepositoryProvider.future)
-        .then((repo) => repo.onboardingSelesai());
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    _onboardingSelesai = await repo.onboardingSelesai();
+    _izinBelumDiminta = !await repo.izinDiminta();
+
+    // Tema tersimpan diterapkan sedini mungkin supaya layar pertama yang
+    // terlihat sudah memakai pilihan pengguna, bukan tema sistem.
+    await muatTemaTersimpan(ref);
 
     if (!mounted) return;
-    // Sudah punya PIN: tahap awal (layar kunci) sudah benar. Belum punya PIN
-    // dan onboarding belum tuntas: pemasangan baru, langsung ke pembuatan PIN.
+    // Sudah punya PIN: layar kunci adalah tahap yang benar. Belum punya PIN dan
+    // onboarding belum tuntas: pemasangan baru, langsung ke pembuatan PIN.
     // Onboarding yang sudah tuntas tanpa PIN (PIN dilewati) membuka aplikasi
     // langsung, karena tidak ada kunci yang perlu dibuka.
-    if (!pinAda && !selesai) {
-      setState(() => _tahap = _Tahap.buatPin);
-    } else if (!pinAda) {
-      setState(() => _tahap = _Tahap.siap);
-    }
+    setState(() {
+      if (!pinAda && !_onboardingSelesai) {
+        _tahap = _Tahap.buatPin;
+      } else if (!pinAda) {
+        _tahap = _Tahap.siap;
+      } else {
+        _tahap = _Tahap.terkunci;
+      }
+    });
   }
 
   void _setelahTerbuka() {
-    setState(() => _tahap = _Tahap.siap);
+    // Kunci yang tertunda (timer) dibatalkan: aplikasi sudah terbuka, jadi
+    // tidak boleh mengunci lagi hanya karena sisa waktu dari sesi sebelumnya.
+    _timerKunci?.cancel();
+    _keluarPada = null;
+    // Izin sistem diminta sekali saja, setelah aplikasi benar-benar terbuka.
+    setState(() => _tahap = _izinBelumDiminta ? _Tahap.izin : _Tahap.siap);
   }
 
   void _setelahPin() {
     _pinAda = true;
-    // Langkah cadangan opsional: pengguna boleh melewatinya.
-    setState(() => _tahap = _Tahap.cadangan);
+    // Izin sistem diminta sekali di awal, lalu langkah cadangan opsional.
+    setState(() => _tahap = _Tahap.izin);
+  }
+
+  /// Dipanggil setelah izin diminta maupun saat langkah izin dilewati.
+  ///
+  /// Untuk pemasangan baru, tahap berikutnya adalah memulihkan data dari cloud.
+  /// Untuk instalasi yang onboarding-nya sudah tuntas, langsung ke aplikasi.
+  Future<void> _setelahIzin() async {
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    await repo.setIzinDiminta(true);
+    if (!mounted) return;
+    setState(() => _tahap = _onboardingSelesai ? _Tahap.siap : _Tahap.cadangan);
   }
 
   /// Dipanggil setelah pemulihan berhasil maupun saat langkah cadangan
@@ -165,6 +203,7 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
   Future<void> _setelahCadangan() async {
     final repo = await ref.read(settingsRepositoryProvider.future);
     await repo.setOnboardingSelesai(true);
+    _onboardingSelesai = true;
     if (mounted) setState(() => _tahap = _Tahap.siap);
   }
 
@@ -173,10 +212,30 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     ref.listen(pembaruanKeamananProvider, (_, _) => _muatStatusPin());
 
     return switch (_tahap) {
+      // Latar kosong sewarna tema: tidak ada yang bisa dikira halaman, dan
+      // tidak ada kilatan layar kunci sebelum tujuan sebenarnya diketahui.
+      _Tahap.memuat => const _TahapMemuat(),
       _Tahap.terkunci => LockPage(onTerbuka: _setelahTerbuka),
       _Tahap.buatPin => PinSetupPage(onSelesai: _setelahPin),
+      _Tahap.izin => IzinPage(onSelesai: _setelahIzin),
       _Tahap.cadangan => TokenCadanganPage(onSelesai: _setelahCadangan),
       _Tahap.siap => const ShellUtama(),
     };
+  }
+}
+
+/// Latar netral selama status PIN dan onboarding masih dibaca.
+///
+/// Sengaja tanpa spinner dan tanpa teks: pembacaan ini hanya butuh beberapa
+/// milidetik, dan elemen yang berkedip lebih mengganggu daripada latar kosong.
+class _TahapMemuat extends StatelessWidget {
+  const _TahapMemuat();
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: const SizedBox.expand(),
+    );
   }
 }

@@ -9,6 +9,9 @@ abstract final class MetaKey {
   static const biometrikAktif = 'biometrik_aktif';
   static const autoLockDetik = 'auto_lock_detik';
   static const onboardingSelesai = 'onboarding_selesai';
+
+  /// Izin notifikasi dan mikrofon sudah pernah diminta (boleh ditolak).
+  static const izinDiminta = 'izin_diminta';
   static const pengingatAktif = 'pengingat_aktif';
   static const pengingatJam = 'pengingat_jam';
   static const pengingatMenit = 'pengingat_menit';
@@ -66,6 +69,10 @@ class SettingsRepository {
       _bacaBool(MetaKey.onboardingSelesai, bawaan: false);
   Future<void> setOnboardingSelesai(bool nilai) =>
       _tulisBool(MetaKey.onboardingSelesai, nilai);
+
+  Future<bool> izinDiminta() => _bacaBool(MetaKey.izinDiminta, bawaan: false);
+  Future<void> setIzinDiminta(bool nilai) =>
+      _tulisBool(MetaKey.izinDiminta, nilai);
 
   // Pengingat harian
   Future<bool> pengingatAktif() =>

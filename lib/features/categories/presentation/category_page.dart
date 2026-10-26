@@ -10,52 +10,58 @@ import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/komponen.dart';
 import '../../../core/widgets/konfirmasi_hapus.dart';
+import '../../../core/widgets/swipe_hapus.dart';
 
-/// Kelola kategori. Kategori bawaan hanya bisa diubah ikon dan warnanya.
-class CategoryPage extends ConsumerWidget {
+/// Kelola kategori dalam dua tab: Pengeluaran dan Pemasukan.
+///
+/// Kategori bawaan maupun buatan pengguna bisa diubah dan dihapus; geser baris
+/// ke kiri untuk menghapus. Tab dipisah supaya dua jenis kategori tidak
+/// tercampur dalam satu daftar panjang.
+class CategoryPage extends ConsumerStatefulWidget {
   const CategoryPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final kategori = ref.watch(kategoriSemuaProvider);
+  ConsumerState<CategoryPage> createState() => _CategoryPageState();
+}
 
+class _CategoryPageState extends ConsumerState<CategoryPage>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tab = TabController(length: 2, vsync: this);
+
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
+  }
+
+  /// Tab yang sedang aktif menentukan jenis kategori baru.
+  String get _tipeAktif =>
+      _tab.index == 0 ? TipeTransaksi.pengeluaran : TipeTransaksi.pemasukan;
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Kategori')),
+      appBar: AppBar(
+        title: const Text('Kategori'),
+        bottom: TabBar(
+          controller: _tab,
+          tabs: const [
+            Tab(text: 'Pengeluaran'),
+            Tab(text: 'Pemasukan'),
+          ],
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _bukaSheet(context, TipeTransaksi.pengeluaran),
+        onPressed: () => _bukaSheet(context, _tipeAktif),
         icon: const Icon(Icons.add),
         label: const Text('Kategori'),
       ),
-      body: kategori.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) =>
-            const Center(child: Text('Kategori tidak dapat dimuat.')),
-        data: (daftar) {
-          final pengeluaran = daftar
-              .where((k) => k.tipe == TipeTransaksi.pengeluaran)
-              .toList();
-          final pemasukan = daftar
-              .where((k) => k.tipe == TipeTransaksi.pemasukan)
-              .toList();
-
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(
-              Spacing.lg,
-              Spacing.lg,
-              Spacing.lg,
-              96,
-            ),
-            children: [
-              KepalaSeksi(judul: 'Pengeluaran'),
-              for (final k in pengeluaran)
-                _BarisKategori(k: k, onUbah: _bukaSheet),
-              const SizedBox(height: Spacing.lg),
-              KepalaSeksi(judul: 'Pemasukan'),
-              for (final k in pemasukan)
-                _BarisKategori(k: k, onUbah: _bukaSheet),
-            ],
-          );
-        },
+      body: TabBarView(
+        controller: _tab,
+        children: const [
+          _DaftarKategori(tipe: TipeTransaksi.pengeluaran),
+          _DaftarKategori(tipe: TipeTransaksi.pemasukan),
+        ],
       ),
     );
   }
@@ -65,6 +71,85 @@ class CategoryPage extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       builder: (_) => _SheetKategori(tipe: tipe, awal: awal),
+    );
+  }
+}
+
+/// Daftar kategori untuk satu jenis, lengkap dengan geser-untuk-hapus.
+class _DaftarKategori extends ConsumerWidget {
+  const _DaftarKategori({required this.tipe});
+
+  final String tipe;
+
+  Future<void> _ubah(BuildContext context, Kategori k) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => _SheetKategori(tipe: k.tipe, awal: k),
+      );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final kategori = ref.watch(kategoriSemuaProvider);
+    final tema = Theme.of(context);
+
+    return kategori.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, _) =>
+          const Center(child: Text('Kategori tidak dapat dimuat.')),
+      data: (semua) {
+        final daftar = semua.where((k) => k.tipe == tipe).toList();
+        if (daftar.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.all(Spacing.lg),
+            child: KosongSeksi(
+              ikon: Icons.category_outlined,
+              judul: 'Belum ada kategori',
+              keterangan: 'Tekan tombol Kategori untuk menambah.',
+            ),
+          );
+        }
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(
+            Spacing.lg,
+            Spacing.lg,
+            Spacing.lg,
+            96,
+          ),
+          children: [
+            Text(
+              'Geser baris ke kiri untuk menghapus.',
+              style: tema.textTheme.bodySmall,
+            ),
+            const SizedBox(height: Spacing.md),
+            for (final k in daftar)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Spacing.sm),
+                child: SwipeHapus(
+                  itemKey: ValueKey('kategori-${k.id}'),
+                  konfirmasi: () => konfirmasiSederhana(
+                    context,
+                    judul: 'Hapus kategori?',
+                    pesan:
+                        'Transaksi lama tetap tersimpan, tetapi "${k.nama}" '
+                        'hilang dari pilihan baru.',
+                  ),
+                  hapus: () async {
+                    final repo = await ref.read(
+                      categoryRepositoryProvider.future,
+                    );
+                    await repo.hapus(k.id);
+                  },
+                  child: _BarisKategori(
+                    k: k,
+                    onUbah: (konteks, _, {awal}) => _ubah(konteks, awal ?? k),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -81,39 +166,36 @@ class _BarisKategori extends StatelessWidget {
     final tema = Theme.of(context);
     final warna = Color(k.warna);
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Spacing.sm),
-      child: KartuLembut(
-        padding: const EdgeInsets.all(Spacing.md),
-        onTap: () => onUbah(context, k.tipe, awal: k),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: warna.withValues(alpha: 0.14),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(ikonDari(k.ikon), size: 20, color: warna),
+    return KartuLembut(
+      padding: const EdgeInsets.all(Spacing.md),
+      onTap: () => onUbah(context, k.tipe, awal: k),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: warna.withValues(alpha: 0.14),
+              shape: BoxShape.circle,
             ),
-            const SizedBox(width: Spacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(k.nama, style: tema.textTheme.bodyLarge),
-                  if (k.bawaan) Text('Bawaan', style: tema.textTheme.bodySmall),
-                ],
-              ),
+            child: Icon(ikonDari(k.ikon), size: 20, color: warna),
+          ),
+          const SizedBox(width: Spacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(k.nama, style: tema.textTheme.bodyLarge),
+                if (k.bawaan) Text('Bawaan', style: tema.textTheme.bodySmall),
+              ],
             ),
-            Icon(
-              Icons.edit_outlined,
-              size: 18,
-              color: tema.colorScheme.onSurfaceVariant,
-            ),
-          ],
-        ),
+          ),
+          Icon(
+            Icons.edit_outlined,
+            size: 18,
+            color: tema.colorScheme.onSurfaceVariant,
+          ),
+        ],
       ),
     );
   }
@@ -249,7 +331,7 @@ class _SheetKategoriState extends ConsumerState<_SheetKategori> {
             ),
             const SizedBox(height: Spacing.xl),
             FilledButton(onPressed: _simpan, child: const Text('Simpan')),
-            if (widget.awal != null && !widget.awal!.bawaan)
+            if (widget.awal != null)
               TextButton(
                 onPressed: () async {
                   final yakin = await konfirmasiSederhana(

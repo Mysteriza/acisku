@@ -13,13 +13,22 @@ class WalletRepository {
   Stream<List<Dompet>> watchAktif() =>
       (_db.select(_db.wallets)
             ..where((t) => t.dihapusPada.isNull() & t.diarsipkan.equals(false))
-            ..orderBy([(t) => OrderingTerm.asc(t.urutan)]))
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.urutan),
+              // Pemecah seri: urutan bisa kembar (mis. hasil pemulihan
+              // cadangan atau data lama), dan tanpa ini urutan kartu bisa
+              // berubah-ubah antar pembacaan.
+              (t) => OrderingTerm.asc(t.dibuatPada),
+            ]))
           .watch();
 
   Stream<List<Dompet>> watchSemua() =>
       (_db.select(_db.wallets)
             ..where((t) => t.dihapusPada.isNull())
-            ..orderBy([(t) => OrderingTerm.asc(t.urutan)]))
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.urutan),
+              (t) => OrderingTerm.asc(t.dibuatPada),
+            ]))
           .watch();
 
   Future<Dompet?> cari(String id) => (_db.select(

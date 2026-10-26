@@ -118,7 +118,10 @@ class SavingGoals extends Table {
 class SavingContributions extends Table {
   TextColumn get id => text()();
   TextColumn get goalId => text().references(SavingGoals, #id)();
-  TextColumn get walletId => text().references(Wallets, #id)();
+
+  /// Kosong berarti dana ditambahkan tanpa memotong saldo dompet mana pun,
+  /// misal mencatat uang yang sudah terkumpul sebelum target dibuat.
+  TextColumn get walletId => text().nullable().references(Wallets, #id)();
   IntColumn get nominal => integer()();
   TextColumn get catatan => text().withLength(min: 0, max: 200).nullable()();
   IntColumn get terjadiPada => integer()();

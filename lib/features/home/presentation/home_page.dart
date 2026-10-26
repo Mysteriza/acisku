@@ -11,11 +11,14 @@ import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/komponen.dart';
+import '../../goals/data/goal_repository.dart';
+import '../../goals/presentation/dana_target.dart';
 import '../../goals/presentation/goal_form_page.dart';
 import '../../settings/presentation/backup_aksi.dart';
 import '../../transactions/presentation/history_page.dart';
 import '../../transactions/presentation/transaction_tile.dart';
 import '../../transfers/presentation/transfer_form_page.dart';
+import '../../wallets/presentation/dompet_sheet.dart';
 import 'tumpukan_saldo.dart';
 
 /// Beranda: tumpukan kartu saldo, target tabungan, dan transaksi hari terpilih.
@@ -52,6 +55,8 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     final peta = {for (final s in saldo) s.walletId: s.saldo};
     final total = saldo.fold<int>(0, (a, b) => a + b.saldo);
+    // Penanda posisi hanya menghitung dompet; kartu Total Saldo tidak ikut.
+    final jumlahDompet = dompet.length;
 
     return [
       IsiKartu(
@@ -62,19 +67,149 @@ class _HomePageState extends ConsumerState<HomePage> {
         keterangan: 'Seluruh dompet',
         rincianKiri: 'Masuk ${formatRupiah(ringkasan?.masuk ?? 0)}',
         rincianKanan: 'Keluar ${formatRupiah(ringkasan?.keluar ?? 0)}',
+        // Angka masuk/keluar hari ini ditampilkan sebagai lencana: pengguna
+        // membacanya secepat nominal utama, jadi tidak boleh jadi teks kecil.
+        sorotRincian: true,
       ),
-      for (final d in dompet)
+      for (var i = 0; i < jumlahDompet; i++)
         IsiKartu(
-          judul: d.nama,
-          nominal: peta[d.id] ?? d.saldoAwal,
-          warna: Color(d.warna),
-          ikon: d.ikon,
+          id: dompet[i].id,
+          judul: dompet[i].nama,
+          nominal: peta[dompet[i].id] ?? dompet[i].saldoAwal,
+          warna: Color(dompet[i].warna),
+          ikon: dompet[i].ikon,
+          // Kartu dompet adalah pintasan ubah dompet: nama, saldo, ikon, warna.
+          onTap: () => tampilkanFormDompet(
+            context,
+            awal: dompet[i],
+            saldoSaatIni: peta[dompet[i].id] ?? dompet[i].saldoAwal,
+          ),
           // Jenis dompet hanya ditulis bila berbeda dari namanya, supaya kaki
           // kartu tidak mengulang teks yang sama.
-          rincianKiri: labelTipe(d.tipe) == d.nama ? null : labelTipe(d.tipe),
+          rincianKiri: labelTipe(dompet[i].tipe) == dompet[i].nama
+              ? null
+              : labelTipe(dompet[i].tipe),
           bisaTransfer: true,
+          posisi: jumlahDompet > 1 ? '${i + 1}/$jumlahDompet' : null,
         ),
     ];
+  }
+
+  /// Kepala Beranda: judul, tanggal, jam, dan status offline.
+  Widget _kepala(ThemeData tema) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Spacing.lg, Spacing.sm, Spacing.lg, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text('Acisku', style: tema.textTheme.headlineSmall),
+          const SizedBox(width: Spacing.md),
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Flexible(
+                  child: Text(
+                    '${formatTanggalPendek(DateTime.now())} '
+                    '${DateTime.now().year}',
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tema.textTheme.bodySmall,
+                  ),
+                ),
+                const SizedBox(width: Spacing.sm),
+                // Detik ikut ditampilkan supaya jam terlihat hidup.
+                const _JamBerjalan(),
+                const _LencanaOffline(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Tumpukan kartu saldo.
+  Widget _kartu(BuildContext context, double tinggiKartu) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Spacing.lg, Spacing.lg, Spacing.lg, 0),
+      child: TumpukanSaldo(
+        kartu: _susunKartu(context),
+        tinggiKartu: tinggiKartu,
+        tersembunyi: _sembunyikan,
+        onToggleSembunyi: () => setState(() => _sembunyikan = !_sembunyikan),
+        onTransfer: () => _buka(const TransferFormPage()),
+      ),
+    );
+  }
+
+  /// Daftar target dan transaksi. Bisa digulir sendiri, dan tarik ke bawah
+  /// berarti minta cadangan manual ke cloud.
+  Widget _daftar() {
+    final tema = Theme.of(context);
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await backupManualKeCloud(context, ref);
+      },
+      child: ListView(
+        // Daftar yang isinya pendek tetap bisa ditarik.
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          Spacing.lg,
+          Spacing.xl,
+          Spacing.lg,
+          // Ruang ekstra agar kartu terakhir bisa digulir melewati tombol
+          // tengah, bukan berhenti di bawahnya.
+          Spacing.xxl + 64,
+        ),
+        children: [
+          KepalaSeksi(
+            judul: 'Target Tabungan',
+            aksi: 'Kelola',
+            onAksi: () => _buka(const GoalFormPage()),
+          ),
+          const _DaftarTarget(),
+          const SizedBox(height: Spacing.lg),
+          KepalaSeksi(
+            judul: _hari.isSameDayAs(DateTime.now())
+                ? 'Transaksi Hari Ini'
+                : labelHari(_hari),
+            aksi: 'Lihat semua',
+            onAksi: () => _buka(const HistoryPage()),
+          ),
+          Row(
+            children: [
+              IconButton(
+                onPressed: () => _geserHari(-1),
+                icon: const Icon(Icons.chevron_left),
+                tooltip: 'Hari sebelumnya',
+                visualDensity: VisualDensity.compact,
+              ),
+              Expanded(
+                child: Text(
+                  formatTanggalPendek(_hari),
+                  textAlign: TextAlign.center,
+                  style: tema.textTheme.labelMedium,
+                ),
+              ),
+              IconButton(
+                onPressed: _hari.isBefore(DateTime.now())
+                    ? () => _geserHari(1)
+                    : null,
+                icon: const Icon(Icons.chevron_right),
+                tooltip: 'Hari berikutnya',
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+          const SizedBox(height: Spacing.xs),
+          _DaftarTransaksi(hari: _hari, tersembunyi: _sembunyikan),
+        ],
+      ),
+    );
   }
 
   @override
@@ -83,129 +218,42 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     return Scaffold(
       body: SafeArea(
-        // Judul dan tumpukan kartu diam di tempat; hanya daftar di bawahnya
-        // yang bisa digulir. Dengan begitu geseran vertikal pada kartu tidak
-        // berebut gestur dengan daftar.
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Spacing.lg,
-                Spacing.sm,
-                Spacing.lg,
-                0,
-              ),
-              // Judul di kiri, tanggal menempel rata kanan pada baris yang sama.
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
+        child: LayoutBuilder(
+          builder: (context, batas) {
+            // Beranda mendatar (HP diputar) hanya punya ~360 dp tinggi. Kartu
+            // dan daftar ditumpuk vertikal membuat daftar tidak kebagian ruang
+            // sama sekali, jadi di mode ini keduanya diletakkan berdampingan.
+            final mendatar =
+                batas.maxWidth > batas.maxHeight && batas.maxHeight < 560;
+
+            if (mendatar) {
+              final lebarKiri = (batas.maxWidth * 0.46).clamp(280.0, 460.0);
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Acisku', style: tema.textTheme.headlineSmall),
-                  const SizedBox(width: Spacing.md),
-                  Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            '${formatTanggalPendek(DateTime.now())} '
-                            '${DateTime.now().year}',
-                            textAlign: TextAlign.end,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: tema.textTheme.bodySmall,
-                          ),
-                        ),
-                        const SizedBox(width: Spacing.sm),
-                        // Detik ikut ditampilkan supaya jam terlihat hidup.
-                        const _JamBerjalan(),
-                        const _LencanaOffline(),
-                      ],
+                  SizedBox(
+                    width: lebarKiri,
+                    child: Column(
+                      children: [_kepala(tema), _kartu(context, 132)],
                     ),
                   ),
+                  const VerticalDivider(width: 1),
+                  Expanded(child: _daftar()),
                 ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Spacing.lg,
-                Spacing.lg,
-                Spacing.lg,
-                0,
-              ),
-              child: TumpukanSaldo(
-                kartu: _susunKartu(context),
-                tersembunyi: _sembunyikan,
-                onToggleSembunyi: () =>
-                    setState(() => _sembunyikan = !_sembunyikan),
-                onTransfer: () => _buka(const TransferFormPage()),
-              ),
-            ),
-            Expanded(
-              // Menarik daftar ke bawah meminta cadangan manual ke cloud.
-              // Indikator berputar sampai permintaan dan konfirmasinya selesai.
-              child: RefreshIndicator(
-                onRefresh: () async {
-                  await backupManualKeCloud(context, ref);
-                },
-                child: ListView(
-                  // Daftar yang isinya pendek tetap bisa ditarik.
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(
-                    Spacing.lg,
-                    Spacing.xl,
-                    Spacing.lg,
-                    // Ruang ekstra agar kartu terakhir bisa digulir melewati
-                    // tombol tengah, bukan berhenti di bawahnya.
-                    Spacing.xxl + 64,
-                  ),
-                  children: [
-                    KepalaSeksi(
-                      judul: 'Target Tabungan',
-                      aksi: 'Kelola',
-                      onAksi: () => _buka(const GoalFormPage()),
-                    ),
-                    _DaftarTarget(),
-                    const SizedBox(height: Spacing.lg),
-                    KepalaSeksi(
-                      judul: _hari.isSameDayAs(DateTime.now())
-                          ? 'Transaksi Hari Ini'
-                          : labelHari(_hari),
-                      aksi: 'Lihat semua',
-                      onAksi: () => _buka(const HistoryPage()),
-                    ),
-                    Row(
-                      children: [
-                        IconButton(
-                          onPressed: () => _geserHari(-1),
-                          icon: const Icon(Icons.chevron_left),
-                          tooltip: 'Hari sebelumnya',
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        Expanded(
-                          child: Text(
-                            formatTanggalPendek(_hari),
-                            textAlign: TextAlign.center,
-                            style: tema.textTheme.labelMedium,
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: _hari.isBefore(DateTime.now())
-                              ? () => _geserHari(1)
-                              : null,
-                          icon: const Icon(Icons.chevron_right),
-                          tooltip: 'Hari berikutnya',
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: Spacing.xs),
-                    _DaftarTransaksi(hari: _hari, tersembunyi: _sembunyikan),
-                  ],
-                ),
-              ),
-            ),
-          ],
+              );
+            }
+
+            // Di layar pendek kartu ikut mengecil supaya daftar tetap dapat
+            // ruang untuk digulir.
+            final tinggiKartu = (batas.maxHeight * 0.30).clamp(128.0, 178.0);
+            return Column(
+              children: [
+                _kepala(tema),
+                _kartu(context, tinggiKartu),
+                Expanded(child: _daftar()),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -217,22 +265,15 @@ extension on DateTime {
       year == lain.year && month == lain.month && day == lain.day;
 }
 
-class _DaftarTarget extends ConsumerStatefulWidget {
+class _DaftarTarget extends ConsumerWidget {
   const _DaftarTarget();
 
-  @override
-  ConsumerState<_DaftarTarget> createState() => _DaftarTargetState();
-}
-
-class _DaftarTargetState extends ConsumerState<_DaftarTarget> {
-  /// Beranda hanya menampilkan tiga kartu pertama; sisanya dibuka manual agar
-  /// halaman tidak memanjang tanpa batas.
+  /// Beranda hanya menampilkan tiga kartu pertama. Sisanya tinggal di halaman
+  /// Kelola Target, jadi Beranda tidak pernah memanjang walau targetnya ratusan.
   static const int _batasTampil = 3;
 
-  bool _terbuka = false;
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final target = ref.watch(targetProvider);
     final progres = ref.watch(progresTargetProvider);
     final tema = Theme.of(context);
@@ -248,10 +289,11 @@ class _DaftarTargetState extends ConsumerState<_DaftarTarget> {
           );
         }
 
-        final peta = progres.value ?? const [];
-        final tampil = _terbuka
-            ? daftar.length
-            : daftar.length.clamp(0, _batasTampil);
+        final peta = {
+          for (final p in progres.value ?? const <ProgresTarget>[])
+            p.goalId: p.terkumpul,
+        };
+        final tampil = daftar.length.clamp(0, _batasTampil);
 
         return Column(
           children: [
@@ -260,6 +302,13 @@ class _DaftarTargetState extends ConsumerState<_DaftarTarget> {
                 padding: const EdgeInsets.only(bottom: Spacing.sm),
                 child: KartuLembut(
                   padding: const EdgeInsets.all(Spacing.md),
+                  // Kartu target adalah pintasan: sekali ketuk langsung membuka
+                  // lembar tambah dana.
+                  onTap: () => tampilkanDanaTarget(
+                    context,
+                    daftar[i],
+                    terkumpul: peta[daftar[i].id] ?? 0,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -278,11 +327,17 @@ class _DaftarTargetState extends ConsumerState<_DaftarTarget> {
                             ),
                           ),
                           Text(
-                            '${((peta.length > i ? peta[i].terkumpul : 0) / daftar[i].targetNominal * 100).clamp(0, 100).toStringAsFixed(2)}%',
+                            '${((peta[daftar[i].id] ?? 0) / daftar[i].targetNominal * 100).clamp(0, 100).toStringAsFixed(2)}%',
                             style: tema.textTheme.labelMedium?.copyWith(
                               color: tema.colorScheme.primary,
                               fontWeight: FontWeight.w600,
                             ),
+                          ),
+                          const SizedBox(width: Spacing.xs),
+                          Icon(
+                            Icons.add_circle_outline,
+                            size: 18,
+                            color: tema.colorScheme.primary,
                           ),
                         ],
                       ),
@@ -292,7 +347,7 @@ class _DaftarTargetState extends ConsumerState<_DaftarTarget> {
                         child: LinearProgressIndicator(
                           value: daftar[i].targetNominal == 0
                               ? 0
-                              : ((peta.length > i ? peta[i].terkumpul : 0) /
+                              : ((peta[daftar[i].id] ?? 0) /
                                         daftar[i].targetNominal)
                                     .clamp(0.0, 1.0),
                           minHeight: 6,
@@ -300,7 +355,7 @@ class _DaftarTargetState extends ConsumerState<_DaftarTarget> {
                       ),
                       const SizedBox(height: Spacing.xs),
                       Text(
-                        '${formatRupiah(peta.length > i ? peta[i].terkumpul : 0)} dari ${formatRupiah(daftar[i].targetNominal)}',
+                        '${formatRupiah(peta[daftar[i].id] ?? 0)} dari ${formatRupiah(daftar[i].targetNominal)}',
                         style: tema.textTheme.bodySmall,
                       ),
                     ],
@@ -311,15 +366,16 @@ class _DaftarTargetState extends ConsumerState<_DaftarTarget> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
-                  onPressed: () => setState(() => _terbuka = !_terbuka),
-                  icon: Icon(
-                    _terbuka ? Icons.expand_less : Icons.expand_more,
-                    size: 18,
+                  // Dibuka di halaman Kelola Target, bukan ditumpuk di Beranda,
+                  // karena di sana ada daftar semua target berhalaman.
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const GoalFormPage(),
+                    ),
                   ),
+                  icon: const Icon(Icons.list_alt_outlined, size: 18),
                   label: Text(
-                    _terbuka
-                        ? 'Ringkas target'
-                        : 'Lihat ${daftar.length - _batasTampil} target lain',
+                    'Lihat ${daftar.length - _batasTampil} target lain',
                   ),
                 ),
               ),

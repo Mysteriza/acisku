@@ -15,8 +15,8 @@ import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/komponen.dart';
 import '../../../core/widgets/konfirmasi_hapus.dart';
+import '../../../services/voice/penafsir_transaksi.dart';
 import '../../../services/voice/speech_service.dart';
-import '../../../services/voice/transaksi_parser.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 
 /// Form tambah dan ubah transaksi.
@@ -105,37 +105,18 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     super.dispose();
   }
 
-  /// Mencari nama kandidat yang paling mendekati sebutan model.
-  String? _cocokkanNama(String? sebutan, List<String> kandidat) {
-    if (sebutan == null || sebutan.trim().isEmpty) return null;
-    final cari = sebutan.toLowerCase().trim();
-
-    for (final k in kandidat) {
-      if (k.toLowerCase() == cari) return k;
-    }
-    for (final k in kandidat) {
-      final nama = k.toLowerCase();
-      if (nama.contains(cari) || cari.contains(nama)) return k;
-    }
-    return null;
-  }
-
-  /// Membuang angka dan kata kerja dari ucapan supaya catatan enak dibaca.
-  String _rapikanCatatan(String teks) {
-    final hasil = teks
-        .replaceAll(RegExp(r'\d[\d.,]*'), ' ')
-        .replaceAll(
-          RegExp(
-            r'\b(beli|bayar|jajan|terima|nerima|dapat|pakai|pake)\b',
-            caseSensitive: false,
-          ),
-          ' ',
-        )
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-
-    if (hasil.isEmpty) return teks;
-    return hasil[0].toUpperCase() + hasil.substring(1);
+  /// Memberi tahu bahwa satu pilihan belum bisa dipakai.
+  ///
+  /// Getaran singkat membuat pengguna sadar tekanannya tercatat, lalu pesan
+  /// menjelaskan apa yang kurang. Pilihan yang dinonaktifkan diam saja akan
+  /// terasa seperti aplikasi rusak.
+  void _ingatkan(String pesan) {
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(pesan), duration: const Duration(seconds: 2)),
+      );
   }
 
   Future<void> _pilihWaktu() async {
@@ -200,72 +181,44 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     );
     if (hasil == null || hasil.isEmpty || !mounted) return;
 
-    var nominal = TransaksiParser.nominal(hasil);
-    var catatan = hasil;
-    String? tipeAi;
-    String? dompetAi;
-    String? kategoriAi;
-
     final daftarDompet = ref.read(dompetAktifProvider).value ?? [];
     final daftarKategori = ref.read(kategoriSemuaProvider).value ?? [];
 
     // AI lebih toleran terhadap ucapan bebas; parser lokal tetap menjadi
     // cadangan bila API key belum diatur atau panggilan gagal.
+    JawabanAi? ai;
     try {
-      final ai = await ref
+      ai = await ref
           .read(geminiServiceProvider)
           .uraiTransaksi(
             hasil,
             dompet: [for (final d in daftarDompet) d.nama],
             kategori: [for (final k in daftarKategori) k.nama],
           );
-      if (ai != null) {
-        nominal = ai.nominal;
-        tipeAi = ai.tipe;
-        catatan = ai.catatan ?? catatan;
-
-        dompetAi = _cocokkanNama(ai.dompet, [
-          for (final d in daftarDompet) d.nama,
-        ]);
-        kategoriAi = _cocokkanNama(ai.kategori, [
-          for (final k in daftarKategori) k.nama,
-        ]);
-      }
     } on Object {
       // Diamkan: input suara tidak boleh gagal total karena AI.
     }
     if (!mounted) return;
 
-    final tipeBaru = tipeAi ?? _tipe;
-    final jenisKategori = daftarKategori
-        .where((k) => k.tipe == tipeBaru)
-        .toList(growable: false);
-    final cocokLokal = TransaksiParser.cocokNama(hasil, [
-      for (final k in jenisKategori) k.nama,
-    ]);
+    final tafsir = tafsirkanUcapan(
+      transkrip: hasil,
+      tipeAwal: _tipe,
+      dompet: daftarDompet,
+      kategori: daftarKategori,
+      ai: ai,
+    );
 
     setState(() {
       _sumber = SumberTransaksi.suara;
-      _tipe = tipeBaru;
-      if (nominal != null) {
-        _nilai = nominal;
-        _nominal.text = formatRupiah(nominal, denganSimbol: false);
+      _tipe = tafsir.tipe;
+      if (tafsir.nominal != null) {
+        _nilai = tafsir.nominal!;
+        _nominal.text = formatRupiah(tafsir.nominal!, denganSimbol: false);
       }
-
-      final dompetId = daftarDompet
-          .where((d) => d.nama == dompetAi)
-          .map((d) => d.id)
-          .firstOrNull;
-      if (dompetId != null && _jumlahTerisi) _walletId = dompetId;
-
-      final kategoriId = jenisKategori
-          .where((k) => k.nama == (kategoriAi ?? cocokLokal))
-          .map((k) => k.id)
-          .firstOrNull;
-      if (kategoriId != null && _dompetTerpilih) _categoryId = kategoriId;
-
-      if (_kategoriTerpilih && _catatan.text.isEmpty) {
-        _catatan.text = _rapikanCatatan(catatan);
+      if (tafsir.walletId != null) _walletId = tafsir.walletId;
+      if (tafsir.categoryId != null) _categoryId = tafsir.categoryId;
+      if (tafsir.catatan != null && _catatan.text.trim().isEmpty) {
+        _catatan.text = tafsir.catatan!;
       }
     });
   }
@@ -359,8 +312,6 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Text('Rp', style: tema.textTheme.titleMedium),
-                    const SizedBox(width: Spacing.sm),
                     Expanded(
                       child: TextField(
                         controller: _nominal,
@@ -433,12 +384,19 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                       ),
                       label: Text(d.nama),
                       selected: _walletId == d.id,
-                      onSelected: _jumlahTerisi
-                          ? (_) => setState(() {
-                              _walletId = d.id;
-                              _categoryId = null;
-                            })
-                          : null,
+                      // Selalu bisa ditekan: bila nominalnya belum diisi,
+                      // pengguna diberi tahu lewat getaran dan pesan singkat
+                      // alih-alih tombol yang diam tanpa penjelasan.
+                      onSelected: (_) {
+                        if (!_jumlahTerisi) {
+                          _ingatkan('Isi nominal dulu sebelum memilih dompet.');
+                          return;
+                        }
+                        setState(() {
+                          _walletId = d.id;
+                          _categoryId = null;
+                        });
+                      },
                     ),
                 ],
               );
@@ -462,9 +420,17 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                   _PetakKategori(
                     kategori: k,
                     aktif: _categoryId == k.id,
-                    onTap: _dompetTerpilih
-                        ? () => setState(() => _categoryId = k.id)
-                        : null,
+                    onTap: () {
+                      if (!_jumlahTerisi) {
+                        _ingatkan('Isi nominal dulu sebelum memilih kategori.');
+                        return;
+                      }
+                      if (!_dompetTerpilih) {
+                        _ingatkan('Pilih dompet dulu, lalu kategori.');
+                        return;
+                      }
+                      setState(() => _categoryId = k.id);
+                    },
                   ),
               ],
             ),
@@ -473,14 +439,15 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
           TextField(
             controller: _catatan,
             maxLength: 200,
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               labelText: 'Catatan (opsional)',
-              hintText: _kategoriTerpilih
-                  ? 'Misal: makan siang'
-                  : 'Pilih kategori dulu',
+              hintText: 'Misal: makan siang',
             ),
-            // Catatan baru bisa diketik setelah kategori dipilih.
-            enabled: _kategoriTerpilih,
+            // Catatan tidak ikut rantai isian: boleh diketik kapan saja,
+            // termasuk saat input suara mengisinya sebelum kategori dipilih.
+          ),
+          _SaranCatatan(
+            onPilih: (teks) => setState(() => _catatan.text = teks),
           ),
           const SizedBox(height: Spacing.sm),
           OutlinedButton.icon(
@@ -491,6 +458,58 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
             ),
           ),
           const SizedBox(height: Spacing.xl),
+        ],
+      ),
+    );
+  }
+}
+
+/// Catatan yang terakhir dipakai, ditawarkan sebagai chip di bawah kolom.
+///
+/// Kebiasaan mencatat berulang ("Ayam Sabana") cukup diketik sekali: ketukan
+/// berikutnya mengisi kolomnya langsung. Daftarnya berasal dari transaksi
+/// terakhir dan dibatasi lima belas entri.
+class _SaranCatatan extends ConsumerWidget {
+  const _SaranCatatan({required this.onPilih});
+
+  final ValueChanged<String> onPilih;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final saran = ref.watch(catatanTerbaruProvider).value ?? const <String>[];
+    if (saran.isEmpty) return const SizedBox.shrink();
+
+    final tema = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: Spacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Catatan terakhir',
+            style: tema.textTheme.labelSmall?.copyWith(
+              color: tema.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: Spacing.xs),
+          Wrap(
+            spacing: Spacing.sm,
+            runSpacing: Spacing.xs,
+            children: [
+              for (final teks in saran)
+                ActionChip(
+                  label: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 180),
+                    child: Text(
+                      teks,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  onPressed: () => onPilih(teks),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -565,7 +584,11 @@ class _PetakKategori extends StatelessWidget {
   }
 }
 
-/// Lembar rekam suara. Menampilkan transkrip berjalan, tidak menyimpan sendiri.
+/// Lembar rekam suara.
+///
+/// Rekaman langsung dimulai, dan begitu mesin pengenal suara selesai, transkrip
+/// dikembalikan ke form tanpa perlu tombol tambahan. Hasil tetap masuk form
+/// untuk dikonfirmasi, jadi tidak ada transaksi yang tersimpan sendiri.
 class _LembarSuara extends StatefulWidget {
   const _LembarSuara();
 
@@ -580,6 +603,9 @@ class _LembarSuaraState extends State<_LembarSuara> {
   bool _merekam = false;
   bool _siap = false;
 
+  /// Mencegah lembar ditutup dua kali: `berhenti()` juga memicu `onStatus`.
+  bool _ditutup = false;
+
   @override
   void initState() {
     super.initState();
@@ -587,14 +613,16 @@ class _LembarSuaraState extends State<_LembarSuara> {
   }
 
   Future<void> _siapkan() async {
-    final ok = await _layanan.siapkan();
+    final ok = await _layanan.siapkan(saatSelesai: _saatRekamanSelesai);
     if (!mounted) return;
+
     setState(() {
       _siap = ok;
       if (!ok) {
         _galat = 'Mikrofon tidak tersedia. Periksa izin aplikasi.';
       }
     });
+    if (ok) await _mulai();
   }
 
   Future<void> _mulai() async {
@@ -608,9 +636,25 @@ class _LembarSuaraState extends State<_LembarSuara> {
     });
   }
 
-  Future<void> _berhenti() async {
+  /// Rekaman berhenti dengan sendirinya setelah pengguna diam beberapa detik.
+  /// Kalau ada hasil, lembar langsung ditutup dan form terisi.
+  void _saatRekamanSelesai() {
+    if (!mounted) return;
+    setState(() => _merekam = false);
+    _terapkan();
+  }
+
+  void _terapkan() {
+    if (_ditutup || _teks.trim().isEmpty) return;
+    _ditutup = true;
+    Navigator.of(context).pop(_teks);
+  }
+
+  Future<void> _selesai() async {
     await _layanan.berhenti();
-    if (mounted) setState(() => _merekam = false);
+    if (!mounted) return;
+    setState(() => _merekam = false);
+    _terapkan();
   }
 
   @override
@@ -631,7 +675,10 @@ class _LembarSuaraState extends State<_LembarSuara> {
           Text('Input suara', style: tema.textTheme.titleMedium),
           const SizedBox(height: Spacing.sm),
           Text(
-            'Sebutkan transaksi, misal "makan siang lima puluh ribu".',
+            _merekam
+                ? 'Sedang mendengarkan… sebutkan transaksi, misal "makan siang '
+                      'lima puluh ribu".'
+                : 'Sebutkan transaksi, misal "makan siang lima puluh ribu".',
             style: tema.textTheme.bodySmall,
           ),
           const SizedBox(height: Spacing.lg),
@@ -659,16 +706,18 @@ class _LembarSuaraState extends State<_LembarSuara> {
           ],
           const SizedBox(height: Spacing.lg),
           FilledButton.icon(
-            onPressed: _merekam ? _berhenti : _mulai,
+            onPressed: _merekam ? _selesai : _mulai,
             icon: Icon(_merekam ? Icons.stop : Icons.mic),
-            label: Text(_merekam ? 'Berhenti' : 'Mulai merekam'),
+            label: Text(_merekam ? 'Selesai' : 'Mulai merekam'),
           ),
           const SizedBox(height: Spacing.sm),
-          OutlinedButton(
-            onPressed: _teks.isEmpty
-                ? null
-                : () => Navigator.of(context).pop(_teks),
-            child: const Text('Gunakan hasil ini'),
+          TextButton(
+            onPressed: () async {
+              await _layanan.berhenti();
+              if (!context.mounted) return;
+              Navigator.of(context).pop();
+            },
+            child: const Text('Batal'),
           ),
         ],
       ),

@@ -112,4 +112,54 @@ class TransaksiParser {
     }
     return null;
   }
+
+  /// Kata yang menandakan uang keluar.
+  static const List<String> _kataKeluar = [
+    'beli',
+    'bayar',
+    'jajan',
+    'belanja',
+    'isi',
+    'keluar',
+    'keluarganya',
+    'habis',
+    'tagihan',
+  ];
+
+  /// Kata yang menandakan uang masuk.
+  static const List<String> _kataMasuk = [
+    'terima',
+    'nerima',
+    'menerima',
+    'dapat',
+    'dapet',
+    'gaji',
+    'bonus',
+    'masuk',
+    'dikasih',
+    'diberi',
+    'untung',
+    'cair',
+  ];
+
+  /// Menebak jenis transaksi dari ucapan.
+  ///
+  /// Dipakai saat AI tidak tersedia atau tidak menyebut jenisnya, supaya
+  /// kategori yang dicari sudah berada di daftar yang benar sebelum dicocokkan.
+  /// `null` berarti tidak ada kata penanda yang dikenali.
+  static String? tipe(String teks) {
+    final kata = teks
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z\s]'), ' ')
+        .split(RegExp(r'\s+'))
+        .toSet();
+
+    for (final k in _kataMasuk) {
+      if (kata.contains(k)) return 'pemasukan';
+    }
+    for (final k in _kataKeluar) {
+      if (kata.contains(k)) return 'pengeluaran';
+    }
+    return null;
+  }
 }

@@ -265,7 +265,6 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                           inputFormatters: const [RupiahInputFormatter()],
                           decoration: const InputDecoration(
                             labelText: 'Minimum',
-                            prefixText: 'Rp ',
                           ),
                         ),
                       ),
@@ -277,7 +276,6 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                           inputFormatters: const [RupiahInputFormatter()],
                           decoration: const InputDecoration(
                             labelText: 'Maksimum',
-                            prefixText: 'Rp ',
                           ),
                         ),
                       ),

@@ -6,6 +6,7 @@ import '../../../core/errors/failure.dart';
 import '../../../core/format/tanggal.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/konfirmasi_hapus.dart';
 import '../../../services/ai/gemini_config.dart';
 import '../../settings/presentation/ai_settings_page.dart';
 import '../domain/chat_message.dart';
@@ -149,10 +150,37 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
     });
   }
 
+  /// Menghapus percakapan selalu lewat konfirmasi: riwayat tidak bisa
+  /// dikembalikan, dan salah ketuk tidak boleh menghapusnya diam-diam.
+  Future<void> _hapusPercakapan() async {
+    final yakin = await konfirmasiSederhana(
+      context,
+      judul: 'Hapus percakapan?',
+      pesan:
+          'Seluruh riwayat percakapan akan hilang. Catatan keuangan dan saldo '
+          'tidak terpengaruh.',
+    );
+    if (!yakin || !mounted) return;
+    setState(_pesan.clear);
+  }
+
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final kunci = ref.watch(kunciAiProvider);
+    // Tombol tambah yang menonjol di bilah navigasi bisa menutupi kolom input,
+    // jadi bagian bawahnya diberi ruang selama papan ketik tertutup. Saat
+    // mengetik, tombol itu disembunyikan oleh kerangka aplikasi.
+    final papanKetikTerbuka = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final ruangBawah = papanKetikTerbuka
+        ? Spacing.md
+        : TombolTambah.ruangKonten;
+
+    // Di HP mendatar atau saat papan ketik terbuka, tinggi layar tinggal
+    // sedikit. Baris tetap seperti pengumuman privasi lalu ditumpuk di atas
+    // kolom input sehingga saling menimpa; lebih baik disembunyikan.
+    final ruangSempit =
+        papanKetikTerbuka || MediaQuery.sizeOf(context).height < 460;
 
     return Scaffold(
       appBar: AppBar(
@@ -160,7 +188,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
         actions: [
           IconButton(
             tooltip: 'Hapus percakapan',
-            onPressed: _pesan.isEmpty ? null : () => setState(_pesan.clear),
+            onPressed: _pesan.isEmpty ? null : _hapusPercakapan,
             icon: const Icon(Icons.delete_sweep_outlined),
           ),
         ],
@@ -170,57 +198,74 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
         error: (_, _) => const Center(child: Text('Status AI tidak terbaca.')),
         data: (kunciApi) {
           if (kunciApi == null) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(Spacing.xl),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 88,
-                      height: 88,
-                      decoration: BoxDecoration(
-                        color: tema.colorScheme.surfaceContainerHigh,
-                        shape: BoxShape.circle,
+            // Saat HP mendatar tinggi badan tinggal sedikit, sehingga isi
+            // yang terpusat meluber ke bawah dan tertutup tombol tambah di
+            // atas bilah navigasi. Isinya dibuat bisa digulir dan ruang
+            // tombol tetap disisakan di bawah, sama seperti daftar saran.
+            final ukuranLambang = ruangSempit ? 56.0 : 88.0;
+            return LayoutBuilder(
+              builder: (context, batas) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: batas.maxHeight),
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        Spacing.xl,
+                        Spacing.xl,
+                        Spacing.xl,
+                        ruangBawah,
                       ),
-                      child: Icon(
-                        Icons.auto_awesome_outlined,
-                        size: 36,
-                        color: tema.colorScheme.primary,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: ukuranLambang,
+                            height: ukuranLambang,
+                            decoration: BoxDecoration(
+                              color: tema.colorScheme.surfaceContainerHigh,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.auto_awesome_outlined,
+                              size: ukuranLambang * 0.41,
+                              color: tema.colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(height: Spacing.lg),
+                          Text(
+                            'Asisten AI belum aktif',
+                            textAlign: TextAlign.center,
+                            style: tema.textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: Spacing.xs),
+                          Text(
+                            'Masukkan API key Google AI untuk bertanya '
+                            'tentang keuangan Anda.',
+                            textAlign: TextAlign.center,
+                            style: tema.textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: Spacing.lg),
+                          FilledButton.tonalIcon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const AiSettingsPage(),
+                              ),
+                            ),
+                            // Tema memberi minimumSize selebar layar; tombol
+                            // ajakan di tengah cukup selebar isinya.
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, Spacing.targetSentuh),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: Spacing.lg,
+                              ),
+                            ),
+                            icon: const Icon(Icons.key_outlined, size: 18),
+                            label: const Text('Isi API key'),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: Spacing.lg),
-                    Text(
-                      'Asisten AI belum aktif',
-                      textAlign: TextAlign.center,
-                      style: tema.textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: Spacing.xs),
-                    Text(
-                      'Masukkan API key Google AI untuk bertanya tentang '
-                      'keuangan Anda.',
-                      textAlign: TextAlign.center,
-                      style: tema.textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: Spacing.lg),
-                    FilledButton.tonalIcon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AiSettingsPage(),
-                        ),
-                      ),
-                      // Tema memberi minimumSize selebar layar; tombol ajakan
-                      // di tengah begini cukup selebar isinya.
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, Spacing.targetSentuh),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Spacing.lg,
-                        ),
-                      ),
-                      icon: const Icon(Icons.key_outlined, size: 18),
-                      label: const Text('Isi API key'),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             );
@@ -259,7 +304,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                         },
                       ),
               ),
-              if (!_privasiDitampilkan)
+              if (!_privasiDitampilkan && !ruangSempit)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
                   child: Row(
@@ -281,11 +326,11 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
               SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
+                  padding: EdgeInsets.fromLTRB(
                     Spacing.lg,
                     Spacing.sm,
                     Spacing.lg,
-                    Spacing.md,
+                    ruangBawah,
                   ),
                   child: Row(
                     children: [
@@ -331,28 +376,42 @@ class _SaranAwal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(Spacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.auto_awesome, size: 32, color: tema.colorScheme.primary),
-            const SizedBox(height: Spacing.md),
-            Text(
-              'Tanya apa saja soal keuangan Anda',
-              style: tema.textTheme.titleMedium,
-            ),
-            const SizedBox(height: Spacing.lg),
-            for (final s in _saran)
-              Padding(
-                padding: const EdgeInsets.only(bottom: Spacing.sm),
-                child: OutlinedButton(
-                  onPressed: () => onPilih(s),
-                  child: Text(s),
-                ),
+    // Terpusat saat ada ruang, bisa digulir saat papan ketik mengambil tinggi
+    // layar — tanpa ini, saran bawaan meluber di layar pendek.
+    return LayoutBuilder(
+      builder: (context, batas) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: batas.maxHeight),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(Spacing.xl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.auto_awesome,
+                    size: 32,
+                    color: tema.colorScheme.primary,
+                  ),
+                  const SizedBox(height: Spacing.md),
+                  Text(
+                    'Tanya apa saja soal keuangan Anda',
+                    textAlign: TextAlign.center,
+                    style: tema.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: Spacing.lg),
+                  for (final s in _saran)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: Spacing.sm),
+                      child: OutlinedButton(
+                        onPressed: () => onPilih(s),
+                        child: Text(s),
+                      ),
+                    ),
+                ],
               ),
-          ],
+            ),
+          ),
         ),
       ),
     );

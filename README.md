@@ -19,21 +19,70 @@ disimpan terenkripsi di perangkat.
 
 | Area | Isi |
 |---|---|
-| Beranda | Total saldo, pengeluaran & pemasukan hari ini, dompet, target tabungan, transaksi harian yang bisa digeser per hari |
-| Transaksi | Tambah/ubah/hapus, input manual atau suara, riwayat dengan pencarian (jeda 250 ms), filter, paginasi 50 baris, subtotal harian |
+| Beranda | Total saldo, pengeluaran & pemasukan hari ini, dompet, target tabungan, transaksi harian yang bisa digeser per hari. Tumpukan kartu saldo memuat satu kartu Total Saldo + satu kartu per dompet, urutannya selalu 1/3 → 2/3 → 3/3 dan sebaliknya sampai kembali ke Total Saldo; penanda posisi (`2/3`) hanya muncul di kartu dompet dan jumlahnya tidak menghitung kartu total. Angka Masuk dan Keluar di kartu Total Saldo tampil sebagai lencana |
+| Transaksi | Tambah/ubah/hapus, input manual atau suara, riwayat dengan pencarian (jeda 250 ms), filter, paginasi 50 baris, subtotal harian. Input suara mengisi **jumlah, dompet, kategori, dan catatan sekaligus** tanpa menunggu urutan isian manual. Kolom catatan punya lima belas chip catatan terakhir untuk isian cepat. Jam transaksi punya tempat sendiri di barisnya, jadi tidak terpotong walau catatan panjang |
+| Kategori & dompet | Tambah, ubah, hapus — termasuk kategori bawaan. Halaman kategori dipisah dua tab (**Pengeluaran** dan **Pemasukan**). Geser baris ke kiri untuk menghapus, selalu lewat dialog konfirmasi. Kartu dompet di Beranda bisa diketuk untuk mengubah nama, jenis, dan **saldo saat ini**; selisihnya disimpan sebagai saldo awal supaya riwayat transaksi tidak dihitung ulang bersama. Transaksi lama tetap utuh dan tetap menampilkan nama kategori yang dihapus |
 | Transfer | Pindah dana antar dompet tanpa mengubah total saldo gabungan |
-| Target tabungan | Target, tenggat, riwayat setoran, tanda tercapai otomatis. Beranda menampilkan maksimal 3 kartu, sisanya lewat tombol "Lihat target lain" |
+| Target tabungan | Target, tenggat, riwayat setoran, 52 pilihan ikon, tanda tercapai otomatis. Dana boleh dicatat **tanpa** memilih dompet, dan dana yang sudah dimiliki bisa diisi sekaligus saat target dibuat. Kartu target di Beranda bisa diketuk untuk langsung menambah dana; maksimal 3 kartu tampil, sisanya lewat "Lihat target lain". Halaman **Kelola Target** menampilkan 10 target per halaman dan menyediakan tambah dana, tarik dana (uang kembali ke dompet), setel saldo, dan riwayat setoran yang bisa dihapus |
 | Laporan | Periode preset, filter tipe/dompet/kategori, rata-rata harian, perbandingan periode, donut kategori, tren batang, 5 pengeluaran terbesar |
-| Asisten AI | Chat Gemini dengan konteks keuangan nyata (20 transaksi terakhir, 5 kategori teratas, saldo per dompet). **Hanya membaca**: tidak punya kemampuan menambah, mengubah, atau menghapus catatan. Prompt sistem memisahkan blok DATA dari instruksi dan mengabaikan perintah yang menyusup lewat catatan atau nama kategori |
-| Input suara | `speech_to_text` locale `id_ID`; hasil selalu masuk form konfirmasi, tidak pernah tersimpan otomatis |
-| Keamanan | PIN 6 digit Argon2id, biometrik, kunci otomatis sesuai jeda pilihan (Segera / 30 dtk / 1 mnt / 5 mnt). PIN bisa diganti atau dimatikan di **Pengaturan → PIN aplikasi** |
-| Cadangan | **Manual**: tarik Beranda ke bawah → konfirmasi → kirim. Dilewati bila isi tidak berubah sejak backup terakhir. Waktu backup terakhir tampil di Pengaturan. Pemulihan dari cadangan terbaru lewat **Pengaturan → Cadangan** |
+| Asisten AI | Chat Gemini dengan konteks keuangan nyata (20 transaksi terakhir, 5 kategori teratas, saldo per dompet). **Hanya membaca**: tidak punya kemampuan menambah, mengubah, atau menghapus catatan. Prompt sistem memisahkan blok DATA dari instruksi dan mengabaikan perintah yang menyusup lewat catatan atau nama kategori. Hapus percakapan selalu lewat konfirmasi |
+| Input suara | `speech_to_text` locale `id_ID`. Rekaman berhenti sendiri setelah pengguna diam, lalu transkrip langsung mengisi form tanpa tombol tambahan. Hasil tetap di form untuk dikonfirmasi, tidak pernah tersimpan otomatis |
+| Izin | Notifikasi dan mikrofon diminta sekali saat aplikasi pertama kali dibuka, lewat dialog sistem masing-masing plugin. Boleh dilewati; Acisku tetap jalan penuh tanpa keduanya |
+| Keamanan | PIN 6 digit Argon2id, biometrik, kunci otomatis (Segera / 15 detik / 30 detik / 1 menit / 2 menit / 3 menit). PIN bisa diganti atau dimatikan di **Pengaturan → PIN aplikasi**. Saat aplikasi terkunci, semua halaman yang terbuka ditutup lebih dulu sehingga layar kunci tidak pernah tertutup halaman lain |
+| Cadangan | **Manual**: tarik Beranda ke bawah, langsung dikirim tanpa dialog konfirmasi. Dilewati bila isi tidak berubah sejak backup terakhir atau database masih kosong — pesannya "Tidak ada yang perlu dicadangkan." Waktu backup terakhir tampil di Pengaturan. Pemulihan dari cadangan terbaru lewat **Pengaturan → Cadangan**, dan **preferensi aplikasi ikut dipulihkan** (token serta kunci API tidak pernah ikut) |
 | Pengaturan | Tema, privasi, API key AI, pengingat harian (banyak jam sekaligus, tiap jam punya pesan sendiri, bisa diubah/dihapus/dinonaktifkan), reset data, hapus seluruh data |
-| Widget | Widget layar utama 4x2 dengan tombol "Catat Transaksi" |
+| Widget | Widget layar utama 4x2 dengan tombol "Catat Transaksi" berukuran 48 dp; tombol itu **langsung membuka formulir Tambah Transaksi**, bukan Beranda, termasuk saat aplikasi masih terkunci. Tombol ⚙ di widget membuka pengaturan transparansi latar 10–100% langsung dari layar utama; teks dan tombol tetap pekat |
 
 Yang **tidak** ada di v1: sinkronisasi multi-perangkat, budget per kategori,
 transaksi berulang, lampiran struk, ekspor CSV/Excel/PDF, multi-currency, iOS/web/desktop.
-`FLAG_SECURE` sengaja tidak dipasang.
+
+---
+
+## Menjalankan di emulator
+
+Bisa, tanpa kabel USB. Yang perlu disiapkan sekali:
+
+```powershell
+$env:ANDROID_HOME='C:\Android\Sdk'
+$env:ANDROID_SDK_ROOT='C:\Android\Sdk'
+
+# ~2 GB: emulator + image Android 16 (API 36) yang punya Google Play
+& C:\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat --install `
+  "emulator" "system-images;android-36;google_apis_playstore;x86_64"
+
+# AVD bernama acisku_api36 (profil Pixel 7)
+cmd /c "echo no| C:\Android\Sdk\cmdline-tools\latest\bin\avdmanager.bat create avd `
+  -n acisku_api36 -k `"system-images;android-36;google_apis_playstore;x86_64`" -d pixel_7"
+
+& C:\Android\Sdk\emulator\emulator.exe -avd acisku_api36
+```
+
+Build untuk emulator **beda ABI**: emulator berjalan di `x86_64`, sedangkan APK
+untuk HP fisik dibangun `arm64`. APK `arm64` tidak bisa dipasang di emulator.
+
+```powershell
+# untuk emulator
+flutter build apk --release --obfuscate --split-debug-info=build/symbols --target-platform android-x64
+adb -s emulator-5554 install -r build\app\outputs\flutter-apk\app-release.apk
+
+# untuk HP
+flutter build apk --release --obfuscate --split-debug-info=build/symbols --target-platform android-arm64
+```
+
+Atau cukup `flutter run -d emulator-5554` (build debug, sudah memuat semua ABI)
+selama pengembangan.
+
+| Fitur | Di emulator |
+|---|---|
+| Database SQLCipher, PIN, token cadangan | Jalan normal (Keystore emulator) |
+| Izin notifikasi & mikrofon | Dialog sistem asli, seperti di HP |
+| Notifikasi & pengingat | Jalan |
+| Sidik jari | Harus didaftarkan dulu di **Settings → Security → Fingerprint**; sentuhannya disimulasikan dengan `adb emu finger touch 1` atau menu Extended Controls → Fingerprint |
+| Speech-to-Text | Perlu image **Google Play** (sudah dipakai di atas) dan mikrofon host |
+| Widget layar utama | Jalan di launcher emulator |
+
+`screencap` akan hitam saat aplikasi di latar belakang karena `FLAG_SECURE`; itu
+perilaku yang diharapkan, bukan error.
 
 ---
 
@@ -85,6 +134,32 @@ Cadangan dikirim ke server Acisku sendiri, dan **hanya saat diminta**: tidak ada
 pengiriman otomatis setelah menyimpan transaksi, saat aplikasi dibuka, maupun
 berkala. Autentikasinya satu token Bearer, diisi dari dalam aplikasi.
 
+### Apa yang disimpan, dan dalam bentuk apa
+
+Data aplikasi hidup di **SQLite terenkripsi** (SQLCipher, AES-256) di perangkat.
+Cadangan memakai **JSON** karena tiga alasan praktis: ukurannya kecil, bisa
+diperiksa manusia saat server bermasalah, dan tidak terikat versi berkas SQLite —
+perangkat baru bisa memulihkan cadangan dari versi aplikasi mana pun yang
+skemanya dikenali.
+
+Satu berkas cadangan memuat: transaksi, dompet, kategori, transfer, target
+tabungan, kontribusinya, dan **preferensi aplikasi** (tema, kunci otomatis,
+biometrik, pengingat harian, model AI, sembunyikan saldo). Yang **tidak pernah**
+masuk cadangan: token cadangan dan kunci API Gemini — keduanya tinggal di Android
+Keystore dan tidak pernah menyentuh database maupun berkas cadangan. Pembukuan
+perangkat (status onboarding, izin yang sudah diminta, waktu backup terakhir)
+juga tidak ikut, supaya perangkat baru tetap melewati onboarding dari awal.
+
+Soal kerahasiaan: koneksi ke server memakai HTTPS, dan isi cadangan **tidak**
+dienkripsi lagi oleh aplikasi — server menyimpannya apa adanya. Artinya server
+memegang data keuangan dalam bentuk terbaca, dilindungi token dan HTTPS. Kalau
+kebutuhan Anda menuntut nol-pengetahuan (server tidak bisa membaca isi), langkah
+berikutnya adalah mengenkripsi muatan dengan kunci turunan PIN sebelum dikirim;
+itu belum dikerjakan di v1.
+
+Versi format cadangan saat ini `2`. Cadangan versi `1` (tanpa bagian
+`settings`) tetap bisa dipulihkan; preferensi lokal dibiarkan apa adanya.
+
 ### Menyiapkan token
 
 Dua cara, pilih salah satu:
@@ -122,6 +197,12 @@ Token dari build hanya dipakai untuk mengisi penyimpanan aman pada instalasi
 baru. Token yang sudah ada di perangkat tidak pernah ditimpa, jadi pengguna
 tetap bisa mengganti tokennya sendiri dari dalam aplikasi.
 
+Kalau token sudah terisi dari build, layar **Pulihkan data dari cloud** langsung
+menulis "Token cadangan siap dipakai" dan hanya menyisakan satu tombol
+**Pulihkan sekarang** — tidak perlu menempel token lagi setelah aplikasi
+di-reset atau dipasang ulang. Ini jalur yang dipakai saat menguji alur
+cadangan/pemulihan berulang kali di emulator.
+
 Endpoint (`https://server-cadangan.example`, timeout 15 detik):
 
 | Endpoint | Fungsi |
@@ -156,20 +237,30 @@ lokal. Setelah pulih, sidik lokal disamakan dengan isi cadangan sehingga tarik
 Beranda sesudahnya tidak mengirim ulang data yang sama.
 
 Isi cadangan: transaksi (wajib) beserta dompet, kategori, transfer, target
-tabungan, dan kontribusinya — tabel pendukung ikut karena transaksi menunjuk
-dompet dan kategori lewat kunci asing, sehingga pemulihan di perangkat baru
-tetap utuh. **Reset seluruh catatan** menghapus data tanpa menyentuh PIN;
-**Hapus seluruh data** juga menghapus PIN dan kunci database. Cadangan di server
-tidak ikut terhapus (tidak ada endpoint hapus) dan tetap bisa dipulihkan.
+tabungan, kontribusinya, dan `settings` (preferensi yang bukan rahasia) — tabel
+pendukung ikut karena transaksi menunjuk dompet dan kategori lewat kunci asing,
+sehingga pemulihan di perangkat baru tetap utuh. **Reset seluruh catatan**
+menghapus data tanpa menyentuh PIN; **Hapus seluruh data** juga menghapus PIN dan
+kunci database. Cadangan di server tidak ikut terhapus (tidak ada endpoint hapus)
+dan tetap bisa dipulihkan.
 
 ### Urutan layar saat aplikasi dibuka
 
 | Situasi | Yang terjadi |
 |---|---|
-| Setup pertama (belum ada PIN) | pembuatan PIN (boleh dilewati) → pulihkan dari cloud (opsional, boleh dilewati) → Beranda |
+| Setup pertama (belum ada PIN) | pembuatan PIN (boleh dilewati) → izin notifikasi & mikrofon (boleh dilewati) → pulihkan dari cloud (opsional) → Beranda |
+| Izin sudah diberikan sebelum onboarding | langkah izin dilewati sendiri, tidak ada tombol "Izinkan" yang harus ditekan |
 | Pembukaan berikutnya | layar kunci (sidik jari diminta sekali otomatis, PIN sebagai cadangan) → Beranda |
-| Aplikasi ditinggalkan | layar kunci saat aplikasi kembali ke depan |
+| Aplikasi ditinggalkan | layar kunci setelah jeda "Kunci otomatis" terlampaui; kembali lebih cepat dari jeda tetap di Beranda |
 | Keluar aplikasi | tombol Kembali dari Beranda → dialog konfirmasi |
+
+Izin hanya diminta sekali: setelah selesai (atau dilewati) penanda
+`izin_diminta` disimpan, jadi layar izin tidak muncul lagi — termasuk untuk
+instalasi yang onboarding-nya sudah tuntas sebelum fitur ini ada.
+
+Sidik jari hanya diminta **sekali** per sesi kunci, dan hanya saat aplikasi
+benar-benar di depan. Permintaan yang muncul saat layar masih tertutup aplikasi
+lain ditutup OS, dan itulah yang dulu membuat sidik jari harus dipindai dua kali.
 
 Tidak ada splash, tidak ada pemilih akun, dan tidak ada tahap "memeriksa" yang
 bisa tertahan di antara ikon sistem dan layar kunci.
@@ -294,7 +385,7 @@ lib/
     home/ transactions/ transfers/ reports/ assistant/
     wallets/ categories/ goals/ settings/ onboarding/ shell/
   services/
-    ai/ voice/ notifications/ widget_bridge/
+    ai/ voice/ notifications/ widget_bridge/ permissions/
 android/app/src/main/kotlin/com/acisku/acisku/
     MainActivity.kt          penanganan deep link acisku://add
     AciskuWidgetProvider.kt  widget 4x2
@@ -312,9 +403,11 @@ langsung; akses data lewat `data/*_repository.dart`.
 flutter test
 ```
 
-Cakupan saat ini: enkripsi database, format Rupiah & formatter input, parser
-angka bahasa Indonesia, klien server cadangan, pemulihan atomik pada database
-asli (mode memori), deteksi perubahan isi cadangan, dan perhitungan laporan.
-Uji perangkat (sidik jari, rekam suara, widget, kirim/pulihkan cadangan) harus
-dijalankan manual di HP fisik karena bergantung pada layanan sistem dan server
-sungguhan.
+Cakupan saat ini: enkripsi database, migrasi skema (v1 → v2 pada tabel
+setoran), format Rupiah & formatter input, parser angka bahasa Indonesia, klien
+server cadangan, pemulihan atomik pada database asli (mode memori), deteksi
+perubahan isi cadangan, dana target tanpa dompet, penghapusan kategori tanpa
+kehilangan riwayat, tata letak kolom input chat terhadap tombol tambah, dan
+perhitungan laporan. Uji perangkat (sidik jari, rekam suara, widget, tarik-untuk-
+backup, izin sistem) harus dijalankan manual di HP fisik karena bergantung pada
+layanan sistem dan server sungguhan.

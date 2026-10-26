@@ -7,9 +7,23 @@ class SpeechService {
   final SpeechToText _speech;
   bool _siap = false;
 
-  Future<bool> siapkan() async {
+  /// Dipanggil sekali ketika mesin pengenal suara selesai — baik karena
+  /// pengguna berhenti bicara, batas waktu tercapai, maupun karena dihentikan.
+  void Function()? _saatSelesai;
+
+  Future<bool> siapkan({void Function()? saatSelesai}) async {
+    _saatSelesai = saatSelesai;
     if (_siap) return true;
-    _siap = await _speech.initialize();
+
+    _siap = await _speech.initialize(
+      onStatus: (status) {
+        // `done` = semua hasil sudah dikirim, `notListening` = berhenti
+        // mendengarkan. Keduanya menandakan rekaman selesai.
+        if (status == 'done' || status == 'notListening') {
+          _saatSelesai?.call();
+        }
+      },
+    );
     return _siap;
   }
 

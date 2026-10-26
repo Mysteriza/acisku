@@ -1,98 +1,147 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+    Widget 4x2.
+
+    Struktur dua lapis disengaja: lapisan latar berdiri sendiri di belakang
+    konten, sehingga pengaturan transparansi hanya memudarkan latarnya dan teks
+    tetap tajam. Semua ukuran teks dinaikkan supaya isinya memenuhi widget.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_akar"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_latar"
-    android:orientation="vertical"
-    android:padding="12dp">
+    android:layout_height="match_parent">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/widget_label"
-        android:textColor="#5C7368"
-        android:textSize="10sp" />
-
-    <TextView
-        android:id="@+id/widget_total"
+    <!--
+        RemoteViews hanya mengizinkan kelas ber-anotasi @RemoteView. FrameLayout
+        dipakai sebagai lapisan latar karena android.view.View ditolak dan
+        membuat widget gagal dimuat ("Can't load widget").
+    -->
+    <FrameLayout
+        android:id="@+id/widget_latar"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:maxLines="1"
-        android:textColor="#10241C"
-        android:textSize="19sp"
-        android:textStyle="bold" />
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_latar" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:orientation="horizontal">
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="14dp">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="@string/widget_masuk"
-                android:textColor="#5C7368"
-                android:textSize="9sp" />
-
-            <TextView
-                android:id="@+id/widget_masuk"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_weight="1"
                 android:maxLines="1"
-                android:textColor="#1E6B4E"
+                android:text="@string/widget_label"
+                android:textColor="#5C7368"
                 android:textSize="12sp" />
+
+            <!-- Tombol pengaturan transparansi, langsung dari layar utama. -->
+            <TextView
+                android:id="@+id/widget_atribut"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:contentDescription="@string/widget_atribut"
+                android:gravity="center"
+                android:text="@string/widget_gear"
+                android:textColor="#5C7368"
+                android:textSize="20sp" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_total"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textColor="#10241C"
+            android:textSize="26sp"
+            android:textStyle="bold" />
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="@string/widget_keluar"
-                android:textColor="#5C7368"
-                android:textSize="9sp" />
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/widget_keluar"
-                android:layout_width="match_parent"
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/widget_masuk"
+                    android:textColor="#5C7368"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/widget_masuk"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:textColor="#1E6B4E"
+                    android:textSize="16sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:textColor="#B3261E"
-                android:textSize="12sp" />
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/widget_keluar"
+                    android:textColor="#5C7368"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/widget_keluar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:textColor="#B3261E"
+                    android:textSize="16sp" />
+            </LinearLayout>
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_diperbarui"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:textColor="#5C7368"
+            android:textSize="10sp" />
+
+        <!-- Pengisi ruang; Space tidak termasuk kelas yang diizinkan RemoteViews. -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <!-- Tombol utama setinggi target sentuh minimum (48 dp). -->
+        <Button
+            android:id="@+id/widget_tambah"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:background="@drawable/widget_tombol"
+            android:paddingLeft="0dp"
+            android:paddingRight="0dp"
+            android:text="@string/widget_tambah"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/widget_diperbarui"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:maxLines="1"
-        android:textColor="#5C7368"
-        android:textSize="9sp" />
-
-    <Button
-        android:id="@+id/widget_tambah"
-        android:layout_width="match_parent"
-        android:layout_height="34dp"
-        android:layout_marginTop="6dp"
-        android:background="@drawable/widget_tombol"
-        android:paddingLeft="0dp"
-        android:paddingRight="0dp"
-        android:text="@string/widget_tambah"
-        android:textAllCaps="false"
-        android:textColor="#FFFFFF"
-        android:textSize="12sp" />
-</LinearLayout>
+</FrameLayout>

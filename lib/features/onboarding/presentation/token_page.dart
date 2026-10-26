@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/format/tanggal.dart';
 import '../../../core/providers.dart';
+import '../../../core/settings/preferensi_runtime.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 
@@ -96,10 +97,15 @@ class _TokenCadanganPageState extends ConsumerState<TokenCadanganPage> {
       final hasil = await layanan.pulihkanCadangan(terbaru);
       if (!mounted) return;
 
-      unawaited(sinkronkanWidget(ref));
-      // Messenger diambil sebelum layar berganti, supaya pesan hasil tetap
-      // tampil di Beranda. Keputusan pengguna tidak boleh terlihat "diam saja".
+      // Messenger diambil sebelum layar berganti dan sebelum menunggu apa pun
+      // lagi, supaya pesan hasil tetap tampil di Beranda. Keputusan pengguna
+      // tidak boleh terlihat "diam saja".
       final messenger = ScaffoldMessenger.of(context);
+
+      // Tema dan pengingat yang ikut dipulihkan langsung dipakai, supaya
+      // aplikasi tidak perlu dibuka ulang agar setelannya sesuai cadangan.
+      await terapkanPreferensiTersimpan(ref);
+      unawaited(sinkronkanWidget(ref));
       widget.onSelesai();
       messenger
         ..hideCurrentSnackBar()

@@ -65,15 +65,27 @@ class _LockPageState extends ConsumerState<LockPage>
 
   /// Percobaan otomatis menunggu aplikasi benar-benar di depan.
   ///
-  /// Saat aplikasi dibuka, animasi sistem atau dialog lain bisa masih
-  /// menutupi layar; meminta sidik jari saat itu akan gagal atau tertutup.
-  /// Karena `_otomatisDipakai` hanya sekali per sesi kunci, menunggu di sini
-  /// tidak bisa memicu dialog berulang.
+  /// Saat aplikasi dibuka, animasi sistem bisa masih berjalan; meminta sidik
+  /// jari saat itu membuat dialognya langsung ditutup OS. Pemintaannya ditunda
+  /// sebentar dan tetap dijaga `_otomatisDipakai`, jadi tidak bisa berulang.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted && !_terbuka) {
-      unawaited(_cobaBiometrik(otomatis: true));
+      unawaited(_cobaBiometrikTertunda());
     }
+  }
+
+  /// Minta sidik jari sekali setelah aplikasi stabil di depan.
+  Future<void> _cobaBiometrikTertunda() async {
+    await Future<void>.delayed(_jedaOtomatis);
+    if (!mounted || _terbuka) return;
+    await _cobaBiometrik(otomatis: true);
+  }
+
+  /// `true` bila aplikasi sedang di depan dan benar-benar terlihat.
+  bool get _diDepan {
+    final status = WidgetsBinding.instance.lifecycleState;
+    return status == null || status == AppLifecycleState.resumed;
   }
 
   Future<void> _mulai() async {
@@ -121,6 +133,10 @@ class _LockPageState extends ConsumerState<LockPage>
 
     if (otomatis) {
       if (_otomatisDipakai) return;
+      // Dialog sidik jari yang diminta saat aplikasi belum di depan akan
+      // langsung ditutup sistem, lalu pengguna harus memindai dua kali.
+      // Percobaan otomatis menunggu sampai benar-benar terlihat.
+      if (!_diDepan) return;
       _otomatisDipakai = true;
     }
 
@@ -206,43 +222,64 @@ class _LockPageState extends ConsumerState<LockPage>
       canPop: false,
       child: Scaffold(
         body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(Spacing.lg),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Image.asset(
-                    'assets/branding/logo.png',
-                    width: 64,
-                    height: 64,
+          child: LayoutBuilder(
+            builder: (context, batas) {
+              // Saat HP diputar mendatar, tinggi layar hanya ~390 dp. Logo dan
+              // jarak besar membuat baris angka terbawah keluar layar, jadi
+              // dalam mode ini tampilan dipadatkan.
+              final pendek = batas.maxHeight < 560;
+
+              return Center(
+                child: SingleChildScrollView(
+                  // Ruang bawah ekstra di mode mendatar: baris angka terakhir
+                  // kalau tidak diberi jarak akan tertutup bilah navigasi
+                  // gestur yang mengambang di tepi bawah layar.
+                  padding: EdgeInsets.fromLTRB(
+                    Spacing.lg,
+                    Spacing.lg,
+                    Spacing.lg,
+                    pendek ? Spacing.xxl : Spacing.lg,
                   ),
-                  const SizedBox(height: Spacing.lg),
-                  Text('Masukkan PIN', style: tema.textTheme.headlineSmall),
-                  const SizedBox(height: Spacing.xs),
-                  Text(
-                    _sisaDetik > 0
-                        ? 'Coba lagi dalam $_sisaDetik detik'
-                        : 'Acisku terkunci',
-                    style: tema.textTheme.bodySmall,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (!pendek) ...[
+                        Image.asset(
+                          'assets/branding/logo.png',
+                          width: 64,
+                          height: 64,
+                        ),
+                        const SizedBox(height: Spacing.lg),
+                      ],
+                      Text('Masukkan PIN', style: tema.textTheme.headlineSmall),
+                      const SizedBox(height: Spacing.xs),
+                      Text(
+                        _sisaDetik > 0
+                            ? 'Coba lagi dalam $_sisaDetik detik'
+                            : 'Acisku terkunci',
+                        style: tema.textTheme.bodySmall,
+                      ),
+                      SizedBox(height: pendek ? Spacing.sm : Spacing.xl),
+                      PinPad(
+                        panjang: panjangPin,
+                        terisi: _pin.length,
+                        galat: _galat,
+                        nonaktif: _sibuk || _sisaDetik > 0,
+                        ukuranTombol: pendek ? 48 : 72,
+                        padat: pendek,
+                        onKetik: _ketik,
+                        onHapus: _hapus,
+                        // Tombol sidik jari menempati slot kosong di kiri angka
+                        // 0, jadi tidak ada ruang terbuang di papan angka.
+                        onBiometrik: _biometrikSiap && !_sibuk
+                            ? () => _cobaBiometrik()
+                            : null,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: Spacing.xl),
-                  PinPad(
-                    panjang: panjangPin,
-                    terisi: _pin.length,
-                    galat: _galat,
-                    nonaktif: _sibuk || _sisaDetik > 0,
-                    onKetik: _ketik,
-                    onHapus: _hapus,
-                    // Tombol sidik jari menempati slot kosong di kiri angka 0,
-                    // jadi tidak ada ruang terbuang di bawah papan angka.
-                    onBiometrik: _biometrikSiap && !_sibuk
-                        ? () => _cobaBiometrik()
-                        : null,
-                  ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
         ),
       ),
