@@ -22,7 +22,11 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
   String _kedua = '';
   bool _tahapKonfirmasi = false;
   bool _sibuk = false;
-  bool _biometrik = true;
+
+  /// Sidik jari dinyalakan sekali saat PIN dibuat; satu-satunya kendali di
+  /// layar kunci adalah ikon di slot kiri angka 0. Pengguna yang tidak mau
+  /// memakainya bisa mematikan lewat Pengaturan.
+  static const bool _biometrik = true;
   String? _galat;
 
   String get _aktif => _tahapKonfirmasi ? _kedua : _pertama;
@@ -120,17 +124,6 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
                   style: tema.textTheme.bodySmall,
                 ),
                 const SizedBox(height: Spacing.md),
-                if (!_tahapKonfirmasi)
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _biometrik,
-                    onChanged: (nilai) => setState(() => _biometrik = nilai),
-                    title: const Text('Buka dengan sidik jari'),
-                    subtitle: const Text(
-                      'Opsional. PIN tetap bisa dipakai bila sidik jari gagal.',
-                    ),
-                  ),
-                const SizedBox(height: Spacing.xl),
                 PinPad(
                   panjang: panjangPin,
                   terisi: _aktif.length,

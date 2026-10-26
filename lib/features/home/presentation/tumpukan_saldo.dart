@@ -486,6 +486,7 @@ class _KartuDepan extends StatelessWidget {
                                   teks: isi.rincianKiri!,
                                   warna: isi.sorotRincian ? atas : redup,
                                   sorot: isi.sorotRincian,
+                                  ringkas: ringkas,
                                   arah: _ArahRincian.masuk,
                                 ),
                               ),
@@ -498,6 +499,7 @@ class _KartuDepan extends StatelessWidget {
                                   teks: isi.rincianKanan!,
                                   warna: isi.sorotRincian ? atas : redup,
                                   sorot: isi.sorotRincian,
+                                  ringkas: ringkas,
                                   arah: _ArahRincian.keluar,
                                 ),
                               ),
@@ -624,6 +626,7 @@ class _Rincian extends StatelessWidget {
     required this.teks,
     required this.warna,
     this.sorot = false,
+    this.ringkas = false,
     this.arah = _ArahRincian.masuk,
   });
 
@@ -632,7 +635,18 @@ class _Rincian extends StatelessWidget {
 
   /// `true` menggambar lencana berlatar, bukan teks kecil biasa.
   final bool sorot;
+
+  /// Kartu pendek (mode mendatar): kata "Masuk"/"Keluar" dibuang karena
+  /// ikon panah sudah menunjukkan arahnya, dan tanpa itu nominalnya
+  /// terpotong elipsis.
+  final bool ringkas;
   final _ArahRincian arah;
+
+  String get _teksTampil {
+    if (!ringkas) return teks;
+    final spasi = teks.indexOf(' ');
+    return spasi > 0 ? teks.substring(spasi + 1) : teks;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -640,7 +654,7 @@ class _Rincian extends StatelessWidget {
 
     if (!sorot) {
       return Text(
-        teks,
+        _teksTampil,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: tema.textTheme.labelSmall?.copyWith(color: warna),
@@ -664,7 +678,7 @@ class _Rincian extends StatelessWidget {
           const SizedBox(width: Spacing.xs),
           Flexible(
             child: Text(
-              teks,
+              _teksTampil,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: tema.textTheme.labelMedium?.copyWith(

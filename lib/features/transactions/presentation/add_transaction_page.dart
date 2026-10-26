@@ -338,15 +338,12 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                         ),
                         onChanged: (teks) {
                           final nilai = parseRupiah(teks) ?? 0;
-                          setState(() {
-                            _nilai = nilai;
-                            // Jumlah dikosongkan: pilihan dompet dan kategori
-                            // tidak lagi sah, jadi ikut dibersihkan.
-                            if (nilai <= 0) {
-                              _walletId = null;
-                              _categoryId = null;
-                            }
-                          });
+                          // Pilihan dompet dan kategori sengaja TIDAK ikut
+                          // dibersihkan saat nominal berubah — termasuk saat
+                          // pengguna menghapus angkanya untuk mengetik ulang.
+                          // Membersihkannya membuat pilihan hilang diam-diam
+                          // dan tombol Simpan mati tanpa penjelasan.
+                          setState(() => _nilai = nilai);
                         },
                       ),
                     ),
@@ -392,10 +389,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                           _ingatkan('Isi nominal dulu sebelum memilih dompet.');
                           return;
                         }
-                        setState(() {
-                          _walletId = d.id;
-                          _categoryId = null;
-                        });
+                        // Kategori tidak bergantung pada dompet, jadi
+                        // memilih dompet lain tidak perlu menghapusnya.
+                        setState(() => _walletId = d.id);
                       },
                     ),
                 ],

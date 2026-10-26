@@ -1,0 +1,243 @@
+# RULES — Aturan Kerja Acisku
+
+Berkas ini berisi **semua perintah dan aturan dari pemilik proyek**. Setiap kali
+ada instruksi baru, tambahkan ke sini pada bagian yang sesuai (dan ke bagian
+"Riwayat perintah" di bawah). Jangan hapus aturan lama tanpa persetujuan;
+kalau sebuah aturan berubah, tandai yang lama sebagai *diganti* dan tulis yang
+baru.
+
+Urutan prioritas: **RULES.md → permintaan terakhir di chat → kebiasaan kode**.
+Kalau keduanya bertentangan, tanyakan satu kali, jangan menebak.
+
+---
+
+## 1. Yang tidak boleh dilakukan tanpa izin
+
+1. **Jangan commit atau push** kecuali diminta eksplisit. Build sukses bukan
+   alasan untuk commit. (Izin pernah diberikan sekali pada 2026-10-26 untuk
+   batch "polish onboarding, wallets, and goals"; izin itu tidak berlaku
+   otomatis untuk perubahan berikutnya.)
+2. **Jangan push** ke remote sama sekali tanpa perintah.
+3. **Jangan menaruh rahasia di repo.** Token cadangan, API key, keystore, dan
+   berkas `.jks` tidak boleh masuk git. Sebelum commit, buktikan dengan
+   `git add --dry-run .` + `git check-ignore -v <path>`.
+4. **Jangan menghapus atau menimpa data pengguna** (transaksi, dompet, target)
+   saat menguji tanpa cara memulihkannya.
+5. Jangan menambah fitur yang tidak diminta.
+
+## 2. Alur kerja & verifikasi
+
+1. **Semua pengujian dilakukan di emulator Android**, bukan di HP fisik.
+   - AVD: `acisku_api36` (Pixel 7, API 36, x86_64).
+   - Build uji: `--target-platform android-x64`; untuk HP: `android-arm64`.
+   - `flutter`/`dart` dipanggil dari `C:\dev\flutter\bin\`.
+2. **Buktikan dengan bukti, bukan klaim.** Untuk perubahan UI: screenshot atau
+   `uiautomator dump`. Untuk logika: tes otomatis. Jangan menulis "sudah
+   diuji" bila belum dijalankan.
+3. Sebelum melapor: `flutter analyze` harus bersih dan `flutter test` harus
+   lulus semua.
+4. **Selesaikan masalah yang muncul di Problems/linter/analyzer**, jangan
+   ditinggalkan.
+5. Setelah pengujian: hapus berkas sementara (`build/*.png`, `*.xml`), kembalikan
+   orientasi ke portrait, dan matikan emulator.
+6. **Selalu perbarui RULES.md** setiap ada instruksi baru.
+
+## 3. Pemulihan data saat menguji
+
+- Token cadangan uji ada di `acisku.token.json` (sudah di-gitignore) dan ikut
+  ke build lewat `--dart-define-from-file=acisku.token.json`.
+- Setelah `pm clear`, onboarding → pulihkan dari cloud cukup satu ketukan
+  ("Token cadangan siap dipakai" → "Pulihkan sekarang").
+- Jangan pernah menulis token ke README, kode, atau berkas yang di-commit.
+
+## 4. Aturan UI/UX
+
+1. **Bahasa aplikasi: Indonesia**, konsisten, tanpa istilah teknis aneh.
+2. **Layar kunci: tombol sidik jari berupa ikon di slot kiri angka 0** pada
+   papan angka. Bukan tombol lepas di atas papan, bukan di tempat lain.
+   (Aturan ini sudah pernah dilanggar; jangan diulang.)
+3. **Kolom input nominal tidak menampilkan tulisan "Rp"** di semua form.
+4. **Ketukan yang belum bisa diproses harus terasa**: getaran (`HapticFeedback`)
+   + pesan singkat, bukan tombol diam tanpa penjelasan.
+5. **Tidak boleh ada teks terpotong tanpa sengaja** — jam, nominal, dan label
+   penting harus utuh; yang boleh memendek hanya teks sekunder.
+6. **Harus adaptif terhadap rotasi**: tidak ada halaman yang tidak bisa
+   di-scroll, tidak ada elemen yang tertutup FAB/bilah navigasi, tidak ada
+   tumpang tindih di mode mendatar.
+7. **Kartu saldo berurutan**: Total Saldo → 1/3 → 2/3 → 3/3 → kembali ke Total;
+   arah sebaliknya juga berurutan. Penanda posisi tidak menghitung kartu total.
+8. **Nominal pada kartu bergerak masuk** dari pojok kanan atas ke tengah saat
+   swipe, bukan kartu kosong yang tiba-tiba terisi.
+9. **Total Saldo menyorot Masuk dan Keluar** sebagai lencana, bukan teks kecil.
+10. **Widget layar utama**: teks dan tombol besar, latar bisa diatur
+    transparansinya 10–100% langsung dari layar utama (tombol ⚙ di widget);
+    ketukan pada tombol catat **langsung membuka form Tambah Transaksi**,
+    termasuk saat aplikasi masih terkunci.
+11. Halaman kategori dipisah dua tab: **Pengeluaran** dan **Pemasukan**.
+12. **Kelola Target** menampilkan maksimal **10 target per halaman**.
+13. Kolom catatan menampilkan maksimal **15 catatan terakhir** sebagai chip
+    untuk isian cepat.
+14. **Input suara mengisi empat kolom sekaligus** (jumlah, dompet, kategori,
+    catatan) tanpa menunggu urutan isian manual.
+15. **Kunci otomatis** hanya punya pilihan: Segera, 15 detik, 30 detik,
+    1 menit, 2 menit, 3 menit. Tidak ada 5 menit.
+16. Label durasi **selalu ber-spasi** ("1 menit", bukan "1menit").
+17. **Baris transaksi bisa diketuk di mana pun** (Beranda maupun Riwayat) untuk
+    membuka form ubah. Baris yang tampak bisa ditekan tidak boleh diam.
+18. **Mengubah nominal tidak boleh menghapus pilihan lain.** Menghapus angka
+    untuk mengetik ulang, atau memilih dompet lain, tidak boleh mengosongkan
+    kategori; tombol Simpan yang mati harus selalu punya alasan yang terlihat.
+19. **Lencana Masuk/Keluar tidak boleh terpotong** — termasuk di kartu pendek
+    saat HP mendatar (kata "Masuk"/"Keluar" boleh dibuang, angkanya wajib utuh).
+
+## 5. Aturan data & perhitungan
+
+1. **Uang tidak boleh hilang atau muncul tanpa jejak.** Setiap operasi harus
+   menjaga invarian: `Total Saldo = jumlah saldo semua dompet aktif`; mengubah,
+   menghapus, atau memindahkan data harus mengembalikan/menyesuaikan saldo
+   dengan benar.
+2. **Hapus = uang kembali.** Menghapus transaksi mengembalikan saldo; menghapus
+   setoran target mengembalikan dana ke dompet asal.
+3. **Dompet dan kategori dihapus secara lunak** supaya riwayat tetap terbaca.
+4. **Cadangan memuat pengaturan** (tema, kunci otomatis, biometrik, pengingat,
+   model AI, sembunyikan saldo), **tetapi tidak pernah** token cadangan,
+   API key, atau pembukuan perangkat (onboarding/izin/waktu backup).
+5. Cadangan = JSON, database lokal = SQLite terenkripsi SQLCipher. Muatan
+   cadangan belum dienkripsi aplikasi (hanya HTTPS + token) — jangan
+   mengklaim nol-pengetahuan.
+6. **Pemulihan bersifat all-or-nothing.**
+
+## 6. Aturan keamanan
+
+1. PIN disimpan sebagai hash Argon2id + salt acak; perbandingan waktu-konstan;
+   jeda bertingkat setelah beberapa kali gagal.
+2. Saat terkunci, **semua halaman yang terbuka ditutup** supaya layar kunci
+   tidak tertutup halaman lain.
+3. Izin notifikasi/mikrofon dibaca dari status OS. Kalau sudah diberikan,
+   langkah itu **dilewati sendiri** (tidak ada tombol "Izinkan" yang menganggur).
+4. Pembukaan aplikasi pertama kali **tidak boleh sempat menampilkan layar
+   kunci** sebelum pembuatan PIN.
+
+## 7. Aturan teknis proyek
+
+1. OOP + SOLID, satu tanggung jawab per kelas, tanpa state global yang bisa
+   berubah diam-diam.
+2. Lapisan `presentation` tidak boleh menyentuh drift/http langsung; akses data
+   lewat repository di `data/`.
+3. Komentar menjelaskan **mengapa**, bukan **apa**. Tanpa komentar basa-basi.
+4. Hapus kode mati, impor tak terpakai, dan berkas tidak terpakai.
+5. README.md harus selalu sinkron dengan keadaan proyek.
+6. Teks panjang (README, RULES) harus diperiksa dari karakter rusak/non-Latin
+   setelah ditulis.
+
+---
+
+## Riwayat perintah (kronologis)
+
+### 2026-10-25 — Batch perbaikan pertama (11 poin)
+
+1. Nominal kartu bergerak dari pojok kanan atas ke tengah selama swipe.
+2. Hapus semua tulisan "Rp" di kolom input nominal; beri notifikasi + getaran
+   bila dompet/kategori diketuk sebelum nominal diisi.
+3. Tiap dompet bisa diketuk untuk langsung diedit.
+4. Tombol target tambahan membuka Kelola Target, maksimal 10 target per halaman.
+5. Halaman kategori dipisah dua tab: Pemasukan dan Pengeluaran.
+6. Perbaiki aplikasi yang tidak bisa di-scroll saat rotasi.
+7. Perbaiki tampilan Asisten AI yang tumpang tindih saat rotasi horizontal.
+8. Uang harus kembali ke dompet saat data dihapus; tambah riwayat pencatatan
+   Target Tabungan.
+9. Saldo dompet harus bisa diedit.
+10. Saldo target bisa diedit dan dananya bisa ditarik kembali ke dompet.
+11. Perbesar teks/tombol widget dan tambah pengaturan transparansi widget
+    (10–100%) langsung dari layar utama.
+
+Catatan: gunakan emulator Android; selalu ikuti aturan global.
+
+### 2026-10-26 — Batch pertanyaan & perbaikan kedua (11 poin)
+
+1. Tombol "Catat Transaksi" pada widget harus langsung membuka halaman Tambah
+   Transaksi, bukan Beranda.
+2. Pertanyaan: apakah data disimpan di SQLite atau JSON? Apakah backup-nya
+   aman dan terenkripsi? → dijawab jujur: SQLite terenkripsi lokal, cadangan
+   JSON via HTTPS tanpa enkripsi muatan; rahasia tidak ikut.
+3. Halaman izin: kalau izin sudah diberikan, harus langsung masuk aplikasi
+   (tombol "Izinkan" tidak boleh menganggur).
+4. Onboarding tidak boleh sempat menampilkan App Lock page sebelum pembuatan
+   PIN.
+5. Konfigurasi Pengaturan harus ikut backup; token cadangan dan API key tidak
+   ikut.
+6. Urutan kartu saldo harus berurutan (1/3, 2/3, 3/3, lalu kembali ke Total;
+   sebaliknya juga berurutan).
+7. Input suara harus melewati sistem dependen: autofill jumlah, dompet,
+   kategori, dan catatan sekaligus.
+8. Jam pada detail transaksi terpotong — perbaiki.
+9. Pilihan kunci otomatis: Segera, 15 detik, 30 detik, 1 menit, 2 menit,
+   3 menit (5 menit dihapus).
+10. Perbaiki spasi "1menit"; riwayat catatan maksimal 15, tersimpan lokal.
+11. Sorot pemasukan dan pengeluaran pada kartu Total Saldo.
+
+### 2026-10-26 — Pengujian cadangan dengan token
+
+- Token uji `test_…` diberikan untuk menguji backup/restore berulang di
+  emulator; simpan hanya di `acisku.token.json` (ter-ignore).
+- Alur yang diharapkan: install ulang → onboarding → restore satu ketukan.
+
+### 2026-10-26 — Commit & audit
+
+- Minta commit (dilakukan: `5a10df8`).
+- Minta audit menyeluruh: sistem perhitungan, logika bisnis, workflow, serta
+  saran fitur yang seharusnya ada pada expense tracker.
+- Hasil audit: lihat bagian "Utang teknis yang sudah tercatat" di bawah.
+
+### 2026-10-26 — Koreksi aturan sidik jari
+
+- Tombol "Buka dengan sidik jari" **harus berupa ikon di samping angka 0** pada
+  layar kunci. Penempatan sebelumnya (di atas papan angka) adalah kesalahan.
+- Minta dibuatnya RULES.md ini dan selalu diperbarui.
+- Minta pengujian UI: 5 dompet, 5 target tabungan, transaksi perwakilan, lalu
+  edit/hapus transaksi untuk memeriksa logika; sekaligus periksa Beranda dari
+  sisi tumpang tindih, elemen terpotong, atau UI/UX yang tidak optimal.
+
+### Hasil pemeriksaan UI 2026-10-26 (5 dompet, 5 target)
+Sudah diperbaiki pada batch ini:
+
+1. Tombol sidik jari: switch "Buka dengan sidik jari" di halaman pembuatan PIN
+   dihapus; satu-satunya kendali adalah ikon di slot kiri angka 0.
+2. Baris transaksi di Beranda kini membuka form ubah (sebelumnya diam).
+3. Menghapus angka nominal tidak lagi mengosongkan dompet dan kategori.
+4. Lencana Masuk/Keluar tidak terpotong lagi di kartu mode mendatar.
+
+Belum diperbaiki (tercatat):
+
+1. Jam transaksi menempel persis di bawah nominal sehingga terbaca seperti
+   bagian dari angka; beri jarak atau geser ke baris catatan.
+2. Daftar target/transaksi terpotong tepat di tepi atas area gulir (di bawah
+   kartu saldo) tanpa petunjuk bahwa daftar bisa digulir.
+3. Label jenis dompet ("Tunai") di bawah nama dompet membingungkan saat
+   dompetnya bernama GoPay/BRI.
+4. Ikon kecil di kartu (dompet dan target) tampak seperti titik; perbesar atau
+   ganti ikon cadangan.
+
+---
+
+## Utang teknis yang sudah tercatat (dari audit 2026-10-26)
+
+Belum dikerjakan kecuali disebut lain. Rinciannya ada di percakapan; ringkasnya:
+
+- **P0** "Hapus seluruh data" membuat aplikasi tidak bisa dibuka lagi (kunci
+  database dihapus, berkas `acisku.db` tidak).
+- **P0** Menghapus target tabungan menahan uang di luar dompet.
+- **P1** Hapus dompet berisi transaksi mengubah Total Saldo diam-diam.
+- **P1** Status izin notifikasi bisa salah di Android ≤ 12.
+- **P1** Riwayat memicu query berulang di ujung daftar.
+- **P1** Widget tidak diperbarui setelah menghapus transaksi / reset data.
+- **P1** Reset catatan tidak membatalkan jadwal notifikasi.
+- **P2** Kode mati: `tambah_dana_sheet.dart`, `setArsip`, `totalTipeHari`,
+  `watchKontribusi`.
+- **P2** "Tambah dana" default tanpa dompet; "Setel saldo" tidak menyentuh
+  saldo dompet.
+- **P2** Transfer belum punya daftar/riwayat di UI.
+- **P2** Chat Asisten tidak disimpan walau ada tombol hapus percakapan.
+- **P2** Zona waktu pengingat dipatok `Asia/Jakarta`.
+- **P2** Transaksi baru selalu bertanggal hari ini walau Beranda menampilkan
+  hari lain.

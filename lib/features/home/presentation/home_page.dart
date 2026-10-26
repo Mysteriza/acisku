@@ -15,6 +15,7 @@ import '../../goals/data/goal_repository.dart';
 import '../../goals/presentation/dana_target.dart';
 import '../../goals/presentation/goal_form_page.dart';
 import '../../settings/presentation/backup_aksi.dart';
+import '../../transactions/presentation/add_transaction_page.dart';
 import '../../transactions/presentation/history_page.dart';
 import '../../transactions/presentation/transaction_tile.dart';
 import '../../transfers/presentation/transfer_form_page.dart';
@@ -419,7 +420,21 @@ class _DaftarTransaksi extends ConsumerWidget {
         }
 
         return Column(
-          children: [for (final b in baris) TransactionTile(baris: b)],
+          children: [
+            for (final b in baris)
+              TransactionTile(
+                baris: b,
+                // Baris di Beranda juga membuka form ubah, sama seperti di
+                // Riwayat. Tanpa ini barisnya tampak bisa ditekan tetapi diam.
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        AddTransactionPage(transaksiId: b.transaksi.id),
+                    fullscreenDialog: true,
+                  ),
+                ),
+              ),
+          ],
         );
       },
     );
