@@ -35,6 +35,18 @@ void main() {
     test('angka terpanjang yang menang', () {
       expect(TransaksiParser.nominal('beli 2 kopi 25000'), 25000);
     });
+
+    test('satuan singkat ikut dikalikan', () {
+      expect(TransaksiParser.nominal('beli kopi 25rb'), 25000);
+      expect(TransaksiParser.nominal('bayar 15 ribu'), 15000);
+      expect(TransaksiParser.nominal('transfer 20k'), 20000);
+      expect(TransaksiParser.nominal('beli hp 2jt'), 2000000);
+    });
+
+    test('pecahan dengan satuan', () {
+      expect(TransaksiParser.nominal('transfer 1,5jt'), 1500000);
+      expect(TransaksiParser.nominal('bayar 2.5 juta'), 2500000);
+    });
   });
 
   group('cocokNama', () {

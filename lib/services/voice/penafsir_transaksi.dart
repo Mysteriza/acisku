@@ -36,20 +36,139 @@ class TafsirTransaksi {
   final String? catatan;
 }
 
-/// Hasil penguraian AI, bentuknya sama dengan yang dikembalikan `GeminiService`.
+/// Kata kunci yang menandakan kategori bawaan tertentu.
 ///
-/// `tipe` bernilai `transfer` bila kalimatnya memindahkan dana antar dompet;
-/// `dompet` adalah dompet asal dan `dompetTujuan` dompet tujuannya.
-typedef JawabanAi = ({
-  int nominal,
-  String? tipe,
-  String? dompet,
-  String? dompetTujuan,
-  String? kategori,
-  String? catatan,
-});
+/// Dipakai hanya bila kategori dengan nama itu masih ada di daftar pengguna,
+/// jadi kategori yang dihapus atau diganti nama tidak pernah muncul kembali dari
+/// sini. Semua pengenalan berjalan lokal — input suara tidak memanggil AI.
+const Map<String, List<String>> _kataKunciKategori = {
+  'Makan & Minum': [
+    'makan',
+    'minum',
+    'jajan',
+    'kopi',
+    'teh',
+    'boba',
+    'nasi',
+    'ayam',
+    'bakso',
+    'mie',
+    'sate',
+    'martabak',
+    'cakwe',
+    'sarapan',
+    'siang',
+    'malam',
+    'warung',
+    'kantin',
+    'resto',
+    'restoran',
+    'cafe',
+    'kafe',
+    'sabana',
+    'gofood',
+    'grabfood',
+  ],
+  'Transportasi': [
+    'bensin',
+    'pertalite',
+    'pertamax',
+    'ojek',
+    'gojek',
+    'grab',
+    'taksi',
+    'angkot',
+    'bus',
+    'kereta',
+    'parkir',
+    'tol',
+    'bengkel',
+    'servis',
+    'tiket',
+  ],
+  'Belanja': [
+    'belanja',
+    'indomaret',
+    'alfamart',
+    'superindo',
+    'toko',
+    'mall',
+    'shopee',
+    'tokopedia',
+    'lazada',
+    'baju',
+    'sepatu',
+    'celana',
+  ],
+  'Tagihan': [
+    'listrik',
+    'air',
+    'wifi',
+    'internet',
+    'pulsa',
+    'kuota',
+    'bpjs',
+    'kos',
+    'sewa',
+    'cicilan',
+    'tagihan',
+    'pln',
+    'pdam',
+    'telkom',
+  ],
+  'Kesehatan': [
+    'obat',
+    'dokter',
+    'apotek',
+    'rumahsakit',
+    'klinik',
+    'vitamin',
+    'masker',
+    'periksa',
+  ],
+  'Hiburan': [
+    'nonton',
+    'bioskop',
+    'netflix',
+    'spotify',
+    'game',
+    'konser',
+    'liburan',
+    'youtube',
+  ],
+  'Pendidikan': [
+    'buku',
+    'sekolah',
+    'kuliah',
+    'kursus',
+    'spp',
+    'seminar',
+    'les',
+  ],
+  'Rumah': [
+    'rumah',
+    'perabot',
+    'kasur',
+    'lampu',
+    'sabun',
+    'deterjen',
+    'galon',
+    'kontrakan',
+  ],
+  'Gaji': ['gaji', 'upah', 'honor', 'payroll', 'gajian'],
+  'Bonus': ['bonus', 'insentif', 'komisi', 'thr'],
+  'Investasi': [
+    'investasi',
+    'dividen',
+    'bunga',
+    'saham',
+    'reksadana',
+    'crypto',
+  ],
+  'Hadiah': ['hadiah', 'kado', 'angpao', 'angpau'],
+};
 
-/// Menerjemahkan satu ucapan menjadi isian form.
+/// Menerjemahkan satu ucapan menjadi isian form, sepenuhnya lokal.
 ///
 /// Setiap bagian dinilai sendiri-sendiri: jumlah, dompet, kategori, dan catatan
 /// tidak saling menunggu. Ucapan "jajan kopi 25 ribu pakai tunai" harus mengisi
@@ -61,71 +180,42 @@ TafsirTransaksi tafsirkanUcapan({
   List<Dompet> dompet = const [],
   List<Kategori> kategori = const [],
   List<String> catatanTersimpan = const [],
-  JawabanAi? ai,
 }) {
   final teks = transkrip.trim();
-
-  // Kata "transfer" menentukan sendiri jenisnya, termasuk bila AI menyebut
-  // lain: selama kalimatnya memindahkan dana, tidak ada kategori yang dipilih.
-  final transfer = TransaksiParser.transfer(teks) || ai?.tipe == 'transfer';
-  final nominal = ai?.nominal ?? TransaksiParser.nominal(teks);
   final namaDompet = [for (final d in dompet) d.nama];
 
-  if (transfer) {
+  // Kata "transfer" menentukan sendiri jenisnya: selama kalimatnya memindahkan
+  // dana, tidak ada kategori yang dipilih.
+  if (TransaksiParser.transfer(teks)) {
     final dariKe = TransaksiParser.dompetTransfer(teks, namaDompet);
     return TafsirTransaksi(
       tipe: tipeAwal,
       transfer: true,
-      nominal: nominal,
-      dompetDariId: _idDompet(
-        dompet,
-        _cocokkan(ai?.dompet, namaDompet) ?? dariKe.dari,
-      ),
-      dompetKeId: _idDompet(
-        dompet,
-        _cocokkan(ai?.dompetTujuan, namaDompet) ?? dariKe.ke,
-      ),
-      catatan: _catatanTransfer(
-        ai?.catatan,
-        teks,
-        namaDompet,
-        catatanTersimpan,
-      ),
+      nominal: TransaksiParser.nominal(teks),
+      dompetDariId: _idDompet(dompet, dariKe.dari),
+      dompetKeId: _idDompet(dompet, dariKe.ke),
+      catatan: _catatanTransfer(teks, namaDompet, catatanTersimpan),
     );
   }
 
-  // Jenis transaksi menentukan daftar kategori yang boleh dipakai.
-  final tipe = ai?.tipe ?? TransaksiParser.tipe(teks) ?? tipeAwal;
+  final tipe = TransaksiParser.tipe(teks) ?? tipeAwal;
   final kategoriSebaris = [
     for (final k in kategori)
       if (k.tipe == tipe) k,
   ];
 
-  final namaDompetTerpakai = _cocokkanBebas(ai?.dompet, teks, namaDompet);
-  final walletId = _idDompet(dompet, namaDompetTerpakai);
-
-  final namaKategori = _cocokkanBebas(ai?.kategori, teks, [
-    for (final k in kategoriSebaris) k.nama,
-  ]);
-  final categoryId = kategoriSebaris
-      .where((k) => k.nama == namaKategori)
-      .map((k) => k.id)
-      .firstOrNull;
+  final namaDompetTerpakai = _dompetDariUcapan(teks, namaDompet);
+  final namaKategori = _kategoriDariUcapan(teks, kategoriSebaris);
 
   return TafsirTransaksi(
     tipe: tipe,
-    nominal: nominal,
-    walletId: walletId,
-    categoryId: categoryId,
-    // Dompet disebut lebih dulu, lalu catatannya dibersihkan dari angka,
-    // kata kerja, dan nama dompet yang sudah terpakai di atas. Catatan dari AI
-    // sudah rapi, jadi hanya ucapan mentah yang dihuruf-besarkan tiap kata.
+    nominal: TransaksiParser.nominal(teks),
+    walletId: _idDompet(dompet, namaDompetTerpakai),
+    categoryId: _idDompetKategori(kategoriSebaris, namaKategori),
+    // Dompet disebut lebih dulu, lalu catatannya dibersihkan dari angka, kata
+    // kerja, dan nama dompet yang sudah terpakai di atas.
     catatan: pilihCatatan(
-      rapikanCatatan(
-        ai?.catatan ?? teks,
-        namaDompet: namaDompet,
-        kapitalTiapKata: ai?.catatan == null,
-      ),
+      rapikanCatatan(teks, namaDompet: namaDompet, kapitalTiapKata: true),
       catatanTersimpan,
     ),
   );
@@ -137,47 +227,68 @@ String? _idDompet(List<Dompet> dompet, String? nama) {
   return dompet.where((d) => d.nama == nama).map((d) => d.id).firstOrNull;
 }
 
-/// Catatan untuk ucapan transfer.
-///
-/// "transfer 50000 dari bank jago ke tunai" tidak punya catatan: seluruh
-/// kalimatnya hanya perintah. [rapikanCatatan] mengembalikan teks asli bila
-/// tidak ada sisa yang bisa dipakai, jadi sisa yang masih menyebut "transfer"
-/// dibuang alih-alih diulang sebagai catatan.
-String? _catatanTransfer(
-  String? dariAi,
-  String teks,
-  List<String> namaDompet,
-  List<String> tersimpan,
-) {
-  final rapi = rapikanCatatan(
-    dariAi ?? teks,
-    namaDompet: namaDompet,
-    kapitalTiapKata: dariAi == null,
-  );
-  if (rapi == null) return null;
-  if (dariAi == null && TransaksiParser.transfer(rapi)) return null;
-  return pilihCatatan(rapi, tersimpan);
+/// Id kategori dari nama yang sudah cocok.
+String? _idDompetKategori(List<Kategori> kategori, String? nama) {
+  if (nama == null) return null;
+  return kategori.where((k) => k.nama == nama).map((k) => k.id).firstOrNull;
 }
 
-/// Mencocokkan sebutan (dari AI) atau ucapan dengan satu nama.
+/// Dompet yang disebut dalam ucapan.
 ///
-/// Tiga tingkat, dari yang paling ketat: sebutan AI apa adanya, nama utuh di
-/// dalam ucapan, lalu kata penting dari nama. Tingkat terakhir yang membuat
-/// ucapan "beli kopi makan" tetap menemukan kategori "Makan & Minum" walau
-/// namanya tidak disebut lengkap. Hanya kata sepanjang empat huruf atau lebih
-/// yang dipakai, supaya kata pendek tidak menyeret kategori lain.
-String? _cocokkanBebas(String? dariAi, String teks, List<String> kandidat) {
-  final langsung = _cocokkan(dariAi, kandidat);
-  if (langsung != null) return langsung;
+/// Kata penghubung lebih dulu: "beli kopi pake jago" mengisi dompet dari nama
+/// utuh, sedangkan "dari tunai" / "ke bri" memakai dompet tepat setelah
+/// penghubung walau kalimatnya menyebut lebih dari satu dompet.
+String? _dompetDariUcapan(String teks, List<String> kandidat) {
+  final berpenghubung = TransaksiParser.dompetSetelahPenghubung(teks, kandidat);
+  if (berpenghubung != null) return berpenghubung;
 
+  // Ucapan tanpa penghubung: nama utuh, lalu kata penting dari nama.
+  return _cocokkanBebas(teks, kandidat);
+}
+
+/// Kategori yang paling mungkin dari ucapan.
+///
+/// Urutannya: nama kategori yang disebut utuh, lalu kata kunci khas kategori
+/// bawaan ("kopi" → Makan & Minum), lalu kata penting dari nama kategori.
+String? _kategoriDariUcapan(String teks, List<Kategori> kandidat) {
+  final nama = [for (final k in kandidat) k.nama];
+  final utuh = TransaksiParser.cocokNama(teks, nama);
+  if (utuh != null) return utuh;
+
+  final kata = _kataUcapan(teks);
+  String? terbaik;
+  var terpanjang = 0;
+  for (final k in kandidat) {
+    for (final kunci in _kataKunciKategori[k.nama] ?? const <String>[]) {
+      if (!kata.contains(kunci)) continue;
+      if (kunci.length > terpanjang) {
+        terbaik = k.nama;
+        terpanjang = kunci.length;
+      }
+    }
+  }
+  if (terbaik != null) return terbaik;
+
+  return _cocokkanBebas(teks, nama);
+}
+
+/// Kata-kata ucapan tanpa tanda baca, siap dicocokkan persis.
+Set<String> _kataUcapan(String teks) => teks
+    .toLowerCase()
+    .split(RegExp(r'[^a-z0-9]+'))
+    .where((k) => k.isNotEmpty)
+    .toSet();
+
+/// Mencocokkan ucapan dengan satu nama tanpa AI.
+///
+/// Dua tingkat: nama utuh di dalam ucapan, lalu kata penting dari nama. Hanya
+/// kata sepanjang empat huruf atau lebih yang dipakai di tingkat kedua, supaya
+/// kata pendek tidak menyeret dompet atau kategori lain.
+String? _cocokkanBebas(String teks, List<String> kandidat) {
   final namaUtuh = TransaksiParser.cocokNama(teks, kandidat);
   if (namaUtuh != null) return namaUtuh;
 
-  final kata = teks
-      .toLowerCase()
-      .split(RegExp(r'[^a-z]+'))
-      .where((k) => k.length >= 4)
-      .toSet();
+  final kata = _kataUcapan(teks).where((k) => k.length >= 4).toSet();
   if (kata.isEmpty) return null;
 
   String? terbaik;
@@ -194,22 +305,25 @@ String? _cocokkanBebas(String? dariAi, String teks, List<String> kandidat) {
   return terbaik;
 }
 
-/// Mencari nama kandidat yang paling mendekati sebutan model.
+/// Catatan untuk ucapan transfer.
 ///
-/// Dicocokkan persis dulu, baru sebagian, supaya "Bank" tidak mengalahkan
-/// "Bank Jago" hanya karena urutan daftar.
-String? _cocokkan(String? sebutan, List<String> kandidat) {
-  if (sebutan == null || sebutan.trim().isEmpty) return null;
-  final cari = sebutan.toLowerCase().trim();
-
-  for (final k in kandidat) {
-    if (k.toLowerCase() == cari) return k;
-  }
-  for (final k in kandidat) {
-    final nama = k.toLowerCase();
-    if (nama.contains(cari) || cari.contains(nama)) return k;
-  }
-  return null;
+/// "transfer 50000 dari bank jago ke tunai" tidak punya catatan: seluruh
+/// kalimatnya hanya perintah. [rapikanCatatan] mengembalikan teks asli bila
+/// tidak ada sisa yang bisa dipakai, jadi sisa yang masih menyebut "transfer"
+/// dibuang alih-alih diulang sebagai catatan.
+String? _catatanTransfer(
+  String teks,
+  List<String> namaDompet,
+  List<String> tersimpan,
+) {
+  final rapi = rapikanCatatan(
+    teks,
+    namaDompet: namaDompet,
+    kapitalTiapKata: true,
+  );
+  if (rapi == null) return null;
+  if (TransaksiParser.transfer(rapi)) return null;
+  return pilihCatatan(rapi, tersimpan);
 }
 
 /// Membuang angka, kata kerja, dan nama dompet dari ucapan supaya catatan
@@ -228,7 +342,15 @@ String? rapikanCatatan(
 }) {
   if (teks == null || teks.trim().isEmpty) return null;
 
-  var hasil = teks.replaceAll(RegExp(r'\d[\d.,]*'), ' ');
+  // Angka dibuang bersama satuannya: "18rb" habis seluruhnya, bukan menyisakan
+  // "rb" yang lalu terbaca sebagai catatan.
+  var hasil = teks.replaceAll(
+    RegExp(
+      r'\d[\d.,]*\s*(ribu|rb|juta|jt|miliar|milyar|k)?\b',
+      caseSensitive: false,
+    ),
+    ' ',
+  );
 
   // Nama dompet dibuang lebih dulu, termasuk bentuk panjangnya ("Bank Jago"
   // menghapus juga kata "bank" dan "jago").

@@ -39,7 +39,7 @@ class IzinService {
   /// Mengembalikan `true` bila mikrofon diizinkan dan bisa dipakai.
   Future<bool> mintaMikrofon() async {
     try {
-      return await _suara.siapkan();
+      return await _suara.siapkan(saatSelesai: () {});
     } on Object {
       return false;
     }

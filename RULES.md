@@ -236,17 +236,35 @@ berhasil!", tanpa jumlah transaksi dan tanpa tambahan "(terenkripsi PIN)".
 Kalau sebuah kata tidak menambah informasi, hapus.
 18. **Input suara mengisi empat kolom sekaligus** (jumlah, dompet, kategori,
     catatan) tanpa menunggu urutan isian manual.
+    - **Tanpa AI.** Pengenalan ucapan → isian formulir sepenuhnya lokal
+      (`TransaksiParser` + `tafsirkanUcapan`), jadi tidak ada panggilan jaringan
+      dan tidak ada jeda setelah rekaman selesai. Jangan menambahkan AI kembali
+      ke jalur ini; AI hanya untuk Asisten.
     - Lembar suara hanya punya **tombol mikrofon mengambang dan Batal**.
       Tidak ada tombol "Selesai": rekaman berhenti sendiri dan formulir
       langsung terisi.
-    - Catatan dirapikan dari ucapan: angka, kata kerja, dan nama dompet
-      dibuang ("beli makan ayam sabana 15000 dari bank jago" → "Ayam Sabana").
-      AI dipakai bila API key tersedia; tanpa key, parser lokal bekerja.
+    - **Setiap sesi rekam wajib ditutup** `stop()` atau `cancel()` — termasuk
+      sesi yang berhenti sendiri karena jeda. Tanpa itu sesi berikutnya sering
+      tidak pernah mulai (lembar terasa "tidak merespons" pada percobaan
+      kedua). `SpeechService` menutupnya dan lembar suara juga membuang sesi di
+      `dispose`.
+    - **Tombol mikrofon tidak boleh tertinggal menyala.** Selain status dari
+      mesin, ada penjaga 30 detik yang mengembalikan tombol ke keadaan diam,
+      jadi tampilan tidak pernah macet di "merekam".
+    - **Ucapan terbaru menggantikan isian lama**, termasuk kolom yang tidak
+      disebut lagi. Dua kali rekam tidak boleh mencampur dua transaksi.
+    - Catatan dirapikan dari ucapan: angka (beserta satuannya, mis. "18rb"),
+      kata kerja, dan nama dompet dibuang ("beli makan ayam sabana 15000 dari
+      bank jago" → "Ayam Sabana").
     - **Catatan lama yang cocok dipakai ulang**, supaya riwayat tidak pecah
       menjadi dua ejaan untuk transaksi yang sama.
-    - Lembar suara menampilkan **contoh ucapan** keluar dan masuk, karena
-      polanya (kata kerja + objek + nominal + "pake/dari/ke" + dompet) tidak
-      bisa ditebak pengguna baru.
+    - Dompet dikenali dari nama utuh, kata penting namanya, atau kata setelah
+      `dari`/`ke`. Kategori dikenali dari nama, lalu kata kunci khasnya (mis.
+      "kopi" → Makan & Minum, "bensin" → Transportasi) — hanya bila kategori
+      bernama sama masih ada di daftar pengguna.
+    - Lembar suara menampilkan **contoh ucapan** keluar, masuk, dan transfer,
+      karena polanya (kata kerja + objek + nominal + "pake/dari/ke" + dompet)
+      tidak bisa ditebak pengguna baru.
 19. **Kunci otomatis** hanya punya pilihan: Segera, 15 detik, 30 detik,
     1 menit, 2 menit, 3 menit. Tidak ada 5 menit.
 20. Label durasi **selalu ber-spasi** ("1 menit", bukan "1menit").
@@ -834,6 +852,47 @@ Catatan: gunakan emulator Android; selalu ikuti aturan global.
   Hasil ukur ulang: tiap label 93×20 px, satu baris.
 - Bukti: tes `label tab tidak terpotong di layar sempit` — tinggi label wajib
   < 30 px pada 360 dp dan < 38 px saat huruf sistem 1,3×.
+
+### 2026-10-27 — Input suara tanpa AI, mikrofon tidak nyangkut
+
+- Laporan pemilik: setelah rekaman selesai formulir tidak bereaksi (dugaan:
+  jeda API key Google), ikon mikrofon tetap menyala walau rekaman berhenti,
+  dan percobaan kedua sering tidak menghasilkan apa pun.
+- Instruksi pemilik: (1) input suara tanpa AI, (2) tetap pintar mengisi nominal,
+  dompet, kategori, catatan, (3) ucapan kedua menggantikan isian sebelumnya,
+  (4) perbaiki ikon mikrofon, (5) perbaiki tidak ada respons setelah rekaman.
+- Sebab yang ditemukan: (a) jalur suara menunggu `uraiTransaksi` ke Google AI
+  bila API key tersimpan; (b) sesi rekam **tidak pernah ditutup** `stop()`/
+  `cancel()` setelah berhenti sendiri, padahal dokumentasi `speech_to_text`
+  mewajibkannya — sesi berikutnya jadi tidak pernah mulai; (c) `_mulai()`
+  membiarkan `_merekam = true` bila `listen()` melempar galat, sehingga tombol
+  menyala selamanya.
+- Perubahan:
+  1. `GeminiService.uraiTransaksi` dihapus — tidak ada lagi AI di jalur suara,
+     sehingga formulir terisi segera setelah rekaman selesai.
+  2. `SpeechService` ditulis ulang: antarmuka `MesinSuara` (bisa diuji tanpa
+     mikrofon), setiap sesi ditutup lewat `cancel()` saat status selesai,
+     `cancelOnError: true`, pesan galat berbahasa Indonesia, dan `batalkan()`
+     dipanggil saat lembar ditutup.
+  3. Lembar suara: tombol mikrofon mulai/berhenti, penjaga 30 detik agar ikon
+     tidak macet, galat ditampilkan, dan isian **diganti** oleh ucapan terbaru.
+  4. `TransaksiParser`: satuan singkat ("25rb", "20k", "1,5jt") dan
+     `dompetSetelahPenghubung` (dompet setelah `dari`/`ke`).
+  5. `tafsirkanUcapan`: pengenalan kategori lewat kata kunci bawaan, catatan
+     membuang satuan angka, dan tidak lagi menerima jawaban AI.
+- Bukti:
+  - `test/services/voice/speech_service_test.dart` (7 tes: sesi ditutup, sesi
+    kedua berjalan, `stop` mengirim hasil akhir, Batal tidak memicu selesai,
+    galat jadi pesan Indonesia, opsi `id_ID` + `cancelOnError`, `listen` gagal
+    tidak meninggalkan sesi menggantung).
+  - `test/features/transactions/lembar_suara_test.dart` (5 tes: isian terisi,
+    ucapan kedua menggantikan yang pertama, ikon kembali diam saat rekaman
+    berakhir tanpa hasil, rekaman berikutnya bisa dimulai, galat tampil).
+  - Emulator `acisku_api36`: ketuk mikrofon → status `Hentikan rekaman` /
+    "Mendengarkan…", lalu **kembali** ke `Mulai merekam` / "Input suara" dalam
+    ~1,5 detik saat tidak ada ucapan; dua ronde berikutnya tetap bisa mulai.
+    (Ucapan manusia tidak bisa diuji dari emulator; jalur teks → isian
+    dibuktikan tes.)
 
 ### Hasil pemeriksaan UI 2026-10-26 (5 dompet, 5 target)
 Sudah diperbaiki pada batch ini:

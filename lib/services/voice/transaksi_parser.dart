@@ -90,18 +90,49 @@ class TransaksiParser {
 
   /// Angka yang ditulis dengan digit, misalnya "25000" atau "25.000".
   static int? _dariDigit(String teks) {
-    final cocok = RegExp(r'\d[\d.,]*')
-        .allMatches(teks)
-        .map((m) => m.group(0)!)
-        .toList();
-    if (cocok.isEmpty) return null;
+    // Angka boleh diikuti satuan singkat: "25rb", "25 ribu", "1,5jt".
+    final pola = RegExp(
+      r'(\d[\d.,]*)\s*(ribu|rb|juta|jt|miliar|milyar|k)?',
+      caseSensitive: false,
+    );
 
-    // Ambil angka terpanjang supaya "di indomaret 2" tidak menang atas "25000".
-    cocok.sort((a, b) => b.length.compareTo(a.length));
-    final bersih = cocok.first.replaceAll(RegExp(r'[^0-9]'), '');
-    final nilai = int.tryParse(bersih);
-    if (nilai == null || nilai <= 0) return null;
-    return nilai;
+    int? terbaik;
+    for (final m in pola.allMatches(teks)) {
+      final angka = _nilaiAngka(m.group(1)!);
+      if (angka == null) continue;
+      final nilai = (angka * _faktorSatuan(m.group(2))).round();
+      if (nilai <= 0) continue;
+      // Angka terbesar yang dipakai supaya "beli 2 kopi 25000" tidak menjadi 2.
+      if (terbaik == null || nilai > terbaik) terbaik = nilai;
+    }
+    return terbaik;
+  }
+
+  /// Nilai numerik dari potongan angka, termasuk titik/koma ribuan dan desimal.
+  static double? _nilaiAngka(String teks) {
+    final bersih = teks.trim().replaceAll(RegExp(r'[.,]$'), '');
+    if (bersih.isEmpty) return null;
+
+    // "1.250.000" dan "1,250,000" = pemisah ribuan, bukan desimal.
+    if (RegExp(r'^\d{1,3}([.,]\d{3})+$').hasMatch(bersih)) {
+      return double.tryParse(bersih.replaceAll(RegExp(r'[.,]'), ''));
+    }
+    // "1,5" dan "2.5" = pecahan (dipakai bersama satuan: 1,5jt).
+    final pecahan = RegExp(r'^(\d+)[.,](\d{1,2})$').firstMatch(bersih);
+    if (pecahan != null) {
+      return double.tryParse('${pecahan.group(1)}.${pecahan.group(2)}');
+    }
+    return double.tryParse(bersih.replaceAll(RegExp(r'[.,]'), ''));
+  }
+
+  /// Pengali untuk satuan yang disebut setelah angka.
+  static double _faktorSatuan(String? satuan) {
+    return switch (satuan?.toLowerCase()) {
+      'ribu' || 'rb' || 'k' => 1000,
+      'juta' || 'jt' => 1000000,
+      'miliar' || 'milyar' => 1000000000,
+      _ => 1,
+    };
   }
 
   /// Nama dompet atau kategori yang disebut dalam ucapan.
@@ -123,12 +154,51 @@ class TransaksiParser {
     caseSensitive: false,
   ).hasMatch(teks);
 
+  /// Dompet yang disebut tepat setelah kata `dari` atau `ke`, atau `null`.
+  ///
+  /// Dipakai ucapan biasa: "beli kopi pake jago" tidak punya penghubung,
+  /// sedangkan "beli kopi dari tunai" menunjuk Tunai walaupun kalimatnya juga
+  /// menyebut dompet lain.
+  static String? dompetSetelahPenghubung(
+    String teks,
+    Iterable<String> kandidat,
+  ) {
+    for (final s in _sebutanDompet(teks, kandidat)) {
+      if (s.penghubung != null) return s.nama;
+    }
+    return null;
+  }
+
   /// Pasangan dompet pada ucapan transfer.
   ///
   /// Urutan sebutan tidak menentukan; yang dibaca adalah kata penghubung tepat
   /// sebelum nama dompet. Jadi "dari bank jago ke tunai ditransfer 30000" dan
   /// "25000 ditransfer dari BRI ke bank jago" sama-sama terbaca.
   static ({String? dari, String? ke}) dompetTransfer(
+    String teks,
+    Iterable<String> kandidat,
+  ) {
+    final sebutan = _sebutanDompet(teks, kandidat);
+    if (sebutan.isEmpty) return (dari: null, ke: null);
+
+    String? dari;
+    String? ke;
+    for (final s in sebutan) {
+      if (s.penghubung == 'dari' && dari == null) dari = s.nama;
+      if (s.penghubung == 'ke' && ke == null) ke = s.nama;
+    }
+
+    // Tanpa kata penghubung yang jelas, urutan sebutan dipakai: dompet pertama
+    // dianggap asal, dompet kedua tujuan.
+    if (dari == null && ke == null) {
+      dari = sebutan.first.nama;
+      if (sebutan.length > 1) ke = sebutan[1].nama;
+    }
+    return (dari: dari, ke: ke);
+  }
+
+  /// Semua nama dompet yang muncul, berurutan, beserta penghubung terdekatnya.
+  static List<({String nama, String? penghubung})> _sebutanDompet(
     String teks,
     Iterable<String> kandidat,
   ) {
@@ -142,7 +212,7 @@ class TransaksiParser {
         temuan.add((mulai: m.start, akhir: m.end, nama: nama));
       }
     }
-    if (temuan.isEmpty) return (dari: null, ke: null);
+    if (temuan.isEmpty) return const [];
 
     // Nama terpanjang menang bila letaknya bertumpuk ("Bank Jago" vs "Jago").
     temuan.sort((a, b) {
@@ -159,25 +229,16 @@ class TransaksiParser {
       if (!bertumpuk) dipakai.add(t);
     }
 
-    String? dari;
-    String? ke;
+    final hasil = <({String nama, String? penghubung})>[];
     var batas = 0;
     for (final t in dipakai) {
-      final penghubung = _penghubungTerakhir(
-        hurufKecil.substring(batas, t.mulai),
-      );
+      hasil.add((
+        nama: t.nama,
+        penghubung: _penghubungTerakhir(hurufKecil.substring(batas, t.mulai)),
+      ));
       batas = t.akhir;
-      if (penghubung == 'dari' && dari == null) dari = t.nama;
-      if (penghubung == 'ke' && ke == null) ke = t.nama;
     }
-
-    // Tanpa kata penghubung yang jelas, urutan sebutan dipakai: dompet pertama
-    // dianggap asal, dompet kedua tujuan.
-    if (dari == null && ke == null) {
-      dari = dipakai.first.nama;
-      if (dipakai.length > 1) ke = dipakai[1].nama;
-    }
-    return (dari: dari, ke: ke);
+    return hasil;
   }
 
   /// Kata penghubung (`dari`/`ke`) yang paling akhir di dalam [teks].
@@ -220,9 +281,9 @@ class TransaksiParser {
 
   /// Menebak jenis transaksi dari ucapan.
   ///
-  /// Dipakai saat AI tidak tersedia atau tidak menyebut jenisnya, supaya
-  /// kategori yang dicari sudah berada di daftar yang benar sebelum dicocokkan.
-  /// `null` berarti tidak ada kata penanda yang dikenali.
+  /// Menentukan daftar kategori yang dicari sebelum dicocokkan, dan dipakai
+  /// sepenuhnya lokal — input suara tidak memanggil AI. `null` berarti tidak
+  /// ada kata penanda yang dikenali.
   static String? tipe(String teks) {
     final kata = teks
         .toLowerCase()

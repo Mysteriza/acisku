@@ -70,26 +70,45 @@ void main() {
     expect(hasil.nominal, 5000000);
   });
 
-  test('jawaban AI dipakai lebih dulu bila tersedia', () {
+  test('ucapan tanpa AI tetap mengisi semua kolom', () {
     final hasil = tafsirkanUcapan(
-      transkrip: 'kopi tadi pagi',
+      transkrip: 'jajan kopi 18rb pake bank jago',
       tipeAwal: TipeTransaksi.pengeluaran,
       dompet: daftarDompet,
       kategori: daftarKategori,
-      ai: (
-        nominal: 18000,
-        tipe: TipeTransaksi.pengeluaran,
-        dompet: 'Jago',
-        dompetTujuan: null,
-        kategori: 'Makan & Minum',
-        catatan: 'Kopi susu',
-      ),
     );
 
     expect(hasil.nominal, 18000);
     expect(hasil.walletId, 'w-jago');
+    // Kata "kopi" menunjuk kategori Makan & Minum tanpa bantuan AI.
     expect(hasil.categoryId, 'k-makan');
-    expect(hasil.catatan, 'Kopi susu');
+    expect(hasil.catatan, 'Kopi');
+  });
+
+  test('kata kunci khas mengisi kategori bawaan', () {
+    final hasil = tafsirkanUcapan(
+      transkrip: 'isi bensin 50rb pake tunai',
+      tipeAwal: TipeTransaksi.pengeluaran,
+      dompet: daftarDompet,
+      kategori: [
+        ...daftarKategori,
+        kategori('k-trans', 'Transportasi', TipeTransaksi.pengeluaran),
+      ],
+    );
+
+    expect(hasil.categoryId, 'k-trans');
+    expect(hasil.nominal, 50000);
+  });
+
+  test('dompet setelah kata dari/ke menang walau ada dua dompet', () {
+    final hasil = tafsirkanUcapan(
+      transkrip: 'beli kopi 20rb dari tunai bukan bank jago',
+      tipeAwal: TipeTransaksi.pengeluaran,
+      dompet: daftarDompet,
+      kategori: daftarKategori,
+    );
+
+    expect(hasil.walletId, 'w-tunai');
   });
 
   test('ucapan tanpa angka tidak menebak nominal', () {
@@ -155,23 +174,16 @@ void main() {
       );
     });
 
-    test('catatan AI tidak diubah ejaannya', () {
+    test('catatan ejaan lama dipertahankan dari pilihan tersimpan', () {
       final hasil = tafsirkanUcapan(
-        transkrip: 'kopi tadi pagi',
+        transkrip: 'kopi susu 18rb pake bank jago',
         tipeAwal: TipeTransaksi.pengeluaran,
         dompet: daftarDompet,
         kategori: daftarKategori,
-        ai: (
-          nominal: 18000,
-          tipe: TipeTransaksi.pengeluaran,
-          dompet: 'Jago',
-          dompetTujuan: null,
-          kategori: 'Makan & Minum',
-          catatan: 'Kopi susu',
-        ),
+        catatanTersimpan: const ['Kopi Susu Gula Aren'],
       );
 
-      expect(hasil.catatan, 'Kopi susu');
+      expect(hasil.catatan, 'Kopi Susu Gula Aren');
     });
 
     test('nama dompet di ucapan tidak masuk catatan', () {
@@ -186,12 +198,11 @@ void main() {
       dompet('w-bri', 'BRI'),
     ];
 
-    TafsirTransaksi tafsir(String ucapan, {JawabanAi? ai}) => tafsirkanUcapan(
+    TafsirTransaksi tafsir(String ucapan) => tafsirkanUcapan(
       transkrip: ucapan,
       tipeAwal: TipeTransaksi.pengeluaran,
       dompet: dompetTransfer,
       kategori: daftarKategori,
-      ai: ai,
     );
 
     test('empat variasi contoh pemilik aplikasi terbaca sebagai transfer', () {
@@ -231,23 +242,18 @@ void main() {
       }
     });
 
-    test('kata transfer menang atas jenis yang disebut AI', () {
-      final hasil = tafsir(
-        'transfer 40000 dari tunai ke BRI',
-        ai: (
-          nominal: 40000,
-          tipe: TipeTransaksi.pengeluaran,
-          dompet: 'Tunai',
-          dompetTujuan: 'BRI',
-          kategori: 'Makan & Minum',
-          catatan: null,
-        ),
-      );
+    test('kata transfer menang atas kata kerja lain di kalimat', () {
+      final hasil = tafsir('bayar 40000 transfer dari tunai ke BRI');
 
       expect(hasil.transfer, isTrue);
       expect(hasil.dompetDariId, 'w-tunai');
       expect(hasil.dompetKeId, 'w-bri');
       expect(hasil.categoryId, isNull);
+    });
+
+    test('nominal bersatuan singkat terbaca pada transfer', () {
+      expect(tafsir('transfer 25rb dari tunai ke BRI').nominal, 25000);
+      expect(tafsir('transfer 1,5jt dari bank jago ke BRI').nominal, 1500000);
     });
 
     test('transfer dengan keterangan tetap menyimpan catatannya', () {

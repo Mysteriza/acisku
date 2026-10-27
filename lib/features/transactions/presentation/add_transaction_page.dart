@@ -53,6 +53,7 @@ class AddTransactionPage extends ConsumerStatefulWidget {
     this.transaksiId,
     this.mulaiDenganSuara = false,
     this.awalan,
+    this.mesinSuara,
   });
 
   final String? transaksiId;
@@ -62,6 +63,10 @@ class AddTransactionPage extends ConsumerStatefulWidget {
 
   /// Isian awal untuk transaksi baru; diabaikan saat mengubah transaksi lama.
   final AwalanTransaksi? awalan;
+
+  /// Mesin suara pengganti, hanya untuk pengujian. `null` berarti mikrofon
+  /// perangkat lewat [SpeechService].
+  final MesinSuara? mesinSuara;
 
   @override
   ConsumerState<AddTransactionPage> createState() => _AddTransactionPageState();
@@ -83,6 +88,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   DateTime _waktu = DateTime.now();
   String _sumber = SumberTransaksi.manual;
   bool _sibuk = false;
+
+  /// Lembar suara sedang terbuka; mencegah dua lembar berebut mikrofon.
+  bool _suaraTerbuka = false;
 
   /// Jenis transaksi masih tebakan dari notifikasi bank. Hilang begitu pengguna
   /// memilih jenisnya sendiri.
@@ -275,48 +283,33 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   }
 
   Future<void> _bukaSuara() async {
+    // Dua lembar sekaligus akan berebut mikrofon, jadi ketukan berulang
+    // diabaikan selama lembar pertama masih terbuka.
+    if (_suaraTerbuka) return;
+    _suaraTerbuka = true;
+
     final hasil = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => const _LembarSuara(),
+      builder: (_) => _LembarSuara(layanan: widget.mesinSuara),
     );
+    _suaraTerbuka = false;
     if (hasil == null || hasil.isEmpty || !mounted) return;
 
     final daftarDompet = ref.read(dompetAktifProvider).value ?? [];
     final daftarKategori = ref.read(kategoriSemuaProvider).value ?? [];
     final catatanLama = ref.read(catatanTerbaruProvider).value ?? const [];
 
-    // AI lebih toleran terhadap ucapan bebas; parser lokal tetap menjadi
-    // cadangan bila API key belum diatur atau panggilan gagal. Tanpa API key,
-    // panggilan AI dilewati sama sekali supaya formulir tidak menunggu
-    // percobaan yang pasti gagal.
-    JawabanAi? ai;
-    try {
-      final adaKunci =
-          (await ref.read(geminiServiceProvider).bacaKunci())?.isNotEmpty ??
-          false;
-      if (adaKunci) {
-        ai = await ref
-            .read(geminiServiceProvider)
-            .uraiTransaksi(
-              hasil,
-              dompet: [for (final d in daftarDompet) d.nama],
-              kategori: [for (final k in daftarKategori) k.nama],
-            );
-      }
-    } on Object {
-      // Diamkan: input suara tidak boleh gagal total karena AI.
-    }
-    if (!mounted) return;
-
+    // Pengenalan sepenuhnya lokal: tidak ada panggilan AI, jadi formulir terisi
+    // segera setelah rekaman selesai. Ucapan yang tidak dikenali tetap
+    // menghasilkan isian kosong, bukan menunggu jaringan.
     final tafsir = tafsirkanUcapan(
       transkrip: hasil,
       tipeAwal: _tipe,
       dompet: daftarDompet,
       kategori: daftarKategori,
       catatanTersimpan: catatanLama,
-      ai: ai,
     );
 
     if (tafsir.transfer && widget.transaksiId != null) {
@@ -326,26 +319,27 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
 
     setState(() {
       _sumber = SumberTransaksi.suara;
+      _ragu = false;
+
+      // Ucapan terbaru menggantikan isian sebelumnya, termasuk kolom yang tidak
+      // disebut lagi — supaya dua kali rekam tidak mencampur dua transaksi.
       if (tafsir.transfer) {
         _mode = ModeCatat.transfer;
-        _ragu = false;
-        _dariId = tafsir.dompetDariId ?? _dariId;
-        _keId = tafsir.dompetKeId ?? _keId;
-        if (_dariId != null && _dariId == _keId) _keId = null;
+        _dariId = tafsir.dompetDariId;
+        _keId = tafsir.dompetKeId;
       } else {
         _mode = tafsir.tipe == TipeTransaksi.pemasukan
             ? ModeCatat.pemasukan
             : ModeCatat.pengeluaran;
-        if (tafsir.walletId != null) _walletId = tafsir.walletId;
-        if (tafsir.categoryId != null) _categoryId = tafsir.categoryId;
+        _walletId = tafsir.walletId;
+        _categoryId = tafsir.categoryId;
       }
-      if (tafsir.nominal != null) {
-        _nilai = tafsir.nominal!;
-        _nominal.text = formatRupiah(tafsir.nominal!, denganSimbol: false);
-      }
-      if (tafsir.catatan != null && _catatan.text.trim().isEmpty) {
-        _catatan.text = tafsir.catatan!;
-      }
+
+      _nilai = tafsir.nominal ?? 0;
+      _nominal.text = tafsir.nominal == null
+          ? ''
+          : formatRupiah(tafsir.nominal!, denganSimbol: false);
+      _catatan.text = tafsir.catatan ?? '';
     });
   }
 
@@ -861,20 +855,30 @@ class _PetakKategori extends StatelessWidget {
 /// tidak perlu menekan "Selesai" untuk menyimpan ucapannya. Satu-satunya
 /// tombol lain adalah **Batal**.
 class _LembarSuara extends StatefulWidget {
-  const _LembarSuara();
+  const _LembarSuara({this.layanan});
+
+  /// Mesin suara pengganti, hanya untuk pengujian.
+  final MesinSuara? layanan;
 
   @override
   State<_LembarSuara> createState() => _LembarSuaraState();
 }
 
 class _LembarSuaraState extends State<_LembarSuara> {
-  final SpeechService _layanan = SpeechService();
+  late final MesinSuara _layanan = widget.layanan ?? SpeechService();
+
+  /// Pengaman tampilan: mesin suara boleh saja tidak sempat melapor selesai,
+  /// tetapi tombol tidak boleh terus terlihat merekam. Batasnya di atas
+  /// `listenFor` milik [SpeechService] (25 detik).
+  static const Duration _batasMerekam = Duration(seconds: 30);
+
   String _teks = '';
   String? _galat;
   bool _merekam = false;
   bool _siap = false;
+  Timer? _penjaga;
 
-  /// Mencegah lembar ditutup dua kali: `berhenti()` juga memicu `onStatus`.
+  /// Mencegah lembar ditutup dua kali: `berhenti()` juga memicu status selesai.
   bool _ditutup = false;
 
   @override
@@ -883,8 +887,20 @@ class _LembarSuaraState extends State<_LembarSuara> {
     _siapkan();
   }
 
+  @override
+  void dispose() {
+    _penjaga?.cancel();
+    // Sesi yang masih berjalan wajib dibuang; tanpa ini sesi berikutnya sering
+    // tidak pernah mulai sehingga lembar terasa tidak merespons.
+    unawaited(_layanan.batalkan());
+    super.dispose();
+  }
+
   Future<void> _siapkan() async {
-    final ok = await _layanan.siapkan(saatSelesai: _saatRekamanSelesai);
+    final ok = await _layanan.siapkan(
+      saatSelesai: _saatRekamanSelesai,
+      saatGalat: _saatGalat,
+    );
     if (!mounted) return;
 
     setState(() {
@@ -912,28 +928,51 @@ class _LembarSuaraState extends State<_LembarSuara> {
       _galat = null;
       _teks = '';
     });
+
+    _penjaga?.cancel();
+    _penjaga = Timer(_batasMerekam, () {
+      if (!mounted || !_merekam) return;
+      unawaited(_layanan.berhenti());
+      _saatRekamanSelesai();
+    });
+
     await _layanan.mulai((teks) {
       if (mounted) setState(() => _teks = teks);
     });
   }
 
-  /// Rekaman berhenti dengan sendirinya setelah pengguna diam beberapa detik.
-  /// Kalau ada hasil, lembar langsung ditutup dan form terisi.
+  /// Rekaman berhenti — sendiri karena jeda, karena batas waktu, atau karena
+  /// tombol ditekan lagi. Tombol selalu kembali ke keadaan diam.
   void _saatRekamanSelesai() {
+    _penjaga?.cancel();
     if (!mounted) return;
     setState(() => _merekam = false);
     _terapkan();
   }
 
+  void _saatGalat(String pesan) {
+    _penjaga?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _merekam = false;
+      _galat = pesan;
+    });
+  }
+
+  /// Menutup lembar dengan ucapan terakhir. Teks kosong berarti tidak ada
+  /// yang perlu diisikan, jadi lembar tetap terbuka supaya bisa diulang.
   void _terapkan() {
-    if (_ditutup || _teks.trim().isEmpty) return;
+    if (_ditutup) return;
+    final teks = _teks.trim();
+    if (teks.isEmpty) return;
     _ditutup = true;
-    Navigator.of(context).pop(_teks);
+    Navigator.of(context).pop(teks);
   }
 
   Future<void> _batal() async {
     _ditutup = true;
-    await _layanan.berhenti();
+    _penjaga?.cancel();
+    await _layanan.batalkan();
     if (!mounted) return;
     Navigator.of(context).pop();
   }
