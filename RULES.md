@@ -1,37 +1,38 @@
 # RULES — Aturan Kerja Acisku
 
-Berkas ini berisi **semua perintah dan aturan dari pemilik proyek**. Setiap kali
-ada instruksi baru, tambahkan ke sini pada bagian yang sesuai (dan ke bagian
-"Riwayat perintah" di bawah). Jangan hapus aturan lama tanpa persetujuan;
-kalau sebuah aturan berubah, tandai yang lama sebagai *diganti* dan tulis yang
-baru.
+Berkas ini aturan **proyek Acisku**. Aturan global perangkat ada di
+`%USERPROFILE%\.agents\AGENTS.md` dan harus dibaca lebih dulu, setiap sesi,
+bersama berkas ini.
 
-Urutan prioritas: **RULES.md → permintaan terakhir di chat → kebiasaan kode**.
-Kalau keduanya bertentangan, tanyakan satu kali, jangan menebak.
+Urutan prioritas: **AGENTS.md → RULES.md → permintaan terakhir di chat**.
+AGENTS.md adalah induk dan RULES.md anak: kalau keduanya bertentangan, AGENTS.md
+menang dan RULES.md wajib dibetulkan. Permintaan di chat yang bertentangan
+dengan AGENTS.md ditolak dengan penjelasan, bukan dikerjakan diam-diam.
+
+Yang wajib dijalankan dari AGENTS.md (jangan diulang di sini, ikuti sumbernya):
+skill primer `antislop`, `antislop-code`, `antislop-copywriting`,
+`antislop-human`, `antislop-layoutmobile`, `antislop-ui`, `i-have-adhd`,
+`code-cleanup`, `security-audit`, `security-hardener`; `humanizer` untuk semua
+teks yang disimpan (berkas, dokumen, commit, pesan); `caveman` untuk balasan
+chat; `rtk` untuk perintah shell; codebase-memory sebagai jalur pertama mencari
+kode.
+
+Instruksi baru dari pemilik proyek dicatat di sini pada bagian yang sesuai dan
+di "Riwayat perintah". Aturan lama tidak dihapus tanpa persetujuan; kalau
+berubah, tandai *diganti* lalu tulis yang baru.
 
 ---
 
 ## 1. Yang tidak boleh dilakukan tanpa izin
 
-0. **Jangan mengubah apa pun yang tidak diminta.** Hanya kerjakan bagian yang
-   diperintahkan; jangan menyentuh tata letak, teks, warna, alur, atau perilaku
-   lain "sekalian" saat memperbaiki sesuatu. Kalau sebuah perubahan tampak perlu
-   padahal tidak diminta, **laporkan dulu** dan tunggu instruksi. Contoh
-   pelanggaran nyata (2026-10-27): nominal kartu saldo dipindah dari tepi kanan
-   ke kiri saat memperbaiki angka panjang, tanpa instruksi — akibatnya animasi
-   swipe jadi tidak konsisten dan harus diperbaiki ulang.
-1. **Jangan commit atau push** kecuali diminta eksplisit. Build sukses bukan
-   alasan untuk commit. (Izin pernah diberikan sekali pada 2026-10-26 untuk
-   batch "polish onboarding, wallets, and goals"; izin itu tidak berlaku
-   otomatis untuk perubahan berikutnya.)
-2. **Jangan push** ke remote sama sekali tanpa perintah.
-3. **Jangan menaruh rahasia di repo.** Token cadangan, API key, keystore, dan
-   berkas `.jks` tidak boleh masuk git. Sebelum commit, buktikan dengan
-   `git add --dry-run .` + `git check-ignore -v <path>`.
-4. **Jangan menghapus atau menimpa data pengguna** (transaksi, dompet, target)
-   saat menguji tanpa cara memulihkannya.
-5. Jangan menambah fitur yang tidak diminta.
-6. **APK tidak di-commit.** Berkas `.apk` di-gitignore; salinannya di root
+Larangan umum ada di AGENTS.md §4, §9, §11, dan §12: tanpa perubahan yang tidak
+diminta, tanpa rahasia di repo, tanpa commit/push/deploy, tanpa mengarang hasil.
+Bagian ini hanya yang khusus Acisku.
+
+1. **Jangan menghapus atau menimpa data pengguna** (transaksi, dompet, target)
+   saat menguji tanpa cara memulihkannya. Uji di emulator (§2c), bukan di data
+   pengguna di HP.
+2. **APK tidak di-commit.** Berkas `.apk` di-gitignore; salinannya di root
    hanya untuk akses cepat di komputer ini.
 
 ## 2. Alur kerja & verifikasi
@@ -41,9 +42,8 @@ Kalau keduanya bertentangan, tanyakan satu kali, jangan menebak.
    - AVD: `acisku_api36` (Pixel 7, API 36, x86_64).
    - Build uji: `--target-platform android-x64`; untuk HP: `android-arm64`.
    - `flutter`/`dart` dipanggil dari `C:\dev\flutter\bin\`.
-2. **Buktikan dengan bukti, bukan klaim.** Untuk perubahan UI: screenshot atau
-   `uiautomator dump`. Untuk logika: tes otomatis. Jangan menulis "sudah
-   diuji" bila belum dijalankan.
+2. **Bukti, bukan klaim** (AGENTS.md §12). Untuk perubahan UI: screenshot atau
+   `uiautomator dump`. Untuk logika: tes otomatis.
 3. Sebelum melapor: `flutter analyze` harus bersih dan `flutter test` harus
    lulus semua.
 4. **Selesaikan masalah yang muncul di Problems/linter/analyzer**, jangan
@@ -85,7 +85,7 @@ Kalau keduanya bertentangan, tanyakan satu kali, jangan menebak.
    5. **Pasang ke HP hanya bila diminta** (lihat 7b).
    Langkah 1–3 tidak boleh dilewati dengan alasan "tidak ada waktu"; build tanpa
    audit dianggap belum selesai. Cleanup & audit hanya boleh mengubah sesuatu
-   yang lolos bukti di dalam skill — §1.0 tetap berlaku.
+   yang lolos bukti di dalam skill — AGENTS.md §4 tetap berlaku.
 7b. **Memasang ke HP fisik hanya bila diminta eksplisit.** Jangan menjalankan
    `adb install` atas inisiatif sendiri, walaupun HP sedang tersambung. Build
    tetap jalan; pemasangan menunggu perintah.
@@ -115,16 +115,16 @@ Aturan ini berlaku untuk **setiap** perbaikan, bukan hanya pengingat.
 2. **Dilarang workaround tidak resmi.** Jangan memakai cara yang tidak
    didokumentasikan, trik mengakali sistem, atau menyimpang dari API resmi.
    Kalau dokumentasi menyarankan API tertentu, pakai API itu.
-3. **Dilarang over-engineer.** Jangan menambah lapisan, state, receiver, atau
-   dependensi hanya untuk menutupi gejala. Cari penyebab sebenarnya; kalau
-   fitur sederhana tidak berfungsi, hampir selalu ada satu langkah resmi yang
-   terlewat — bukan butuh mesin baru.
+3. **Dilarang over-engineer** (AGENTS.md §1): jangan menambah lapisan, state,
+   receiver, atau dependensi hanya untuk menutupi gejala. Cari penyebab
+   sebenarnya; kalau fitur sederhana tidak berfungsi, hampir selalu ada satu
+   langkah resmi yang terlewat — bukan butuh mesin baru.
 4. **Setiap deviasi wajib tertulis.** Kalau memang harus menyimpang dari
    anjuran resmi, tulis alasannya di komentar kode **dan** di RULES, supaya
    tidak menjadi misteri bagi sesi berikutnya.
-5. **Bukti, bukan keyakinan.** Perbaikan dianggap selesai hanya setelah
-   dibuktikan dengan alat yang sesuai (mis. `dumpsys alarm` untuk alarm,
-   `dumpsys notification` untuk notifikasi) dan hasilnya dicatat.
+5. **Pakai alat yang tepat untuk membuktikan**: `dumpsys alarm` untuk alarm,
+   `dumpsys notification` untuk notifikasi, `uiautomator dump` untuk UI,
+   `flutter test` untuk logika. Hasilnya dicatat di laporan.
 
 ### Temuan resmi yang wajib dipakai (pengingat)
 
@@ -299,7 +299,7 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     terbaca: `transfer 50000 dari bank jago ke tunai`,
     `25000 ditransfer dari BRI ke bank jago`,
     `dari bank jago ke tunai ditransfer 30000`. Transfer tidak memilih kategori,
-    dan AI tidak boleh menimpanya menjadi pengeluaran/pemasukan.
+    dan tidak boleh diperlakukan sebagai pengeluaran atau pemasukan.
 28. **Lembar Input Suara tidak menyalakan mikrofon sendiri.** Pengguna diberi
     waktu membaca contoh ucapan; rekaman baru mulai setelah tombol mikrofon
     ditekan (tombol yang sama menghentikannya). Contoh ucapan ditampilkan
@@ -383,9 +383,18 @@ Kalau sebuah kata tidak menambah informasi, hapus.
    hash PIN perangkat baru identik dengan perangkat asal — backup berikutnya
    tidak menanyakan PIN lagi. Skenario terbaik: **token + PIN lama, satu
    ketukan, selesai.**
-9. **Pintu masuk dari luar harus diperiksa**: intent yang memicu aksi (deep link
-   widget, layar konfigurasi widget) diverifikasi pengirimnya, dan filter intent
-   publik tidak didaftarkan bila tidak benar-benar perlu.
+9. **Pintu masuk dari luar diperiksa lewat permintaannya, bukan paket pengirimnya.**
+   Deep link widget diverifikasi pengirimnya karena hanya Acisku dan peluncur
+yang berhak; filter intent publik tidak didaftarkan bila tidak perlu.
+   **Layar konfigurasi widget dikecualikan**: ia memang harus `exported` dengan
+   filter `APPWIDGET_CONFIGURE` agar launcher bisa membukanya, dan launcher tiap
+   merek memakai paket pengirim berbeda (peluncur, `systemui`, atau aplikasi
+   Pengaturan). Daftar paket tepercaya di layar itu pernah membuat tombol
+   "Pengaturan" pada tekan-lama widget tidak membuka apa pun (2026-10-27).
+   Yang wajib diperiksa di sana: aksi intent harus
+   `ACTION_APPWIDGET_CONFIGURE`, id widget harus milik provider Acisku bila
+   sistem sudah mengenalnya, dan hasil default `RESULT_CANCELED` supaya
+   pembukaan tak sengaja tidak memasang atau mengganti widget.
 10. **PIN lama tidak bisa direset untuk cadangan lama.** Amplop cadangan hanya
     bisa dibuka dengan PIN yang dipakai saat mencadangkan; tidak ada akun, kode
     pemulihan, atau kunci cadangan yang disimpan. Karena itu layar pemulihan
@@ -396,14 +405,14 @@ Kalau sebuah kata tidak menambah informasi, hapus.
 
 ## 7. Aturan teknis proyek
 
-1. OOP + SOLID, satu tanggung jawab per kelas, tanpa state global yang bisa
-   berubah diam-diam.
-2. Lapisan `presentation` tidak boleh menyentuh drift/http langsung; akses data
-   lewat repository di `data/`.
-3. Komentar menjelaskan **mengapa**, bukan **apa**. Tanpa komentar basa-basi.
-4. Hapus kode mati, impor tak terpakai, dan berkas tidak terpakai.
-5. README.md harus selalu sinkron dengan keadaan proyek.
-6. Teks panjang (README, RULES) harus diperiksa dari karakter rusak/non-Latin
+Gaya kode umum ada di AGENTS.md: gaya arsitektur mengikuti masalahnya (§3),
+komentar menjelaskan alasan (§6), kode mati dan impor tak terpakai dibuang (§6),
+dokumentasi sinkron dengan implementasi (§11). Bagian ini hanya yang khusus
+Acisku.
+
+1. **Lapisan `presentation` tidak boleh menyentuh drift/http langsung**; akses
+   data lewat repository di `data/`. Domain tidak tahu widget, UI tidak tahu SQL.
+2. **Teks panjang** (README, RULES) diperiksa dari karakter rusak/non-Latin
    setelah ditulis.
 
 ## 7b. Membaca notifikasi bank
@@ -893,6 +902,55 @@ Catatan: gunakan emulator Android; selalu ikuti aturan global.
     ~1,5 detik saat tidak ada ucapan; dua ronde berikutnya tetap bisa mulai.
     (Ucapan manusia tidak bisa diuji dari emulator; jalur teks → isian
     dibuktikan tes.)
+
+### 2026-10-27 — AGENTS.md jadi induk, duplikat dibuang dari RULES
+
+- Instruksi pemilik: tambahkan path `%USERPROFILE%\.agents\AGENTS.md` ke
+  RULES.md supaya keduanya selalu dibaca; hapus aturan di RULES.md yang
+  menduplikasi AGENTS.md; jangan sampai ada yang bertentangan, karena AGENTS.md
+  adalah aturan seluruh perangkat (induk) dan RULES.md hanya aturan proyek.
+- Perubahan:
+  1. Kepala RULES.md memuat path AGENTS.md, urutan prioritas
+     **AGENTS.md → RULES.md → chat**, dan daftar kewajiban yang diambil dari
+     AGENTS.md (skill primer, `humanizer`, `caveman`, `rtk`, codebase-memory).
+     Urutan lama "RULES.md → chat → kebiasaan kode" **diganti**.
+  2. Duplikat dibuang dari RULES.md, diganti rujukan ke sumbernya: larangan
+     mengubah hal yang tidak diminta, commit/push, rahasia di repo, dan
+     mengarang hasil (AGENTS §4/§9/§11/§12); gaya arsitektur (AGENTS §3);
+     aturan komentar, kode mati, impor tak terpakai, dan dokumentasi sinkron
+     (AGENTS §6/§11).
+  3. **Kontradiksi dibetulkan**: §7.1 mewajibkan "OOP + SOLID" padahal
+     AGENTS §3 melarang memaksakan OOP atau abstraksi berlebih. Sekarang
+     RULES.md mengikuti AGENTS §3; yang tetap wajib adalah pemisahan lapisan
+     Acisku (presentation tidak menyentuh drift/http).
+  4. §4.27 tidak lagi menyebut AI pada aturan transfer, karena jalur suara
+     memang tanpa AI (§4.18) — dulu dua aturan itu saling bertentangan.
+- Bukti: `grep` memastikan tidak ada lagi rujukan ke §1.0/§1.1/§7.1 yang lama;
+  isi §1 dan §7 diperiksa ulang agar hanya berisi aturan khusus Acisku.
+
+### 2026-10-27 — "Pengaturan" pada menu tekan-lama widget tidak membuka apa pun
+
+- Laporan pemilik: tekan lama widget → menu berisi Remove dan Settings; menekan
+  Settings tidak mengarah ke mana pun. Seharusnya halaman edit transparansi
+  widget terbuka.
+- Sebab: `WidgetKonfigurasiActivity` memeriksa **paket pengirim**
+  (`launchedFromPackage` harus berisi "launcher") lalu `finish()` diam-diam bila
+  tidak cocok. Alur resmi Android hanya mensyaratkan aktivitas konfigurasi
+  `exported` dengan filter `ACTION_APPWIDGET_CONFIGURE`; paket pengirimnya
+  berbeda-beda antar launcher, jadi daftar tepercaya itu menutup jalur yang
+  seharusnya dibuka, tanpa pesan apa pun.
+- Perbaikan: pemeriksaan pengirim dihapus. Yang diperiksa sekarang permintaannya
+  (aksi `APPWIDGET_CONFIGURE`, id widget milik provider Acisku bila sistem sudah
+  mengenalnya) dan hasil default tetap `RESULT_CANCELED`. Panduan tetap §6.9.
+- Bukti di emulator `acisku_api36`:
+  - `am start -a android.appwidget.action.APPWIDGET_CONFIGURE -n
+    com.acisku.acisku/.WidgetKonfigurasiActivity --ei appWidgetId 999` →
+    `topResumedActivity=…/.WidgetKonfigurasiActivity`, layar transparansi tampil.
+  - `am start -a android.intent.action.VIEW -n …WidgetKonfigurasiActivity` →
+    kembali ke launcher (ditolak), layar tidak dibuka.
+  - Widget terpasang di emulator (id=6, host NexusLauncher) sebagai bahan uji,
+    tetapi menu tekan-lama Pixel Launcher tidak terbuka oleh long-press sintetis,
+    jadi jalur "Settings" dari menu belum bisa direproduksi di sini.
 
 ### Hasil pemeriksaan UI 2026-10-26 (5 dompet, 5 target)
 Sudah diperbaiki pada batch ini:

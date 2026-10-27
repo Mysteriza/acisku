@@ -3,7 +3,6 @@ package com.acisku.acisku
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.SeekBar
@@ -15,8 +14,9 @@ import android.widget.TextView
  * Dua jalan masuk:
  * - Saat widget baru dipasang, launcher memanggil activity ini sebagai
  *   `APPWIDGET_CONFIGURE`, jadi transparansi bisa langsung diatur.
- * - Kapan saja lewat tombol ⚙ di widget, atau "Ubah widget" pada launcher yang
- *   mendukung `reconfigurable`.
+ * - Kapan saja lewat tombol ⚙ di widget, atau "Pengaturan"/"Ubah widget" pada
+ *   menu tekan-lama launcher (`reconfigurable`). Peluncur tiap merek memanggil
+ *   dengan paket pengirim berbeda, jadi layar ini tidak memilah pengirim.
  */
 class WidgetKonfigurasiActivity : Activity() {
 
@@ -28,20 +28,29 @@ class WidgetKonfigurasiActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Hanya aplikasi ini dan peluncur (pemasangan/penyesuaian widget) yang
-        // boleh membuka layar ini. Tanpa pemeriksaan, aplikasi lain bisa
-        // mengubah transparansi widget pengguna sesuka hati.
-        if (!dariSumberTepercaya()) {
+        // Layar ini dipanggil launcher setiap kali pengguna memilih "Pengaturan"
+        // pada widget, dan pemanggilnya berbeda-beda tiap merek (peluncur,
+        // systemui, atau aplikasi Pengaturan). Daftar paket tepercaya tidak
+        // bisa ditebak, jadi yang diperiksa adalah permintaannya: hanya
+        // permintaan konfigurasi widget yang dilayani, dan id widgetnya harus
+        // milik Acisku bila sistem sudah mengenalnya.
+        val aksi = intent?.action
+        if (aksi != null && aksi != AppWidgetManager.ACTION_APPWIDGET_CONFIGURE) {
             finish()
             return
         }
-
-        setContentView(R.layout.widget_konfigurasi)
 
         idWidget = intent?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID,
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+
+        if (!widgetMilikAcisku(idWidget)) {
+            finish()
+            return
+        }
+
+        setContentView(R.layout.widget_konfigurasi)
 
         // Batal secara default: kalau pengguna menutup layar tanpa menyimpan,
         // widget tidak jadi dipasang (perilaku standar APPWIDGET_CONFIGURE).
@@ -87,16 +96,17 @@ class WidgetKonfigurasiActivity : Activity() {
     }
 
     /**
-     * `true` bila intent datang dari aplikasi ini sendiri atau dari peluncur.
+     * `true` bila id widget ini milik Acisku, atau bila sistem belum mengenal
+     * id tersebut.
      *
-     * `launchedFromPackage` baru ada mulai Android 14; di versi lama
-     * pemeriksaan dilewati agar layar ini tidak pernah gagal dibuka.
+     * Id yang belum dikenal terjadi saat widget baru dipasang: launcher
+     * menyiapkan id lebih dulu, lalu memanggil layar ini. Menolak id seperti
+     * itu akan membuat pemasangan widget gagal, jadi yang ditolak hanya id yang
+     * jelas dimiliki aplikasi lain.
      */
-    private fun dariSumberTepercaya(): Boolean {
-        if (Build.VERSION.SDK_INT < 34) return true
-        val pengirim = launchedFromPackage ?: return true
-        return pengirim == packageName ||
-            pengirim == "com.android.systemui" ||
-            pengirim.contains("launcher")
+    private fun widgetMilikAcisku(id: Int): Boolean {
+        if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return true
+        val info = AppWidgetManager.getInstance(this).getAppWidgetInfo(id) ?: return true
+        return info.provider?.packageName == packageName
     }
 }
