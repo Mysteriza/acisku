@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/format/ikon.dart';
@@ -63,6 +65,7 @@ class _Lapisan {
     required this.miring,
     required this.depan,
     this.kemajuanMasuk,
+    this.pudarNominal = 0,
   });
 
   final int indeks;
@@ -79,6 +82,13 @@ class _Lapisan {
   /// Selama swipe, kartu ini sebenarnya sudah penuh isinya; nilainya dipakai
   /// untuk menggerakkan nominal dari pojok kanan atas menuju tempatnya.
   final double? kemajuanMasuk;
+
+  /// 0..1 untuk kartu depan yang sedang ditinggalkan.
+  ///
+  /// Nominalnya dipudarkan seiring kartu berikutnya naik, supaya tidak ada dua
+  /// angka besar yang bertumpuk selama transisi — sumber tampilan yang tampak
+  /// berbayang sebelumnya.
+  final double pudarNominal;
 }
 
 /// Tumpukan kartu saldo 3D.
@@ -234,6 +244,7 @@ class _TumpukanSaldoState extends State<TumpukanSaldo>
           opasitas: 1 - maju,
           miring: -maju,
           depan: true,
+          pudarNominal: maju,
         ),
       );
     } else {
@@ -275,6 +286,7 @@ class _TumpukanSaldoState extends State<TumpukanSaldo>
           opasitas: 1 - mundur,
           miring: mundur,
           depan: true,
+          pudarNominal: mundur,
         ),
       );
     }
@@ -319,6 +331,7 @@ class _TumpukanSaldoState extends State<TumpukanSaldo>
                                   tersembunyi: widget.tersembunyi,
                                   onToggleSembunyi: widget.onToggleSembunyi,
                                   onTransfer: widget.onTransfer,
+                                  pudarNominal: l.pudarNominal,
                                 )
                               : (l.kemajuanMasuk ?? 0) > 0
                               ? _KartuDepan(
@@ -353,6 +366,7 @@ class _KartuDepan extends StatelessWidget {
     required this.onToggleSembunyi,
     required this.onTransfer,
     this.kemajuanMasuk,
+    this.pudarNominal = 0,
   });
 
   final IsiKartu isi;
@@ -363,6 +377,9 @@ class _KartuDepan extends StatelessWidget {
   /// 0..1 ketika kartu ini sedang naik menggantikan kartu depan. `null` untuk
   /// kartu yang sudah menetap.
   final double? kemajuanMasuk;
+
+  /// 0..1 ketika kartu ini sedang ditinggalkan; nominalnya dipudarkan.
+  final double pudarNominal;
 
   @override
   Widget build(BuildContext context) {
@@ -458,7 +475,13 @@ class _KartuDepan extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: Spacing.xs),
-                _nominal(tema, atas, batas.maxWidth),
+                Opacity(
+                  // Angka lama pergi cepat di awal geseran, sebelum angka yang
+                  // datang membesar — jadi pada satu waktu hanya ada satu angka
+                  // besar yang terbaca, tidak dua yang bersusun.
+                  opacity: (1 - pudarNominal / 0.2).clamp(0.0, 1.0),
+                  child: _nominal(tema, atas, batas.maxWidth),
+                ),
                 if (isi.keterangan != null && !ringkas)
                   Text(
                     isi.keterangan!,
@@ -536,15 +559,20 @@ class _KartuDepan extends StatelessWidget {
 
   /// Nominal besar kartu.
   ///
-  /// Saat kartu naik menggantikan kartu depan, nominalnya bergerak dari pojok
-  /// kanan atas kartu ke tempat aslinya sambil membesar — jadi swipe terlihat
-  /// hidup, bukan kartu kosong yang tiba-tiba terisi.
+  /// Saat kartu naik menggantikan kartu depan, nominalnya terbang dari tempat
+  /// angka kecil di pojok kanan atas menuju tempat aslinya di kiri sambil
+  /// membesar. Titik awal dan akhir dihitung dari ukuran teks sebenarnya, jadi
+  /// awal animasinya tepat menimpa angka kecil pada kartu di belakang — tidak
+  /// ada dua angka yang tampak berebut tempat — dan tepi kanan teks tidak
+  /// pernah keluar dari kartu di tengah perjalanan.
   Widget _nominal(ThemeData tema, Color atas, double lebar) {
+    final teks = tersembunyi ? 'Rp••••••' : formatRupiah(isi.nominal);
+
     final dasar = FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
       child: Text(
-        tersembunyi ? 'Rp••••••' : formatRupiah(isi.nominal),
+        teks,
         style: tema.textTheme.displaySmall?.copyWith(color: atas),
       ),
     );
@@ -552,17 +580,55 @@ class _KartuDepan extends StatelessWidget {
     final p = kemajuanMasuk;
     if (p == null) return dasar;
 
-    final sisa = 1 - p.clamp(0.0, 1.0);
+    // Linear terhadap geseran jari: angka mengikuti kartu yang naik. Kurva
+    // dipercepat di sini membuat angka sudah sampai di tempatnya padahal jari
+    // baru bergerak seperempat jalan — terlihat seperti dua angka menumpuk,
+    // bukan terbang. Kehalusan saat jari dilepas sudah ditangani animasi
+    // pemilik tumpukan.
+    final t = p.clamp(0.0, 1.0);
+    // Lebar teks dipotong selebar kartu, sama seperti yang dilakukan FittedBox.
+    final lebarTeks = math.min(_lebarTeks(tema, teks), lebar);
+
+    final skalaAwal = _skalaNominalKecil(tema);
+    final skala = _lerp(skalaAwal, 1, t);
+
+    // Tepi kanan teks berjalan dari tepi kanan kartu ke lebar teks itu sendiri,
+    // sehingga posisinya selalu di dalam kartu.
+    final tepiKanan = _lerp(lebar, lebarTeks, t);
+
+    // Tinggi satu baris angka kecil pada kartu belakang, dihitung dari
+    // tipografi — bukan angka tetap yang gampang meleset.
+    final turun =
+        (tema.textTheme.labelSmall?.fontSize ?? 11) * 1.35 + Spacing.xs;
+
     return Transform.translate(
-      offset: Offset(lebar * 0.55 * sisa, -26 * sisa),
+      offset: Offset(tepiKanan - lebarTeks * skala, -turun * (1 - t)),
       child: Transform.scale(
-        scale: 0.55 + 0.45 * p.clamp(0.0, 1.0),
+        scale: skala,
         alignment: Alignment.centerLeft,
-        child: Opacity(opacity: 0.6 + 0.4 * p.clamp(0.0, 1.0), child: dasar),
+        child: dasar,
       ),
     );
   }
 }
+
+/// Lebar satu baris teks pada gaya nominal besar kartu.
+double _lebarTeks(ThemeData tema, String teks) {
+  final pelukis = TextPainter(
+    text: TextSpan(text: teks, style: tema.textTheme.displaySmall),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  return pelukis.width;
+}
+
+/// Perbandingan tinggi angka kecil (kartu belakang) dengan angka besar.
+double _skalaNominalKecil(ThemeData tema) {
+  final besar = tema.textTheme.displaySmall?.fontSize ?? 36;
+  final kecil = tema.textTheme.labelMedium?.fontSize ?? 12;
+  return kecil / besar;
+}
+
+double _lerp(double a, double b, double t) => a + (b - a) * t;
 
 /// Kartu yang mengintip di belakang: hanya baris atasnya yang terlihat.
 class _KartuBelakang extends StatelessWidget {
@@ -604,7 +670,12 @@ class _KartuBelakang extends StatelessWidget {
             child: Icon(ikonDari(isi.ikon), size: 11, color: atas),
           ),
           const SizedBox(width: Spacing.sm),
-          Flexible(
+          // Judul mengambil sisa lebar, nominal tetap menempel di tepi kanan
+          // seperti sebelumnya. Keduanya fleksibel dengan perbandingan tetap
+          // supaya angka panjang mengecil (bukan terpotong) tanpa mendorong
+          // nominal ke tengah.
+          Expanded(
+            flex: 3,
             child: Text(
               isi.judul,
               maxLines: 1,
@@ -613,10 +684,8 @@ class _KartuBelakang extends StatelessWidget {
             ),
           ),
           const SizedBox(width: Spacing.sm),
-          // Nominal kartu belakang ikut mengecil bila digitnya panjang; hanya
-          // baris atas kartu ini yang terlihat, jadi angka terpotong di sini
-          // terbaca seperti saldo yang salah.
           Flexible(
+            flex: 2,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,

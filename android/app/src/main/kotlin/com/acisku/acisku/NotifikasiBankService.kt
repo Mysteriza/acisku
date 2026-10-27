@@ -46,7 +46,7 @@ class NotifikasiBankService : NotificationListenerService() {
         if (teks.isBlank()) return
 
         val hasil = PenafsirBank.tafsir(judul, teks) ?: return
-        PreferensiBank.simpanKandidat(this, bank, judul, teks, hasil)
+        PreferensiBank.simpanKandidat(this, bank, hasil)
         tampilkanPermintaan(bank, hasil)
     }
 
@@ -245,18 +245,21 @@ internal object PreferensiBank {
     fun aktif(context: Context): Boolean =
         HomeWidgetPlugin.getData(context).getString(KUNCI_AKTIF, "0") == "1"
 
+    /**
+     * Menyimpan kandidat transaksi untuk dibaca Dart.
+     *
+     * Hanya hasil tafsir yang disimpan — **bukan** teks notifikasi aslinya.
+     * Penyimpanan ini berkas biasa (bukan terenkripsi), sedangkan teks
+     * notifikasi bank memuat nama lawan transaksi dan kalimat lengkapnya; yang
+     * dibutuhkan formulir cuma nominal, arah, dan nama lawan.
+     */
     fun simpanKandidat(
         context: Context,
         bank: NotifikasiBankService.Bank,
-        judul: String,
-        teks: String,
         hasil: PenafsirBank.Hasil,
     ) {
         val data = JSONObject().apply {
-            put("paket", bank.paket)
             put("aplikasi", bank.label)
-            put("judul", judul.take(120))
-            put("teks", teks.take(400))
             put("nominal", hasil.nominal)
             put("tipe", hasil.tipe)
             put("ragu", hasil.ragu)

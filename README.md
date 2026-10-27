@@ -271,8 +271,8 @@ Endpoint (`https://server-cadangan.example`, timeout 15 detik):
 ### Mengirim cadangan
 
 **Tarik Beranda ke bawah** → dialog "Backup ke cloud?" → **Backup**. Hasilnya
-dikabari lewat pesan: "Backup berhasil: N transaksi terkirim" atau "Tidak ada
-perubahan sejak backup terakhir, jadi tidak dikirim ulang".
+dikabari lewat pesan: "Backup berhasil!" atau "Tidak ada yang perlu
+dicadangkan." (isi database sama dengan cadangan terakhir).
 
 Perbandingan memakai sidik SHA-256 atas isi semua tabel (transaksi, dompet,
 kategori, transfer, target, kontribusi) yang disimpan setelah kiriman berhasil.

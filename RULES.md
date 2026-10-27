@@ -13,6 +13,13 @@ Kalau keduanya bertentangan, tanyakan satu kali, jangan menebak.
 
 ## 1. Yang tidak boleh dilakukan tanpa izin
 
+0. **Jangan mengubah apa pun yang tidak diminta.** Hanya kerjakan bagian yang
+   diperintahkan; jangan menyentuh tata letak, teks, warna, alur, atau perilaku
+   lain "sekalian" saat memperbaiki sesuatu. Kalau sebuah perubahan tampak perlu
+   padahal tidak diminta, **laporkan dulu** dan tunggu instruksi. Contoh
+   pelanggaran nyata (2026-10-27): nominal kartu saldo dipindah dari tepi kanan
+   ke kiri saat memperbaiki angka panjang, tanpa instruksi — akibatnya animasi
+   swipe jadi tidak konsisten dan harus diperbaiki ulang.
 1. **Jangan commit atau push** kecuali diminta eksplisit. Build sukses bukan
    alasan untuk commit. (Izin pernah diberikan sekali pada 2026-10-26 untuk
    batch "polish onboarding, wallets, and goals"; izin itu tidak berlaku
@@ -171,8 +178,8 @@ data aplikasi, jadi teks seperti "Diperbarui 22:48" hanya derau yang memakan
 ruang baris kepala.
 17. **Tiap teks harus bermakna.** Tidak ada keterangan bertele-tele atau
 pengulangan yang sudah jelas dari konteks: pesan backup cukup "Backup
-berhasil: N transaksi terkirim", bukan tambahan "(terenkripsi PIN)". Kalau
-sebuah kata tidak menambah informasi, hapus.
+berhasil!", tanpa jumlah transaksi dan tanpa tambahan "(terenkripsi PIN)".
+Kalau sebuah kata tidak menambah informasi, hapus.
 18. **Input suara mengisi empat kolom sekaligus** (jumlah, dompet, kategori,
     catatan) tanpa menunggu urutan isian manual.
     - Lembar suara hanya punya **tombol mikrofon mengambang dan Batal**.
@@ -200,6 +207,13 @@ sebuah kata tidak menambah informasi, hapus.
     riwayat setoran 30 baris per tahap dengan tombol "Muat 30 catatan lagi";
     riwayat transaksi 50 baris. Daftar juga harus bisa di-scroll melewati FAB
     (padding bawah minimal `targetSentuh + xl`).
+25. **Tata letak kartu saldo tidak boleh diubah tanpa instruksi.** Nominal pada
+    kartu yang mengintip di belakang **menempel di tepi kanan**; nominal besar
+    pada kartu depan **rata kiri**. Jangan memindahkan salah satunya, karena
+    animasi swipe mengandalkan posisi itu: angka besar terbang dari tempat angka
+    kecil di pojok kanan atas menuju tempatnya di kiri. Titik awal/akhir animasi
+    dihitung dari ukuran teks sebenarnya (`TextPainter`), bukan angka kira-kira,
+    supaya tidak ada dua angka yang tampak berebut tempat.
 
 ## 5. Aturan data & perhitungan
 
@@ -619,18 +633,23 @@ Belum dikerjakan kecuali disebut lain. Rinciannya ada di percakapan; ringkasnya:
 - ~~**P0** "Hapus seluruh data" membuat aplikasi tidak bisa dibuka lagi (kunci
   database dihapus, berkas `acisku.db` tidak).~~ **Selesai**: berkas database
   ikut dihapus, provider di-invalidasi, dan ada layar pemulihan.
-- **P0** Menghapus target tabungan menahan uang di luar dompet.
+- **P0** Menghapus target tabungan menahan uang di luar dompet. **Masih
+  terbuka** — `GoalRepository.hapus` hanya menandai target terhapus; setoran
+  yang sudah masuk tidak dikembalikan ke dompet mana pun, jadi uang pengguna
+  seolah hilang (bertentangan dengan §5.1). Perlu keputusan pemilik aplikasi:
+  kembalikan dana ke dompet asal, atau tolak penghapusan selama masih ada dana.
 - **P1** Hapus dompet berisi transaksi mengubah Total Saldo diam-diam.
 - **P1** Status izin notifikasi bisa salah di Android ≤ 12.
 - **P1** Riwayat memicu query berulang di ujung daftar.
 - **P1** Widget tidak diperbarui setelah menghapus transaksi / reset data.
 - **P1** Reset catatan tidak membatalkan jadwal notifikasi.
-- **P2** Kode mati: `tambah_dana_sheet.dart`, `setArsip`, `totalTipeHari`,
-  `watchKontribusi`.
+- ~~**P2** Kode mati: `tambah_dana_sheet.dart`, `setArsip`, `totalTipeHari`,
+  `watchKontribusi`.~~ **Selesai**: keempatnya sudah tidak ada di `lib/`.
 - **P2** "Tambah dana" default tanpa dompet; "Setel saldo" tidak menyentuh
   saldo dompet.
 - **P2** Transfer belum punya daftar/riwayat di UI.
 - **P2** Chat Asisten tidak disimpan walau ada tombol hapus percakapan.
-- **P2** Zona waktu pengingat dipatok `Asia/Jakarta`.
+- ~~**P2** Zona waktu pengingat dipatok `Asia/Jakarta`.~~ **Selesai**: zona
+  diambil dari perangkat lewat `flutter_timezone`.
 - **P2** Transaksi baru selalu bertanggal hari ini walau Beranda menampilkan
   hari lain.

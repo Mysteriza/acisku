@@ -53,6 +53,10 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
   }
 
   Future<void> _periksaPresisi() async {
+    // Sebelum daftar selesai dimuat, `_daftar` masih kosong. Menyusun ulang
+    // jadwal dengan daftar kosong akan membatalkan seluruh pengingat pengguna.
+    if (!_muat) return;
+
     final boleh = await _layanan.canScheduleExact();
     final berubah = boleh != _presisi;
 
