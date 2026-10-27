@@ -283,13 +283,59 @@ GROUP BY g.id
     return hasil.read<int>('total');
   }
 
+  /// Menghapus target **beserta seluruh setorannya**, dan mengembalikan dana
+  /// ke dompet asalnya.
+  ///
+  /// Saldo dompet dihitung dari setoran yang belum dihapus (lihat
+  /// `_sqlSaldoDompet`), jadi menandai setoran terhapus otomatis mengembalikan
+  /// uangnya ke dompet yang dulu menjadi sumbernya — tanpa memindahkan angka ke
+  /// tabel lain dan tanpa uang yang tiba-tiba hilang.
+  ///
+  /// Setoran **tanpa dompet** tidak memengaruhi dompet mana pun sejak awal
+  /// (uangnya dianggap sudah dimiliki di luar dompet), jadi tidak ada yang
+  /// dikembalikan; barisnya tetap ditandai terhapus bersama targetnya.
+  /// Keduanya dikerjakan dalam satu transaksi: gagal di tengah berarti tidak
+  /// ada yang berubah.
   Future<void> hapus(String id) async {
     final sekarang = DateTime.now().millisecondsSinceEpoch;
-    await (_db.update(_db.savingGoals)..where((t) => t.id.equals(id))).write(
-      SavingGoalsCompanion(
-        dihapusPada: Value(sekarang),
-        diubahPada: Value(sekarang),
-      ),
-    );
+
+    await _db.transaction(() async {
+      await (_db.update(
+        _db.savingContributions,
+      )..where((t) => t.goalId.equals(id) & t.dihapusPada.isNull())).write(
+        SavingContributionsCompanion(
+          dihapusPada: Value(sekarang),
+          diubahPada: Value(sekarang),
+        ),
+      );
+
+      await (_db.update(_db.savingGoals)..where((t) => t.id.equals(id))).write(
+        SavingGoalsCompanion(
+          dihapusPada: Value(sekarang),
+          diubahPada: Value(sekarang),
+        ),
+      );
+    });
+  }
+
+  /// Total dana yang akan kembali ke dompet bila target ini dihapus, dikelompok
+  /// per dompet. Dipakai layar konfirmasi supaya akibatnya jelas sebelum
+  /// pengguna menekan hapus.
+  Future<Map<String, int>> danaKembaliPerDompet(String goalId) async {
+    final baris = await _db
+        .customSelect(
+          'SELECT wallet_id, COALESCE(SUM(nominal), 0) AS jumlah '
+          'FROM saving_contributions '
+          'WHERE goal_id = ? AND dihapus_pada IS NULL AND wallet_id IS NOT NULL '
+          'GROUP BY wallet_id',
+          variables: [Variable<String>(goalId)],
+          readsFrom: {_db.savingContributions},
+        )
+        .get();
+    return {
+      for (final b in baris)
+        if (b.read<int>('jumlah') != 0)
+          b.read<String>('wallet_id'): b.read<int>('jumlah'),
+    };
   }
 }

@@ -364,7 +364,7 @@ class _SheetRiwayatState extends ConsumerState<_SheetRiwayat> {
                           b.setoran.catatan!,
                         if (b.setoran.walletId == null &&
                             b.setoran.nominal >= 0)
-                          'tanpa dompet',
+                          'tanpa asal dompet',
                       ].join(' · '),
                       onHapus: () async {
                         final yakin = await konfirmasiSederhana(

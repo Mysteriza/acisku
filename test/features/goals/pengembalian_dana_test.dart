@@ -152,4 +152,112 @@ void main() {
       reason: 'penanda tercapai tidak boleh tertinggal setelah saldo turun',
     );
   });
+
+  group('hapus target mengembalikan dana', () {
+    Future<String> targetBaru() => target.simpan(
+      nama: 'Motor Baru',
+      targetNominal: 5000000,
+      ikon: 'savings',
+      warna: 0xFF1E6B4E,
+    );
+
+    test('dana kembali ke setiap dompet asal, tepat jumlahnya', () async {
+      final tunai = await dompetBaru();
+      final rekening = await dompet.simpan(
+        nama: 'Bank Jago',
+        tipe: TipeDompet.bank,
+        saldoAwal: 500000,
+        ikon: 'wallet',
+        warna: 0xFF1E6B4E,
+      );
+      final goalId = await targetBaru();
+
+      await target.tambahDana(goalId: goalId, walletId: tunai, nominal: 250000);
+      await target.tambahDana(
+        goalId: goalId,
+        walletId: rekening,
+        nominal: 120000,
+      );
+
+      expect(await db.saldoWallet(tunai), 750000);
+      expect(await db.saldoWallet(rekening), 380000);
+
+      await target.hapus(goalId);
+
+      expect(
+        await db.saldoWallet(tunai),
+        1000000,
+        reason: 'dana dari dompet Tunai harus utuh kembali',
+      );
+      expect(
+        await db.saldoWallet(rekening),
+        500000,
+        reason: 'dana dari dompet Bank Jago harus utuh kembali',
+      );
+    });
+
+    test('setoran tanpa asal dompet tidak menggeser dompet mana pun', () async {
+      final tunai = await dompetBaru();
+      final goalId = await targetBaru();
+
+      await target.tambahDana(goalId: goalId, nominal: 200000);
+      await target.tambahDana(goalId: goalId, walletId: tunai, nominal: 100000);
+      expect(await db.saldoWallet(tunai), 900000);
+
+      await target.hapus(goalId);
+
+      expect(
+        await db.saldoWallet(tunai),
+        1000000,
+        reason: 'dana tanpa asal dompet tidak boleh menambah saldo dompet',
+      );
+    });
+
+    test('target dan setorannya hilang dari daftar sesudah dihapus', () async {
+      final tunai = await dompetBaru();
+      final goalId = await targetBaru();
+      await target.tambahDana(goalId: goalId, walletId: tunai, nominal: 100000);
+
+      await target.hapus(goalId);
+
+      expect(await target.watchAktif().first, isEmpty);
+      expect(await target.watchRiwayat(goalId).first, isEmpty);
+    });
+
+    test(
+      'danaKembaliPerDompet memperkirakan pengembalian per dompet',
+      () async {
+        final tunai = await dompetBaru();
+        final rekening = await dompet.simpan(
+          nama: 'Bank Jago',
+          tipe: TipeDompet.bank,
+          saldoAwal: 0,
+          ikon: 'wallet',
+          warna: 0xFF1E6B4E,
+        );
+        final goalId = await targetBaru();
+
+        await target.tambahDana(
+          goalId: goalId,
+          walletId: tunai,
+          nominal: 70000,
+        );
+        await target.tambahDana(
+          goalId: goalId,
+          walletId: rekening,
+          nominal: 30000,
+        );
+        await target.tambahDana(goalId: goalId, nominal: 50000);
+
+        final kembali = await target.danaKembaliPerDompet(goalId);
+
+        expect(kembali, {tunai: 70000, rekening: 30000});
+        expect(
+          kembali.values.fold<int>(0, (a, b) => a + b),
+          100000,
+          reason: 'dana tanpa asal dompet tidak ikut dihitung kembali',
+        );
+      },
+    );
+  });
 }

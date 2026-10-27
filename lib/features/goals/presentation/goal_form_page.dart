@@ -240,15 +240,31 @@ class _KartuTarget extends ConsumerWidget {
               child: IconButton(
                 tooltip: 'Hapus target',
                 onPressed: () async {
+                  final repo = await ref.read(goalRepositoryProvider.future);
+                  // Dana yang kembali dihitung per dompet supaya pengguna tahu
+                  // ke mana uangnya pergi sebelum menghapus.
+                  final kembali = await repo.danaKembaliPerDompet(goal.id);
+                  final totalKembali = kembali.values.fold<int>(
+                    0,
+                    (a, b) => a + b,
+                  );
+                  final tanpaAsal = terkumpul - totalKembali;
+
+                  if (!context.mounted) return;
                   final yakin = await konfirmasiSederhana(
                     context,
                     judul: 'Hapus target?',
-                    pesan:
-                        'Riwayat setoran tetap tersimpan, tetapi target ini '
-                        'hilang dari daftar.',
+                    pesan: [
+                      if (totalKembali > 0)
+                        '${formatRupiah(totalKembali)} kembali ke '
+                            '${kembali.length} dompet asalnya.',
+                      if (tanpaAsal > 0)
+                        '${formatRupiah(tanpaAsal)} berasal dari dana tanpa '
+                            'asal dompet, jadi tidak kembali ke dompet mana pun.',
+                      'Riwayat target ini ikut dihapus.',
+                    ].join(' '),
                   );
                   if (!yakin) return;
-                  final repo = await ref.read(goalRepositoryProvider.future);
                   await repo.hapus(goal.id);
                   await sinkronkanWidget(ref);
                 },

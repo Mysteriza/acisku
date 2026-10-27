@@ -53,6 +53,14 @@ Kalau keduanya bertentangan, tanyakan satu kali, jangan menebak.
 7. **Simpan salinan APK siap-pasang di root proyek** setelah setiap build rilis
    untuk HP, supaya bisa langsung diambil tanpa menelusuri `build/`.
    Namanya: `Acisku-<versi>-arm64.apk`. Berkas `.apk` tidak boleh di-commit.
+7a. **Setiap selesai mengubah kode, WAJIB build APK rilis** — jangan menunggu
+   diminta. Urutannya: `dart format` → `flutter analyze` → `flutter test` →
+   `flutter build apk --release --split-per-abi --obfuscate
+   --split-debug-info=build/symbols` → salin `app-arm64-v8a-release.apk` ke
+   `Acisku-<versi>-arm64.apk` di root → buktikan tanda tangannya.
+7b. **Memasang ke HP fisik hanya bila diminta eksplisit.** Jangan menjalankan
+   `adb install` atas inisiatif sendiri, walaupun HP sedang tersambung. Build
+   tetap jalan; pemasangan menunggu perintah.
 8. **Build rilis untuk HP wajib memakai kunci rilis**, bukan kunci debug:
    pastikan `android/key.properties` ada, lalu buktikan dengan
    `apksigner verify --print-certs`.
@@ -224,6 +232,29 @@ Kalau sebuah kata tidak menambah informasi, hapus.
 2. **Hapus = uang kembali.** Menghapus transaksi mengembalikan saldo; menghapus
    setoran target mengembalikan dana ke dompet asal.
 3. **Dompet dan kategori dihapus secara lunak** supaya riwayat tetap terbaca.
+3a. **Menghapus target tabungan mengembalikan dana per dompet asal.** Riwayat
+   setoran adalah sumber kebenaran: setiap setoran tahu dompet asalnya, jadi
+   saat target dihapus seluruh setoran aktifnya ditandai terhapus dalam **satu
+   transaksi** dengan targetnya. Karena saldo dompet = `saldo_awal + transaksi
+   ± transfer − setoran aktif`, uangnya otomatis kembali ke dompet yang dulu
+   menjadi sumbernya — tanpa memindahkan angka ke tabel lain.
+   - **Setoran tanpa asal dompet** (dana yang ditambahkan tanpa memilih dompet,
+     termasuk penyesuaian "Setel saldo") tidak pernah mengurangi dompet mana
+     pun, jadi tidak ada yang dikembalikan. Riwayatnya **wajib** menuliskannya
+     sebagai **"tanpa asal dompet"**, bukan dibiarkan tampak seperti setoran
+     biasa.
+   - Layar konfirmasi wajib menyebut akibatnya sebelum menghapus: berapa yang
+     kembali, ke berapa dompet, dan berapa yang berasal dari dana tanpa asal
+     dompet.
+3b. **Menghapus dompet wajib menyebut akibat uangnya.** Pesan konfirmasi
+   menyebut jumlah transaksi **dan** saldo yang ikut keluar dari Total Saldo.
+   Dilarang menghapus dompet tanpa memberi tahu bahwa angkanya berubah.
+3c. **Semua operasi uang dikerjakan dalam satu transaksi database.** Gagal di
+   tengah berarti tidak ada yang berubah (tidak ada setengah pengembalian).
+3d. **Reset/hapus seluruh data menghapus semua tabel uang sekaligus**
+   (`saving_contributions`, `transactions`, `transfers`, `saving_goals`,
+   `wallets`), supaya tidak ada setoran yang tertinggal dan membuat saldo
+   dompet baru salah.
 4. **Cadangan memuat pengaturan** (tema, kunci otomatis, biometrik, pengingat,
    model AI, sembunyikan saldo, **baca notifikasi bank**, **mode debugging**),
    **tetapi tidak pernah** token cadangan,
@@ -604,6 +635,33 @@ Catatan: gunakan emulator Android; selalu ikuti aturan global.
     boleh menunda sampai satu jam — perilaku resmi alarm tidak presisi);
   - izin diberikan → kartu peringatan hilang dan alarm menjadi `window=0`.
 
+### 2026-10-27 — Arus uang dirapikan (hapus target mengembalikan dana)
+
+- Instruksi pemilik aplikasi: riwayat setoran sudah tahu dompet asal, jadi
+  menghapus target harus mengembalikan dana ke tiap dompet asal; dana yang
+  ditambahkan **tanpa asal dompet** memang dilepas (tidak kembali) dan harus
+  tercatat begitu di riwayat. Seluruh arus uang (masuk, keluar, transfer,
+  pindah, hapus) harus masuk akal dan tercatat. → Menjadi **§5.3a–3d**.
+- Perubahan:
+  1. `GoalRepository.hapus` menandai terhapus **semua setoran aktif** target
+     dalam satu transaksi bersama targetnya. Karena saldo dompet dihitung dari
+     setoran aktif, dana otomatis kembali ke dompet asalnya tanpa memindahkan
+     angka ke tabel lain.
+  2. `GoalRepository.danaKembaliPerDompet` memberi rincian pengembalian per
+     dompet; dipakai layar konfirmasi yang kini menyebut berapa yang kembali,
+     ke berapa dompet, dan berapa yang berasal dari dana tanpa asal dompet.
+  3. Riwayat setoran menuliskan **"tanpa asal dompet"** (dulu: "tanpa dompet").
+  4. Konfirmasi hapus dompet menyebut jumlah transaksi **dan** saldo yang keluar
+     dari Total Saldo — tidak lagi diam-diam.
+- Bukti (tes otomatis, `test/features/goals/pengembalian_dana_test.dart`):
+  - setoran 250.000 dari **Tunai** + 120.000 dari **Bank Jago** → hapus target
+    → Tunai kembali ke 1.000.000 dan Bank Jago ke 500.000;
+  - setoran 200.000 **tanpa asal dompet** + 100.000 dari Tunai → hapus target
+    → Tunai kembali utuh 1.000.000 (dana tanpa asal dompet tidak menambah saldo
+    dompet mana pun);
+  - `danaKembaliPerDompet` mengembalikan `{Tunai: 70.000, Bank Jago: 30.000}`
+    dan tidak menghitung setoran tanpa dompet.
+
 ### Hasil pemeriksaan UI 2026-10-26 (5 dompet, 5 target)
 Sudah diperbaiki pada batch ini:
 
@@ -633,12 +691,13 @@ Belum dikerjakan kecuali disebut lain. Rinciannya ada di percakapan; ringkasnya:
 - ~~**P0** "Hapus seluruh data" membuat aplikasi tidak bisa dibuka lagi (kunci
   database dihapus, berkas `acisku.db` tidak).~~ **Selesai**: berkas database
   ikut dihapus, provider di-invalidasi, dan ada layar pemulihan.
-- **P0** Menghapus target tabungan menahan uang di luar dompet. **Masih
-  terbuka** — `GoalRepository.hapus` hanya menandai target terhapus; setoran
-  yang sudah masuk tidak dikembalikan ke dompet mana pun, jadi uang pengguna
-  seolah hilang (bertentangan dengan §5.1). Perlu keputusan pemilik aplikasi:
-  kembalikan dana ke dompet asal, atau tolak penghapusan selama masih ada dana.
-- **P1** Hapus dompet berisi transaksi mengubah Total Saldo diam-diam.
+- ~~**P0** Menghapus target tabungan menahan uang di luar dompet.~~ **Selesai**: seluruh
+  setoran aktif ditandai terhapus bersama targetnya dalam satu transaksi, jadi
+  dana kembali ke dompet asalnya (lihat §5.3a). Setoran tanpa asal dompet tidak
+  dikembalikan dan tercatat sebagai "tanpa asal dompet".
+- ~~**P1** Hapus dompet berisi transaksi mengubah Total Saldo diam-diam.~~
+  **Selesai**: konfirmasi kini menyebut jumlah transaksi **dan** saldo yang
+  keluar dari Total Saldo (§5.3b).
 - **P1** Status izin notifikasi bisa salah di Android ≤ 12.
 - **P1** Riwayat memicu query berulang di ujung daftar.
 - **P1** Widget tidak diperbarui setelah menghapus transaksi / reset data.

@@ -30,17 +30,29 @@ Future<void> tampilkanFormDompet(
 
 /// Konfirmasi penghapusan dompet, dipakai dari geser-hapus maupun dari lembar
 /// ubah dompet supaya kalimatnya selalu sama.
-Future<bool> konfirmasiHapusDompet(BuildContext context, int jumlah) {
+///
+/// Akibatnya terhadap uang disebut apa adanya: saldo dompet ini keluar dari
+/// Total Saldo, sedangkan transaksinya tetap tersimpan. Sebelumnya pesan ini
+/// hanya menyebut jumlah transaksi, sehingga saldo bisa berubah tanpa
+/// pengguna sadar.
+Future<bool> konfirmasiHapusDompet(
+  BuildContext context,
+  int jumlah, {
+  int saldo = 0,
+}) {
+  final bagian = <String>[
+    if (jumlah > 0)
+      'Dompet ini punya $jumlah transaksi; transaksinya tetap tersimpan tetapi tidak lagi dihitung.',
+    if (saldo != 0)
+      'Saldo ${formatRupiah(saldo)} ikut keluar dari Total Saldo.',
+    if (jumlah == 0 && saldo == 0) 'Dompet ini akan dihapus dari daftar.',
+  ];
+
   return showDialog<bool>(
     context: context,
     builder: (konteks) => AlertDialog(
       title: const Text('Hapus dompet?'),
-      content: Text(
-        jumlah > 0
-            ? 'Dompet ini punya $jumlah transaksi. Transaksi tetap tersimpan, '
-                  'tetapi dompet tidak muncul di pilihan baru.'
-            : 'Dompet ini akan dihapus dari daftar.',
-      ),
+      content: Text(bagian.join(' ')),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(konteks, false),
@@ -138,7 +150,11 @@ class _FormDompetState extends ConsumerState<FormDompet> {
     final jumlah = await repo.jumlahTransaksi(widget.awal!.id);
     if (!mounted) return;
 
-    final yakin = await konfirmasiHapusDompet(context, jumlah);
+    final yakin = await konfirmasiHapusDompet(
+      context,
+      jumlah,
+      saldo: widget.saldoSaatIni,
+    );
     if (!yakin) return;
     await repo.hapus(widget.awal!.id);
     await sinkronkanWidget(ref);

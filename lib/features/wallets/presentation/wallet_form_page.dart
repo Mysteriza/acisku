@@ -75,7 +75,11 @@ class WalletFormPage extends ConsumerWidget {
                       );
                       final jumlah = await repo.jumlahTransaksi(d.id);
                       if (!context.mounted) return false;
-                      return konfirmasiHapusDompet(context, jumlah);
+                      return konfirmasiHapusDompet(
+                        context,
+                        jumlah,
+                        saldo: peta[d.id] ?? d.saldoAwal,
+                      );
                     },
                     hapus: () async {
                       final repo = await ref.read(
