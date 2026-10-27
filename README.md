@@ -146,11 +146,18 @@ skemanya dikenali.
 
 Satu berkas cadangan memuat: transaksi, dompet, kategori, transfer, target
 tabungan, kontribusinya, dan **preferensi aplikasi** (tema, kunci otomatis,
-biometrik, pengingat harian, model AI, sembunyikan saldo). Yang **tidak pernah**
-masuk cadangan: token cadangan dan kunci API Gemini — keduanya tinggal di Android
-Keystore dan tidak pernah menyentuh database maupun berkas cadangan. Pembukuan
-perangkat (status onboarding, izin yang sudah diminta, waktu backup terakhir)
-juga tidak ikut, supaya perangkat baru tetap melewati onboarding dari awal.
+biometrik, pengingat harian, model AI, sembunyikan saldo, baca notifikasi bank,
+mode debugging). Yang **tidak pernah** masuk cadangan: token cadangan dan kunci
+API Gemini — keduanya tinggal di Android Keystore dan tidak pernah menyentuh
+database maupun berkas cadangan. Pembukuan perangkat (status onboarding, izin
+yang sudah diminta, waktu backup terakhir) juga tidak ikut, supaya perangkat
+baru tetap melewati onboarding dari awal.
+
+**Baca notifikasi bank** dan **mode debugging** ikut kembali tanpa diatur ulang:
+nilainya tersimpan di database (yang dicadangkan), lalu sesudah pemulihan
+disalin ke tempat yang dibaca sisi Android — `w_baca_bank` untuk
+`NotifikasiBankService`, dan berkas `debug.aktif` untuk mode debugging. Jadi
+keduanya langsung aktif seperti di perangkat asal.
 
 Soal kerahasiaan: koneksi ke server memakai HTTPS, dan isi cadangan **dienkripsi
 aplikasi** sebelum dikirim — **AES-256-GCM**. Server hanya menerima amplop

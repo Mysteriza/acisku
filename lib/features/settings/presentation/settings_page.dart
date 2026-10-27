@@ -8,6 +8,7 @@ import '../../../core/debug/log_debug.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/app_lock_controller.dart';
 import '../../../core/format/tanggal.dart';
+import '../../../core/settings/preferensi_runtime.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/konfirmasi_hapus.dart';
 import '../../../services/notifications/notification_service.dart';
@@ -87,7 +88,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     final status = await IzinService().status();
     if (!mounted || status == null || status.aksesNotifikasi) return;
 
-    await HomeWidgetService.setBacaBank(false);
+    await _simpanBacaBank(false);
     LogDebug.instance.peringatan(
       'Akses notifikasi dicabut; pembacaan bank mati.',
     );
@@ -95,9 +96,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     setState(() => _bacaBank = false);
   }
 
+  /// Menyimpan sakelar ke database **dan** ke tempat yang dibaca Android.
+  ///
+  /// Database yang dicadangkan; penyimpanan widget yang dibaca
+  /// `NotifikasiBankService`. Keduanya harus berisi nilai yang sama.
+  Future<void> _simpanBacaBank(bool nilai) async {
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    await repo.setBacaBankAktif(nilai);
+    await HomeWidgetService.setBacaBank(nilai);
+  }
+
   Future<void> _setBacaBank(bool nilai) async {
     if (!nilai) {
-      await HomeWidgetService.setBacaBank(false);
+      await _simpanBacaBank(false);
       LogDebug.instance.info('Baca notifikasi bank dimatikan.');
       if (mounted) setState(() => _bacaBank = false);
       return;
@@ -120,13 +131,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       return;
     }
 
-    await HomeWidgetService.setBacaBank(true);
+    await _simpanBacaBank(true);
     LogDebug.instance.info('Baca notifikasi bank dinyalakan.');
     if (mounted) setState(() => _bacaBank = true);
   }
 
   Future<void> _setDebug(bool nilai) async {
     await LogDebug.instance.setAktif(nilai);
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    await repo.setDebugAktif(LogDebug.instance.aktif);
     if (!mounted) return;
     setState(() => _debug = LogDebug.instance.aktif);
   }
@@ -151,7 +164,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     if (lock != tersimpan) await repo.setAutoLockDetik(lock);
     final terakhirBackup = await repo.backupTerakhir();
     final pinAktif = await ref.read(pinHasherProvider).sudahDiatur();
-    final bacaBank = await HomeWidgetService.bacaBankAktif();
+
+    // Nilai dari database disalin ke sisi Android dulu, lalu dibaca kembali:
+    // itulah sumber kebenaran, termasuk sesudah pemulihan cadangan.
+    await terapkanSakelarAndroid(ref);
+    final bacaBank = await repo.bacaBankAktif();
+    final debug = await repo.debugAktif();
     if (!mounted) return;
     setState(() {
       _biometrik = bio;
@@ -159,7 +177,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       _terakhirBackup = terakhirBackup;
       _pinAktif = pinAktif;
       _bacaBank = bacaBank;
-      _debug = LogDebug.instance.aktif;
+      _debug = debug;
       _muat = true;
     });
   }

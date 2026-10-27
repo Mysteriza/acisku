@@ -123,7 +123,8 @@ sebuah kata tidak menambah informasi, hapus.
    setoran target mengembalikan dana ke dompet asal.
 3. **Dompet dan kategori dihapus secara lunak** supaya riwayat tetap terbaca.
 4. **Cadangan memuat pengaturan** (tema, kunci otomatis, biometrik, pengingat,
-   model AI, sembunyikan saldo), **tetapi tidak pernah** token cadangan,
+   model AI, sembunyikan saldo, **baca notifikasi bank**, **mode debugging**),
+   **tetapi tidak pernah** token cadangan,
    API key, atau pembukuan perangkat (onboarding/izin/waktu backup).
 5. Cadangan = JSON, database lokal = SQLite terenkripsi SQLCipher. Muatan
    cadangan **dienkripsi AES-256-GCM** sebelum dikirim; server hanya menyimpan

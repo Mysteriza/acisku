@@ -297,6 +297,117 @@ void main() {
     expect((await db.select(db.transactions).get()).single.id, 'tx-server');
   });
 
+  group('sakelar Pengaturan ikut cadangan', () {
+    /// Muatan cadangan yang dibuat dari database sekarang.
+    Future<Map<String, Object?>> muatanSekarang() async =>
+        layanan(MockClient((_) async => http.Response('{}', 200))).muatan();
+
+    test('baca bank dan mode debugging ikut dikirim', () async {
+      final repo = SettingsRepository(db);
+      await repo.setBacaBankAktif(true);
+      await repo.setDebugAktif(true);
+
+      final pengaturan =
+          (await muatanSekarang())['settings']! as Map<String, String>;
+
+      expect(pengaturan[MetaKey.bacaBankAktif], '1');
+      expect(pengaturan[MetaKey.debugAktif], '1');
+    });
+
+    test('pemulihan mengembalikan sakelar dari cadangan', () async {
+      final walletId = await dompetBaru();
+      final kategori = await kategoriPertama(TipeTransaksi.pengeluaran);
+
+      final isi = <String, Object?>{
+        ...await muatanSekarang(),
+        'wallets': [barisDompet(walletId)],
+        'transactions': [
+          barisTransaksi(
+            id: 'tx-restore',
+            walletId: walletId,
+            categoryId: kategori,
+          ),
+        ],
+        'settings': {
+          MetaKey.tema: 'gelap',
+          MetaKey.bacaBankAktif: '1',
+          MetaKey.debugAktif: '1',
+        },
+      };
+
+      final service = layanan(
+        MockClient((permintaan) async {
+          if (permintaan.url.path == '/backups') {
+            return http.Response(
+              jsonEncode({
+                'backups': [
+                  {'id': 'baru', 'time': '2026-10-25T10:00:00Z', 'bytes': 10},
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response(jsonEncode(isi), 200);
+        }),
+      );
+
+      await service.pulihkanCadangan((await service.cadanganTerbaru())!);
+
+      final repo = SettingsRepository(db);
+      expect(await repo.bacaBankAktif(), isTrue);
+      expect(await repo.debugAktif(), isTrue);
+      expect(await repo.tema(), 'gelap');
+    });
+
+    test(
+      'cadangan lama tanpa sakelar tidak mematikan setelan perangkat',
+      () async {
+        // Cadangan dari versi sebelum kedua sakelar dicadangkan: bagian
+        // `settings` tidak memuat kuncinya, jadi nilai di perangkat bertahan.
+        final repo = SettingsRepository(db);
+        await repo.setBacaBankAktif(true);
+        await repo.setDebugAktif(true);
+
+        final walletId = await dompetBaru();
+        final kategori = await kategoriPertama(TipeTransaksi.pengeluaran);
+        final isi = <String, Object?>{
+          ...await muatanSekarang(),
+          'wallets': [barisDompet(walletId)],
+          'transactions': [
+            barisTransaksi(
+              id: 'tx-lama',
+              walletId: walletId,
+              categoryId: kategori,
+            ),
+          ],
+          'settings': {MetaKey.tema: 'terang'},
+        };
+
+        final service = layanan(
+          MockClient((permintaan) async {
+            if (permintaan.url.path == '/backups') {
+              return http.Response(
+                jsonEncode({
+                  'backups': [
+                    {'id': 'lama', 'time': '2026-10-24T10:00:00Z', 'bytes': 9},
+                  ],
+                }),
+                200,
+              );
+            }
+            return http.Response(jsonEncode(isi), 200);
+          }),
+        );
+
+        await service.pulihkanCadangan((await service.cadanganTerbaru())!);
+
+        expect(await repo.tema(), 'terang');
+        expect(await repo.bacaBankAktif(), isTrue);
+        expect(await repo.debugAktif(), isTrue);
+      },
+    );
+  });
+
   test('cadanganTerbaru kosong saat server belum punya backup', () async {
     final kosong = await layanan(
       MockClient((_) async => http.Response('{"backups":[]}', 200)),

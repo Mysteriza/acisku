@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../services/notifications/notification_service.dart';
+import '../../services/widget_bridge/home_widget_service.dart';
+import '../debug/log_debug.dart';
 import '../providers.dart';
 
 /// Menerjemahkan nilai tersimpan menjadi mode tema.
@@ -32,8 +34,36 @@ Future<void> susunUlangPengingat(WidgetRef ref) async {
   await NotificationService().jadwalkanDaftar(daftar);
 }
 
+/// Menyalin sakelar yang dibaca sisi Android ke tempat yang benar.
+///
+/// Dua preferensi hidup di dua tempat sekaligus: nilai yang dicadangkan ada di
+/// database, sedangkan pemakainya di sisi Android — `NotifikasiBankService`
+/// membaca penyimpanan widget, dan mode debugging dibaca dari berkas penanda
+/// sebelum database terbuka. Fungsi ini yang menjembatani keduanya.
+///
+/// Dipanggil setelah pemulihan supaya konfigurasi dari cadangan langsung
+/// berlaku, dan saat halaman Pengaturan dibuka untuk merapikan selisih —
+/// termasuk pemasangan yang sudah menyalakan sakelarnya sebelum nilainya mulai
+/// disimpan di database (nilai itulah yang diadopsi, bukan ditimpa mati).
+Future<void> terapkanSakelarAndroid(WidgetRef ref) async {
+  final repo = await ref.read(settingsRepositoryProvider.future);
+
+  final bankTersimpan = await repo.bacaBankTersimpan();
+  final bank = bankTersimpan ?? await HomeWidgetService.bacaBankAktif();
+  if (bankTersimpan == null) await repo.setBacaBankAktif(bank);
+  await HomeWidgetService.setBacaBank(bank);
+
+  final debugTersimpan = await repo.debugTersimpan();
+  final debug = debugTersimpan ?? LogDebug.instance.aktif;
+  if (debugTersimpan == null) await repo.setDebugAktif(debug);
+  if (debug != LogDebug.instance.aktif) {
+    await LogDebug.instance.setAktif(debug);
+  }
+}
+
 /// Menerapkan semua preferensi yang bisa berubah saat aplikasi berjalan.
 Future<void> terapkanPreferensiTersimpan(WidgetRef ref) async {
   await muatTemaTersimpan(ref);
   await susunUlangPengingat(ref);
+  await terapkanSakelarAndroid(ref);
 }

@@ -36,6 +36,10 @@ const List<String> _kunciIsi = [
 /// `onboarding_selesai`, `izin_diminta`, waktu backup terakhir, dan sidik
 /// cadangan. Memulihkan pembukuan itu akan membuat perangkat baru mengira
 /// onboarding sudah tuntas, padahal PIN belum dibuat.
+///
+/// `baca_bank_aktif` dan `debug_aktif` disimpan di database walau sisi Android
+/// membacanya dari penyimpanan lain; nilainya disalin kembali sesudah
+/// pemulihan supaya pengguna tidak perlu menyalakan sakelarnya lagi.
 const Set<String> kunciPengaturanDicadangkan = {
   MetaKey.tema,
   MetaKey.autoLockDetik,
@@ -43,6 +47,8 @@ const Set<String> kunciPengaturanDicadangkan = {
   MetaKey.modelAi,
   MetaKey.saldoTersembunyi,
   MetaKey.pengingatDaftar,
+  MetaKey.bacaBankAktif,
+  MetaKey.debugAktif,
 };
 
 /// Apa yang terjadi pada satu permintaan cadangan manual.

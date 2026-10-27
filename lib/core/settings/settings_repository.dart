@@ -21,6 +21,18 @@ abstract final class MetaKey {
   static const sidikCadangan = 'backup_sidik_v1';
   static const modelAi = 'model_ai';
   static const saldoTersembunyi = 'saldo_tersembunyi';
+
+  /// Sakelar "Baca notifikasi bank".
+  ///
+  /// Nilainya juga ditulis ke penyimpanan milik widget karena sisi Android
+  /// (`NotifikasiBankService`) membacanya tanpa Flutter. **Database adalah
+  /// sumber kebenaran**: nilainya ikut dicadangkan, lalu disalin ke sisi
+  /// Android saat aplikasi jalan dan sesudah pemulihan.
+  static const bacaBankAktif = 'baca_bank_aktif';
+
+  /// Sakelar "Mode debugging". Sama seperti [bacaBankAktif], nilainya disalin
+  /// ke berkas penanda yang dibaca sebelum database terbuka.
+  static const debugAktif = 'debug_aktif';
 }
 
 /// Preferensi aplikasi yang tersimpan di database lokal.
@@ -37,6 +49,13 @@ class SettingsRepository {
   Future<bool> _bacaBool(String kunci, {bool bawaan = false}) async {
     final nilai = await _baca(kunci);
     if (nilai == null) return bawaan;
+    return nilai == '1';
+  }
+
+  /// Sama seperti [_bacaBool], tetapi membedakan "belum disimpan" dari "mati".
+  Future<bool?> _bacaBoolAtauNull(String kunci) async {
+    final nilai = await _baca(kunci);
+    if (nilai == null) return null;
     return nilai == '1';
   }
 
@@ -172,4 +191,21 @@ class SettingsRepository {
       _bacaBool(MetaKey.saldoTersembunyi, bawaan: false);
   Future<void> setSaldoTersembunyi(bool nilai) =>
       _tulisBool(MetaKey.saldoTersembunyi, nilai);
+
+  // Sakelar fitur yang juga dibaca sisi Android
+  Future<bool> bacaBankAktif() =>
+      _bacaBool(MetaKey.bacaBankAktif, bawaan: false);
+
+  /// Nilai tersimpan, atau `null` bila belum pernah disimpan.
+  Future<bool?> bacaBankTersimpan() => _bacaBoolAtauNull(MetaKey.bacaBankAktif);
+
+  Future<void> setBacaBankAktif(bool nilai) =>
+      _tulisBool(MetaKey.bacaBankAktif, nilai);
+
+  Future<bool> debugAktif() => _bacaBool(MetaKey.debugAktif, bawaan: false);
+
+  Future<bool?> debugTersimpan() => _bacaBoolAtauNull(MetaKey.debugAktif);
+
+  Future<void> setDebugAktif(bool nilai) =>
+      _tulisBool(MetaKey.debugAktif, nilai);
 }
