@@ -90,7 +90,17 @@ class NotifikasiBankService : NotificationListenerService() {
     private fun rupiah(nilai: Long): String =
         "Rp" + NumberFormat.getNumberInstance(Locale("in", "ID")).format(nilai)
 
-    /** Bank yang didukung. Paketnya yang diperiksa, bukan nama pengirim. */
+    /**
+     * Bank yang didukung. Paketnya yang diperiksa, bukan nama pengirim.
+     *
+     * Nama paket ditulis **persis** dan dibandingkan dengan `==`, bukan
+     * `contains`: nama paket Android peka huruf besar-kecil (perhatikan huruf
+     * B pada `digitalBanking`), dan mencocokkan sebagian akan membuka pintu
+     * bagi aplikasi lain yang menamai dirinya mirip. Kalau salah satu bank
+     * mengganti nama paketnya, pembacaan untuk bank itu berhenti tanpa pesan —
+     * perbarui di sini, lalu pastikan nama paket aslinya lewat
+     * `adb shell dumpsys notification` saat notifikasi bank itu muncul.
+     */
     enum class Bank(val paket: String, val label: String, val idNotifikasi: Int) {
         JAGO("com.jago.digitalBanking", "Jago", 7401),
         BRI("id.co.bri.brimo", "BRI", 7402),
