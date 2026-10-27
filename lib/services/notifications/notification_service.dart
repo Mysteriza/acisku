@@ -1,4 +1,5 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -23,13 +24,37 @@ class NotificationService {
     if (_siap) return;
 
     tzdata.initializeTimeZones();
-    tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
+    // Zona waktu diambil dari perangkat. Dokumentasi `timezone` menyatakan
+    // paket itu tidak bisa membaca zona perangkat sendiri dan menyarankan
+    // `flutter_timezone`; mematok "Asia/Jakarta" membuat pengingat berbunyi
+    // pada jam yang salah begitu pengguna berada di zona lain.
+    tz.setLocalLocation(tz.getLocation(await _namaZonaPerangkat()));
 
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     await _plugin.initialize(
       settings: const InitializationSettings(android: android),
     );
     _siap = true;
+  }
+
+  /// Nama zona waktu perangkat, mis. `Asia/Jakarta`.
+  ///
+  /// Bila platform tidak menjawab, jadwal memakai offset perangkat saat ini
+  /// sebagai gantinya — bukan zona tetap — supaya jam pengingat tetap mengikuti
+  /// pengguna, bukan pabrik.
+  Future<String> _namaZonaPerangkat() async {
+    try {
+      final zona = await FlutterTimezone.getLocalTimezone();
+      if (zona.identifier.isNotEmpty) return zona.identifier;
+    } on Object {
+      // Dibiarkan: cadangan di bawah tetap menghasilkan jadwal yang benar.
+    }
+
+    final offset = DateTime.now().timeZoneOffset;
+    for (final nama in tz.timeZoneDatabase.locations.keys) {
+      if (tz.getLocation(nama).currentTimeZone.offset == offset) return nama;
+    }
+    return 'UTC';
   }
 
   Future<bool> mintaIzin() async {
@@ -42,9 +67,9 @@ class NotificationService {
 
   /// Meminta izin alarm presisi (Android 12+).
   ///
-  /// Tanpa izin ini pengingat tetap dijadwalkan, tetapi Android boleh
-  /// menundanya; dengan izin, notifikasi muncul pada jam yang ditulis pengguna.
-  /// Mengembalikan `true` bila jadwal presisi boleh dipakai.
+  /// Mengikuti alur resmi Android: periksa dengan `canScheduleExactAlarms()`,
+  /// lalu buka layar "Alarm & pengingat" bila belum diizinkan. Mengembalikan
+  /// `true` bila jadwal presisi boleh dipakai.
   Future<bool> mintaIzinPresisi() async {
     await siapkan();
     final android = _plugin
@@ -53,9 +78,23 @@ class NotificationService {
         >();
     if (android == null) return false;
 
-    if (await android.canScheduleExactNotifications() == true) return true;
+    if (await canScheduleExact()) return true;
     final diberikan = await android.requestExactAlarmsPermission() ?? false;
-    return diberikan || await android.canScheduleExactNotifications() == true;
+    return diberikan || await canScheduleExact();
+  }
+
+  /// Apakah Android mengizinkan jadwal presisi saat ini.
+  ///
+  /// `false` berarti pengingat tetap dijadwalkan dengan mode tidak presisi
+  /// (Android boleh menundanya sampai satu jam), jadi layar Pengingat memberi
+  /// tahu pengguna dan menawarkan tombol untuk mengaktifkannya.
+  Future<bool> canScheduleExact() async {
+    await siapkan();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    return await android?.canScheduleExactNotifications() ?? false;
   }
 
   /// Menyusun ulang seluruh pengingat: jadwal lama dibatalkan lebih dulu,

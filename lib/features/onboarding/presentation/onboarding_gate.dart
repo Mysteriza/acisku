@@ -165,12 +165,6 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     // terlihat sudah memakai pilihan pengguna, bukan tema sistem.
     await muatTemaTersimpan(ref);
 
-    // Jadwal pengingat disusun ulang setiap aplikasi dibuka. Ini yang membuat
-    // pengingat ikut menjadi presisi setelah pengguna memberi izin alarm, dan
-    // tetap benar setelah zona waktu perangkat berubah — jadwal yang tersimpan
-    // di sistem tidak pernah memperbarui dirinya sendiri.
-    unawaited(susunUlangPengingat(ref));
-
     if (!mounted) return;
     // Sudah punya PIN: layar kunci adalah tahap yang benar. Belum punya PIN dan
     // onboarding belum tuntas: pemasangan baru, langsung ke pembuatan PIN.

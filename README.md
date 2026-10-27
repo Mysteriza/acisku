@@ -96,14 +96,15 @@ adb shell dumpsys alarm | grep -A4 acisku
 ```
 
 Baris yang benar berisi `ScheduledNotificationReceiver` dan waktu
-`origWhen=... <jam pengingat>`. Jadwal yang **presisi** ditandai
-`window=0 exactAllowReason=permission`; kalau tertulis `window=+1h`, izin alarm
-presisi belum aktif (Android 14+ mematikannya secara bawaan) sehingga pengingat
-bisa mundur sampai satu jam. Memberi izinnya bisa dari dialog yang muncul saat
-pengingat disimpan, atau lewat Pengaturan Android → Aplikasi → Acisku → Alarm &
-reminder. Jadwal disusun ulang setiap aplikasi dibuka, jadi izin yang diberikan
-belakangan langsung berlaku. Untuk memastikan notifikasinya muncul tanpa
-menunggu, majukan jam emulator lalu kembalikan:
+`origWhen=... <jam pengingat>`. Jadwal yang **presisi** ditandai `window=0`;
+kalau tertulis `window=+1h`, izin alarm presisi belum aktif (Android 14+
+mematikannya secara bawaan) sehingga pengingat bisa mundur sampai satu jam.
+Izinnya diminta oleh aplikasi sendiri: dialog sistem saat pengingat disimpan,
+atau tombol **Izinkan** pada peringatan di layar **Pengingat**. Sesudah pengguna
+kembali dari layar izin, jadwal disusun ulang dengan mode presisi.
+
+Untuk memastikan notifikasinya muncul tanpa menunggu, majukan jam emulator lalu
+kembalikan:
 
 ```bash
 # 19:58:50 hari ini, sesaat sebelum pengingat 20:00

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -16,24 +18,60 @@ class ReminderPage extends ConsumerStatefulWidget {
   ConsumerState<ReminderPage> createState() => _ReminderPageState();
 }
 
-class _ReminderPageState extends ConsumerState<ReminderPage> {
+class _ReminderPageState extends ConsumerState<ReminderPage>
+    with WidgetsBindingObserver {
   final _layanan = NotificationService();
 
   List<Pengingat> _daftar = const [];
   bool _muat = false;
 
+  /// Android mengizinkan jadwal presisi. Bila `false`, pengingat tetap dibuat
+  /// tetapi boleh tertunda sampai satu jam (perilaku resmi alarm tidak presisi),
+  /// jadi pengguna diberi tahu dan ditawari tombol untuk mengaktifkannya.
+  bool _presisi = true;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _ambil();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Diperiksa lagi setiap layar ini kembali ke depan — termasuk sesudah
+  /// pengguna memberi izin di layar "Alarm & pengingat". Langkah ini yang
+  /// diminta dokumentasi Android (`onResume`) agar jadwal langsung disusun
+  /// ulang dengan mode presisi begitu izinnya ada.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_periksaPresisi());
+  }
+
+  Future<void> _periksaPresisi() async {
+    final boleh = await _layanan.canScheduleExact();
+    final berubah = boleh != _presisi;
+
+    // Jadwal disusun ulang lebih dulu, tanpa menunggu UI: saat kembali dari
+    // layar izin, aplikasi bisa terkunci dan halaman ini sudah dibuang.
+    if (berubah && boleh) await _layanan.jadwalkanDaftar(_daftar);
+
+    if (!mounted) return;
+    setState(() => _presisi = boleh);
   }
 
   Future<void> _ambil() async {
     final repo = await ref.read(settingsRepositoryProvider.future);
     final daftar = await repo.pengingatDaftar();
+    final boleh = await _layanan.canScheduleExact();
     if (!mounted) return;
     setState(() {
       _daftar = daftar;
+      _presisi = boleh;
       _muat = true;
     });
   }
@@ -43,16 +81,29 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
     final repo = await ref.read(settingsRepositoryProvider.future);
     if (baru.any((p) => p.aktif)) {
       await _layanan.mintaIzin();
-      // Izin alarm presisi diminta sekali di sini, supaya pengingat berbunyi
-      // tepat pada jamnya, bukan kapan pun Android mengizinkan.
+      // Izin alarm presisi diminta lebih dulu, supaya jadwal yang dibuat di
+      // bawahnya langsung presisi — bukan diperbaiki belakangan.
       await _layanan.mintaIzinPresisi();
     }
 
     await repo.setPengingatDaftar(baru);
     await _layanan.jadwalkanDaftar(baru);
 
+    final boleh = await _layanan.canScheduleExact();
     if (!mounted) return;
-    setState(() => _daftar = baru);
+    setState(() {
+      _daftar = baru;
+      _presisi = boleh;
+    });
+  }
+
+  /// Membuka layar "Alarm & pengingat" milik Android.
+  ///
+  /// Ini langkah resmi Android untuk izin khusus: jelaskan alasannya, lalu
+  /// antar pengguna ke layar izin; hasilnya diperiksa begitu pengguna kembali.
+  Future<void> _aktifkanPresisi() async {
+    await _layanan.mintaIzinPresisi();
+    await _periksaPresisi();
   }
 
   Future<void> _bukaForm([Pengingat? awal]) async {
@@ -116,6 +167,10 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                   'jamnya sendiri.',
                   style: tema.textTheme.bodySmall,
                 ),
+                if (!_presisi) ...[
+                  const SizedBox(height: Spacing.md),
+                  _PeringatanPresisi(onAktifkan: _aktifkanPresisi),
+                ],
                 const SizedBox(height: Spacing.md),
                 if (_daftar.isEmpty)
                   KosongSeksi(
@@ -151,6 +206,67 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
                     ),
               ],
             ),
+    );
+  }
+}
+
+/// Pemberitahuan bahwa pengingat belum bisa berbunyi tepat waktu.
+///
+/// Android 14 ke atas tidak memberi izin "Alarm & pengingat" secara otomatis.
+/// Tanpa izin itu alarm tidak presisi boleh tertunda sampai satu jam, jadi
+/// pengguna diberi tahu dan ditawari jalan untuk mengaktifkannya — bukan
+/// dibiarkan mengira pengingatnya rusak.
+class _PeringatanPresisi extends StatelessWidget {
+  const _PeringatanPresisi({required this.onAktifkan});
+
+  final VoidCallback onAktifkan;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+
+    return KartuLembut(
+      warna: tema.colorScheme.errorContainer,
+      garis: tema.colorScheme.error.withValues(alpha: 0.4),
+      padding: const EdgeInsets.all(Spacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.alarm_off,
+                size: 18,
+                color: tema.colorScheme.onErrorContainer,
+              ),
+              const SizedBox(width: Spacing.sm),
+              Expanded(
+                child: Text(
+                  'Pengingat bisa terlambat',
+                  style: tema.textTheme.labelLarge?.copyWith(
+                    color: tema.colorScheme.onErrorContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Spacing.xs),
+          Text(
+            'Acisku belum diizinkan menyetel alarm presisi, jadi Android boleh '
+            'menundanya sampai satu jam. Izinkan lewat "Alarm & pengingat".',
+            style: tema.textTheme.bodySmall?.copyWith(
+              color: tema.colorScheme.onErrorContainer,
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: onAktifkan,
+              child: const Text('Izinkan'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

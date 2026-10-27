@@ -57,6 +57,62 @@ Kalau keduanya bertentangan, tanyakan satu kali, jangan menebak.
    menghapus fitur bank hanya untuk meloloskan pemasangan. Detailnya di
    README → *Kalau Google Play Protect memblokir pemasangan*.
 
+## 2b. Riset resmi dulu — larangan workaround & over-engineer
+
+Aturan ini berlaku untuk **setiap** perbaikan, bukan hanya pengingat.
+
+1. **Cari dulu dokumentasinya, jangan mengarang solusi.** Sebelum mengubah
+   perilaku yang bergantung platform (notifikasi, alarm, izin, widget, file,
+   jaringan), baca sumber resmi: dokumentasi paket (README/API docs), dan
+   `developer.android.com` untuk perilaku sistem.
+   - Paket Flutter → Context7 (`resolve-library-id` lalu `get-library-docs`),
+     atau pub.dev.
+   - Perilaku Android → `developer.android.com` (halaman perubahan versi dan
+     panduan API).
+2. **Dilarang workaround tidak resmi.** Jangan memakai cara yang tidak
+   didokumentasikan, trik mengakali sistem, atau menyimpang dari API resmi.
+   Kalau dokumentasi menyarankan API tertentu, pakai API itu.
+3. **Dilarang over-engineer.** Jangan menambah lapisan, state, receiver, atau
+   dependensi hanya untuk menutupi gejala. Cari penyebab sebenarnya; kalau
+   fitur sederhana tidak berfungsi, hampir selalu ada satu langkah resmi yang
+   terlewat — bukan butuh mesin baru.
+4. **Setiap deviasi wajib tertulis.** Kalau memang harus menyimpang dari
+   anjuran resmi, tulis alasannya di komentar kode **dan** di RULES, supaya
+   tidak menjadi misteri bagi sesi berikutnya.
+5. **Bukti, bukan keyakinan.** Perbaikan dianggap selesai hanya setelah
+   dibuktikan dengan alat yang sesuai (mis. `dumpsys alarm` untuk alarm,
+   `dumpsys notification` untuk notifikasi) dan hasilnya dicatat.
+
+### Temuan resmi yang wajib dipakai (pengingat)
+
+Sumber:
+`pub.dev/packages/flutter_local_notifications` (README + API),
+`developer.android.com/about/versions/14/changes/schedule-exact-alarms`,
+`developer.android.com/develop/background-work/services/alarms`.
+
+1. **Notifikasi terjadwal butuh dua receiver di manifest.** Plugin
+   `flutter_local_notifications` **tidak** mendaftarkannya sendiri:
+   `ScheduledNotificationReceiver` (menampilkan notifikasi pada waktunya) dan
+   `ScheduledNotificationBootReceiver` + izin `RECEIVE_BOOT_COMPLETED` (menyusun
+   ulang setelah HP menyala). Tanpa `ScheduledNotificationReceiver`, jadwal
+   tersimpan tetapi tidak pernah ditampilkan.
+2. **`exactAllowWhileIdle` butuh izin `SCHEDULE_EXACT_ALARM`.** Sejak Android 14
+   izin itu **tidak** diberikan otomatis untuk aplikasi yang dipasang sendiri.
+   Alur resminya: `canScheduleExactNotifications()` → bila belum,
+   `requestExactAlarmsPermission()` (membuka layar "Alarm & pengingat") → cek
+   lagi hasilnya, baru jadwalkan.
+3. **Tanpa izin itu, alarm tidak presisi** dan Android boleh menundanya **sampai
+   satu jam**. Jadi jangan diam: beri tahu pengguna dan tawarkan tombol izin.
+   (Ini "graceful degradation" yang memang dianjurkan Android — bukan kegagalan.)
+4. **Bila izin dicabut, semua alarm presisi dibatalkan** oleh sistem; dokumentasi
+   meminta aplikasi memeriksa ulang izin (`onResume`) dan menyusun ulang jadwal.
+5. **Zona waktu harus dari perangkat.** Paket `timezone` tidak bisa membacanya;
+   dokumentasi plugin menyarankan `flutter_timezone`. Mematok `Asia/Jakarta`
+   membuat pengingat berbunyi pada jam yang salah bagi pengguna di zona lain.
+6. **Semua alarm berulang bersifat tidak presisi** sejak API 19; pengulangan
+   harian dilakukan dengan menjadwalkan kemunculan berikutnya (yang sudah
+   ditangani `matchDateTimeComponents: DateTimeComponents.time`).
+
 ## 3. Pemulihan data saat menguji
 
 - Token cadangan uji ada di `acisku.token.json` (sudah di-gitignore) dan ikut
@@ -281,17 +337,18 @@ sebuah kata tidak menambah informasi, hapus.
    (`SCHEDULE_EXACT_ALARM` + `requestExactAlarmsPermission()`) saat pengguna
    menyimpan pengingat; bila ditolak, jadwal tetap dibuat dengan mode tidak
    presisi, bukan dilewati.
-3. **Jadwal disusun ulang setiap aplikasi dibuka.** Jadwal yang sudah tertanam
-   di sistem tidak pernah memperbarui dirinya sendiri: kalau izin alarm presisi
-   diberikan belakangan, atau zona waktu berubah, jadwal lama tetap tidak
-   presisi. Karena itu `susunUlangPengingat` dipanggil di `OnboardingGate`
-   saat aplikasi dibuka, bukan hanya saat pengingat disimpan.
-4. Membuktikan pengingat bekerja: `adb shell dumpsys alarm | grep -A4 acisku`
-   harus menampilkan `ScheduledNotificationReceiver` dengan `origWhen` sesuai
-   jam pengingat **dan** `window=0 exactAllowReason=permission` untuk jadwal
-   presisi (`window=+1h` berarti izinnya belum aktif), lalu notifikasi
-   `acisku_pengingat` muncul di `dumpsys notification`. Jangan mengaku
-   "sudah jalan" tanpa itu.
+3. **Izin alarm presisi diminta lewat alur resmi**, bukan diperbaiki diam-diam:
+   saat pengingat disimpan, izin diminta lebih dulu (`requestExactAlarmsPermission`),
+   baru jadwal dibuat. Layar **Pengingat** menampilkan peringatan bila izin masih
+   ditolak — lengkap dengan tombol **Izinkan** — karena tanpa izin Android boleh
+   menunda alarm sampai satu jam. Sesudah pengguna kembali dari layar izin, izin
+   diperiksa ulang dan jadwal disusun ulang dengan mode presisi (langkah ini
+   dijalankan tanpa bergantung pada UI, supaya tetap terjadi walau aplikasi
+   terkunci saat kembali).
+4. Membuktikan pengingat bekerja: `adb shell dumpsys alarm` harus memuat baris
+   `origWhen=<jam pengingat>` dengan `window=0` (presisi) atau `window=+1h`
+   (izin belum aktif), lalu notifikasi `acisku_pengingat` muncul di
+   `dumpsys notification`. Jangan mengaku "sudah jalan" tanpa itu.
 
 ---
 
@@ -513,6 +570,25 @@ Catatan: gunakan emulator Android; selalu ikuti aturan global.
   muncul pada 20:00:18 berisi "Acisku" / "Sudah catat pengeluaran hari ini?".
   Kartu: Total Saldo `Rp184.736.866.830` utuh dan lencana "Keluar Rp9.876.543"
   tampil penuh. Tombol hapus target terakhir berada di y=2064, FAB di bawahnya.
+
+### 2026-10-27 — Koreksi: riset resmi, bukan workaround
+
+- Instruksi pemilik aplikasi: **jangan** memakai workaround tidak resmi, jangan
+  over-engineer untuk mengakali fitur sederhana; cari solusi resmi lewat riset
+  dan catat di RULES. → Menjadi aturan baru **§2b**.
+- Penyimpangan yang diperbaiki: jadwal pengingat tadinya disusun ulang setiap
+  aplikasi dibuka (buatan sendiri). Sekarang diganti alur resmi Android:
+  minta izin lebih dulu (`requestExactAlarmsPermission`), lalu jadwalkan;
+  periksa ulang izin saat layar kembali aktif dan susun ulang jadwalnya
+  (dijalankan tanpa bergantung UI karena aplikasi bisa terkunci saat kembali).
+- Bug lain yang ikut diperbaiki: zona waktu dipatok `Asia/Jakarta`. Dokumentasi
+  `timezone` menyatakan paket itu tidak bisa membaca zona perangkat dan
+  menyarankan `flutter_timezone`; sekarang zona diambil dari perangkat.
+- Bukti di emulator (izin `SCHEDULE_EXACT_ALARM` dicabut → diberikan):
+  - izin ditolak → layar **Pengingat** menampilkan kartu "Pengingat bisa
+    terlambat" + tombol **Izinkan**, dan alarm tercatat `window=+48m45s` (Android
+    boleh menunda sampai satu jam — perilaku resmi alarm tidak presisi);
+  - izin diberikan → kartu peringatan hilang dan alarm menjadi `window=0`.
 
 ### Hasil pemeriksaan UI 2026-10-26 (5 dompet, 5 target)
 Sudah diperbaiki pada batch ini:
