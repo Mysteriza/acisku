@@ -281,10 +281,17 @@ sebuah kata tidak menambah informasi, hapus.
    (`SCHEDULE_EXACT_ALARM` + `requestExactAlarmsPermission()`) saat pengguna
    menyimpan pengingat; bila ditolak, jadwal tetap dibuat dengan mode tidak
    presisi, bukan dilewati.
-3. Membuktikan pengingat bekerja: `adb shell dumpsys alarm | grep -A4 acisku`
+3. **Jadwal disusun ulang setiap aplikasi dibuka.** Jadwal yang sudah tertanam
+   di sistem tidak pernah memperbarui dirinya sendiri: kalau izin alarm presisi
+   diberikan belakangan, atau zona waktu berubah, jadwal lama tetap tidak
+   presisi. Karena itu `susunUlangPengingat` dipanggil di `OnboardingGate`
+   saat aplikasi dibuka, bukan hanya saat pengingat disimpan.
+4. Membuktikan pengingat bekerja: `adb shell dumpsys alarm | grep -A4 acisku`
    harus menampilkan `ScheduledNotificationReceiver` dengan `origWhen` sesuai
-   jam pengingat, dan notifikasi `acisku_pengingat` muncul di
-   `dumpsys notification`. Jangan mengaku "sudah jalan" tanpa keduanya.
+   jam pengingat **dan** `window=0 exactAllowReason=permission` untuk jadwal
+   presisi (`window=+1h` berarti izinnya belum aktif), lalu notifikasi
+   `acisku_pengingat` muncul di `dumpsys notification`. Jangan mengaku
+   "sudah jalan" tanpa itu.
 
 ---
 
