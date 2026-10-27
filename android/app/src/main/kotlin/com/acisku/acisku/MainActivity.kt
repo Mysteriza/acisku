@@ -59,15 +59,50 @@ class MainActivity : FlutterFragmentActivity() {
                                 Manifest.permission.RECORD_AUDIO,
                             ) == PackageManager.PERMISSION_GRANTED
                         ),
+                        // Akses notifikasi tidak punya dialog izin; pengguna
+                        // memberikannya di layar Pengaturan sistem.
+                        "aksesNotifikasi" to aksesNotifikasiDiberikan(),
                     ),
                 )
+                "bukaAksesNotifikasi" -> {
+                    hasil.success(bukaAksesNotifikasi())
+                }
                 else -> hasil.notImplemented()
             }
         }
     }
 
+    /** `true` bila Acisku terdaftar di Pengaturan → Notifikasi → Akses notifikasi. */
+    private fun aksesNotifikasiDiberikan(): Boolean {
+        val aktif = NotificationManagerCompat.getEnabledListenerPackages(this)
+        return aktif.contains(packageName)
+    }
+
+    /** Membuka layar akses notifikasi milik sistem, atau pengaturan aplikasi. */
+    private fun bukaAksesNotifikasi(): Boolean {
+        val tujuan = Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val cadangan = Intent(
+            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.parse("package:$packageName"),
+        ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+
+        return try {
+            startActivity(tujuan)
+            true
+        } catch (_: Exception) {
+            try {
+                startActivity(cadangan)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
     /**
-     * Mencatat aksi dari widget ke penyimpanan data widget.
+     * Mencatat aksi dari widget atau notifikasi ke penyimpanan data widget.
      *
      * Nilainya dibaca dan langsung dihapus oleh Dart, jadi satu ketukan hanya
      * membuka satu formulir. Pengirimnya diperiksa lebih dulu supaya aplikasi
@@ -79,6 +114,8 @@ class MainActivity : FlutterFragmentActivity() {
         if (data.scheme != SKEMA_AKSI) return
         val aksi = when (data.host) {
             "add" -> AKSI_TAMBAH
+            // Notifikasi tawaran pencatatan dari NotifikasiBankService.
+            "catat-bank" -> AKSI_CATAT_BANK
             else -> return
         }
         HomeWidgetPlugin.getData(this).edit().putString(KUNCI_AKSI, aksi).apply()
@@ -106,6 +143,7 @@ class MainActivity : FlutterFragmentActivity() {
         /** Kunci yang sama dibaca Dart lewat `HomeWidget.getWidgetData`. */
         const val KUNCI_AKSI = "w_aksi"
         const val AKSI_TAMBAH = "tambah"
+        const val AKSI_CATAT_BANK = "catatBank"
         private const val SKEMA_AKSI = "acisku"
     }
 }

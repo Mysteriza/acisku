@@ -1,0 +1,232 @@
+package com.acisku.acisku
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import es.antonborri.home_widget.HomeWidgetPlugin
+import org.json.JSONObject
+import java.text.NumberFormat
+import java.util.Locale
+
+/**
+ * Membaca notifikasi transaksi dari bank dan menawarkan pencatatan.
+ *
+ * Alur: notifikasi bank masuk → nominal dan arah transaksi ditafsirkan →
+ * kandidat disimpan ke penyimpanan widget → notifikasi Acisku muncul. Ketukan
+ * pada notifikasi itu meluncurkan [MainActivity] dengan `acisku://catat-bank`,
+ * lalu Dart membuka formulir transaksi yang sudah terisi nominal, jenis, dan
+ * dompet. Pengguna hanya memilih kategori dan menulis catatan.
+ *
+ * Layanan ini hanya menyentuh paket bank yang didukung; notifikasi lain
+ * diabaikan tanpa dibaca isinya. Pemrosesan hanya berjalan bila pengguna
+ * menyalakan "Baca notifikasi bank" di Pengaturan, jadi mematikan sakelar itu
+ * menghentikan semuanya walau izin sistem masih aktif.
+ */
+class NotifikasiBankService : NotificationListenerService() {
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        val paket = sbn?.packageName ?: return
+        val bank = Bank.dariPaket(paket) ?: return
+        if (!PreferensiBank.aktif(this)) return
+
+        val ekstra = sbn.notification?.extras ?: return
+        val judul = ekstra.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        // Notifikasi ringkasan grup ("3 notifications") tidak memuat teks
+        // transaksi; bigText dipakai lebih dulu karena teks panjang dipotong.
+        val teks = (
+            ekstra.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                ?: ekstra.getCharSequence(Notification.EXTRA_TEXT)
+            )?.toString().orEmpty()
+        if (teks.isBlank()) return
+
+        val hasil = PenafsirBank.tafsir(judul, teks) ?: return
+        PreferensiBank.simpanKandidat(this, bank, judul, teks, hasil)
+        tampilkanPermintaan(bank, hasil)
+    }
+
+    /** Notifikasi Acisku yang menawarkan pencatatan. */
+    private fun tampilkanPermintaan(bank: Bank, hasil: PenafsirBank.Hasil) {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(
+            NotificationChannel(
+                KANAL,
+                getString(R.string.bank_kanal),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = getString(R.string.bank_kanal_ket)
+                setShowBadge(true)
+            },
+        )
+
+        val buka = Intent(this, MainActivity::class.java).apply {
+            data = Uri.parse("acisku://catat-bank")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        val bukaForm = PendingIntent.getActivity(
+            this,
+            bank.idNotifikasi,
+            buka,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val notifikasi = Notification.Builder(this, KANAL)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("${rupiah(hasil.nominal)} · ${bank.label}")
+            .setContentText(getString(R.string.bank_permintaan))
+            .setContentIntent(bukaForm)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .build()
+
+        manager.notify(bank.idNotifikasi, notifikasi)
+    }
+
+    private fun rupiah(nilai: Long): String =
+        "Rp" + NumberFormat.getNumberInstance(Locale("in", "ID")).format(nilai)
+
+    /** Bank yang didukung. Paketnya yang diperiksa, bukan nama pengirim. */
+    enum class Bank(val paket: String, val label: String, val idNotifikasi: Int) {
+        JAGO("com.jago.digitalBanking", "Jago", 7401),
+        BRI("id.co.bri.brimo", "BRI", 7402),
+        ;
+
+        companion object {
+            fun dariPaket(paket: String): Bank? =
+                entries.firstOrNull { it.paket == paket }
+        }
+    }
+}
+
+/**
+ * Penafsir teks notifikasi bank.
+ *
+ * Contoh Jago: "Kamu telah membayar Rp 39.000 ke TIANLALA PAHLAWAN. Butuh
+ * bantuan? Silakan Tanya Jago di 1500 746."
+ *
+ * Penafsir ini hanya menentukan nominal, arah, dan lawan transaksi. Pemetaan ke
+ * dompet dan penyusunan formulir dikerjakan Dart, karena di sanalah daftar
+ * dompet pengguna berada.
+ */
+internal object PenafsirBank {
+
+    data class Hasil(
+        val nominal: Long,
+        val tipe: String,
+        val lawan: String?,
+        val ragu: Boolean,
+    )
+
+    const val KELUAR = "keluar"
+    const val MASUK = "masuk"
+
+    /** `Rp39.000`, `Rp 39.000`, `Rp50.000,00`. */
+    private val POLA_NOMINAL = Regex("""Rp\.?\s?(\d[\d.,]*)""", RegexOption.IGNORE_CASE)
+
+    private val KATA_KELUAR = listOf(
+        "membayar", "pembayaran", "debit", "keluar", "penarikan", "tarik tunai",
+        "mengirim", "transfer ke", "belanja", "bayar",
+    )
+    private val KATA_MASUK = listOf(
+        "menerima", "diterima", "kredit", "masuk", "top up", "topup",
+        "isi saldo", "tambah saldo",
+    )
+
+    fun tafsir(judul: String, teks: String): Hasil? {
+        val gabung = "$judul $teks".trim()
+        val nominal = nominalDari(gabung) ?: return null
+        if (nominal <= 0L) return null
+
+        val hurufKecil = gabung.lowercase(Locale.ROOT)
+        val keluar = kataTerawal(hurufKecil, KATA_KELUAR)
+        val masuk = kataTerawal(hurufKecil, KATA_MASUK)
+
+        // Tanpa kata penanda, transaksi tetap ditawarkan sebagai pengeluaran
+        // (kasus paling umum) tetapi ditandai ragu supaya pengguna memeriksa
+        // jenisnya sendiri di formulir.
+        val tipe = when {
+            masuk != null && (keluar == null || masuk < keluar) -> MASUK
+            else -> KELUAR
+        }
+        val ragu = keluar == null && masuk == null
+
+        return Hasil(
+            nominal = nominal,
+            tipe = tipe,
+            lawan = lawanDari(teks, tipe),
+            ragu = ragu,
+        )
+    }
+
+    /** Posisi kemunculan paling awal dari daftar kata, atau `null`. */
+    private fun kataTerawal(teks: String, kata: List<String>): Int? =
+        kata.mapNotNull { kunci ->
+            val posisi = teks.indexOf(kunci)
+            if (posisi < 0) null else posisi
+        }.minOrNull()
+
+    /**
+     * Rupiah tidak memakai desimal, jadi bagian sebelum koma diambil dan titik
+     * ribuan dibuang. "39.000" → 39000, "50.000,00" → 50000.
+     */
+    private fun nominalDari(teks: String): Long? {
+        val cocok = POLA_NOMINAL.find(teks) ?: return null
+        val angka = cocok.groupValues[1].substringBefore(',').replace(".", "")
+        return angka.toLongOrNull()
+    }
+
+    /**
+     * Nama lawan transaksi, dipakai sebagai catatan awal formulir.
+     *
+     * Diambil dari "ke …" atau "dari …" sampai tanda baca pertama, karena
+     * setelah itu biasanya kalimat bantuan bank.
+     */
+    private fun lawanDari(teks: String, tipe: String): String? {
+        val penanda = if (tipe == MASUK) " dari " else " ke "
+        val potong = teks.substringAfter(penanda, "").ifBlank { return null }
+        val nama = potong.substringBefore('.').substringBefore(',').trim()
+        if (nama.isEmpty() || nama.length > 80) return null
+        return nama
+    }
+}
+
+/** Penanda yang dipakai bersama layanan ini dan sisi Dart. */
+internal object PreferensiBank {
+    const val KUNCI_AKTIF = "w_baca_bank"
+    const val KUNCI_KANDIDAT = "w_kandidat_bank"
+
+    fun aktif(context: Context): Boolean =
+        HomeWidgetPlugin.getData(context).getString(KUNCI_AKTIF, "0") == "1"
+
+    fun simpanKandidat(
+        context: Context,
+        bank: NotifikasiBankService.Bank,
+        judul: String,
+        teks: String,
+        hasil: PenafsirBank.Hasil,
+    ) {
+        val data = JSONObject().apply {
+            put("paket", bank.paket)
+            put("aplikasi", bank.label)
+            put("judul", judul.take(120))
+            put("teks", teks.take(400))
+            put("nominal", hasil.nominal)
+            put("tipe", hasil.tipe)
+            put("ragu", hasil.ragu)
+            put("lawan", hasil.lawan.orEmpty())
+            put("waktu", System.currentTimeMillis())
+        }
+        HomeWidgetPlugin.getData(context)
+            .edit()
+            .putString(KUNCI_KANDIDAT, data.toString())
+            .apply()
+    }
+}
+
+/** Nama kanal notifikasi Acisku untuk tawaran pencatatan. */
+private const val KANAL = "acisku_bank"

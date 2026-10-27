@@ -50,16 +50,31 @@ class IzinService {
   /// `null` berarti status tidak bisa dibaca (mis. saat pengujian unit tanpa
   /// platform Android). Pemanggil harus memperlakukan ini sebagai "belum
   /// diketahui", bukan "belum diizinkan".
-  Future<({bool notifikasi, bool mikrofon})?> status() async {
+  Future<({bool notifikasi, bool mikrofon, bool aksesNotifikasi})?>
+  status() async {
     try {
       final hasil = await _kanal.invokeMapMethod<String, dynamic>('status');
       if (hasil == null) return null;
       return (
         notifikasi: hasil['notifikasi'] == true,
         mikrofon: hasil['mikrofon'] == true,
+        aksesNotifikasi: hasil['aksesNotifikasi'] == true,
       );
     } on Object {
       return null;
+    }
+  }
+
+  /// Membuka layar "Akses notifikasi" milik sistem.
+  ///
+  /// Akses notifikasi tidak punya dialog izin, jadi satu-satunya jalan adalah
+  /// mengantar pengguna ke Pengaturan Android. `false` berarti layar itu tidak
+  /// bisa dibuka di perangkat ini.
+  Future<bool> bukaAksesNotifikasi() async {
+    try {
+      return await _kanal.invokeMethod<bool>('bukaAksesNotifikasi') ?? false;
+    } on Object {
+      return false;
     }
   }
 }

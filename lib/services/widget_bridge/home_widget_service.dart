@@ -1,7 +1,7 @@
 import 'package:home_widget/home_widget.dart';
 
 import '../../core/format/rupiah.dart';
-import '../../core/format/tanggal.dart';
+import '../notifications/penafsir_bank.dart';
 
 /// Jembatan data ke widget layar utama 4x2.
 ///
@@ -12,12 +12,17 @@ class HomeWidgetService {
   static const String kunciTotalSaldo = 'w_total_saldo';
   static const String kunciPengeluaran = 'w_pengeluaran_hari_ini';
   static const String kunciPemasukan = 'w_pemasukan_hari_ini';
-  static const String kunciDiperbarui = 'w_diperbarui';
 
   /// Aksi yang diminta dari widget, ditulis `MainActivity` saat aktivitas
-  /// diluncurkan dengan URI `acisku://add`.
+  /// diluncurkan dengan URI `acisku://add` atau `acisku://catat-bank`.
   static const String kunciAksi = 'w_aksi';
   static const String aksiTambah = 'tambah';
+  static const String aksiCatatBank = 'catatBank';
+
+  /// Dibaca `NotifikasiBankService` (Kotlin) sebelum memproses notifikasi.
+  /// Disimpan di penyimpanan yang sama supaya satu sakelar cukup.
+  static const String kunciBacaBank = 'w_baca_bank';
+  static const String kunciKandidatBank = 'w_kandidat_bank';
 
   static Future<void> siapkan() async {
     await HomeWidget.setAppGroupId('group.com.acisku.acisku');
@@ -27,7 +32,6 @@ class HomeWidgetService {
     required int totalSaldo,
     required int pengeluaranHariIni,
     required int pemasukanHariIni,
-    DateTime? waktu,
   }) async {
     await HomeWidget.saveWidgetData<String>(
       kunciTotalSaldo,
@@ -41,11 +45,50 @@ class HomeWidgetService {
       kunciPemasukan,
       formatRupiah(pemasukanHariIni),
     );
-    await HomeWidget.saveWidgetData<String>(
-      kunciDiperbarui,
-      'Diperbarui ${formatJam(waktu ?? DateTime.now())}',
-    );
     await HomeWidget.updateWidget(androidName: namaWidgetAndroid);
+  }
+
+  // ── Deteksi transaksi bank ────────────────────────────────
+
+  /// Menyalakan atau mematikan pembacaan notifikasi bank.
+  ///
+  /// Nilainya dibaca sisi Kotlin pada setiap notifikasi masuk, jadi efeknya
+  /// langsung tanpa perlu membuka ulang aplikasi.
+  static Future<void> setBacaBank(bool nilai) =>
+      HomeWidget.saveWidgetData<String>(kunciBacaBank, nilai ? '1' : '0');
+
+  static Future<bool> bacaBankAktif() async =>
+      await HomeWidget.getWidgetData<String>(kunciBacaBank) == '1';
+
+  /// Disimpan di memori supaya tawaran tidak hilang saat aplikasi sempat
+  /// terkunci di tengah jalan: kerangka aplikasi dibuang saat kunci, lalu
+  /// dibentuk ulang setelah PIN benar.
+  static String? _kandidatTertunda;
+
+  /// Kandidat transaksi yang menunggu dicatat, atau `null` bila tidak ada.
+  ///
+  /// Nilainya dihapus dari penyimpanan saat pertama kali dibaca, jadi satu
+  /// notifikasi hanya menghasilkan satu tawaran.
+  static Future<KandidatBank?> kandidatBankMenunggu() async {
+    _kandidatTertunda ??= await _bacaKandidatDariPenyimpanan();
+    final mentah = _kandidatTertunda;
+    if (mentah == null) return null;
+    return KandidatBank.dariJson(mentah);
+  }
+
+  /// Menandai kandidat sudah dipakai sehingga tidak ditawarkan lagi.
+  static void selesaikanKandidatBank() => _kandidatTertunda = null;
+
+  static Future<String?> _bacaKandidatDariPenyimpanan() async {
+    try {
+      final mentah = await HomeWidget.getWidgetData<String>(kunciKandidatBank);
+      if (mentah == null || mentah.isEmpty) return null;
+      // Teks notifikasi bank tidak dibiarkan menetap di penyimpanan.
+      await HomeWidget.saveWidgetData<String>(kunciKandidatBank, null);
+      return mentah;
+    } on Object {
+      return null;
+    }
   }
 
   /// Dipakai saat aplikasi dibuka dari tombol pada widget.

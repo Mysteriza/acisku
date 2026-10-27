@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bank_kanal">Deteksi transaksi bank</string>
+    <string name="bank_kanal_ket">Menawarkan pencatatan transaksi dari notifikasi bank</string>
+    <string name="bank_permintaan">Ketuk untuk mencatat transaksi</string>
+</resources>

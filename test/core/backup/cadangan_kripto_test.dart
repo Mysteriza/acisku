@@ -216,8 +216,10 @@ void main() {
     // Server memegang amplop, jadi angkanya tidak boleh dipercaya mentah-mentah:
     // memori raksasa = HP kehabisan RAM, memori kecil = hash PIN murah ditebak.
     final kunci = await KunciCadangan.dariPin('123456', pinSalt: pinSalt);
-    final amplop = (await bungkusCadangan(muatan, kunci))
-        .cast<String, dynamic>();
+    final amplop = (await bungkusCadangan(
+      muatan,
+      kunci,
+    )).cast<String, dynamic>();
 
     for (final ubah in <Map<String, Object?>>[
       {'memori': 4000000, 'iterasi': 2, 'paralel': 1},

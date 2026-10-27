@@ -93,17 +93,24 @@ Kalau keduanya bertentangan, tanyakan satu kali, jangan menebak.
 14. **Kelola Target** menampilkan maksimal **10 target per halaman**.
 15. Kolom catatan menampilkan maksimal **15 catatan terakhir** sebagai chip
     untuk isian cepat.
-16. **Input suara mengisi empat kolom sekaligus** (jumlah, dompet, kategori,
+16. **Widget tidak menampilkan cap waktu sinkronisasi.** Widget selalu ikut
+data aplikasi, jadi teks seperti "Diperbarui 22:48" hanya derau yang memakan
+ruang baris kepala.
+17. **Tiap teks harus bermakna.** Tidak ada keterangan bertele-tele atau
+pengulangan yang sudah jelas dari konteks: pesan backup cukup "Backup
+berhasil: N transaksi terkirim", bukan tambahan "(terenkripsi PIN)". Kalau
+sebuah kata tidak menambah informasi, hapus.
+18. **Input suara mengisi empat kolom sekaligus** (jumlah, dompet, kategori,
     catatan) tanpa menunggu urutan isian manual.
-17. **Kunci otomatis** hanya punya pilihan: Segera, 15 detik, 30 detik,
+19. **Kunci otomatis** hanya punya pilihan: Segera, 15 detik, 30 detik,
     1 menit, 2 menit, 3 menit. Tidak ada 5 menit.
-18. Label durasi **selalu ber-spasi** ("1 menit", bukan "1menit").
-19. **Baris transaksi bisa diketuk di mana pun** (Beranda maupun Riwayat) untuk
+20. Label durasi **selalu ber-spasi** ("1 menit", bukan "1menit").
+21. **Baris transaksi bisa diketuk di mana pun** (Beranda maupun Riwayat) untuk
     membuka form ubah. Baris yang tampak bisa ditekan tidak boleh diam.
-20. **Mengubah nominal tidak boleh menghapus pilihan lain.** Menghapus angka
+22. **Mengubah nominal tidak boleh menghapus pilihan lain.** Menghapus angka
     untuk mengetik ulang, atau memilih dompet lain, tidak boleh mengosongkan
     kategori; tombol Simpan yang mati harus selalu punya alasan yang terlihat.
-21. **Lencana Masuk/Keluar tidak boleh terpotong** — termasuk di kartu pendek
+23. **Lencana Masuk/Keluar tidak boleh terpotong** — termasuk di kartu pendek
     saat HP mendatar (kata "Masuk"/"Keluar" boleh dibuang, angkanya wajib utuh).
 
 ## 5. Aturan data & perhitungan
@@ -175,6 +182,41 @@ Kalau keduanya bertentangan, tanyakan satu kali, jangan menebak.
 5. README.md harus selalu sinkron dengan keadaan proyek.
 6. Teks panjang (README, RULES) harus diperiksa dari karakter rusak/non-Latin
    setelah ditulis.
+
+## 7b. Membaca notifikasi bank
+
+1. Sumber yang dibaca **hanya** paket bank yang didukung
+   (`com.jago.digitalBanking`, `id.co.bri.brimo`). Paket diperiksa, bukan nama
+   pengirim, dan notifikasi aplikasi lain tidak dibaca isinya.
+2. Fitur ini **mati secara bawaan** dan hanya berjalan bila pengguna menyalakan
+   "Baca notifikasi bank" di Pengaturan **dan** memberi akses notifikasi sistem.
+   Mematikan sakelar itu menghentikan pemrosesan walau izin sistem masih ada.
+3. Alurnya: notifikasi bank masuk → Acisku menawarkan "Rp39.000 · Jago / Ketuk
+   untuk mencatat transaksi" → formulir terbuka dengan **nominal, jenis,
+   dompet, dan catatan sudah terisi**. Pengguna hanya memilih kategori.
+4. Jenis transaksi yang **ditebak** (teks notifikasi tidak menyebut arah) wajib
+   ditandai di formulir, bukan disimpan diam-diam.
+5. Dompet dicocokkan dari nama dompet pengguna. Bila lebih dari satu dompet
+   cocok, pilihan **dikosongkan** — menebak dompet salah lebih buruk daripada
+   meminta pengguna memilih.
+6. Teks notifikasi bank **tidak menetap** di penyimpanan: kandidat dihapus
+   begitu dibaca, dan satu notifikasi hanya menghasilkan satu tawaran.
+
+## 7c. Mode debugging
+
+1. Ada di **Pengaturan → Lanjutan**, mati secara bawaan. Saat menyala, kejadian
+   penting dan setiap galat ditulis ke `debug.log` di direktori dokumen
+   aplikasi.
+2. Berkasnya dipotong otomatis pada 256 KB (menyisakan bagian terbaru), supaya
+   tidak menghabiskan penyimpanan bila dibiarkan menyala berhari-hari.
+3. Halaman **Log debug** menampilkan isinya dan bisa menyalin seluruh log — itu
+   jalur yang dipakai saat meminta bantuan atau menyerahkan log ke agen AI.
+4. Yang dicatat: pembukaan aplikasi, galat kerangka dan galat tak tertangani,
+   hasil backup/pemulihan, transaksi tersimpan/gagal, kandidat notifikasi bank,
+   dan perubahan sakelar. **Jangan** mencatat PIN, token, atau isi catatan
+   keuangan.
+5. Mode ini untuk diagnosis, bukan pemakaian sehari-hari: default mati, dan
+   fitur baru wajib memakai `LogDebug` alih-alih `print`.
 
 ---
 
@@ -324,6 +366,28 @@ Catatan: gunakan emulator Android; selalu ikuti aturan global.
   dialog PIN, dan PIN 123456 tetap membuka aplikasi setelah restart paksa.
 - Amplop server tetap `versi: 2`, `algo: hkdf-sha256`, `pin_salt` ada, tanpa
   teks terbaca.
+
+### 2026-10-27 — Notifikasi bank, widget tanpa cap waktu, Mode debugging
+
+1. **Baca notifikasi Bank Jago dan BRI.** Notifikasi transaksi bank memicu
+   tawaran pencatatan; Acisku mengisi nominal, jenis, dan dompet, pengguna
+   tinggal memilih kategori dan catatan. BRI belum punya contoh notifikasi —
+   paketnya sudah didukung, teksnya akan disesuaikan setelah contoh dikirim.
+2. **Widget tidak perlu teks "Diperbarui 22:48"** karena widget selalu ikut
+   data aplikasi.
+3. **Pesan backup tidak boleh menyebut "terenkripsi PIN"** — bertele-tele dan
+   tidak profesional. Setiap teks harus bermakna dan ringkas.
+4. **Mode debugging** di Pengaturan: bila menyala, setiap kejadian, peringatan,
+   dan galat dicatat ke `debug.log` untuk dibaca pengguna atau agen AI.
+5. Pertanyaan yang dijawab: (a) pemakai sumber daya APK terbesar adalah engine
+   Flutter, snapshot Dart, dan SQLCipher — tidak ada yang layak dikorbankan;
+   (b) PIN lama **wajib** saat memulihkan cadangan karena itulah kunci
+   pembukanya, jadi teks di onboarding dipertahankan tetapi dipersingkat.
+- Bukti di emulator: notifikasi boneka berpaket `com.jago.digitalBanking`
+  berisi teks Jago asli → Acisku menampilkan "Rp39.000 · Jago / Ketuk untuk
+  mencatat transaksi" → formulir terbuka dengan 39.000, Pengeluaran, dompet
+  "Bank Jago" terpilih (`selected=true`), catatan "TIANLALA PAHLAWAN". Mode
+  debugging menghasilkan `debug.aktif` + `debug.log` berisi baris nyata.
 
 ### Hasil pemeriksaan UI 2026-10-26 (5 dompet, 5 target)
 Sudah diperbaiki pada batch ini:

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/debug/log_debug.dart';
 import '../../../core/network/koneksi_service.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/metrics.dart';
@@ -88,22 +89,74 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     if (uri != null) _tanganiUri(uri);
   }
 
-  /// Menjalankan aksi yang dititipkan widget.
+  /// Menjalankan aksi yang dititipkan widget atau notifikasi bank.
   ///
   /// Tombol "Catat Transaksi" di widget harus langsung membuka formulir, bukan
   /// Beranda. Penanda aksi dipakai karena intent yang meluncurkan aktivitas
   /// tidak bisa dibaca Dart saat aplikasi masih terkunci.
   Future<void> _periksaAksiWidget() async {
     final aksi = await HomeWidgetService.aksiMenunggu();
-    if (aksi != HomeWidgetService.aksiTambah || !mounted) return;
-    HomeWidgetService.selesaikanAksi();
-    unawaited(_bukaTambah());
+    if (!mounted) return;
+
+    if (aksi == HomeWidgetService.aksiTambah) {
+      HomeWidgetService.selesaikanAksi();
+      unawaited(_bukaTambah());
+      return;
+    }
+
+    if (aksi == HomeWidgetService.aksiCatatBank) {
+      HomeWidgetService.selesaikanAksi();
+      unawaited(_bukaCatatBank());
+    }
   }
 
-  /// Hanya `acisku://add` yang dikenali; URI lain cukup membuka aplikasi.
+  /// Hanya URI yang dikenal yang dilayani; URI lain cukup membuka aplikasi.
   void _tanganiUri(Uri? uri) {
-    if (uri == null || uri.host != 'add' || !mounted) return;
-    unawaited(_bukaTambah());
+    if (uri == null || !mounted) return;
+    if (uri.host == 'add') {
+      unawaited(_bukaTambah());
+    } else if (uri.host == 'catat-bank') {
+      unawaited(_bukaCatatBank());
+    }
+  }
+
+  /// Membuka formulir yang sudah terisi dari notifikasi bank.
+  ///
+  /// Dompet dicocokkan dengan nama bank pengirim; bila tidak ada yang cocok,
+  /// formulir tetap terbuka dan pengguna memilih dompetnya sendiri.
+  ///
+  /// Kandidat hanya ada satu: begitu terpakai, penanda aksi yang tertinggal
+  /// (mis. intent yang dikirim ulang saat aktivitas dilanjutkan) tidak boleh
+  /// membuka formulir kosong.
+  Future<void> _bukaCatatBank() async {
+    if (_formTerbuka || !mounted) return;
+
+    final kandidat = await HomeWidgetService.kandidatBankMenunggu();
+    if (!mounted || kandidat == null) return;
+    HomeWidgetService.selesaikanKandidatBank();
+
+    final repo = await ref.read(walletRepositoryProvider.future);
+    final dompet = await repo.watchAktif().first;
+    if (!mounted) return;
+
+    final walletId = kandidat.dompetCocok(dompet);
+    // Nominal tidak ikut dicatat: debug.log berkas biasa.
+    LogDebug.instance.info(
+      'Kandidat bank ${kandidat.aplikasi}: ${kandidat.tipe}, dompet '
+      '${walletId == null ? 'tidak cocok' : 'cocok'}.',
+    );
+
+    unawaited(
+      _bukaTambah(
+        awalan: AwalanTransaksi(
+          nominal: kandidat.nominal,
+          tipe: kandidat.tipe,
+          walletId: walletId,
+          catatan: kandidat.lawan,
+          ragu: kandidat.ragu,
+        ),
+      ),
+    );
   }
 
   /// Tombol tengah langsung membuka form catat transaksi.
@@ -112,13 +165,13 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
   /// transfer). Lembar itu menambah satu ketukan tanpa menambah kemampuan:
   /// input suara sudah ada di dalam form, dan transfer punya tombol sendiri di
   /// seksi dompet Beranda.
-  Future<void> _bukaTambah() async {
+  Future<void> _bukaTambah({AwalanTransaksi? awalan}) async {
     if (_formTerbuka || !mounted) return;
 
     _formTerbuka = true;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => const AddTransactionPage(),
+        builder: (_) => AddTransactionPage(awalan: awalan),
         fullscreenDialog: true,
       ),
     );

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/db/tables.dart';
+import '../../../core/debug/log_debug.dart';
 import '../../../core/format/ikon.dart';
 import '../../../core/format/rupiah.dart';
 import '../../../core/format/rupiah_input_formatter.dart';
@@ -19,18 +20,44 @@ import '../../../services/voice/penafsir_transaksi.dart';
 import '../../../services/voice/speech_service.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 
+/// Isian awal formulir, dipakai saat transaksi datang dari notifikasi bank.
+///
+/// Nominal, jenis, dan dompet sudah diketahui; kategori sengaja **tidak**
+/// ditebak karena hanya pengguna yang tahu ke mana uangnya pergi.
+class AwalanTransaksi {
+  const AwalanTransaksi({
+    required this.nominal,
+    required this.tipe,
+    this.walletId,
+    this.catatan,
+    this.ragu = false,
+  });
+
+  final int nominal;
+  final String tipe;
+  final String? walletId;
+  final String? catatan;
+
+  /// Jenis transaksi hasil tebakan, bukan dari kata penanda di notifikasi.
+  final bool ragu;
+}
+
 /// Form tambah dan ubah transaksi.
 class AddTransactionPage extends ConsumerStatefulWidget {
   const AddTransactionPage({
     super.key,
     this.transaksiId,
     this.mulaiDenganSuara = false,
+    this.awalan,
   });
 
   final String? transaksiId;
 
   /// Membuka lembar rekam suara segera setelah layar tampil.
   final bool mulaiDenganSuara;
+
+  /// Isian awal untuk transaksi baru; diabaikan saat mengubah transaksi lama.
+  final AwalanTransaksi? awalan;
 
   @override
   ConsumerState<AddTransactionPage> createState() => _AddTransactionPageState();
@@ -48,6 +75,10 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   String _sumber = SumberTransaksi.manual;
   bool _sibuk = false;
 
+  /// Jenis transaksi masih tebakan dari notifikasi bank. Hilang begitu pengguna
+  /// memilih jenisnya sendiri.
+  bool _ragu = false;
+
   /// Rantai isian: jumlah → dompet → kategori → catatan.
   bool get _jumlahTerisi => _nilai > 0;
   bool get _dompetTerpilih => _walletId != null;
@@ -60,11 +91,27 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   void initState() {
     super.initState();
     if (widget.transaksiId != null) _muat();
+    _pakaiAwalan();
     if (widget.mulaiDenganSuara) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _bukaSuara();
       });
     }
+  }
+
+  /// Mengisi formulir dari notifikasi bank: nominal, jenis, dompet, dan
+  /// catatan awal ikut terisi, jadi sisanya hanya kategori.
+  void _pakaiAwalan() {
+    final awalan = widget.awalan;
+    if (awalan == null || widget.transaksiId != null) return;
+
+    _tipe = awalan.tipe;
+    _nilai = awalan.nominal;
+    _nominal.text = formatRupiah(awalan.nominal, denganSimbol: false);
+    _walletId = awalan.walletId;
+    _catatan.text = awalan.catatan ?? '';
+    _ragu = awalan.ragu;
+    _sumber = SumberTransaksi.manual;
   }
 
   /// Mengisi form dengan data lama supaya menyimpan tidak menimpa dengan
@@ -160,10 +207,16 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
         terjadiPada: _waktu,
         sumber: _sumber,
       );
+      // Nominal sengaja tidak dicatat: debug.log berkas biasa, sedangkan isi
+      // keuangan sudah terenkripsi di database.
+      LogDebug.instance.info(
+        'Transaksi ${widget.transaksiId == null ? 'baru' : 'diubah'}: $_tipe.',
+      );
       await sinkronkanWidget(ref);
 
       if (mounted) Navigator.of(context).pop();
-    } on Object {
+    } on Object catch (e, jejak) {
+      LogDebug.instance.galat('Transaksi gagal disimpan', e, jejak);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Transaksi gagal disimpan. Coba lagi.')),
@@ -291,9 +344,33 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
               setState(() {
                 _tipe = pilihan.first;
                 _categoryId = null;
+                // Pengguna sudah menentukan jenisnya sendiri.
+                _ragu = false;
               });
             },
           ),
+          if (_ragu) ...[
+            const SizedBox(height: Spacing.sm),
+            Row(
+              children: [
+                Icon(
+                  Icons.info_outline,
+                  size: 16,
+                  color: tema.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: Spacing.sm),
+                Expanded(
+                  child: Text(
+                    'Jenis transaksi ditebak dari notifikasi. Periksa sebelum '
+                    'menyimpan.',
+                    style: tema.textTheme.bodySmall?.copyWith(
+                      color: tema.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: Spacing.lg),
           KartuLembut(
             padding: const EdgeInsets.symmetric(

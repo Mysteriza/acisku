@@ -50,10 +50,6 @@ class AciskuWidgetProvider : AppWidgetProvider() {
                 R.id.widget_masuk,
                 data.getString("w_pemasukan_hari_ini", "Rp0"),
             )
-            views.setTextViewText(
-                R.id.widget_diperbarui,
-                data.getString("w_diperbarui", "Belum disinkronkan"),
-            )
             // Hanya lapisan latar yang dipudarkan; teks dan tombol tetap pekat.
             views.setFloat(R.id.widget_latar, "setAlpha", alfa)
 

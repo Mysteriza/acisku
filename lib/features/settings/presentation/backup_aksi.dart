@@ -5,6 +5,7 @@ import '../../../core/backup/backup_remote.dart';
 import '../../../core/backup/backup_service.dart';
 import '../../../core/backup/cadangan_kripto.dart';
 import '../../../core/crypto/key_manager.dart';
+import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/kunci_cadangan.dart';
@@ -78,9 +79,7 @@ Future<HasilPemulihan> pulihkanDenganPin(
     pin = await mintaPin(
       context,
       judul: 'PIN cadangan',
-      pesan:
-          'Cadangan ini dienkripsi. Masukkan PIN yang dipakai saat cadangan '
-          'itu dibuat.',
+      pesan: 'Masukkan PIN yang dipakai saat cadangan dibuat.',
       label: 'PIN saat backup',
     );
     if (pin == null) {
@@ -88,7 +87,21 @@ Future<HasilPemulihan> pulihkanDenganPin(
     }
   }
 
-  return layanan.pulihkanCadangan(cadangan, pin: pin, bahan: bahan);
+  try {
+    final hasil = await layanan.pulihkanCadangan(
+      cadangan,
+      pin: pin,
+      bahan: bahan,
+    );
+    LogDebug.instance.info(
+      'Pemulihan: ${hasil.jumlahTransaksi} transaksi, '
+      'PIN ${pin == null ? 'dari perangkat' : 'diketik'}.',
+    );
+    return hasil;
+  } on Object catch (e, jejak) {
+    LogDebug.instance.galat('Pemulihan gagal', e, jejak);
+    rethrow;
+  }
 }
 
 /// Cadangan manual ke cloud, langsung tanpa dialog konfirmasi.
@@ -119,17 +132,21 @@ Future<HasilCadangan?> backupManualKeCloud(
     final layanan = await ref.read(backupServiceProvider.future);
     final hasil = await layanan.cadangkan(kunci: kunci);
 
+    LogDebug.instance.info(
+      'Backup: ${hasil.status.name}, ${hasil.jumlahTransaksi} transaksi.',
+    );
     pesan(switch (hasil.status) {
       StatusCadangan.terkirim =>
-        'Backup berhasil: ${hasil.jumlahTransaksi} transaksi terkirim '
-            '(terenkripsi PIN).',
+        'Backup berhasil: ${hasil.jumlahTransaksi} transaksi terkirim.',
       StatusCadangan.tidakBerubah => 'Tidak ada yang perlu dicadangkan.',
     });
     return hasil;
   } on AciskuFailure catch (e) {
+    LogDebug.instance.galat('Backup gagal', e.pesan);
     pesan(e.pesan);
     return null;
-  } on Object {
+  } on Object catch (e, jejak) {
+    LogDebug.instance.galat('Backup gagal', e, jejak);
     pesan('Backup gagal. Coba lagi nanti.');
     return null;
   }

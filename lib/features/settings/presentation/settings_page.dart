@@ -1,18 +1,24 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/debug/log_debug.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/app_lock_controller.dart';
 import '../../../core/format/tanggal.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/konfirmasi_hapus.dart';
 import '../../../services/notifications/notification_service.dart';
+import '../../../services/permissions/izin_service.dart';
+import '../../../services/widget_bridge/home_widget_service.dart';
 import '../../categories/presentation/category_page.dart';
 import '../../goals/presentation/goal_form_page.dart';
 import '../../wallets/presentation/wallet_form_page.dart';
 import 'ai_settings_page.dart';
 import 'backup_page.dart';
+import 'debug_log_page.dart';
 import 'pin_page.dart';
 import 'reminder_page.dart';
 
@@ -24,7 +30,8 @@ class SettingsPage extends ConsumerStatefulWidget {
   ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends ConsumerState<SettingsPage> {
+class _SettingsPageState extends ConsumerState<SettingsPage>
+    with WidgetsBindingObserver {
   /// Pilihan kunci otomatis, dalam detik. Lima menit sengaja tidak ada:
   /// jeda selama itu terasa seperti aplikasi yang tidak pernah mengunci.
   static const List<int> _opsiKunci = [0, 15, 30, 60, 120, 180];
@@ -33,7 +40,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   int _autoLock = 0;
   bool _muat = false;
   bool _pinAktif = false;
+  bool _bacaBank = false;
+  bool _debug = false;
   DateTime? _terakhirBackup;
+
+  /// Pengguna sedang diantar ke Pengaturan Android untuk memberi akses
+  /// notifikasi; setelah kembali, sakelar disobek lagi sekali.
+  bool _menungguAkses = false;
 
   /// Nilai tersimpan yang tidak lagi ada di daftar pilihan dipetakan ke
   /// pilihan terdekat di bawahnya. Tanpa ini, setelan lama (mis. 5 menit)
@@ -46,7 +59,76 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _muatPreferensi();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+
+    if (_menungguAkses) {
+      _menungguAkses = false;
+      unawaited(_setBacaBank(true));
+      return;
+    }
+    // Akses notifikasi bisa dicabut dari luar; sakelar tidak boleh terus
+    // terlihat menyala saat fiturnya sebenarnya berhenti bekerja.
+    if (_bacaBank) unawaited(_periksaAksesBank());
+  }
+
+  Future<void> _periksaAksesBank() async {
+    final status = await IzinService().status();
+    if (!mounted || status == null || status.aksesNotifikasi) return;
+
+    await HomeWidgetService.setBacaBank(false);
+    LogDebug.instance.peringatan(
+      'Akses notifikasi dicabut; pembacaan bank mati.',
+    );
+    if (!mounted) return;
+    setState(() => _bacaBank = false);
+  }
+
+  Future<void> _setBacaBank(bool nilai) async {
+    if (!nilai) {
+      await HomeWidgetService.setBacaBank(false);
+      LogDebug.instance.info('Baca notifikasi bank dimatikan.');
+      if (mounted) setState(() => _bacaBank = false);
+      return;
+    }
+
+    final izin = IzinService();
+    final status = await izin.status();
+    if (status?.aksesNotifikasi != true) {
+      // Akses notifikasi tidak punya dialog izin, jadi pengguna diantar ke
+      // layar Pengaturan Android. Sakelar dinyalakan setelah akses diberikan.
+      _menungguAkses = await izin.bukaAksesNotifikasi();
+      if (!mounted) return;
+      if (!_menungguAkses) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Layar akses notifikasi tidak bisa dibuka.'),
+          ),
+        );
+      }
+      return;
+    }
+
+    await HomeWidgetService.setBacaBank(true);
+    LogDebug.instance.info('Baca notifikasi bank dinyalakan.');
+    if (mounted) setState(() => _bacaBank = true);
+  }
+
+  Future<void> _setDebug(bool nilai) async {
+    await LogDebug.instance.setAktif(nilai);
+    if (!mounted) return;
+    setState(() => _debug = LogDebug.instance.aktif);
   }
 
   Future<void> _muatPreferensi() async {
@@ -69,12 +151,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (lock != tersimpan) await repo.setAutoLockDetik(lock);
     final terakhirBackup = await repo.backupTerakhir();
     final pinAktif = await ref.read(pinHasherProvider).sudahDiatur();
+    final bacaBank = await HomeWidgetService.bacaBankAktif();
     if (!mounted) return;
     setState(() {
       _biometrik = bio;
       _autoLock = lock;
       _terakhirBackup = terakhirBackup;
       _pinAktif = pinAktif;
+      _bacaBank = bacaBank;
+      _debug = LogDebug.instance.aktif;
       _muat = true;
     });
   }
@@ -310,6 +395,40 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             judul: 'Pengingat harian',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const ReminderPage()),
+            ),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Baca notifikasi bank'),
+            subtitle: Text(
+              _bacaBank
+                  ? 'Transaksi Jago dan BRI ditawarkan untuk dicatat.'
+                  : 'Tawarkan pencatatan dari notifikasi Jago dan BRI.',
+            ),
+            value: _bacaBank,
+            onChanged: _muat ? _setBacaBank : null,
+          ),
+          const SizedBox(height: Spacing.lg),
+
+          _Judul('Lanjutan', tema),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Mode debugging'),
+            subtitle: const Text(
+              'Catat setiap kejadian dan galat ke debug.log. Matikan untuk '
+              'pemakaian sehari-hari.',
+            ),
+            value: _debug,
+            onChanged: _setDebug,
+          ),
+          _Tautan(
+            ikon: Icons.bug_report_outlined,
+            judul: 'Log debug',
+            keterangan: _debug
+                ? 'Terbuka untuk dibaca dan disalin'
+                : 'Nyalakan Mode debugging untuk mulai mencatat',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const DebugLogPage()),
             ),
           ),
           const SizedBox(height: Spacing.lg),

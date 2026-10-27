@@ -78,6 +78,20 @@
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
+
+        <!-- Membaca notifikasi transaksi bank. Hanya paket bank yang didukung
+             yang dibaca, dan hanya bila sakelar "Baca notifikasi bank" di
+             Pengaturan menyala. Izin sistem tetap harus diberikan pengguna
+             lewat Pengaturan → Notifikasi → Akses notifikasi. -->
+        <service
+            android:name=".NotifikasiBankService"
+            android:exported="true"
+            android:label="Acisku"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

@@ -31,7 +31,9 @@ disimpan terenkripsi di perangkat.
 | Keamanan | PIN 6 digit Argon2id, biometrik, kunci otomatis (Segera / 15 detik / 30 detik / 1 menit / 2 menit / 3 menit). PIN bisa diganti atau dimatikan di **Pengaturan → PIN aplikasi**. Saat aplikasi terkunci, semua halaman yang terbuka ditutup lebih dulu sehingga layar kunci tidak pernah tertutup halaman lain |
 | Cadangan | **Manual**: tarik Beranda ke bawah, langsung dikirim tanpa dialog konfirmasi. Dilewati bila isi tidak berubah sejak backup terakhir atau database masih kosong — pesannya "Tidak ada yang perlu dicadangkan." Waktu backup terakhir tampil di Pengaturan. Pemulihan dari cadangan terbaru lewat **Pengaturan → Cadangan**, dan **preferensi aplikasi ikut dipulihkan** (token serta kunci API tidak pernah ikut) |
 | Pengaturan | Tema, privasi, API key AI, pengingat harian (banyak jam sekaligus, tiap jam punya pesan sendiri, bisa diubah/dihapus/dinonaktifkan), reset data, hapus seluruh data |
-| Widget | Widget layar utama 4x2 yang **mengikuti tema sistem** (gelap/terang berganti sendiri, tanpa membuka aplikasi). Tata letak ringkas: satu baris kepala (label + waktu sinkron + ⚙), total saldo besar, dua lencana **Masuk/Keluar selebar sama**, lalu tombol "Catat Transaksi" yang menyerap sisa tinggi — tidak ada ruang kosong menganggur. Tombol itu **langsung membuka formulir Tambah Transaksi**, bukan Beranda, termasuk saat aplikasi masih terkunci. Tombol ⚙ membuka pengaturan transparansi latar 10–100% langsung dari layar utama; teks dan tombol tetap pekat |
+| Widget | Widget layar utama 4x2 yang **mengikuti tema sistem** (gelap/terang berganti sendiri, tanpa membuka aplikasi). Tata letak ringkas: satu baris kepala (label + ⚙), total saldo besar, dua lencana **Masuk/Keluar selebar sama**, lalu tombol "Catat Transaksi" yang menyerap sisa tinggi — tidak ada ruang kosong menganggur dan **tidak ada cap waktu sinkronisasi** karena widget memang selalu ikut data aplikasi. Tombol itu **langsung membuka formulir Tambah Transaksi**, bukan Beranda, termasuk saat aplikasi masih terkunci. Tombol ⚙ membuka pengaturan transparansi latar 10–100% langsung dari layar utama; teks dan tombol tetap pekat |
+| Notifikasi bank | **Opsional, mati secara bawaan.** Notifikasi transaksi dari **Bank Jago** dan **BRI** (BRImo) dibaca untuk menawarkan pencatatan: Acisku menampilkan notifikasi "Rp39.000 · Jago", sekali ketuk membuka formulir yang nominal, jenis, dan dompetnya sudah terisi — pilih kategori, selesai. Hanya paket bank itu yang dibaca, dan hanya bila sakelar di Pengaturan menyala |
+| Mode debugging | Di **Pengaturan → Lanjutan**. Saat menyala, semua kejadian penting dan galat dicatat ke `debug.log`, bisa dibaca dan disalin dari halaman **Log debug**. Mati untuk pemakaian sehari-hari |
 
 Yang **tidak** ada di v1: sinkronisasi multi-perangkat, budget per kategori,
 transaksi berulang, lampiran struk, ekspor CSV/Excel/PDF, multi-currency, iOS/web/desktop.
@@ -305,6 +307,80 @@ online, plus saat aplikasi kembali ke depan.
 
 ---
 
+## Deteksi transaksi dari notifikasi bank
+
+Opsional dan **mati secara bawaan**. Bila dinyalakan, Acisku membaca notifikasi
+transaksi dari **Bank Jago** (`com.jago.digitalBanking`) dan **BRI / BRImo**
+(`id.co.bri.brimo`), lalu menawarkan pencatatan.
+
+### Menyalakan
+
+1. **Pengaturan → Baca notifikasi bank** → nyalakan.
+2. Kalau Android belum memberi akses, aplikasi membuka **Pengaturan → Notifikasi
+   → Akses notifikasi**; aktifkan Acisku di daftar itu. Kembali ke Acisku dan
+   sakelarnya menyala sendiri.
+
+Akses notifikasi tidak punya dialog izin, jadi langkah itu memang lewat
+Pengaturan sistem. Mematikan sakelar di Acisku langsung menghentikan pemrosesan
+walau izin sistemnya masih ada.
+
+### Yang terjadi saat notifikasi bank masuk
+
+| Langkah | Hasil |
+|---|---|
+| Notifikasi Jago/BRI muncul | `NotifikasiBankService` menafsirkan nominal dan arahnya |
+| Acisku menampilkan tawaran | "Rp39.000 · Jago — Ketuk untuk mencatat transaksi" |
+| Tawaran diketuk | Formulir transaksi terbuka dengan **nominal, jenis, dompet, dan catatan** terisi |
+| Pengguna | Memilih kategori, lalu Simpan |
+
+Contoh teks yang dikenali (Jago):
+
+```
+Kamu telah membayar Rp 39.000 ke TIANLALA PAHLAWAN. Butuh bantuan?
+Silakan Tanya Jago di 1500 746.
+```
+
+→ pengeluaran Rp39.000, lawan transaksi "TIANLALA PAHLAWAN", dompet yang namanya
+mengandung "Jago" otomatis terpilih.
+
+Catatan penting:
+
+- **Dompet dicocokkan dari namanya.** Buat dompet bernama "Jago" atau "Bank Jago"
+  (dan "BRI") supaya dompetnya terpilih otomatis. Kalau ada lebih dari satu nama
+  yang mirip, pilihan dikosongkan supaya tidak salah dompet.
+- **Jenis transaksi yang ditebak diberi tanda.** Bila teks notifikasi tidak
+  menyebut arah, jenisnya diisi pengeluaran dan formulir menampilkan peringatan
+  untuk memeriksanya.
+- **Satu notifikasi = satu tawaran.** Teks notifikasi tidak disimpan; kandidat
+  dihapus begitu dibaca.
+- Notifikasi lain diabaikan tanpa dibaca isinya — yang diperiksa nama paketnya.
+
+Format notifikasi BRI belum punya contoh; penafsirnya memakai aturan umum
+(kata debit/kredit/masuk dan pola `Rp`), dan akan disesuaikan begitu contoh
+notifikasi BRI tersedia.
+
+---
+
+## Mode debugging
+
+Untuk menelusuri masalah tanpa perlu menyambungkan kabel.
+
+1. **Pengaturan → Lanjutan → Mode debugging** → nyalakan.
+2. Setiap kejadian penting dan setiap galat ditulis ke `debug.log` di direktori
+   dokumen aplikasi.
+3. **Pengaturan → Lanjutan → Log debug** menampilkan isinya (terbaru di atas),
+   dengan tombol **Muat ulang**, **Salin semua**, dan **Hapus log**. Lokasi
+   berkasnya juga ditampilkan di bagian bawah halaman.
+4. Matikan kembali untuk pemakaian sehari-hari.
+
+Berkasnya dipotong otomatis pada 256 KB (menyisakan bagian terbaru), jadi tidak
+akan menghabiskan penyimpanan walau dibiarkan menyala. Yang dicatat: pembukaan
+aplikasi, galat kerangka dan galat tak tertangani, hasil backup/pemulihan,
+transaksi tersimpan atau gagal, kandidat notifikasi bank, dan perubahan sakelar.
+**PIN, token, dan isi catatan keuangan tidak pernah masuk log.**
+
+---
+
 ## API key Gemini
 
 1. Buka [Google AI Studio](https://aistudio.google.com/apikey), buat API key.
@@ -438,6 +514,7 @@ lib/
     db/                      tabel drift, database terenkripsi, seed kategori
     crypto/                  kunci database, PIN Argon2id
     backup/                  muatan cadangan, klien server, pemulihan manual
+    debug/                   log debug ke berkas (mode debugging)
     format/                  rupiah, tanggal, formatter input
     theme/                   palette, tipografi, metrik
     security/                pengunci aplikasi
@@ -447,8 +524,9 @@ lib/
   services/
     ai/ voice/ notifications/ widget_bridge/ permissions/
 android/app/src/main/kotlin/com/acisku/acisku/
-    MainActivity.kt          penanganan deep link acisku://add
+    MainActivity.kt          penanganan deep link acisku://add, status izin
     AciskuWidgetProvider.kt  widget 4x2
+    NotifikasiBankService.kt pembaca notifikasi transaksi Jago & BRI
 test/                        uji unit logika murni + database SQLite memori
 ```
 

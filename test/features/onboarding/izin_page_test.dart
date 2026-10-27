@@ -25,7 +25,8 @@ class _IzinPalsu extends IzinService {
   }
 
   @override
-  Future<({bool notifikasi, bool mikrofon})?> status() async => null;
+  Future<({bool notifikasi, bool mikrofon, bool aksesNotifikasi})?>
+  status() async => null;
 }
 
 /// Izin yang sudah diberikan sebelum halaman ini dibuka.
@@ -35,8 +36,9 @@ class _IzinSudahDiberi extends _IzinPalsu {
   final bool sudah;
 
   @override
-  Future<({bool notifikasi, bool mikrofon})?> status() async =>
-      (notifikasi: sudah, mikrofon: sudah);
+  Future<({bool notifikasi, bool mikrofon, bool aksesNotifikasi})?>
+  status() async =>
+      (notifikasi: sudah, mikrofon: sudah, aksesNotifikasi: sudah);
 }
 
 void main() {

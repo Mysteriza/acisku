@@ -303,8 +303,8 @@ class _PulihkanAwalPageState extends ConsumerState<PulihkanAwalPage> {
                   maxLength: 12,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
-                    labelText: 'PIN saat backup',
-                    helperText: 'Enam angka, sama dengan PIN di HP lama.',
+                    labelText: 'PIN dari HP lama',
+                    helperText: 'Enam angka.',
                     errorText: _galat,
                     suffixIcon: IconButton(
                       onPressed: () => setState(() => _lihatPin = !_lihatPin),

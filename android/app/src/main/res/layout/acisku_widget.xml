@@ -3,7 +3,7 @@
     Widget 4x2 — ringkas, simetris, dan mengikuti tema sistem.
 
     Aturan tata letaknya:
-    - Empat baris saja: kepala (label + waktu + gear), total saldo, dua lencana
+    - Empat baris saja: kepala (label + gear), total saldo, dua lencana
       Masuk/Keluar selebar sama, lalu tombol utama.
     - Tidak ada pengisi ruang kosong. Sisa tinggi diserap tombol utama, jadi
       tombolnya ikut membesar saat widget ditarik lebih tinggi.
@@ -36,7 +36,7 @@
         android:paddingHorizontal="14dp"
         android:paddingVertical="12dp">
 
-        <!-- Baris 1: label, waktu sinkron, tombol pengaturan. -->
+        <!-- Baris 1: label dan tombol pengaturan. -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -53,16 +53,6 @@
                 android:textColor="@color/widget_teks_redup"
                 android:textSize="12sp"
                 android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/widget_diperbarui"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/widget_teks_redup"
-                android:textSize="11sp" />
 
             <!-- Tombol pengaturan transparansi, langsung dari layar utama. -->
             <TextView
