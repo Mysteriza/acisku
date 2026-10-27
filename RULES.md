@@ -170,6 +170,13 @@ sebuah kata tidak menambah informasi, hapus.
 9. **Pintu masuk dari luar harus diperiksa**: intent yang memicu aksi (deep link
    widget, layar konfigurasi widget) diverifikasi pengirimnya, dan filter intent
    publik tidak didaftarkan bila tidak benar-benar perlu.
+10. **PIN lama tidak bisa direset untuk cadangan lama.** Amplop cadangan hanya
+    bisa dibuka dengan PIN yang dipakai saat mencadangkan; tidak ada akun, kode
+    pemulihan, atau kunci cadangan yang disimpan. Karena itu layar pemulihan
+    wajib: (a) memberi tahu dengan jelas bahwa PIN-nya tidak cocok, (b)
+    menawarkan **"Lupa PIN lama?"** yang menjelaskan konsekuensinya sekali, dan
+    (c) menyediakan jalan keluar **"Mulai dari kosong"**. Dilarang hanya
+    menampilkan pesan galat lalu membiarkan pengguna mentok.
 
 ## 7. Aturan teknis proyek
 
@@ -201,6 +208,17 @@ sebuah kata tidak menambah informasi, hapus.
    meminta pengguna memilih.
 6. Teks notifikasi bank **tidak menetap** di penyimpanan: kandidat dihapus
    begitu dibaca, dan satu notifikasi hanya menghasilkan satu tawaran.
+7. **Kedua arah wajib dikenali**, untuk Jago maupun BRI:
+   - Jago keluar: "Kamu telah membayar Rp 39.000 ke TIANLALA PAHLAWAN."
+   - Jago masuk: "Kamu menerima Rp20.000 dari GoPay."
+   - BRI keluar: "Dana Rp750 keluar dari rekening …"
+   - BRI masuk: "Dana Rp250.000 masuk ke rekening …"
+8. **Angka yang didahului kata "saldo" bukan nominal transaksi** dan harus
+   dilewati. Notifikasi BRI bisa memuat keduanya; mengambil angka pertama
+   begitu saja akan mencatat saldo sebagai nominal.
+9. **Nomor rekening bukan catatan.** Nama lawan yang berupa deret angka panjang
+   atau berawalan "rekening/akun/nomor" dikosongkan, bukan ditulis ke kolom
+   catatan.
 
 ## 7c. Mode debugging
 
@@ -388,6 +406,26 @@ Catatan: gunakan emulator Android; selalu ikuti aturan global.
   mencatat transaksi" → formulir terbuka dengan 39.000, Pengeluaran, dompet
   "Bank Jago" terpilih (`selected=true`), catatan "TIANLALA PAHLAWAN". Mode
   debugging menghasilkan `debug.aktif` + `debug.log` berisi baris nyata.
+
+### 2026-10-27 — Dua arah transaksi (Jago & BRI) + jalan keluar PIN lupa
+
+- Contoh notifikasi yang diberikan pemilik aplikasi menambah dua format baru:
+  **Jago masuk** ("Kamu menerima Rp20.000 dari GoPay.") dan **BRI keluar**
+  ("Sobat BRI! Dana Rp750 keluar dari rekening …"). Penafsir menangani keempat
+  kombinasi (Jago/BRI × masuk/keluar).
+- Dua aturan baru dari contoh itu: angka yang didahului kata **"saldo"**
+  dilewati (BRI bisa memuat nominal dan saldo sekaligus), dan **nomor rekening
+  tidak dipakai sebagai catatan** (dikosongkan bila lawan transaksi ternyata
+  deret angka panjang atau berawalan "rekening").
+- Pertanyaan "kalau PIN lama lupa saat onboarding?" dijawab jujur: cadangan
+  **tidak bisa dibuka**, dan membuat PIN baru tidak menolong. Layar pemulihan
+  sekarang punya **"Lupa PIN lama?"** yang menjelaskan konsekuensinya, lalu
+  **"Mulai dari kosong"** sebagai jalan keluar. Kegagalan PIN dipisah dari
+  kegagalan jaringan (`PinCadanganSalahFailure`) supaya pesannya tepat.
+- Bukti di emulator: kandidat hasil notifikasi masuk Jago tercatat
+  `nominal: 20000, tipe: masuk, lawan: "GoPay"`; formulir terbuka dengan tombol
+  **Pemasukan** `selected=true`, isi 20.000, catatan "GoPay". Teks BRI keluar
+  menghasilkan `nominal: 750, tipe: keluar, lawan: ""`.
 
 ### Hasil pemeriksaan UI 2026-10-26 (5 dompet, 5 target)
 Sudah diperbaiki pada batch ini:

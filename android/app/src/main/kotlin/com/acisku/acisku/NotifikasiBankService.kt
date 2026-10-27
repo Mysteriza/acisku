@@ -128,6 +128,15 @@ internal object PenafsirBank {
     /** `Rp39.000`, `Rp 39.000`, `Rp50.000,00`. */
     private val POLA_NOMINAL = Regex("""Rp\.?\s?(\d[\d.,]*)""", RegexOption.IGNORE_CASE)
 
+    /** Awalan yang menandakan angka sesudahnya adalah saldo, bukan nominal. */
+    private val PENANDA_SALDO = listOf("saldo")
+
+    /** Awalan yang membuat "nama lawan" sebenarnya bukan nama orang atau toko. */
+    private val AWALAN_BUKAN_LAWAN = listOf("rekening", "akun", "nomor")
+
+    /** Deret angka panjang menandakan nomor rekening, bukan nama. */
+    private val ANGKA_PANJANG = Regex("""\d{6,}""")
+
     private val KATA_KELUAR = listOf(
         "membayar", "pembayaran", "debit", "keluar", "penarikan", "tarik tunai",
         "mengirim", "transfer ke", "belanja", "bayar",
@@ -173,25 +182,48 @@ internal object PenafsirBank {
     /**
      * Rupiah tidak memakai desimal, jadi bagian sebelum koma diambil dan titik
      * ribuan dibuang. "39.000" → 39000, "50.000,00" → 50000.
+     *
+     * Angka yang didahului kata "saldo" dilewati karena itu bukan nominal
+     * transaksi; notifikasi BRI bisa memuat keduanya.
      */
     private fun nominalDari(teks: String): Long? {
-        val cocok = POLA_NOMINAL.find(teks) ?: return null
-        val angka = cocok.groupValues[1].substringBefore(',').replace(".", "")
-        return angka.toLongOrNull()
+        for (cocok in POLA_NOMINAL.findAll(teks)) {
+            val awal = cocok.range.first
+            val sebelum = teks.substring((awal - 24).coerceAtLeast(0), awal)
+                .lowercase(Locale.ROOT)
+            if (PENANDA_SALDO.any { sebelum.contains(it) }) continue
+
+            val angka = cocok.groupValues[1].substringBefore(',').replace(".", "")
+            return angka.toLongOrNull()
+        }
+        return null
     }
 
     /**
      * Nama lawan transaksi, dipakai sebagai catatan awal formulir.
      *
      * Diambil dari "ke …" atau "dari …" sampai tanda baca pertama, karena
-     * setelah itu biasanya kalimat bantuan bank.
+     * setelah itu biasanya kalimat bantuan bank. Nama yang ternyata nomor
+     * rekening dikosongkan.
      */
     private fun lawanDari(teks: String, tipe: String): String? {
-        val penanda = if (tipe == MASUK) " dari " else " ke "
-        val potong = teks.substringAfter(penanda, "").ifBlank { return null }
-        val nama = potong.substringBefore('.').substringBefore(',').trim()
-        if (nama.isEmpty() || nama.length > 80) return null
-        return nama
+        val penanda = if (tipe == MASUK) {
+            listOf(" dari ", " ke ")
+        } else {
+            listOf(" ke ", " kepada ")
+        }
+
+        for (p in penanda) {
+            val potong = teks.substringAfter(p, "")
+            if (potong.isBlank()) continue
+
+            val nama = potong.substringBefore('.').substringBefore(',').trim()
+            if (nama.isEmpty()) continue
+            if (AWALAN_BUKAN_LAWAN.any { nama.lowercase(Locale.ROOT).startsWith(it) }) continue
+            if (ANGKA_PANJANG.containsMatchIn(nama)) continue
+            return nama.take(80)
+        }
+        return null
     }
 }
 

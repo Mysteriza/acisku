@@ -262,6 +262,14 @@ diturunkan dari hash PIN yang sudah tersimpan. PIN hanya diminta kalau isi
 cadangan berasal dari PIN lain (misalnya memulihkan di HP baru): masukkan PIN
 yang dipakai saat cadangan itu dibuat.
 
+**Kalau PIN lama lupa:** cadangan **tidak bisa dibuka**, dan membuat PIN baru
+tidak mengubahnya — PIN lama adalah kuncinya, bukan sekadar syarat masuk.
+Acisku tidak menyimpan salinan PIN, kode pemulihan, atau kunci cadangan, jadi
+tidak ada pihak yang bisa membukanya. Layar pemulihan mengatakan itu apa adanya
+dan menyediakan tombol **"Lupa PIN lama?"** → **"Mulai dari kosong"**: aplikasi
+dipakai dengan PIN baru mulai dari nol, sementara cadangan lama tetap tersimpan
+di server (tidak bisa dibuka lagi tanpa PIN tersebut).
+
 Isi cadangan: transaksi (wajib) beserta dompet, kategori, transfer, target
 tabungan, kontribusinya, dan `settings` (preferensi yang bukan rahasia) — tabel
 pendukung ikut karena transaksi menunjuk dompet dan kategori lewat kunci asing,
@@ -333,15 +341,14 @@ walau izin sistemnya masih ada.
 | Tawaran diketuk | Formulir transaksi terbuka dengan **nominal, jenis, dompet, dan catatan** terisi |
 | Pengguna | Memilih kategori, lalu Simpan |
 
-Contoh teks yang dikenali (Jago):
+Contoh teks yang dikenali:
 
-```
-Kamu telah membayar Rp 39.000 ke TIANLALA PAHLAWAN. Butuh bantuan?
-Silakan Tanya Jago di 1500 746.
-```
-
-→ pengeluaran Rp39.000, lawan transaksi "TIANLALA PAHLAWAN", dompet yang namanya
-mengandung "Jago" otomatis terpilih.
+| Arah | Contoh notifikasi | Hasil |
+|---|---|---|
+| Jago keluar | `Kamu telah membayar Rp 39.000 ke TIANLALA PAHLAWAN. Butuh bantuan? Silakan Tanya Jago di 1500 746.` | pengeluaran Rp39.000, catatan "TIANLALA PAHLAWAN" |
+| Jago masuk | `Kamu menerima Rp20.000 dari GoPay. Butuh bantuan? Silakan Tanya Jago di 1500 746.` | pemasukan Rp20.000, catatan "GoPay" |
+| BRI keluar | `Sobat BRI! Dana Rp750 keluar dari rekening 1192… pada 04/12/2025 18:55:47 KET.:…` | pengeluaran Rp750, catatan dikosongkan (nomor rekening bukan catatan) |
+| BRI masuk | `Sobat BRI! Dana Rp250.000 masuk ke rekening 1192… pada …` | pemasukan Rp250.000, catatan dikosongkan |
 
 Catatan penting:
 
@@ -351,13 +358,17 @@ Catatan penting:
 - **Jenis transaksi yang ditebak diberi tanda.** Bila teks notifikasi tidak
   menyebut arah, jenisnya diisi pengeluaran dan formulir menampilkan peringatan
   untuk memeriksanya.
+- **Angka berawalan "saldo" diabaikan**, jadi notifikasi yang memuat nominal
+  transaksi dan saldo sekaligus tetap terbaca benar.
+- **Nomor rekening tidak masuk catatan.** Nama lawan yang ternyata deret angka
+  panjang (atau berawalan "rekening") dikosongkan.
 - **Satu notifikasi = satu tawaran.** Teks notifikasi tidak disimpan; kandidat
   dihapus begitu dibaca.
 - Notifikasi lain diabaikan tanpa dibaca isinya — yang diperiksa nama paketnya.
 
-Format notifikasi BRI belum punya contoh; penafsirnya memakai aturan umum
-(kata debit/kredit/masuk dan pola `Rp`), dan akan disesuaikan begitu contoh
-notifikasi BRI tersedia.
+Format notifikasi BRI yang dipakai di sini adalah format pesan "Sobat BRI!".
+Bila BRI mengubah kalimatnya, cukup sesuaikan daftar kata penanda di
+`lib/services/notifications/penafsir_bank.dart`.
 
 ---
 

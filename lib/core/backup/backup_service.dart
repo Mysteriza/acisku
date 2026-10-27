@@ -317,12 +317,7 @@ class BackupService {
     }
 
     final isi = await bukaCadangan(mentah, pin.trim());
-    if (isi == null) {
-      throw const RemoteBackupFailure(
-        'PIN cadangan salah, jadi isinya tidak bisa dibuka. Data lokal tidak '
-        'diubah.',
-      );
-    }
+    if (isi == null) throw const PinCadanganSalahFailure();
     return isi;
   }
 

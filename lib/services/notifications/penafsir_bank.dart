@@ -103,8 +103,17 @@ abstract final class PenafsirBank {
     caseSensitive: false,
   );
 
+  /// Awalan yang menandakan angka sesudahnya adalah **saldo**, bukan nominal
+  /// transaksi.
+  ///
+  /// Notifikasi BRI bisa memuat keduanya ("Dana Rp750 keluar … Saldo
+  /// Rp1.234.567"); mengambil angka pertama tanpa melihat konteks akan salah
+  /// pada format yang mendahulukan saldo.
+  static const List<String> _penandaSaldo = ['saldo', 'sisa saldo'];
+
   /// Kata yang menandakan uang keluar. "membayar" adalah bentuk yang dipakai
-  /// Jago: "Kamu telah membayar Rp 39.000 ke TIANLALA PAHLAWAN."
+  /// Jago: "Kamu telah membayar Rp 39.000 ke TIANLALA PAHLAWAN." "keluar"
+  /// dipakai BRI: "Dana Rp750 keluar dari rekening …".
   static const List<String> _kataKeluar = [
     'membayar',
     'pembayaran',
@@ -118,7 +127,8 @@ abstract final class PenafsirBank {
     'bayar',
   ];
 
-  /// Kata yang menandakan uang masuk.
+  /// Kata yang menandakan uang masuk: "Kamu menerima Rp20.000 dari GoPay."
+  /// (Jago) dan "Dana Rp750 masuk ke rekening …" (BRI).
   static const List<String> _kataMasuk = [
     'menerima',
     'diterima',
@@ -129,6 +139,12 @@ abstract final class PenafsirBank {
     'isi saldo',
     'tambah saldo',
   ];
+
+  /// Awalan yang membuat "nama lawan" sebenarnya bukan nama orang atau toko.
+  ///
+  /// BRI menulis "masuk ke rekening 1192…", dan nomor rekening bukan lawan
+  /// transaksi — lebih baik kolom catatan dikosongkan.
+  static const List<String> _awalanBukanLawan = ['rekening', 'akun', 'nomor'];
 
   /// Membaca satu notifikasi. `null` berarti bukan notifikasi transaksi.
   static KandidatBank? tafsir({
@@ -171,25 +187,47 @@ abstract final class PenafsirBank {
 
   /// Rupiah tidak memakai desimal: bagian sebelum koma diambil dan titik
   /// ribuan dibuang. `39.000` → 39000, `50.000,00` → 50000.
+  ///
+  /// Angka yang didahului kata "saldo" dilewati, karena itu bukan nominal
+  /// transaksi.
   static int? _nominal(String teks) {
-    final cocok = _polaNominal.firstMatch(teks);
-    if (cocok == null) return null;
-    final angka = cocok.group(1)!.split(',').first.replaceAll('.', '');
-    return int.tryParse(angka);
+    for (final cocok in _polaNominal.allMatches(teks)) {
+      final awal = cocok.start;
+      final sebelum = teks
+          .substring(awal > 24 ? awal - 24 : 0, awal)
+          .toLowerCase();
+      if (_penandaSaldo.any(sebelum.contains)) continue;
+
+      final angka = cocok.group(1)!.split(',').first.replaceAll('.', '');
+      return int.tryParse(angka);
+    }
+    return null;
   }
 
   /// Nama lawan transaksi, dipakai sebagai catatan awal.
   ///
-  /// Diambil dari "ke …" / "dari …" sampai tanda baca pertama, karena
-  /// sesudahnya biasanya kalimat bantuan bank ("Butuh bantuan? Silakan Tanya
-  /// Jago di 1500 746.").
+  /// Diambil dari "ke …" (uang keluar) atau "dari …" (uang masuk) sampai
+  /// tanda baca pertama, karena sesudahnya biasanya kalimat bantuan bank
+  /// ("Butuh bantuan? Silakan Tanya Jago di 1500 746."). Nama yang ternyata
+  /// nomor rekening dikosongkan.
   static String? _lawan(String teks, bool pemasukan) {
-    final penanda = pemasukan ? ' dari ' : ' ke ';
-    final setelah = teks.split(penanda);
-    if (setelah.length < 2) return null;
+    final penanda = pemasukan
+        ? const [' dari ', ' ke ']
+        : const [' ke ', ' kepada '];
 
-    final nama = setelah[1].split('.').first.split(',').first.trim();
-    if (nama.isEmpty || nama.length > 80) return null;
-    return nama;
+    for (final p in penanda) {
+      final setelah = teks.split(p);
+      if (setelah.length < 2) continue;
+
+      final nama = setelah[1].split('.').first.split(',').first.trim();
+      if (nama.isEmpty) continue;
+      if (_awalanBukanLawan.any(nama.toLowerCase().startsWith)) continue;
+      if (_angkaPanjang.hasMatch(nama)) continue;
+      return nama.length > 80 ? nama.substring(0, 80) : nama;
+    }
+    return null;
   }
+
+  /// Deret angka panjang menandakan nomor rekening, bukan nama.
+  static final RegExp _angkaPanjang = RegExp(r'\d{6,}');
 }

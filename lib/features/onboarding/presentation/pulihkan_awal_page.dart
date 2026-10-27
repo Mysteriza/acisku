@@ -55,6 +55,10 @@ class _PulihkanAwalPageState extends ConsumerState<PulihkanAwalPage> {
   bool _lihatPin = false;
   String? _galat;
 
+  /// PIN yang diketik tidak cocok dengan amplop cadangan. Menampilkan jalan
+  /// keluar "lupa PIN", karena mengulang PIN yang sama tidak akan berhasil.
+  bool _pinSalah = false;
+
   @override
   void initState() {
     super.initState();
@@ -80,6 +84,40 @@ class _PulihkanAwalPageState extends ConsumerState<PulihkanAwalPage> {
   }
 
   void _pesanGalat(String teks) => setState(() => _galat = teks);
+
+  /// Menjelaskan apa yang bisa dilakukan saat PIN lama tidak diingat.
+  ///
+  /// Tidak ada tombol "lupakan PIN": amplop cadangan hanya bisa dibuka dengan
+  /// PIN yang dipakai saat mencadangkan, dan Acisku tidak menyimpan salinan PIN
+  /// maupun kunci cadangan. Karena itu satu-satunya jalan keluar adalah mulai
+  /// dari kosong — dan itu harus dikatakan apa adanya, bukan disembunyikan.
+  Future<void> _lupaPin() async {
+    final mulaiKosong = await showDialog<bool>(
+      context: context,
+      builder: (konteks) => AlertDialog(
+        title: const Text('PIN lama tidak bisa dipulihkan'),
+        content: const Text(
+          'Cadangan dikunci oleh PIN yang dipakai saat mencadangkannya. Acisku '
+          'tidak menyimpan salinan PIN atau kunci cadangan itu, jadi data di '
+          'cloud tidak bisa dibuka tanpa PIN tersebut.\n\n'
+          'Yang bisa dilakukan: coba PIN lain, atau mulai dari kosong dengan PIN '
+          'baru. Cadangan lama tetap tersimpan di server.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(konteks, false),
+            child: const Text('Coba lagi'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(konteks, true),
+            child: const Text('Mulai dari kosong'),
+          ),
+        ],
+      ),
+    );
+
+    if (mulaiKosong == true && mounted) widget.onBatal();
+  }
 
   Future<void> _pulihkan() async {
     if (_sibuk) return;
@@ -162,6 +200,11 @@ class _PulihkanAwalPageState extends ConsumerState<PulihkanAwalPage> {
             ),
           ),
         );
+    } on PinCadanganSalahFailure catch (e) {
+      if (mounted) {
+        setState(() => _pinSalah = true);
+        _pesanGalat(e.pesan);
+      }
     } on AciskuFailure catch (e) {
       if (mounted) _pesanGalat(e.pesan);
     } on Object {
@@ -319,6 +362,16 @@ class _PulihkanAwalPageState extends ConsumerState<PulihkanAwalPage> {
                   },
                   onSubmitted: (_) => unawaited(_pulihkan()),
                 ),
+                if (_pinSalah) ...[
+                  const SizedBox(height: Spacing.sm),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: _sibuk ? null : _lupaPin,
+                      child: const Text('Lupa PIN lama?'),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: Spacing.lg),
                 FilledButton(
                   onPressed: _sibuk ? null : _pulihkan,
@@ -336,7 +389,7 @@ class _PulihkanAwalPageState extends ConsumerState<PulihkanAwalPage> {
                 const SizedBox(height: Spacing.sm),
                 TextButton(
                   onPressed: _sibuk ? null : widget.onBatal,
-                  child: const Text('Buat PIN baru saja'),
+                  child: const Text('Mulai dari kosong'),
                 ),
               ],
             ],

@@ -28,3 +28,13 @@ class AiFailure extends AciskuFailure {
 class RemoteBackupFailure extends AciskuFailure {
   const RemoteBackupFailure(super.pesan);
 }
+
+/// PIN yang diketik tidak cocok dengan amplop cadangan.
+///
+/// Dipisah dari [RemoteBackupFailure] supaya layar pemulihan bisa menawarkan
+/// jalan keluar yang jujur — PIN lama tidak bisa diganti atau direset — alih-alih
+/// hanya menampilkan pesan galat seperti kegagalan jaringan.
+class PinCadanganSalahFailure extends RemoteBackupFailure {
+  const PinCadanganSalahFailure()
+    : super('PIN lama tidak cocok dengan cadangan ini.');
+}

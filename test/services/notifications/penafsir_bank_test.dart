@@ -48,6 +48,23 @@ void main() {
       expect(hasil.lawan, 'BUDI SANTOSO');
     });
 
+    test('dana masuk tanpa spasi setelah Rp', () {
+      // Contoh asli dari perangkat: "Kamu menerima Rp20.000 dari GoPay."
+      final hasil = PenafsirBank.tafsir(
+        aplikasi: 'Jago',
+        judul: 'Jago',
+        teks:
+            'Kamu menerima Rp20.000 dari GoPay.\nButuh bantuan? Silakan Tanya '
+            'Jago di 1500 746.',
+      );
+
+      expect(hasil, isNotNull);
+      expect(hasil!.nominal, 20000);
+      expect(hasil.tipe, TipeTransaksi.pemasukan);
+      expect(hasil.lawan, 'GoPay');
+      expect(hasil.ragu, isFalse);
+    });
+
     test('notifikasi ringkasan grup diabaikan', () {
       expect(
         PenafsirBank.tafsir(
@@ -83,6 +100,59 @@ void main() {
 
       expect(hasil!.nominal, 1500000);
       expect(hasil.tipe, TipeTransaksi.pemasukan);
+    });
+
+    test('dana keluar BRI: nominal benar, catatan dikosongkan', () {
+      // Contoh asli dari perangkat.
+      final hasil = PenafsirBank.tafsir(
+        aplikasi: 'BRI',
+        judul: 'BRImo',
+        teks:
+            'Sobat BRI! Dana Rp750 keluar dari rekening 123456789012345 pada '
+            '04/12/2025 18:55:47 KET.:0800000000|1SMS|01/12/2025-01/12/2025',
+      );
+
+      expect(hasil, isNotNull);
+      expect(hasil!.nominal, 750);
+      expect(hasil.tipe, TipeTransaksi.pengeluaran);
+      expect(hasil.ragu, isFalse);
+      // Nomor rekening bukan lawan transaksi.
+      expect(hasil.lawan, isNull);
+    });
+
+    test('dana masuk BRI dibaca sebagai pemasukan tanpa lawan rekening', () {
+      final hasil = PenafsirBank.tafsir(
+        aplikasi: 'BRI',
+        judul: 'BRImo',
+        teks:
+            'Sobat BRI! Dana Rp250.000 masuk ke rekening 123456789012345 pada '
+            '05/12/2025 09:12:33 KET.:0800000000|1SMS|',
+      );
+
+      expect(hasil!.nominal, 250000);
+      expect(hasil.tipe, TipeTransaksi.pemasukan);
+      expect(hasil.lawan, isNull);
+    });
+
+    test('saldo sesudah nominal tidak tertukar', () {
+      final hasil = PenafsirBank.tafsir(
+        aplikasi: 'BRI',
+        judul: 'BRImo',
+        teks: 'Dana Rp50.000 keluar dari rekening 1234. Saldo Rp1.950.000.',
+      );
+
+      expect(hasil!.nominal, 50000);
+    });
+
+    test('notifikasi yang hanya menyebut saldo diabaikan', () {
+      expect(
+        PenafsirBank.tafsir(
+          aplikasi: 'BRI',
+          judul: 'BRImo',
+          teks: 'Saldo rekening Anda Rp1.234.567.',
+        ),
+        isNull,
+      );
     });
   });
 
