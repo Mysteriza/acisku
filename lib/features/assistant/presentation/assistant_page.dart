@@ -233,14 +233,14 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                           ),
                           const SizedBox(height: Spacing.lg),
                           Text(
-                            'Asisten AI belum aktif',
+                            'Asisten lagi nganggur',
                             textAlign: TextAlign.center,
                             style: tema.textTheme.titleMedium,
                           ),
                           const SizedBox(height: Spacing.xs),
                           Text(
-                            'Masukkan API key Google AI untuk bertanya '
-                            'tentang keuangan Anda.',
+                            'Isi API key Google AI dulu, biar gue bisa '
+                            'nyindir pengeluaran lo.',
                             textAlign: TextAlign.center,
                             style: tema.textTheme.bodySmall,
                           ),
@@ -340,7 +340,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => _kirim(),
                           decoration: const InputDecoration(
-                            hintText: 'Tanya soal keuangan Anda',
+                            hintText: 'Tanya apa aja soal duit lo',
                           ),
                         ),
                       ),
@@ -368,9 +368,9 @@ class _SaranAwal extends StatelessWidget {
   final ValueChanged<String> onPilih;
 
   static const _saran = [
-    'Berapa pengeluaran saya bulan ini?',
-    'Kategori apa yang paling banyak keluar?',
-    'Bagaimana cara menghemat bulan depan?',
+    'Pengeluaran gue bulan ini berapa?',
+    'Kategori apa yang paling nguras duit?',
+    'Ada saran biar gue nggak bokek bulan depan?',
   ];
 
   @override
@@ -395,7 +395,7 @@ class _SaranAwal extends StatelessWidget {
                   ),
                   const SizedBox(height: Spacing.md),
                   Text(
-                    'Tanya apa saja soal keuangan Anda',
+                    'Tanya apa aja soal duit lo',
                     textAlign: TextAlign.center,
                     style: tema.textTheme.titleMedium,
                   ),

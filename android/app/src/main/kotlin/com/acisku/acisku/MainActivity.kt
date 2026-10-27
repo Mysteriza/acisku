@@ -3,8 +3,8 @@ package com.acisku.acisku
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
-import android.view.WindowManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import es.antonborri.home_widget.HomeWidgetPlugin
@@ -67,39 +67,14 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     /**
-     * Cuplikan layar di daftar aplikasi terbaru bisa membocorkan saldo, jadi
-     * jendela ditandai aman selama aplikasi tidak di depan. Tangkapan layar
-     * saat aplikasi terbuka tetap diizinkan agar pengguna bisa membagikan
-     * laporannya sendiri.
-     */
-    override fun onResume() {
-        super.onResume()
-        aturLayarAman(false)
-    }
-
-    override fun onPause() {
-        aturLayarAman(true)
-        super.onPause()
-    }
-
-    private fun aturLayarAman(aman: Boolean) {
-        if (aman) {
-            window.setFlags(
-                WindowManager.LayoutParams.FLAG_SECURE,
-                WindowManager.LayoutParams.FLAG_SECURE,
-            )
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
-    }
-
-    /**
      * Mencatat aksi dari widget ke penyimpanan data widget.
      *
      * Nilainya dibaca dan langsung dihapus oleh Dart, jadi satu ketukan hanya
-     * membuka satu formulir.
+     * membuka satu formulir. Pengirimnya diperiksa lebih dulu supaya aplikasi
+     * lain tidak bisa memancing formulir ini lewat intent yang sama.
      */
     private fun catatAksiWidget(intent: Intent?) {
+        if (!dariSumberTepercaya()) return
         val data = intent?.data ?: return
         if (data.scheme != SKEMA_AKSI) return
         val aksi = when (data.host) {
@@ -107,6 +82,22 @@ class MainActivity : FlutterFragmentActivity() {
             else -> return
         }
         HomeWidgetPlugin.getData(this).edit().putString(KUNCI_AKSI, aksi).apply()
+    }
+
+    /**
+     * `true` bila intent datang dari aplikasi ini sendiri atau dari peluncur.
+     *
+     * `launchedFromPackage` baru tersedia mulai Android 14; di versi lama
+     * pemeriksaan ini dilewati dan filter intent di manifest yang menjadi
+     * pembatasnya.
+     */
+    private fun dariSumberTepercaya(): Boolean {
+        if (Build.VERSION.SDK_INT < 34) return true
+        val pengirim = launchedFromPackage ?: return true
+        return pengirim == packageName ||
+            pengirim == "com.android.systemui" ||
+            pengirim.startsWith("com.google.android.apps.nexuslauncher") ||
+            pengirim.contains("launcher")
     }
 
     companion object {

@@ -1,15 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backup/cadangan_kripto.dart';
 import '../../../core/providers.dart';
+import '../../../core/security/kunci_cadangan.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/pin_pad.dart';
 
 /// Pembuatan PIN 6 digit. Boleh dilewati, dengan peringatan eksplisit.
 class PinSetupPage extends ConsumerStatefulWidget {
-  const PinSetupPage({super.key, required this.onSelesai});
+  const PinSetupPage({
+    super.key,
+    required this.onSelesai,
+    required this.onPulihkan,
+  });
 
   final VoidCallback onSelesai;
+
+  /// Membuka pemulihan cadangan: pengguna yang memasang ulang aplikasi tidak
+  /// perlu membuat PIN baru dulu, karena PIN lamanya sekaligus jadi PIN baru.
+  final VoidCallback onPulihkan;
 
   @override
   ConsumerState<PinSetupPage> createState() => _PinSetupPageState();
@@ -68,7 +78,19 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
     await ref
         .read(settingsRepositoryProvider.future)
         .then((repo) => repo.setBiometrikAktif(_biometrik));
-    if (mounted) widget.onSelesai();
+    // Kunci cadangan disiapkan sekarang dari hash PIN yang baru dibuat, supaya
+    // pencadangan pertama tidak meminta PIN lagi.
+    final bahan = await ref.read(pinHasherProvider).bahanCadangan();
+    if (!mounted) return;
+    if (bahan != null) {
+      final kunci = await KunciCadangan.dariHashPin(
+        bahan.hash,
+        pinSalt: bahan.salt,
+      );
+      if (!mounted) return;
+      ref.read(kunciCadanganProvider.notifier).simpan(kunci);
+    }
+    widget.onSelesai();
   }
 
   void _hapus() {
@@ -104,6 +126,8 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
 
+    // Tangkapan layar dan rekaman layar sengaja dibiarkan aktif di seluruh
+    // aplikasi, termasuk halaman PIN ini.
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -133,6 +157,15 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
                   onHapus: _hapus,
                 ),
                 const SizedBox(height: Spacing.lg),
+                OutlinedButton.icon(
+                  onPressed: _sibuk ? null : widget.onPulihkan,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(Spacing.targetSentuh),
+                  ),
+                  icon: const Icon(Icons.cloud_download_outlined, size: 18),
+                  label: const Text('Sudah punya cadangan? Pulihkan'),
+                ),
+                const SizedBox(height: Spacing.sm),
                 TextButton(
                   onPressed: _sibuk ? null : _lewati,
                   child: const Text('Lewati untuk sekarang'),

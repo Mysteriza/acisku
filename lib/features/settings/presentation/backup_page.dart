@@ -174,7 +174,12 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       );
       if (setuju != true || !mounted) return;
 
-      final hasil = await layanan.pulihkanCadangan(terbaru);
+      final hasil = await pulihkanDenganPin(
+        context,
+        ref,
+        layanan: layanan,
+        cadangan: terbaru,
+      );
       if (!mounted) return;
 
       // Preferensi (tema, kunci otomatis, pengingat) ikut dipulihkan, jadi

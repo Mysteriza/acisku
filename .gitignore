@@ -92,3 +92,6 @@ __pycache__/
 # ── Indeks lokal, bukan bagian dari aplikasi ──────────────────
 .codebase-memory/
 
+
+# ── APK hasil build (salinan cepat di root, bukan bagian repo) ──
+*.apk

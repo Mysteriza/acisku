@@ -198,3 +198,29 @@ Future<AppDatabase> bukaDatabaseTerenkripsi({required String pragmaKey}) async {
 
   return db;
 }
+
+/// Nama berkas database beserta jurnal yang menyertainya.
+const List<String> _berkasDatabase = [
+  'acisku.db',
+  'acisku.db-wal',
+  'acisku.db-shm',
+];
+
+/// Menghapus database lokal dari penyimpanan.
+///
+/// Wajib dipakai saat kunci database ikut dihapus: berkas yang tertinggal tidak
+/// akan pernah bisa dibuka lagi — kunci barunya berbeda — dan aplikasi hanya
+/// akan gagal membuka database setiap kali dijalankan.
+Future<void> hapusBerkasDatabase() async {
+  final dir = await getApplicationSupportDirectory();
+  for (final nama in _berkasDatabase) {
+    final berkas = File(p.join(dir.path, nama));
+    if (!berkas.existsSync()) continue;
+    try {
+      await berkas.delete();
+    } on FileSystemException {
+      // Berkas terkunci proses lain: biarkan, pemanggil tetap melanjutkan
+      // karena kuncinya sudah tidak ada dan isinya tidak terbaca lagi.
+    }
+  }
+}

@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backup/cadangan_kripto.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/app_lock_controller.dart';
+import '../../../core/security/kunci_cadangan.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/pin_pad.dart';
 
@@ -168,6 +170,22 @@ class _LockPageState extends ConsumerState<LockPage>
     }
   }
 
+  /// Menyiapkan kunci cadangan dari hash PIN yang tersimpan.
+  ///
+  /// Hash-nya sudah ada di Keystore, jadi turunannya lewat HKDF saja — tidak
+  /// ada Argon2id yang harus dijalankan ulang dan PIN tidak perlu diingat lagi
+  /// saat mencadangkan.
+  Future<void> _simpanKunciCadangan() async {
+    final bahan = await ref.read(pinHasherProvider).bahanCadangan();
+    if (bahan == null) return;
+    final kunci = await KunciCadangan.dariHashPin(
+      bahan.hash,
+      pinSalt: bahan.salt,
+    );
+    if (!mounted) return;
+    ref.read(kunciCadanganProvider.notifier).simpan(kunci);
+  }
+
   Future<void> _ketik(String digit) async {
     if (_sibuk || _sisaDetik > 0) return;
     if (_pin.length >= panjangPin) return;
@@ -196,6 +214,11 @@ class _LockPageState extends ConsumerState<LockPage>
     if (cocok) {
       _terbuka = true;
       await hasher.resetGagal();
+      // Kunci cadangan disiapkan dari hash PIN yang tersimpan, supaya
+      // mencadangkan tidak perlu meminta PIN lagi selama sesi ini. Disiapkan
+      // SEBELUM halaman ini ditutup: setelah `onTerbuka` layar kunci dibuang,
+      // jadi `ref` sudah tidak sah lagi.
+      await _simpanKunciCadangan();
       widget.onTerbuka();
       return;
     }

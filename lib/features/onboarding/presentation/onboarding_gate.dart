@@ -3,16 +3,21 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/db/app_database.dart';
+import '../../../core/errors/failure.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/auto_lock.dart';
+import '../../../core/security/kunci_cadangan.dart';
 import '../../../core/settings/preferensi_runtime.dart';
+import '../../../core/theme/metrics.dart';
 import '../../shell/presentation/shell_utama.dart';
 import 'izin_page.dart';
 import 'lock_page.dart';
 import 'pin_setup_page.dart';
+import 'pulihkan_awal_page.dart';
 import 'token_page.dart';
 
-enum _Tahap { memuat, terkunci, buatPin, izin, cadangan, siap }
+enum _Tahap { memuat, galat, terkunci, buatPin, pulihkan, izin, cadangan, siap }
 
 /// Gerbang utama aplikasi.
 ///
@@ -127,6 +132,9 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
 
   void _kunciSekarang() {
     if (!mounted || _tahap != _Tahap.siap) return;
+    // Kunci cadangan hanya hidup selama sesi terbuka; begitu aplikasi terkunci,
+    // kuncinya dibuang dan PIN akan diminta lagi saat mencadangkan.
+    ref.read(kunciCadanganProvider.notifier).lupakan();
     // Tutup setiap halaman yang menumpuk di atas Beranda. Layar kunci
     // menggantikan isi Beranda saja, sedangkan formulir dan halaman lain
     // berada di atasnya pada navigator akar — tanpa ini layar kunci bisa
@@ -135,22 +143,23 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     setState(() => _tahap = _Tahap.terkunci);
   }
 
-  /// Status PIN bisa berubah dari Pengaturan (ganti atau matikan). Tanpa ini,
-  /// sesi yang sedang berjalan masih menganggap PIN ada — padahal sudah
-  /// dimatikan — sehingga kunci otomatis ikut berperilaku salah.
-  Future<void> _muatStatusPin() async {
-    final ada = await ref.read(pinHasherProvider).sudahDiatur();
-    if (!mounted) return;
-    _pinAda = ada;
-  }
-
   Future<void> _periksa() async {
     final pinAda = await ref.read(pinHasherProvider).sudahDiatur();
     _pinAda = pinAda;
 
-    final repo = await ref.read(settingsRepositoryProvider.future);
-    _onboardingSelesai = await repo.onboardingSelesai();
-    _izinBelumDiminta = !await repo.izinDiminta();
+    try {
+      final repo = await ref.read(settingsRepositoryProvider.future);
+      _onboardingSelesai = await repo.onboardingSelesai();
+      _izinBelumDiminta = !await repo.izinDiminta();
+    } on DatabaseException {
+      // Berkas database ada tetapi tidak bisa dibuka — kunci di Keystore hilang
+      // (mis. data aplikasi dipulihkan dari perangkat lain, atau kunci dihapus
+      // tanpa berkasnya). Tanpa layar ini aplikasi hanya menampilkan halaman
+      // kosong tanpa jalan keluar.
+      if (!mounted) return;
+      setState(() => _tahap = _Tahap.galat);
+      return;
+    }
 
     // Tema tersimpan diterapkan sedini mungkin supaya layar pertama yang
     // terlihat sudah memakai pilihan pengguna, bukan tema sistem.
@@ -172,6 +181,28 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     });
   }
 
+  /// Memeriksa ulang seluruh keadaan setelah data atau PIN berubah dari
+  /// Pengaturan (reset catatan, hapus seluruh data, ganti/matikan PIN).
+  Future<void> _periksaUlang() async {
+    if (!mounted) return;
+    _timerKunci?.cancel();
+    _keluarPada = null;
+    setState(() => _tahap = _Tahap.memuat);
+    await _periksa();
+  }
+
+  /// Membuang database yang tidak terbaca, lalu membangun ulang dari kosong.
+  ///
+  /// Data lokal memang tidak bisa diselamatkan lagi (kuncinya hilang), tetapi
+  /// cadangan di cloud tetap bisa dipulihkan pada langkah onboarding berikutnya.
+  Future<void> _mulaiDariKosong() async {
+    setState(() => _tahap = _Tahap.memuat);
+    await ref.read(keyManagerProvider).hapusKunciDatabase();
+    await hapusBerkasDatabase();
+    ref.invalidate(appDatabaseProvider);
+    await _periksa();
+  }
+
   void _setelahTerbuka() {
     // Kunci yang tertunda (timer) dibatalkan: aplikasi sudah terbuka, jadi
     // tidak boleh mengunci lagi hanya karena sisa waktu dari sesi sebelumnya.
@@ -185,6 +216,26 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     _pinAda = true;
     // Izin sistem diminta sekali di awal, lalu langkah cadangan opsional.
     setState(() => _tahap = _Tahap.izin);
+  }
+
+  /// Setelah cadangan dipulihkan dari layar pembuatan PIN.
+  ///
+  /// Pemulihan sudah membawa seluruh data dan PIN aplikasi sudah terpasang,
+  /// jadi langkah "pulihkan" di akhir onboarding tidak ditawarkan lagi. Status
+  /// izin dibaca ulang dari database hasil pemulihan: kalau perangkat asal
+  /// sudah pernah meminta izin, langkah itu dilewati juga.
+  Future<void> _setelahPulihAwal() async {
+    _pinAda = true;
+    _onboardingSelesai = true;
+
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    // Isi cadangan tidak memuat pembukuan perangkat, jadi penanda onboarding
+    // harus ditulis sendiri di sini. Tanpa ini, mematikan PIN nanti akan
+    // melempar pengguna kembali ke layar pembuatan PIN.
+    await repo.setOnboardingSelesai(true);
+    _izinBelumDiminta = !await repo.izinDiminta();
+    if (!mounted) return;
+    setState(() => _tahap = _izinBelumDiminta ? _Tahap.izin : _Tahap.siap);
   }
 
   /// Dipanggil setelah izin diminta maupun saat langkah izin dilewati.
@@ -209,14 +260,24 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(pembaruanKeamananProvider, (_, _) => _muatStatusPin());
+    // Perubahan PIN atau penghapusan data dari Pengaturan mengubah tahap yang
+    // benar, jadi seluruh pemeriksaan diulang — bukan hanya status PIN.
+    ref.listen(pembaruanKeamananProvider, (_, _) => _periksaUlang());
 
     return switch (_tahap) {
       // Latar kosong sewarna tema: tidak ada yang bisa dikira halaman, dan
       // tidak ada kilatan layar kunci sebelum tujuan sebenarnya diketahui.
       _Tahap.memuat => const _TahapMemuat(),
+      _Tahap.galat => _LayarGalatDatabase(onMulaiUlang: _mulaiDariKosong),
       _Tahap.terkunci => LockPage(onTerbuka: _setelahTerbuka),
-      _Tahap.buatPin => PinSetupPage(onSelesai: _setelahPin),
+      _Tahap.buatPin => PinSetupPage(
+        onSelesai: _setelahPin,
+        onPulihkan: () => setState(() => _tahap = _Tahap.pulihkan),
+      ),
+      _Tahap.pulihkan => PulihkanAwalPage(
+        onSelesai: _setelahPulihAwal,
+        onBatal: () => setState(() => _tahap = _Tahap.buatPin),
+      ),
       _Tahap.izin => IzinPage(onSelesai: _setelahIzin),
       _Tahap.cadangan => TokenCadanganPage(onSelesai: _setelahCadangan),
       _Tahap.siap => const ShellUtama(),
@@ -236,6 +297,63 @@ class _TahapMemuat extends StatelessWidget {
     return ColoredBox(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: const SizedBox.expand(),
+    );
+  }
+}
+
+/// Layar pemulihan saat database lokal tidak bisa dibuka.
+///
+/// Penyebabnya selalu sama: berkas database ada, tetapi kunci di Android
+/// Keystore tidak lagi cocok (data aplikasi dipulihkan dari perangkat lain,
+/// Keystore di-reset, atau kunci terhapus tanpa berkasnya). Data lokal tidak
+/// bisa diselamatkan, tetapi pengguna harus tetap punya jalan keluar — tanpa
+/// layar ini aplikasi hanya menampilkan halaman kosong.
+class _LayarGalatDatabase extends StatelessWidget {
+  const _LayarGalatDatabase({required this.onMulaiUlang});
+
+  final VoidCallback onMulaiUlang;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(Spacing.lg),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.lock_reset, size: 48, color: tema.colorScheme.error),
+                const SizedBox(height: Spacing.lg),
+                Text(
+                  'Data lokal tidak bisa dibuka',
+                  textAlign: TextAlign.center,
+                  style: tema.textTheme.headlineSmall,
+                ),
+                const SizedBox(height: Spacing.sm),
+                Text(
+                  'Kunci database di perangkat ini sudah tidak cocok dengan '
+                  'berkasnya, jadi catatan di perangkat tidak bisa dibaca lagi. '
+                  'Mulai dari kosong akan menghapus berkas itu; cadangan di '
+                  'cloud tetap bisa dipulihkan pada langkah berikutnya.',
+                  textAlign: TextAlign.center,
+                  style: tema.textTheme.bodySmall,
+                ),
+                const SizedBox(height: Spacing.xl),
+                FilledButton(
+                  onPressed: onMulaiUlang,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(Spacing.targetSentuh),
+                  ),
+                  child: const Text('Mulai dari kosong'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

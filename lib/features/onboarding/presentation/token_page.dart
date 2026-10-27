@@ -9,6 +9,7 @@ import '../../../core/providers.dart';
 import '../../../core/settings/preferensi_runtime.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
+import '../../settings/presentation/backup_aksi.dart';
 
 /// Langkah onboarding untuk memulihkan data dari cadangan cloud.
 ///
@@ -94,7 +95,12 @@ class _TokenCadanganPageState extends ConsumerState<TokenCadanganPage> {
         return;
       }
 
-      final hasil = await layanan.pulihkanCadangan(terbaru);
+      final hasil = await pulihkanDenganPin(
+        context,
+        ref,
+        layanan: layanan,
+        cadangan: terbaru,
+      );
       if (!mounted) return;
 
       // Messenger diambil sebelum layar berganti dan sebelum menunggu apa pun

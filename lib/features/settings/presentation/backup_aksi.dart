@@ -1,9 +1,95 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backup/backup_remote.dart';
 import '../../../core/backup/backup_service.dart';
+import '../../../core/backup/cadangan_kripto.dart';
+import '../../../core/crypto/key_manager.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/providers.dart';
+import '../../../core/security/kunci_cadangan.dart';
+import '../../../core/widgets/dialog_pin.dart';
+
+/// Mengambil kunci cadangan untuk sesi ini.
+///
+/// Urutannya:
+/// 1. kunci sesi yang sudah disiapkan saat aplikasi dibuka;
+/// 2. **hash PIN yang tersimpan di Android Keystore** → HKDF, tanpa bertanya
+///    apa pun (ini jalur normal, termasuk saat masuk pakai sidik jari);
+/// 3. hanya bila perangkat tidak memakai PIN sama sekali: minta PIN sekali.
+///
+/// Jadi mencadangkan tidak pernah meminta PIN selama PIN aplikasi aktif.
+Future<KunciCadangan?> ambilKunciCadangan(
+  BuildContext context,
+  WidgetRef ref, {
+  String alasan =
+      'Perangkat ini tidak memakai PIN. Masukkan PIN untuk mengunci cadangan — '
+      'PIN tidak ikut terkirim ke server.',
+}) async {
+  final tersimpan = ref.read(kunciCadanganProvider);
+  if (tersimpan != null) return tersimpan;
+
+  final bahan = await ref.read(pinHasherProvider).bahanCadangan();
+  if (bahan != null) {
+    final kunci = await KunciCadangan.dariHashPin(
+      bahan.hash,
+      pinSalt: bahan.salt,
+    );
+    ref.read(kunciCadanganProvider.notifier).simpan(kunci);
+    return kunci;
+  }
+
+  if (!context.mounted) return null;
+  final pin = await mintaPin(
+    context,
+    judul: 'PIN untuk mengenkripsi',
+    pesan: alasan,
+    label: 'PIN cadangan',
+  );
+  if (pin == null) return null;
+
+  // Tanpa PIN tersimpan, salt PIN dibuat baru dan ikut ditulis ke amplop,
+  // sehingga perangkat lain tetap bisa membukanya dengan PIN yang sama.
+  final kunci = await KunciCadangan.dariPin(pin, pinSalt: acakByte(16));
+  ref.read(kunciCadanganProvider.notifier).simpan(kunci);
+  return kunci;
+}
+
+/// Memulihkan satu cadangan, meminta PIN hanya bila memang perlu.
+///
+/// Pemulihan pada perangkat yang PIN-nya sama berjalan sendiri; perangkat baru
+/// tetap diminta PIN yang dipakai saat cadangan dibuat.
+///
+/// Dipakai halaman Cadangan maupun langkah onboarding, supaya aturannya sama
+/// di kedua tempat.
+Future<HasilPemulihan> pulihkanDenganPin(
+  BuildContext context,
+  WidgetRef ref, {
+  required BackupService layanan,
+  required CadanganInfo cadangan,
+}) async {
+  final bahan = await ref.read(pinHasherProvider).bahanCadangan();
+
+  String? pin;
+  if (await layanan.perluPin(cadangan, bahan: bahan)) {
+    if (!context.mounted) {
+      throw const RemoteBackupFailure('Pemulihan dibatalkan.');
+    }
+    pin = await mintaPin(
+      context,
+      judul: 'PIN cadangan',
+      pesan:
+          'Cadangan ini dienkripsi. Masukkan PIN yang dipakai saat cadangan '
+          'itu dibuat.',
+      label: 'PIN saat backup',
+    );
+    if (pin == null) {
+      throw const RemoteBackupFailure('Pemulihan dibatalkan.');
+    }
+  }
+
+  return layanan.pulihkanCadangan(cadangan, pin: pin, bahan: bahan);
+}
 
 /// Cadangan manual ke cloud, langsung tanpa dialog konfirmasi.
 ///
@@ -23,13 +109,20 @@ Future<HasilCadangan?> backupManualKeCloud(
       ..showSnackBar(SnackBar(content: Text(teks)));
   }
 
+  final kunci = await ambilKunciCadangan(context, ref);
+  if (kunci == null) {
+    pesan('Backup dibatalkan: PIN tidak diisi.');
+    return null;
+  }
+
   try {
     final layanan = await ref.read(backupServiceProvider.future);
-    final hasil = await layanan.cadangkan();
+    final hasil = await layanan.cadangkan(kunci: kunci);
 
     pesan(switch (hasil.status) {
       StatusCadangan.terkirim =>
-        'Backup berhasil: ${hasil.jumlahTransaksi} transaksi terkirim.',
+        'Backup berhasil: ${hasil.jumlahTransaksi} transaksi terkirim '
+            '(terenkripsi PIN).',
       StatusCadangan.tidakBerubah => 'Tidak ada yang perlu dicadangkan.',
     });
     return hasil;

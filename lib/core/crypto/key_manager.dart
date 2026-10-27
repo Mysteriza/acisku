@@ -7,6 +7,15 @@ abstract final class KunciAman {
   static const String kunciDatabase = 'db_key_v1';
   static const String pinHash = 'pin_hash_v1';
   static const String pinSalt = 'pin_salt_v1';
+
+  /// Parameter Argon2id yang dipakai menghitung [pinHash], ditulis sebagai
+  /// `memori,iterasi,paralel`.
+  ///
+  /// Disimpan karena PIN bisa diadopsi dari amplop cadangan yang parameternya
+  /// berbeda dengan versi aplikasi ini. Tanpa nilai ini, PIN hasil pemulihan
+  /// tidak bisa diverifikasi dan pengguna terkunci di luar aplikasinya sendiri.
+  static const String pinParam = 'pin_param_v1';
+
   static const String kunciAi = 'gemini_api_key_v1';
   static const String pinGagalBerturut = 'pin_gagal_v1';
   static const String pinTerkunciSampai = 'pin_terkunci_v1';

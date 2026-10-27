@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lencana untuk angka Masuk/Keluar: latar lembut, sudut membulat. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/widget_lencana_latar" />
+    <corners android:radius="12dp" />
+</shape>

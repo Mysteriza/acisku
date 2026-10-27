@@ -7,6 +7,7 @@ import '../db/app_database.dart';
 import '../errors/failure.dart';
 import '../settings/settings_repository.dart';
 import 'backup_remote.dart';
+import 'cadangan_kripto.dart';
 
 /// Versi format cadangan. Dinaikkan bila susunan muatan berubah dan versi
 /// lama tidak lagi bisa dipulihkan apa adanya.
@@ -71,10 +72,22 @@ class HasilCadangan {
 
 /// Hasil satu pemulihan.
 class HasilPemulihan {
-  const HasilPemulihan({required this.jumlahTransaksi, required this.cadangan});
+  const HasilPemulihan({
+    required this.jumlahTransaksi,
+    required this.cadangan,
+    this.parameterPin,
+  });
 
   final int jumlahTransaksi;
   final CadanganInfo cadangan;
+
+  /// Salt PIN dan parameter Argon2id dari amplop yang baru dipulihkan.
+  ///
+  /// `null` bila cadangan tidak terenkripsi atau memakai amplop versi 1. Bila
+  /// ada, pemanggil bisa menyimpan PIN yang baru diketik memakai nilai ini
+  /// supaya perangkat ini memegang hash yang sama dengan perangkat asal —
+  /// pemulihan dan pencadangan berikutnya jadi tidak perlu PIN lagi.
+  final ParameterPin? parameterPin;
 }
 
 /// Cadangan dan pemulihan Acisku lewat server sendiri.
@@ -161,9 +174,13 @@ class BackupService {
 
   /// Mengirim cadangan sekarang, atau melewatinya bila isinya tidak berubah.
   ///
+  /// [kunci] menurunkan kunci enkripsi muatan. Tanpa kunci, cadangan tetap
+  /// dikirim apa adanya (format lama) — hanya dipakai untuk pemanggilan yang
+  /// belum punya PIN, misalnya pengujian.
+  ///
   /// Melempar [RemoteBackupFailure] bila token belum diatur, ditolak server,
   /// atau jaringan gagal; data lokal tidak pernah tersentuh di jalur ini.
-  Future<HasilCadangan> cadangkan() async {
+  Future<HasilCadangan> cadangkan({KunciCadangan? kunci}) async {
     final isi = await muatan();
     final sidik = await _sidik(isi);
     final jumlah = (isi['transactions']! as List).length;
@@ -187,7 +204,9 @@ class BackupService {
       );
     }
 
-    await _remote.kirim(isi);
+    await _remote.kirim(
+      kunci == null ? isi : await bungkusCadangan(isi, kunci),
+    );
 
     final sekarang = DateTime.now();
     await _pengaturan.setBackupTerakhir(sekarang);
@@ -222,8 +241,18 @@ class BackupService {
   /// Dipakai UI setelah pengguna menyetujui cadangan yang waktunya sudah
   /// ditampilkan, supaya yang dipulihkan persis cadangan itu — bukan cadangan
   /// lain yang masuk di antara konfirmasi dan pemulihan.
-  Future<HasilPemulihan> pulihkanCadangan(CadanganInfo cadangan) async {
-    final isi = await _remote.ambil(cadangan.id);
+  ///
+  /// [bahan] adalah hash PIN perangkat ini (bila ada): kalau salt-nya sama
+  /// dengan yang tercatat di amplop, pemulihan berjalan tanpa PIN. Selain itu
+  /// [pin] yang dipakai saat cadangan dibuat diperlukan. Cadangan lama (tanpa
+  /// amplop) tetap bisa dipulihkan tanpa keduanya.
+  Future<HasilPemulihan> pulihkanCadangan(
+    CadanganInfo cadangan, {
+    String? pin,
+    ({List<int> hash, List<int> salt})? bahan,
+  }) async {
+    final mentah = await _remote.ambil(cadangan.id);
+    final isi = await _bukaBilaTerenkripsi(mentah, pin, bahan: bahan);
     final jumlah = await pulihkan(isi);
 
     // Data lokal sekarang sama dengan cadangan di server, jadi sidik lokal
@@ -231,7 +260,78 @@ class BackupService {
     // sama. Waktu cadangan terakhir sengaja tidak diubah.
     await _pengaturan.setSidikCadangan(await _sidik(await muatan()));
 
-    return HasilPemulihan(jumlahTransaksi: jumlah, cadangan: cadangan);
+    return HasilPemulihan(
+      jumlahTransaksi: jumlah,
+      cadangan: cadangan,
+      parameterPin: parameterPinAmplop(mentah),
+    );
+  }
+
+  /// `true` bila cadangan ini butuh PIN yang diketik pengguna.
+  ///
+  /// `false` bila perangkat ini sudah memegang hash PIN yang sama dengan yang
+  /// dipakai saat cadangan dibuat — dalam kasus itu pemulihan berjalan sendiri.
+  Future<bool> perluPin(
+    CadanganInfo cadangan, {
+    ({List<int> hash, List<int> salt})? bahan,
+  }) async {
+    final mentah = await _remote.ambil(cadangan.id);
+    if (!cadanganTerenkripsi(mentah)) return false;
+
+    final pinSalt = pinSaltAmplop(mentah);
+    if (bahan != null && pinSalt != null && _sama(bahan.salt, pinSalt)) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Membuka amplop terenkripsi, atau mengembalikan isi apa adanya.
+  ///
+  /// Urutannya: kunci dari hash PIN perangkat (tanpa bertanya) → PIN yang
+  /// diketik pengguna → gagal dengan pesan yang jelas.
+  Future<Map<String, dynamic>> _bukaBilaTerenkripsi(
+    Map<String, dynamic> mentah,
+    String? pin, {
+    ({List<int> hash, List<int> salt})? bahan,
+  }) async {
+    if (!cadanganTerenkripsi(mentah)) return mentah;
+
+    final pinSalt = pinSaltAmplop(mentah);
+    if (bahan != null && pinSalt != null && _sama(bahan.salt, pinSalt)) {
+      // Salt per-cadangan ada di amplop, jadi kunci diturunkan dengan salt itu.
+      final kunci = await KunciCadangan.dariHashPin(
+        bahan.hash,
+        salt: saltAmplop(mentah),
+        pinSalt: bahan.salt,
+      );
+      final isi = await bukaCadanganDenganKunci(mentah, kunci.kunci);
+      if (isi != null) return isi;
+      // Kunci perangkat tidak cocok (mis. PIN sudah diganti): lanjut ke PIN.
+    }
+
+    if (pin == null || pin.trim().isEmpty) {
+      throw const RemoteBackupFailure(
+        'Cadangan ini terkunci PIN. Masukkan PIN yang dipakai saat cadangan '
+        'dibuat.',
+      );
+    }
+
+    final isi = await bukaCadangan(mentah, pin.trim());
+    if (isi == null) {
+      throw const RemoteBackupFailure(
+        'PIN cadangan salah, jadi isinya tidak bisa dibuka. Data lokal tidak '
+        'diubah.',
+      );
+    }
+    return isi;
+  }
+
+  bool _sama(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   /// Mengganti isi database dengan isi cadangan dalam satu transaksi.

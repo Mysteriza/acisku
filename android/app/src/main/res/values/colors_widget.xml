@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Palet widget untuk tema terang. Nilai yang sama ada di values-night, jadi
+    widget otomatis mengikuti tema sistem tanpa perlu dideteksi di kode.
+-->
+<resources>
+    <color name="widget_latar_solid">#FFFFFF</color>
+    <color name="widget_latar_garis">#D8DFDA</color>
+    <color name="widget_teks">#10241C</color>
+    <color name="widget_teks_redup">#5C7368</color>
+    <color name="widget_masuk">#1E6B4E</color>
+    <color name="widget_keluar">#B3261E</color>
+    <color name="widget_lencana_latar">#EDF2EF</color>
+    <color name="widget_tombol">#1E6B4E</color>
+    <color name="widget_tombol_teks">#FFFFFF</color>
+</resources>

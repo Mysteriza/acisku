@@ -35,13 +35,10 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Deep link dari widget layar utama. -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="acisku" android:host="add"/>
-            </intent-filter>
+            <!-- Deep link `acisku://add` sengaja TIDAK didaftarkan sebagai
+                 intent-filter: tombol pada widget memakai intent eksplisit ke
+                 aktivitas ini, jadi filter hanya akan membuka pintu bagi
+                 aplikasi lain untuk memancing formulir yang sama. -->
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
@@ -59,6 +56,16 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/acisku_widget_info" />
+        </receiver>
+
+        <!-- Menyusun ulang widget saat tema sistem berubah (terang ↔ gelap).
+             export tidak diperlukan: hanya sistem yang mengirim broadcast ini. -->
+        <receiver
+            android:name=".TemaBerubahReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.CONFIGURATION_CHANGED" />
+            </intent-filter>
         </receiver>
 
         <!-- Pengaturan transparansi widget, dibuka dari layar utama. -->

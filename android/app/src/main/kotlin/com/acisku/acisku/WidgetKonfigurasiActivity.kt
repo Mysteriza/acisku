@@ -3,6 +3,7 @@ package com.acisku.acisku
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.SeekBar
@@ -26,6 +27,15 @@ class WidgetKonfigurasiActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Hanya aplikasi ini dan peluncur (pemasangan/penyesuaian widget) yang
+        // boleh membuka layar ini. Tanpa pemeriksaan, aplikasi lain bisa
+        // mengubah transparansi widget pengguna sesuka hati.
+        if (!dariSumberTepercaya()) {
+            finish()
+            return
+        }
+
         setContentView(R.layout.widget_konfigurasi)
 
         idWidget = intent?.extras?.getInt(
@@ -74,5 +84,19 @@ class WidgetKonfigurasiActivity : Activity() {
 
     private fun tampilkanNilai(persen: Int) {
         label.text = getString(R.string.widget_atribut_nilai, persen)
+    }
+
+    /**
+     * `true` bila intent datang dari aplikasi ini sendiri atau dari peluncur.
+     *
+     * `launchedFromPackage` baru ada mulai Android 14; di versi lama
+     * pemeriksaan dilewati agar layar ini tidak pernah gagal dibuka.
+     */
+    private fun dariSumberTepercaya(): Boolean {
+        if (Build.VERSION.SDK_INT < 34) return true
+        val pengirim = launchedFromPackage ?: return true
+        return pengirim == packageName ||
+            pengirim == "com.android.systemui" ||
+            pengirim.contains("launcher")
     }
 }

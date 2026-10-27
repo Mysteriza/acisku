@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/db/app_database.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/app_lock_controller.dart';
 import '../../../core/format/tanggal.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/konfirmasi_hapus.dart';
+import '../../../services/notifications/notification_service.dart';
 import '../../categories/presentation/category_page.dart';
 import '../../goals/presentation/goal_form_page.dart';
 import '../../wallets/presentation/wallet_form_page.dart';
@@ -128,9 +130,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         .read(settingsRepositoryProvider.future)
         .then((repo) => repo.setTema('sistem'));
 
+    // Jadwal notifikasi hidup di sistem, bukan di database: tanpa ini pengingat
+    // lama tetap berbunyi walau daftarnya sudah ikut terhapus.
+    await NotificationService().jadwalkanDaftar(const []);
+
     if (denganKunci) {
+      // Kunci dan berkasnya harus pergi bersama. Berkas yang tertinggal dengan
+      // kunci baru tidak akan pernah bisa dibuka, dan aplikasi akan gagal
+      // membuka database setiap kali dijalankan.
+      await db.close();
       await ref.read(keyManagerProvider).hapusKunciDatabase();
+      await hapusBerkasDatabase();
     }
+
+    // Koneksi lama sudah tidak sah (berkasnya dihapus atau isinya dikosongkan),
+    // jadi semua provider dibuang dan gerbang aplikasi memeriksa ulang dari awal.
+    ref.invalidate(appDatabaseProvider);
+    ref.read(pembaruanKeamananProvider.notifier).state++;
+    ref.read(navigatorKeyProvider).currentState?.popUntil((r) => r.isFirst);
   }
 
   Future<void> _hapusAkun() async {
@@ -147,7 +164,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     await _bersihkan(denganKunci: true);
     if (!mounted) return;
 
-    ref.read(appLockProvider.notifier).kunci();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(

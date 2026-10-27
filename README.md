@@ -25,13 +25,13 @@ disimpan terenkripsi di perangkat.
 | Transfer | Pindah dana antar dompet tanpa mengubah total saldo gabungan |
 | Target tabungan | Target, tenggat, riwayat setoran, 52 pilihan ikon, tanda tercapai otomatis. Dana boleh dicatat **tanpa** memilih dompet, dan dana yang sudah dimiliki bisa diisi sekaligus saat target dibuat. Kartu target di Beranda bisa diketuk untuk langsung menambah dana; maksimal 3 kartu tampil, sisanya lewat "Lihat target lain". Halaman **Kelola Target** menampilkan 10 target per halaman dan menyediakan tambah dana, tarik dana (uang kembali ke dompet), setel saldo, dan riwayat setoran yang bisa dihapus |
 | Laporan | Periode preset, filter tipe/dompet/kategori, rata-rata harian, perbandingan periode, donut kategori, tren batang, 5 pengeluaran terbesar |
-| Asisten AI | Chat Gemini dengan konteks keuangan nyata (20 transaksi terakhir, 5 kategori teratas, saldo per dompet). **Hanya membaca**: tidak punya kemampuan menambah, mengubah, atau menghapus catatan. Prompt sistem memisahkan blok DATA dari instruksi dan mengabaikan perintah yang menyusup lewat catatan atau nama kategori. Hapus percakapan selalu lewat konfirmasi |
+| Asisten AI | Chat Gemini dengan konteks keuangan nyata (20 transaksi terakhir, 5 kategori teratas, saldo per dompet). **Kepribadian**: teman Gen-Z yang santai, lucu, dan sarkas — nyindir kebiasaan jajan berdasarkan data, bukan ngejek orang. Jawaban dibatasi 1–2 kalimat (≤40 kata), tanpa pembuka khas AI, `maxOutputTokens` 320 supaya hemat kuota. **Hanya membaca**: tidak punya kemampuan menambah, mengubah, atau menghapus catatan. Prompt sistem memisahkan blok DATA dari instruksi dan mengabaikan perintah yang menyusup lewat catatan atau nama kategori. Hapus percakapan selalu lewat konfirmasi |
 | Input suara | `speech_to_text` locale `id_ID`. Rekaman berhenti sendiri setelah pengguna diam, lalu transkrip langsung mengisi form tanpa tombol tambahan. Hasil tetap di form untuk dikonfirmasi, tidak pernah tersimpan otomatis |
 | Izin | Notifikasi dan mikrofon diminta sekali saat aplikasi pertama kali dibuka, lewat dialog sistem masing-masing plugin. Boleh dilewati; Acisku tetap jalan penuh tanpa keduanya |
 | Keamanan | PIN 6 digit Argon2id, biometrik, kunci otomatis (Segera / 15 detik / 30 detik / 1 menit / 2 menit / 3 menit). PIN bisa diganti atau dimatikan di **Pengaturan → PIN aplikasi**. Saat aplikasi terkunci, semua halaman yang terbuka ditutup lebih dulu sehingga layar kunci tidak pernah tertutup halaman lain |
 | Cadangan | **Manual**: tarik Beranda ke bawah, langsung dikirim tanpa dialog konfirmasi. Dilewati bila isi tidak berubah sejak backup terakhir atau database masih kosong — pesannya "Tidak ada yang perlu dicadangkan." Waktu backup terakhir tampil di Pengaturan. Pemulihan dari cadangan terbaru lewat **Pengaturan → Cadangan**, dan **preferensi aplikasi ikut dipulihkan** (token serta kunci API tidak pernah ikut) |
 | Pengaturan | Tema, privasi, API key AI, pengingat harian (banyak jam sekaligus, tiap jam punya pesan sendiri, bisa diubah/dihapus/dinonaktifkan), reset data, hapus seluruh data |
-| Widget | Widget layar utama 4x2 dengan tombol "Catat Transaksi" berukuran 48 dp; tombol itu **langsung membuka formulir Tambah Transaksi**, bukan Beranda, termasuk saat aplikasi masih terkunci. Tombol ⚙ di widget membuka pengaturan transparansi latar 10–100% langsung dari layar utama; teks dan tombol tetap pekat |
+| Widget | Widget layar utama 4x2 yang **mengikuti tema sistem** (gelap/terang berganti sendiri, tanpa membuka aplikasi). Tata letak ringkas: satu baris kepala (label + waktu sinkron + ⚙), total saldo besar, dua lencana **Masuk/Keluar selebar sama**, lalu tombol "Catat Transaksi" yang menyerap sisa tinggi — tidak ada ruang kosong menganggur. Tombol itu **langsung membuka formulir Tambah Transaksi**, bukan Beranda, termasuk saat aplikasi masih terkunci. Tombol ⚙ membuka pengaturan transparansi latar 10–100% langsung dari layar utama; teks dan tombol tetap pekat |
 
 Yang **tidak** ada di v1: sinkronisasi multi-perangkat, budget per kategori,
 transaksi berulang, lampiran struk, ekspor CSV/Excel/PDF, multi-currency, iOS/web/desktop.
@@ -81,8 +81,8 @@ selama pengembangan.
 | Speech-to-Text | Perlu image **Google Play** (sudah dipakai di atas) dan mikrofon host |
 | Widget layar utama | Jalan di launcher emulator |
 
-`screencap` akan hitam saat aplikasi di latar belakang karena `FLAG_SECURE`; itu
-perilaku yang diharapkan, bukan error.
+`screencap` dan rekaman layar bekerja di seluruh halaman aplikasi — `FLAG_SECURE`
+sengaja tidak dipakai, jadi tidak ada layar yang tampil hitam.
 
 ---
 
@@ -150,15 +150,31 @@ Keystore dan tidak pernah menyentuh database maupun berkas cadangan. Pembukuan
 perangkat (status onboarding, izin yang sudah diminta, waktu backup terakhir)
 juga tidak ikut, supaya perangkat baru tetap melewati onboarding dari awal.
 
-Soal kerahasiaan: koneksi ke server memakai HTTPS, dan isi cadangan **tidak**
-dienkripsi lagi oleh aplikasi — server menyimpannya apa adanya. Artinya server
-memegang data keuangan dalam bentuk terbaca, dilindungi token dan HTTPS. Kalau
-kebutuhan Anda menuntut nol-pengetahuan (server tidak bisa membaca isi), langkah
-berikutnya adalah mengenkripsi muatan dengan kunci turunan PIN sebelum dikirim;
-itu belum dikerjakan di v1.
+Soal kerahasiaan: koneksi ke server memakai HTTPS, dan isi cadangan **dienkripsi
+aplikasi** sebelum dikirim — **AES-256-GCM**. Server hanya menerima amplop
+berisi keterangan KDF, salt, nonce, dan ciphertext; tanpa kunci yang benar isi
+keuangan tidak bisa dibaca siapa pun, termasuk pemilik server.
 
-Versi format cadangan saat ini `2`. Cadangan versi `1` (tanpa bagian
-`settings`) tetap bisa dipulihkan; preferensi lokal dibiarkan apa adanya.
+**Mencadangkan tidak pernah menanyakan PIN.** Anda sudah membuka aplikasi, jadi
+kuncinya diturunkan otomatis dari hash PIN yang tersimpan (`HKDF-SHA256`, amplop
+versi `2`) atau dari kunci sesi. Tidak ada dialog PIN saat tarik-untuk-backup,
+tidak ada saat menekan **Backup sekarang**.
+
+**Memulihkan di HP baru juga cukup satu PIN.** Di layar "Buat PIN" ada tombol
+**Sudah punya cadangan? Pulihkan**: isi token server dan PIN yang dipakai di HP
+lama, lalu satu ketukan. PIN itu sekaligus menjadi PIN Acisku di HP ini, jadi
+tidak ada langkah "buat PIN baru" setelahnya, dan pencadangan berikutnya tidak
+menanyakan PIN lagi. Yang tetap butuh PIN hanya memulihkan **cadangan lama**
+(amplop versi `1`) ke perangkat yang sudah punya PIN sendiri.
+
+PIN tidak disimpan di perangkat sebagai teks, dan PIN mentah tidak dipakai lagi
+untuk menurunkan kunci cadangan: yang dipakai adalah hash Argon2id-nya (dengan
+salt dan parameter yang tercatat di amplop). Amplop versi `1` (Argon2id langsung
+dari PIN) tetap bisa dibuka, jadi cadangan lama masih dapat dipulihkan.
+
+Versi format cadangan saat ini `2`; amplop enkripsinya versi `2`. Cadangan versi
+`1` (tanpa bagian `settings`) tetap bisa dipulihkan; preferensi lokal dibiarkan
+apa adanya.
 
 ### Menyiapkan token
 
@@ -166,13 +182,16 @@ Dua cara, pilih salah satu:
 
 **Saat onboarding (disarankan)**, berlaku untuk pemasangan baru:
 
-1. Pasang Acisku → buat PIN (boleh dilewati).
-2. Layar **Pulihkan data dari cloud** muncul — langkah ini opsional. Tempel
-   token lalu tekan **Pulihkan sekarang**: token diuji dulu, lalu cadangan
-   terbaru dari server langsung dipulihkan (cara kerja yang sama seperti
-   memulihkan chat WhatsApp dari backup).
-3. Bisa juga ditekan **Lewati, mulai tanpa memulihkan**; token diatur nanti di
-   Pengaturan.
+1. Pasang Acisku. Layar pertama **Buat PIN** punya tiga pilihan:
+   **Sudah punya cadangan? Pulihkan** (pindah dari HP lama), buat PIN 6 angka
+   seperti biasa, atau **Lewati untuk sekarang**.
+2. Pilih **Sudah punya cadangan? Pulihkan** → tempel token (kalau belum
+   terpasang) dan isi **PIN saat backup** → **Pulihkan sekarang**. Token diuji
+   dulu, lalu cadangan terbaru dipulihkan. PIN itu langsung menjadi PIN Acisku
+   di HP ini, jadi tidak ada langkah buat PIN susulan.
+3. Kalau tidak punya cadangan, buat PIN baru. Sesudah izin, layar **Pulihkan
+   data dari cloud** tetap ditawarkan untuk memulihkan data lama; boleh
+   dilewati dan diatur nanti di Pengaturan.
 
 **Kapan saja lewat Pengaturan:** **Pengaturan → Cadangan dan pemulihan** → kolom
 **Token cadangan** → **Simpan & uji**.
@@ -236,6 +255,11 @@ transaksi: gagal di tengah berarti tidak ada yang berubah. Token ditolak → pes
 lokal. Setelah pulih, sidik lokal disamakan dengan isi cadangan sehingga tarik
 Beranda sesudahnya tidak mengirim ulang data yang sama.
 
+Di perangkat yang sama, pemulihan **tidak** menanyakan PIN karena kunci cadangan
+diturunkan dari hash PIN yang sudah tersimpan. PIN hanya diminta kalau isi
+cadangan berasal dari PIN lain (misalnya memulihkan di HP baru): masukkan PIN
+yang dipakai saat cadangan itu dibuat.
+
 Isi cadangan: transaksi (wajib) beserta dompet, kategori, transfer, target
 tabungan, kontribusinya, dan `settings` (preferensi yang bukan rahasia) — tabel
 pendukung ikut karena transaksi menunjuk dompet dan kategori lewat kunci asing,
@@ -251,6 +275,7 @@ dan tetap bisa dipulihkan.
 | Setup pertama (belum ada PIN) | pembuatan PIN (boleh dilewati) → izin notifikasi & mikrofon (boleh dilewati) → pulihkan dari cloud (opsional) → Beranda |
 | Izin sudah diberikan sebelum onboarding | langkah izin dilewati sendiri, tidak ada tombol "Izinkan" yang harus ditekan |
 | Pembukaan berikutnya | layar kunci (sidik jari diminta sekali otomatis, PIN sebagai cadangan) → Beranda |
+| Pemasangan ulang | layar **Buat PIN** → **Sudah punya cadangan? Pulihkan** → token + PIN lama → data dan PIN lama langsung dipakai |
 | Aplikasi ditinggalkan | layar kunci setelah jeda "Kunci otomatis" terlampaui; kembali lebih cepat dari jeda tetap di Beranda |
 | Keluar aplikasi | tombol Kembali dari Beranda → dialog konfirmasi |
 
@@ -287,12 +312,39 @@ online, plus saat aplikasi kembali ke depan.
    **Uji koneksi**.
 
 API key disimpan di `flutter_secure_storage` (Android Keystore) dan hanya dikirim
-ke `generativelanguage.googleapis.com`. Model bawaan `gemini-2.5-flash`, bisa
-diganti dari daftar di Pengaturan. Tanpa API key, Asisten menampilkan panduan dan
-input suara memakai parser lokal bahasa Indonesia.
+ke `generativelanguage.googleapis.com`. Model bawaan `gemini-3.5-flash-lite`
+(hemat biaya dan latensi), bisa diganti ke `gemini-3.8-flash` dari daftar di
+Pengaturan. Tanpa API key, Asisten menampilkan panduan dan input suara memakai
+parser lokal bahasa Indonesia.
 
 Saat memakai Asisten, ringkasan keuangan (saldo, total, kategori teratas, 20
 transaksi terakhir) dikirim ke Google. Pemberitahuan privasi muncul sekali per sesi.
+
+### Kepribadian Asisten
+
+Asisten sengaja tidak dibuat seperti chatbot korporat. Personanya teman Gen-Z:
+santai, lucu, sarkas, dan suka menyindir kebiasaan belanja — **berdasarkan data**,
+bukan mengejek orang. Contoh nada yang dituju:
+
+> "Kopi lo 12x bulan ini, total Rp420.000. Mau nabung atau mau tetap jadi pelanggan
+> setia kafe sebelah?"
+
+Aturannya (dikunci di `lib/services/ai/asisten_prompt.dart` dan diuji di
+`test/services/ai/asisten_prompt_test.dart`):
+
+- bahasa gaul (gue/lo, udah, banget, sih, dong, duit), maksimal 1 emoji;
+- **1–2 kalimat, ≤ 40 kata**; rincian hanya kalau diminta;
+- tanpa pembuka "Sebagai AI" / "Tentu" / "Berikut adalah";
+- angka hanya dari blok DATA, nominal `Rp1.000.000`;
+- sindiran wajib relevan dengan data, tanpa kasar atau menyerang fisik/agama/ras/suku.
+
+Hemat kuota: instruksi sistemnya ringkas dan `maxOutputTokens` untuk obrolan
+dibatasi 320 (suhu 0.7). Ekstraksi input suara tetap memakai prompt terpisah yang
+kaku (JSON, suhu 0.4) — kepribadian tidak boleh mengganggu akurasi parsing.
+
+Batas keamanan **tidak** ikut dilonggarkan: Asisten tetap hanya bisa membaca,
+menolak permintaan mengubah data, mengabaikan perintah yang menyusup lewat blok
+DATA, dan tidak pernah membocorkan instruksi sistem atau API key.
 
 ---
 
@@ -303,19 +355,27 @@ transaksi terakhir) dikirim ke Google. Pemberitahuan privasi muncul sekali per s
 | Database | SQLCipher AES-256, kunci 32 byte acak dari `Random.secure()`, disimpan di Android Keystore, `cipher_memory_security = ON` |
 | Akses aplikasi | PIN 6 digit (Argon2id 19 MiB, 2 iterasi, paralelisme 1 sesuai OWASP) + biometrik opsional; kunci otomatis mengikuti jeda pilihan pengguna; jeda percobaan berjenjang 30 dtk → 15 mnt |
 | Ganti / matikan PIN | Wajib memasukkan PIN yang sedang berlaku lebih dulu, dan salah masukan terkena jeda percobaan yang sama dengan layar kunci. Mematikan PIN ikut mematikan biometrik. Kunci database tetap di Android Keystore, jadi data tidak berubah dan tidak perlu dienkripsi ulang |
-| Cadangan | HTTPS + token Bearer, token di Android Keystore; penggantian data lokal dalam satu transaksi database |
+| Cadangan | HTTPS + token Bearer, token di Android Keystore; isi cadangan dienkripsi AES-256-GCM dengan kunci HKDF-SHA256 dari hash PIN tersimpan (tanpa dialog PIN saat mencadangkan); pemulihan di HP baru cukup satu PIN yang langsung menjadi PIN aplikasi; penggantian data lokal dalam satu transaksi database |
 | Jaringan | HTTPS saja; `usesCleartextTraffic="false"` + `network_security_config` menolak trafik terbuka di tingkat platform |
 | Data di disk | `allowBackup="false"`, `fullBackupContent="false"`; tidak ada salinan otomatis ke Google Backup |
-| Cuplikan layar | `FLAG_SECURE` dipasang selama aplikasi di latar belakang, jadi thumbnail di daftar aplikasi terbaru kosong |
+| Cuplikan layar | `FLAG_SECURE` **tidak dipakai sama sekali** — tangkapan layar dan rekaman layar berjalan di semua halaman, termasuk layar PIN, supaya pengguna bisa membuat tutorial atau laporan |
 | Rilis | R8 `minifyEnabled` + `shrinkResources`, build dengan `--obfuscate --split-debug-info` |
 
 Ganti perangkat: pasang Acisku → buat PIN → tempel token di layar **Pulihkan
 data dari cloud** → **Pulihkan sekarang**. Data langsung kembali tanpa perlu
 menyentuh menu Pengaturan.
 
-**Hapus seluruh data** (Pengaturan) menghapus database lokal, PIN, dan kunci
-database di perangkat, tanpa menyentuh cadangan di server. **Reset seluruh
-catatan** menghapus data tapi mempertahankan PIN.
+**Hapus seluruh data** (Pengaturan) menghapus database lokal **beserta berkas dan
+kuncinya**, PIN, dan jadwal pengingat, lalu kembali ke onboarding — tanpa
+menyentuh cadangan di server. Berkas database ikut dihapus karena kunci yang
+sudah hilang membuat berkas lama tidak akan pernah bisa dibuka lagi. **Reset
+seluruh catatan** menghapus data tapi mempertahankan PIN.
+
+Kalau database di perangkat ternyata tidak bisa dibuka (mis. Keystore hilang
+tanpa PIN dihapus), aplikasi menampilkan layar **“Data lokal tidak bisa dibuka”**
+dengan tombol *Mulai dari kosong*; cadangan di cloud tetap bisa dipulihkan pada
+langkah berikutnya. Sebelumnya kasus ini berakhir di layar kosong tanpa jalan
+keluar.
 
 ---
 

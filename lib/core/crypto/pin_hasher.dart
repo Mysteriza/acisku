@@ -24,17 +24,59 @@ class PinHasher {
     hashLength: 32,
   );
 
+  /// Parameter Argon2id bawaan, dipakai bila perangkat belum mencatat apa pun.
+  static const int _memoriBawaan = 19456;
+  static const int _iterasiBawaan = 2;
+  static const int _paralelBawaan = 1;
+
   Future<bool> sudahDiatur() async {
     final hash = await _penyimpanan.read(key: KunciAman.pinHash);
     return hash != null && hash.isNotEmpty;
   }
 
+  /// Hash dan salt PIN yang tersimpan, atau `null` bila PIN tidak dipakai.
+  ///
+  /// Dipakai menurunkan kunci cadangan: pengguna sudah membuka aplikasi (PIN
+  /// atau sidik jari), jadi mencadangkan tidak perlu menanyakan PIN lagi. Hash
+  /// ini sendiri tidak pernah keluar dari perangkat.
+  Future<({List<int> hash, List<int> salt})?> bahanCadangan() async {
+    final hashB64 = await _penyimpanan.read(key: KunciAman.pinHash);
+    final saltB64 = await _penyimpanan.read(key: KunciAman.pinSalt);
+    if (hashB64 == null || saltB64 == null) return null;
+
+    try {
+      return (hash: base64.decode(hashB64), salt: base64.decode(saltB64));
+    } on FormatException {
+      return null;
+    }
+  }
+
   Future<void> setPin(String pin) async {
-    final salt = acakByte(16);
-    final hash = await _hitung(pin, salt);
+    await setPinDenganSalt(pin, salt: acakByte(16));
+  }
+
+  /// Menyimpan [pin] dengan salt dan parameter Argon2id tertentu.
+  ///
+  /// Dipakai saat memulihkan cadangan di perangkat baru: salt dan parameter
+  /// diambil dari amplop cadangan, sehingga hash PIN di perangkat ini identik
+  /// dengan hash yang dipakai membuat cadangan itu. Akibatnya kunci cadangan
+  /// perangkat ini sama dengan kunci cadangan asal — mencadangkan maupun
+  /// memulihkan berikutnya tidak perlu menanyakan PIN lagi.
+  Future<void> setPinDenganSalt(
+    String pin, {
+    required List<int> salt,
+    int memori = _memoriBawaan,
+    int iterasi = _iterasiBawaan,
+    int paralel = _paralelBawaan,
+  }) async {
+    final hash = await _hitung(pin, salt, memori, iterasi, paralel);
     await _penyimpanan.write(
       key: KunciAman.pinSalt,
       value: base64.encode(salt),
+    );
+    await _penyimpanan.write(
+      key: KunciAman.pinParam,
+      value: '$memori,$iterasi,$paralel',
     );
     await _penyimpanan.write(
       key: KunciAman.pinHash,
@@ -47,13 +89,21 @@ class PinHasher {
     final hashB64 = await _penyimpanan.read(key: KunciAman.pinHash);
     if (saltB64 == null || hashB64 == null) return false;
 
-    final hasil = await _hitung(pin, base64.decode(saltB64));
+    final parameter = await _bacaParameter();
+    final hasil = await _hitung(
+      pin,
+      base64.decode(saltB64),
+      parameter.memori,
+      parameter.iterasi,
+      parameter.paralel,
+    );
     return samaWaktu(hasil, base64.decode(hashB64));
   }
 
   Future<void> hapus() async {
     await _penyimpanan.delete(key: KunciAman.pinSalt);
     await _penyimpanan.delete(key: KunciAman.pinHash);
+    await _penyimpanan.delete(key: KunciAman.pinParam);
     await _penyimpanan.delete(key: KunciAman.pinGagalBerturut);
     await _penyimpanan.delete(key: KunciAman.pinTerkunciSampai);
   }
@@ -100,12 +150,45 @@ class PinHasher {
     await _penyimpanan.delete(key: KunciAman.pinTerkunciSampai);
   }
 
-  Future<List<int>> _hitung(String pin, List<int> salt) async {
-    final kunci = await _argon.deriveKeyFromPassword(
-      password: pin,
-      nonce: salt,
-    );
+  Future<List<int>> _hitung(
+    String pin,
+    List<int> salt, [
+    int memori = _memoriBawaan,
+    int iterasi = _iterasiBawaan,
+    int paralel = _paralelBawaan,
+  ]) async {
+    final argon =
+        memori == _memoriBawaan &&
+            iterasi == _iterasiBawaan &&
+            paralel == _paralelBawaan
+        ? _argon
+        : Argon2id(
+            memory: memori,
+            iterations: iterasi,
+            parallelism: paralel,
+            hashLength: 32,
+          );
+    final kunci = await argon.deriveKeyFromPassword(password: pin, nonce: salt);
     return kunci.extractBytes();
+  }
+
+  /// Parameter Argon2id yang dipakai hash PIN tersimpan.
+  Future<({int memori, int iterasi, int paralel})> _bacaParameter() async {
+    final teks = await _penyimpanan.read(key: KunciAman.pinParam);
+    final bagian = teks?.split(',');
+    if (bagian == null || bagian.length != 3) {
+      return (
+        memori: _memoriBawaan,
+        iterasi: _iterasiBawaan,
+        paralel: _paralelBawaan,
+      );
+    }
+
+    return (
+      memori: int.tryParse(bagian[0]) ?? _memoriBawaan,
+      iterasi: int.tryParse(bagian[1]) ?? _iterasiBawaan,
+      paralel: int.tryParse(bagian[2]) ?? _paralelBawaan,
+    );
   }
 }
 
