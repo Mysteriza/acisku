@@ -80,6 +80,7 @@ void main() {
         nominal: 18000,
         tipe: TipeTransaksi.pengeluaran,
         dompet: 'Jago',
+        dompetTujuan: null,
         kategori: 'Makan & Minum',
         catatan: 'Kopi susu',
       ),
@@ -164,6 +165,7 @@ void main() {
           nominal: 18000,
           tipe: TipeTransaksi.pengeluaran,
           dompet: 'Jago',
+          dompetTujuan: null,
           kategori: 'Makan & Minum',
           catatan: 'Kopi susu',
         ),
@@ -174,6 +176,92 @@ void main() {
 
     test('nama dompet di ucapan tidak masuk catatan', () {
       expect(rapikanCatatan('kopi jago', namaDompet: ['Bank Jago']), 'Kopi');
+    });
+  });
+
+  group('ucapan transfer', () {
+    final dompetTransfer = [
+      dompet('w-tunai', 'Tunai'),
+      dompet('w-jago', 'Bank Jago'),
+      dompet('w-bri', 'BRI'),
+    ];
+
+    TafsirTransaksi tafsir(String ucapan, {JawabanAi? ai}) => tafsirkanUcapan(
+      transkrip: ucapan,
+      tipeAwal: TipeTransaksi.pengeluaran,
+      dompet: dompetTransfer,
+      kategori: daftarKategori,
+      ai: ai,
+    );
+
+    test('empat variasi contoh pemilik aplikasi terbaca sebagai transfer', () {
+      final contoh = {
+        'transfer 50000 dari bank jago ke tunai': (
+          dari: 'w-jago',
+          ke: 'w-tunai',
+          nominal: 50000,
+        ),
+        'transfer 12000 dari tunai ke BRI': (
+          dari: 'w-tunai',
+          ke: 'w-bri',
+          nominal: 12000,
+        ),
+        '25000 ditransfer dari BRI ke bank jago': (
+          dari: 'w-bri',
+          ke: 'w-jago',
+          nominal: 25000,
+        ),
+        'dari bank jago ke tunai ditransfer 30000': (
+          dari: 'w-jago',
+          ke: 'w-tunai',
+          nominal: 30000,
+        ),
+      };
+
+      for (final baris in contoh.entries) {
+        final hasil = tafsir(baris.key);
+        expect(hasil.transfer, isTrue, reason: baris.key);
+        expect(hasil.dompetDariId, baris.value.dari, reason: baris.key);
+        expect(hasil.dompetKeId, baris.value.ke, reason: baris.key);
+        expect(hasil.nominal, baris.value.nominal, reason: baris.key);
+        // Kalimatnya hanya perintah, jadi tidak ada catatan yang perlu diisi.
+        expect(hasil.catatan, isNull, reason: baris.key);
+        // Transfer tidak punya kategori.
+        expect(hasil.categoryId, isNull, reason: baris.key);
+      }
+    });
+
+    test('kata transfer menang atas jenis yang disebut AI', () {
+      final hasil = tafsir(
+        'transfer 40000 dari tunai ke BRI',
+        ai: (
+          nominal: 40000,
+          tipe: TipeTransaksi.pengeluaran,
+          dompet: 'Tunai',
+          dompetTujuan: 'BRI',
+          kategori: 'Makan & Minum',
+          catatan: null,
+        ),
+      );
+
+      expect(hasil.transfer, isTrue);
+      expect(hasil.dompetDariId, 'w-tunai');
+      expect(hasil.dompetKeId, 'w-bri');
+      expect(hasil.categoryId, isNull);
+    });
+
+    test('transfer dengan keterangan tetap menyimpan catatannya', () {
+      final hasil = tafsir('transfer 75000 dari bank jago ke tunai buat kos');
+
+      expect(hasil.transfer, isTrue);
+      expect(hasil.catatan, 'Kos');
+    });
+
+    test('ucapan tanpa kata transfer tetap pengeluaran', () {
+      final hasil = tafsir('beli kopi 25000 pake tunai');
+
+      expect(hasil.transfer, isFalse);
+      expect(hasil.walletId, 'w-tunai');
     });
   });
 }

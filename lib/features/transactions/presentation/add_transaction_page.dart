@@ -42,6 +42,10 @@ class AwalanTransaksi {
   final bool ragu;
 }
 
+/// Tiga hal yang bisa dicatat dari layar ini: uang keluar, uang masuk, dan
+/// perpindahan dana antar dompet.
+enum ModeCatat { pengeluaran, pemasukan, transfer }
+
 /// Form tambah dan ubah transaksi.
 class AddTransactionPage extends ConsumerStatefulWidget {
   const AddTransactionPage({
@@ -67,10 +71,15 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   final _catatan = TextEditingController();
   final _nominal = TextEditingController();
 
-  String _tipe = TipeTransaksi.pengeluaran;
+  ModeCatat _mode = ModeCatat.pengeluaran;
   int _nilai = 0;
   String? _walletId;
   String? _categoryId;
+
+  /// Dompet asal dan tujuan untuk mode transfer.
+  String? _dariId;
+  String? _keId;
+
   DateTime _waktu = DateTime.now();
   String _sumber = SumberTransaksi.manual;
   bool _sibuk = false;
@@ -79,13 +88,24 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   /// memilih jenisnya sendiri.
   bool _ragu = false;
 
+  /// Jenis transaksi untuk mode pengeluaran/pemasukan.
+  String get _tipe => _mode == ModeCatat.pemasukan
+      ? TipeTransaksi.pemasukan
+      : TipeTransaksi.pengeluaran;
+
   /// Rantai isian: jumlah → dompet → kategori → catatan.
   bool get _jumlahTerisi => _nilai > 0;
   bool get _dompetTerpilih => _walletId != null;
   bool get _kategoriTerpilih => _categoryId != null;
 
-  bool get _valid =>
-      _jumlahTerisi && _dompetTerpilih && _kategoriTerpilih && !_sibuk;
+  /// Transfer hanya butuh jumlah dan dua dompet berbeda.
+  bool get _valid => _mode == ModeCatat.transfer
+      ? _jumlahTerisi &&
+            _dariId != null &&
+            _keId != null &&
+            _dariId != _keId &&
+            !_sibuk
+      : _jumlahTerisi && _dompetTerpilih && _kategoriTerpilih && !_sibuk;
 
   @override
   void initState() {
@@ -105,7 +125,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     final awalan = widget.awalan;
     if (awalan == null || widget.transaksiId != null) return;
 
-    _tipe = awalan.tipe;
+    _mode = awalan.tipe == TipeTransaksi.pemasukan
+        ? ModeCatat.pemasukan
+        : ModeCatat.pengeluaran;
     _nilai = awalan.nominal;
     _nominal.text = formatRupiah(awalan.nominal, denganSimbol: false);
     _walletId = awalan.walletId;
@@ -121,7 +143,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     final t = await repo.cariSatu(widget.transaksiId!);
     if (t == null || !mounted) return;
     setState(() {
-      _tipe = t.tipe;
+      _mode = t.tipe == TipeTransaksi.pemasukan
+          ? ModeCatat.pemasukan
+          : ModeCatat.pengeluaran;
       _nilai = t.nominal;
       _nominal.text = formatRupiah(t.nominal, denganSimbol: false);
       _walletId = t.walletId;
@@ -197,24 +221,48 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
 
     try {
       final repo = await ref.read(transactionRepositoryProvider.future);
-      await repo.simpan(
-        id: widget.transaksiId,
-        tipe: _tipe,
-        nominal: _nilai,
-        walletId: _walletId!,
-        categoryId: _categoryId!,
-        catatan: _catatan.text.trim().isEmpty ? null : _catatan.text.trim(),
-        terjadiPada: _waktu,
-        sumber: _sumber,
-      );
-      // Nominal sengaja tidak dicatat: debug.log berkas biasa, sedangkan isi
-      // keuangan sudah terenkripsi di database.
-      LogDebug.instance.info(
-        'Transaksi ${widget.transaksiId == null ? 'baru' : 'diubah'}: $_tipe.',
-      );
+      final catatan = _catatan.text.trim().isEmpty
+          ? null
+          : _catatan.text.trim();
+      final pindahDompet = _mode == ModeCatat.transfer;
+
+      if (pindahDompet) {
+        await repo.simpanTransfer(
+          dariWalletId: _dariId!,
+          keWalletId: _keId!,
+          nominal: _nilai,
+          catatan: catatan,
+          terjadiPada: _waktu,
+        );
+        LogDebug.instance.info('Transfer antar dompet disimpan.');
+      } else {
+        await repo.simpan(
+          id: widget.transaksiId,
+          tipe: _tipe,
+          nominal: _nilai,
+          walletId: _walletId!,
+          categoryId: _categoryId!,
+          catatan: catatan,
+          terjadiPada: _waktu,
+          sumber: _sumber,
+        );
+        // Nominal sengaja tidak dicatat: debug.log berkas biasa, sedangkan isi
+        // keuangan sudah terenkripsi di database.
+        LogDebug.instance.info(
+          'Transaksi ${widget.transaksiId == null ? 'baru' : 'diubah'}: '
+          '$_tipe.',
+        );
+      }
       await sinkronkanWidget(ref);
 
-      if (mounted) Navigator.of(context).pop();
+      if (!mounted) return;
+      final pesan = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop();
+      if (pindahDompet) {
+        pesan.showSnackBar(
+          const SnackBar(content: Text('Transfer tersimpan.')),
+        );
+      }
     } on Object catch (e, jejak) {
       LogDebug.instance.galat('Transaksi gagal disimpan', e, jejak);
       if (mounted) {
@@ -271,15 +319,30 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
       ai: ai,
     );
 
+    if (tafsir.transfer && widget.transaksiId != null) {
+      _ingatkan('Transaksi lama tidak bisa diubah menjadi transfer.');
+      return;
+    }
+
     setState(() {
       _sumber = SumberTransaksi.suara;
-      _tipe = tafsir.tipe;
+      if (tafsir.transfer) {
+        _mode = ModeCatat.transfer;
+        _ragu = false;
+        _dariId = tafsir.dompetDariId ?? _dariId;
+        _keId = tafsir.dompetKeId ?? _keId;
+        if (_dariId != null && _dariId == _keId) _keId = null;
+      } else {
+        _mode = tafsir.tipe == TipeTransaksi.pemasukan
+            ? ModeCatat.pemasukan
+            : ModeCatat.pengeluaran;
+        if (tafsir.walletId != null) _walletId = tafsir.walletId;
+        if (tafsir.categoryId != null) _categoryId = tafsir.categoryId;
+      }
       if (tafsir.nominal != null) {
         _nilai = tafsir.nominal!;
         _nominal.text = formatRupiah(tafsir.nominal!, denganSimbol: false);
       }
-      if (tafsir.walletId != null) _walletId = tafsir.walletId;
-      if (tafsir.categoryId != null) _categoryId = tafsir.categoryId;
       if (tafsir.catatan != null && _catatan.text.trim().isEmpty) {
         _catatan.text = tafsir.catatan!;
       }
@@ -324,7 +387,13 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(Spacing.targetSentuh),
             ),
-            child: Text(_sibuk ? 'Menyimpan…' : 'Simpan Transaksi'),
+            child: Text(
+              _sibuk
+                  ? 'Menyimpan…'
+                  : _mode == ModeCatat.transfer
+                  ? 'Simpan Transfer'
+                  : 'Simpan Transaksi',
+            ),
           ),
         ),
       ),
@@ -336,23 +405,49 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
           Spacing.xxl + 96,
         ),
         children: [
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(
-                value: TipeTransaksi.pengeluaran,
-                label: Text('Pengeluaran'),
-                icon: Icon(Icons.arrow_upward),
+          SegmentedButton<ModeCatat>(
+            // Tiga label panjang tidak muat bila tiap segmen juga memuat ikon
+            // dan tanda pilih: pada layar 360 dp labelnya terlipat sampai tiga
+            // baris lalu terpotong tinggi segmen. Jadi teks saja, satu baris,
+            // tanpa ikon pilih; keadaan terpilih tetap terlihat dari latarnya.
+            segments: [
+              const ButtonSegment(
+                value: ModeCatat.pengeluaran,
+                label: Text(
+                  'Pengeluaran',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              ButtonSegment(
-                value: TipeTransaksi.pemasukan,
-                label: Text('Pemasukan'),
-                icon: Icon(Icons.arrow_downward),
+              const ButtonSegment(
+                value: ModeCatat.pemasukan,
+                label: Text(
+                  'Pemasukan',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
+              // Transaksi lama tidak bisa diubah menjadi transfer: barisnya
+              // tinggal di tabel transaksi, sedangkan transfer punya tabel
+              // sendiri.
+              if (widget.transaksiId == null)
+                const ButtonSegment(
+                  value: ModeCatat.transfer,
+                  label: Text(
+                    'Transfer',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
             ],
-            selected: {_tipe},
+            showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
+            ),
+            selected: {_mode},
             onSelectionChanged: (pilihan) {
               setState(() {
-                _tipe = pilihan.first;
+                _mode = pilihan.first;
                 _categoryId = null;
                 // Pengguna sudah menentukan jenisnya sendiri.
                 _ragu = false;
@@ -440,84 +535,102 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
             ),
           ),
           const SizedBox(height: Spacing.xl),
-          Text('Dompet', style: tema.textTheme.labelMedium),
-          const SizedBox(height: Spacing.sm),
-          dompet.when(
-            loading: () => const LinearProgressIndicator(),
-            error: (_, _) => const Text('Dompet tidak dapat dimuat.'),
-            data: (daftar) {
-              if (daftar.isEmpty) {
-                return Text(
-                  'Belum ada dompet. Buat dompet dulu di Beranda.',
-                  style: tema.textTheme.bodySmall,
-                );
-              }
-              return Wrap(
-                spacing: Spacing.sm,
-                runSpacing: Spacing.sm,
-                children: [
-                  for (final d in daftar)
-                    ChoiceChip(
-                      avatar: CircleAvatar(
-                        backgroundColor: Color(d.warna).withValues(alpha: 0.16),
-                        child: Icon(
-                          ikonDari(d.ikon),
-                          size: 14,
-                          color: Color(d.warna),
+          if (_mode == ModeCatat.transfer)
+            _DompetTransfer(
+              dompet: dompet,
+              dari: _dariId,
+              ke: _keId,
+              onDari: (id) => setState(() {
+                _dariId = id;
+                if (_keId == id) _keId = null;
+              }),
+              onKe: (id) => setState(() => _keId = id),
+            )
+          else ...[
+            Text('Dompet', style: tema.textTheme.labelMedium),
+            const SizedBox(height: Spacing.sm),
+            dompet.when(
+              loading: () => const LinearProgressIndicator(),
+              error: (_, _) => const Text('Dompet tidak dapat dimuat.'),
+              data: (daftar) {
+                if (daftar.isEmpty) {
+                  return Text(
+                    'Belum ada dompet. Buat dompet dulu di Beranda.',
+                    style: tema.textTheme.bodySmall,
+                  );
+                }
+                return Wrap(
+                  spacing: Spacing.sm,
+                  runSpacing: Spacing.sm,
+                  children: [
+                    for (final d in daftar)
+                      ChoiceChip(
+                        avatar: CircleAvatar(
+                          backgroundColor: Color(d.warna)
+                              .withValues(alpha: 0.16),
+                          child: Icon(
+                            ikonDari(d.ikon),
+                            size: 14,
+                            color: Color(d.warna),
+                          ),
                         ),
+                        label: Text(d.nama),
+                        selected: _walletId == d.id,
+                        // Selalu bisa ditekan: bila nominalnya belum diisi,
+                        // pengguna diberi tahu lewat getaran dan pesan singkat
+                        // alih-alih tombol yang diam tanpa penjelasan.
+                        onSelected: (_) {
+                          if (!_jumlahTerisi) {
+                            _ingatkan(
+                              'Isi nominal dulu sebelum memilih dompet.',
+                            );
+                            return;
+                          }
+                          // Kategori tidak bergantung pada dompet, jadi
+                          // memilih dompet lain tidak perlu menghapusnya.
+                          setState(() => _walletId = d.id);
+                        },
                       ),
-                      label: Text(d.nama),
-                      selected: _walletId == d.id,
-                      // Selalu bisa ditekan: bila nominalnya belum diisi,
-                      // pengguna diberi tahu lewat getaran dan pesan singkat
-                      // alih-alih tombol yang diam tanpa penjelasan.
-                      onSelected: (_) {
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: Spacing.xl),
+            Text('Kategori', style: tema.textTheme.labelMedium),
+            const SizedBox(height: Spacing.sm),
+            kategori.when(
+              loading: () => const LinearProgressIndicator(),
+              error: (_, _) => const Text('Kategori tidak dapat dimuat.'),
+              data: (daftar) => GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: Spacing.sm,
+                crossAxisSpacing: Spacing.sm,
+                childAspectRatio: 3.4,
+                children: [
+                  for (final k in daftar)
+                    _PetakKategori(
+                      kategori: k,
+                      aktif: _categoryId == k.id,
+                      onTap: () {
                         if (!_jumlahTerisi) {
-                          _ingatkan('Isi nominal dulu sebelum memilih dompet.');
+                          _ingatkan(
+                            'Isi nominal dulu sebelum memilih kategori.',
+                          );
                           return;
                         }
-                        // Kategori tidak bergantung pada dompet, jadi
-                        // memilih dompet lain tidak perlu menghapusnya.
-                        setState(() => _walletId = d.id);
+                        if (!_dompetTerpilih) {
+                          _ingatkan('Pilih dompet dulu, lalu kategori.');
+                          return;
+                        }
+                        setState(() => _categoryId = k.id);
                       },
                     ),
                 ],
-              );
-            },
-          ),
-          const SizedBox(height: Spacing.xl),
-          Text('Kategori', style: tema.textTheme.labelMedium),
-          const SizedBox(height: Spacing.sm),
-          kategori.when(
-            loading: () => const LinearProgressIndicator(),
-            error: (_, _) => const Text('Kategori tidak dapat dimuat.'),
-            data: (daftar) => GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: Spacing.sm,
-              crossAxisSpacing: Spacing.sm,
-              childAspectRatio: 3.4,
-              children: [
-                for (final k in daftar)
-                  _PetakKategori(
-                    kategori: k,
-                    aktif: _categoryId == k.id,
-                    onTap: () {
-                      if (!_jumlahTerisi) {
-                        _ingatkan('Isi nominal dulu sebelum memilih kategori.');
-                        return;
-                      }
-                      if (!_dompetTerpilih) {
-                        _ingatkan('Pilih dompet dulu, lalu kategori.');
-                        return;
-                      }
-                      setState(() => _categoryId = k.id);
-                    },
-                  ),
-              ],
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: Spacing.xl),
           TextField(
             controller: _catatan,
@@ -595,6 +708,80 @@ class _SaranCatatan extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Dua deret dompet untuk transfer: asal dan tujuan.
+///
+/// Dompet yang sudah dipilih sebagai asal tidak muncul lagi di tujuan, jadi
+/// dana tidak mungkin dipindahkan ke dompet yang sama.
+class _DompetTransfer extends StatelessWidget {
+  const _DompetTransfer({
+    required this.dompet,
+    required this.dari,
+    required this.ke,
+    required this.onDari,
+    required this.onKe,
+  });
+
+  final AsyncValue<List<Dompet>> dompet;
+  final String? dari;
+  final String? ke;
+  final ValueChanged<String> onDari;
+  final ValueChanged<String> onKe;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Dari dompet', style: tema.textTheme.labelMedium),
+        const SizedBox(height: Spacing.sm),
+        _deret(terpilih: dari, onPilih: onDari),
+        const SizedBox(height: Spacing.xl),
+        Text('Ke dompet', style: tema.textTheme.labelMedium),
+        const SizedBox(height: Spacing.sm),
+        _deret(terpilih: ke, onPilih: onKe, kecuali: dari),
+      ],
+    );
+  }
+
+  Widget _deret({
+    required String? terpilih,
+    required ValueChanged<String> onPilih,
+    String? kecuali,
+  }) {
+    return dompet.when(
+      loading: () => const LinearProgressIndicator(),
+      error: (_, _) => const Text('Dompet tidak dapat dimuat.'),
+      data: (daftar) {
+        if (daftar.length < 2) {
+          return const Text('Transfer butuh minimal dua dompet.');
+        }
+        return Wrap(
+          spacing: Spacing.sm,
+          runSpacing: Spacing.sm,
+          children: [
+            for (final d in daftar)
+              if (d.id != kecuali)
+                ChoiceChip(
+                  avatar: CircleAvatar(
+                    backgroundColor: Color(d.warna).withValues(alpha: 0.16),
+                    child: Icon(
+                      ikonDari(d.ikon),
+                      size: 14,
+                      color: Color(d.warna),
+                    ),
+                  ),
+                  label: Text(d.nama),
+                  selected: terpilih == d.id,
+                  onSelected: (_) => onPilih(d.id),
+                ),
+          ],
+        );
+      },
     );
   }
 }
@@ -706,7 +893,16 @@ class _LembarSuaraState extends State<_LembarSuara> {
         _galat = 'Mikrofon tidak tersedia. Periksa izin aplikasi.';
       }
     });
-    if (ok) await _mulai();
+  }
+
+  /// Mikrofon hanya menyala setelah pengguna menekannya sendiri, supaya ada
+  /// waktu membaca contoh ucapan sebelum mulai bicara.
+  Future<void> _ketukMikro() async {
+    if (_merekam) {
+      await _layanan.berhenti();
+      return;
+    }
+    await _mulai();
   }
 
   Future<void> _mulai() async {
@@ -801,7 +997,7 @@ class _LembarSuaraState extends State<_LembarSuara> {
             ],
             const SizedBox(height: Spacing.lg),
             Center(
-              child: _TombolMikro(merekam: _merekam, onTap: _mulai),
+              child: _TombolMikro(merekam: _merekam, onTap: _ketukMikro),
             ),
             const SizedBox(height: Spacing.sm),
             TextButton(onPressed: _batal, child: const Text('Batal')),
@@ -830,7 +1026,7 @@ class _TombolMikro extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: merekam ? 'Sedang merekam' : 'Mulai merekam',
+      label: merekam ? 'Hentikan rekaman' : 'Mulai merekam',
       child: Material(
         color: warna,
         shape: const CircleBorder(),
@@ -855,9 +1051,8 @@ class _TombolMikro extends StatelessWidget {
 
 /// Contoh ucapan: pola yang dikenali aplikasi.
 ///
-/// Ditulis sebagai pasangan arah keluar/masuk supaya pengguna melihat bahwa
-/// jenis transaksi cukup ditentukan dari kata kerja yang dipakai, dan bahwa
-/// dompet disebut di akhir.
+/// Setiap contoh duduk di kartunya sendiri dengan huruf lebih besar, supaya
+/// bisa dibaca sambil merekam — bukan blok teks miring yang berdesakan.
 class _ContohUcapan extends StatelessWidget {
   const _ContohUcapan({required this.tema});
 
@@ -880,41 +1075,69 @@ class _ContohUcapan extends StatelessWidget {
         'dapet uang saku 250000 ke bank jago',
       ],
     ),
+    (
+      'Transfer',
+      [
+        'transfer 50000 dari bank jago ke tunai',
+        'transfer 12000 dari tunai ke BRI',
+        '25000 ditransfer dari BRI ke bank jago',
+        'dari bank jago ke tunai ditransfer 30000',
+      ],
+    ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final gayaJudul = tema.textTheme.labelMedium?.copyWith(
-      color: tema.colorScheme.onSurfaceVariant,
-    );
-    final gayaContoh = tema.textTheme.bodySmall?.copyWith(
-      fontStyle: FontStyle.italic,
+    final gayaContoh = tema.textTheme.bodyLarge?.copyWith(height: 1.35);
+    final gayaKelompok = tema.textTheme.labelLarge?.copyWith(
+      color: tema.colorScheme.primary,
+      letterSpacing: 0.6,
     );
 
     return Container(
       padding: const EdgeInsets.all(Spacing.md),
       decoration: BoxDecoration(
         color: tema.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(Radii.kontrol),
+        borderRadius: BorderRadius.circular(Radii.sheet),
+        border: Border.all(color: tema.colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Contoh ucapan', style: gayaJudul),
-          for (final (judul, contoh) in _contoh) ...[
-            const SizedBox(height: Spacing.sm),
-            Text(judul, style: gayaJudul),
+          Row(
+            children: [
+              Icon(
+                Icons.record_voice_over_outlined,
+                size: 18,
+                color: tema.colorScheme.primary,
+              ),
+              const SizedBox(width: Spacing.sm),
+              Text('Contoh ucapan', style: tema.textTheme.titleSmall),
+            ],
+          ),
+          for (final (kelompok, contoh) in _contoh) ...[
+            const SizedBox(height: Spacing.md),
+            Text(kelompok.toUpperCase(), style: gayaKelompok),
             for (final c in contoh)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: Spacing.xs),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Spacing.md,
+                  vertical: Spacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: tema.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(Radii.kontrol),
+                ),
                 child: Text('“$c”', style: gayaContoh),
               ),
           ],
-          const SizedBox(height: Spacing.sm),
+          const SizedBox(height: Spacing.md),
           Text(
             'Jumlah, dompet, dan catatan terisi otomatis. Kategori dipilih '
             'dari nama yang kamu sebut, sisanya kamu tentukan sendiri.',
-            style: tema.textTheme.bodySmall?.copyWith(
+            style: tema.textTheme.bodyMedium?.copyWith(
               color: tema.colorScheme.onSurfaceVariant,
             ),
           ),

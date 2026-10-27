@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -18,10 +20,73 @@ class NotificationService {
   static const int _idAkhir = 1100;
   static const String _kanal = 'acisku_pengingat';
 
-  bool _siap = false;
+  /// Payload notifikasi pengingat: ketukannya membuka formulir catat.
+  static const String aksiTambah = 'tambah';
 
+  /// Ketukan yang datang saat aplikasi sudah berjalan.
+  static final StreamController<String> _ketukan =
+      StreamController<String>.broadcast();
+
+  /// Ketukan notifikasi yang belum dikerjakan.
+  ///
+  /// Disimpan di memori supaya ketukan tidak hilang saat aplikasi sempat
+  /// terkunci: kerangka aplikasi dibuang ketika kunci, lalu dibentuk ulang
+  /// setelah PIN benar dan membaca aksi yang sama.
+  static String? _aksiTertunda;
+
+  static Stream<String> get ketukan => _ketukan.stream;
+
+  /// Aksi yang menunggu dikerjakan, atau `null` bila tidak ada.
+  static String? aksiMenunggu() => _aksiTertunda;
+
+  /// Menandai aksi sudah dikerjakan sehingga tidak diulang.
+  static void selesaikanAksi() => _aksiTertunda = null;
+
+  static String? _aksiDariPayload(String? payload) =>
+      payload == aksiTambah ? aksiTambah : null;
+
+  bool _siap = false;
+  bool _zonaSiap = false;
+
+  /// Menyiapkan plugin dan membaca ketukan yang membuka aplikasi.
+  ///
+  /// Dipanggil sejak `main()`: detail peluncuran hanya dilaporkan sekali, jadi
+  /// harus dibaca sebelum layar pertama tampil. Data zona waktu belum disentuh
+  /// di sini — itu baru dibutuhkan saat pengingat dijadwalkan.
   Future<void> siapkan() async {
     if (_siap) return;
+
+    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+    await _plugin.initialize(
+      settings: const InitializationSettings(android: android),
+      onDidReceiveNotificationResponse: (respons) {
+        final aksi = _aksiDariPayload(respons.payload);
+        if (aksi == null) return;
+        _aksiTertunda = aksi;
+        _ketukan.add(aksi);
+      },
+    );
+
+    try {
+      final peluncuran = await _plugin.getNotificationAppLaunchDetails();
+      if (peluncuran?.didNotificationLaunchApp ?? false) {
+        final aksi = _aksiDariPayload(
+          peluncuran?.notificationResponse?.payload,
+        );
+        if (aksi != null) _aksiTertunda = aksi;
+      }
+    } on Object {
+      // Tanpa detail peluncuran aplikasi tetap jalan; paling jauh pengingat
+      // yang diketuk hanya membuka Beranda seperti biasa.
+    }
+
+    _siap = true;
+  }
+
+  /// Data zona waktu hanya dibutuhkan saat menyusun jadwal, bukan saat aplikasi
+  /// dibuka — memuatnya lebih awal menunda layar pertama tanpa manfaat.
+  Future<void> _siapkanZona() async {
+    if (_zonaSiap) return;
 
     tzdata.initializeTimeZones();
     // Zona waktu diambil dari perangkat. Dokumentasi `timezone` menyatakan
@@ -29,12 +94,7 @@ class NotificationService {
     // `flutter_timezone`; mematok "Asia/Jakarta" membuat pengingat berbunyi
     // pada jam yang salah begitu pengguna berada di zona lain.
     tz.setLocalLocation(tz.getLocation(await _namaZonaPerangkat()));
-
-    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
-    await _plugin.initialize(
-      settings: const InitializationSettings(android: android),
-    );
-    _siap = true;
+    _zonaSiap = true;
   }
 
   /// Nama zona waktu perangkat, mis. `Asia/Jakarta`.
@@ -101,6 +161,7 @@ class NotificationService {
   /// lalu setiap pengingat aktif dijadwalkan harian pada jamnya sendiri.
   Future<void> jadwalkanDaftar(List<Pengingat> daftar) async {
     await siapkan();
+    await _siapkanZona();
     for (var id = _idAwal; id <= _idAkhir; id++) {
       await _plugin.cancel(id: id);
     }
@@ -151,6 +212,8 @@ class NotificationService {
         ),
         androidScheduleMode: mode,
         matchDateTimeComponents: DateTimeComponents.time,
+        // Ketukan pengingat mendarat di formulir catat, bukan Beranda.
+        payload: aksiTambah,
       );
     }
   }

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/db/tables.dart';
 import '../../../core/db/app_database.dart';
+import '../../../core/db/tables.dart';
 import '../../../core/format/ikon.dart';
 import '../../../core/format/warna.dart';
 import '../../../core/providers.dart';

@@ -65,12 +65,14 @@ class GeminiService {
   ///
   /// Dompet dan kategori dibatasi pada daftar yang dimiliki pengguna, supaya
   /// model tidak mengarang nama. `null` berarti jawaban tidak bisa dipakai dan
-  /// pemanggil kembali ke parser lokal.
+  /// pemanggil kembali ke parser lokal. Untuk ucapan transfer, `dompet` adalah
+  /// dompet asal dan `dompetTujuan` dompet tujuannya.
   Future<
     ({
       int nominal,
       String? tipe,
       String? dompet,
+      String? dompetTujuan,
       String? kategori,
       String? catatan,
     })?
@@ -87,14 +89,18 @@ class GeminiService {
       prompt:
           'Ubah kalimat berikut menjadi satu objek JSON tanpa penjelasan.\n'
           'Skema: {"nominal": <bulat rupiah>, '
-          '"tipe": "pemasukan"|"pengeluaran", '
+          '"tipe": "pemasukan"|"pengeluaran"|"transfer", '
           '"dompet": "<salah satu dari daftar dompet atau null>", '
+          '"dompet_tujuan": "<dompet tujuan bila tipenya transfer, atau null>", '
           '"kategori": "<salah satu dari daftar kategori atau null>", '
           '"catatan": "<ringkas, tanpa angka dan tanpa nama dompet>"}\n'
           'Daftar dompet: ${dompet.isEmpty ? '(kosong)' : dompet.join(', ')}\n'
           'Daftar kategori: ${kategori.isEmpty ? '(kosong)' : kategori.join(', ')}\n'
           'Aturan: "beli", "bayar", "jajan", "isi" = pengeluaran. '
           '"terima", "gaji", "bonus", "dapat" = pemasukan. '
+          'Bila kalimat memuat kata "transfer", tipenya WAJIB "transfer": '
+          '"dompet" adalah dompet asal, "dompet_tujuan" dompet tujuan, dan '
+          '"kategori" selalu null. '
           'Nama dompet atau bank yang disebut mengisi "dompet". '
           'Pilih kategori terdekat dari daftar; jangan mengarang nama baru.\n'
           'Kalimat: "$bersih"',
@@ -121,8 +127,11 @@ class GeminiService {
       final tipe = teks(data['tipe']);
       return (
         nominal: nominal,
-        tipe: tipe == 'pemasukan' || tipe == 'pengeluaran' ? tipe : null,
+        tipe: tipe == 'pemasukan' || tipe == 'pengeluaran' || tipe == 'transfer'
+            ? tipe
+            : null,
         dompet: teks(data['dompet']),
+        dompetTujuan: teks(data['dompet_tujuan']),
         kategori: teks(data['kategori']),
         catatan: teks(data['catatan']),
       );

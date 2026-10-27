@@ -8,9 +8,10 @@ import '../../../core/debug/log_debug.dart';
 import '../../../core/network/koneksi_service.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/konfirmasi_hapus.dart';
 import '../../../core/widgets/lebar_konten.dart';
 import '../../../core/widgets/takik_tombol.dart';
-import '../../../core/widgets/konfirmasi_hapus.dart';
+import '../../../services/notifications/notification_service.dart';
 import '../../../services/widget_bridge/home_widget_service.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 import '../../assistant/presentation/assistant_page.dart';
@@ -38,6 +39,7 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
   int _indeks = 0;
   bool _formTerbuka = false;
   StreamSubscription<Uri?>? _ketukanWidget;
+  StreamSubscription<String>? _ketukanNotifikasi;
 
   /// Dipakai juga di `dispose`, jadi disimpan sebagai field.
   late final KoneksiService _koneksi = ref.read(koneksiProvider);
@@ -47,11 +49,17 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _pasangKetukanWidget();
+    _ketukanNotifikasi = NotificationService.ketukan.listen((aksi) {
+      if (aksi == NotificationService.aksiTambah) unawaited(_bukaTambah());
+    });
     unawaited(_segarkanWidget());
-    // Aplikasi yang baru dibuka dari widget harus langsung mendarat di
-    // formulir catat transaksi.
+    // Aplikasi yang baru dibuka dari widget atau dari pengingat harus langsung
+    // mendarat di formulir catat transaksi.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_periksaAksiWidget());
+      if (mounted) {
+        unawaited(_periksaAksiWidget());
+        _periksaAksiNotifikasi();
+      }
     });
   }
 
@@ -59,6 +67,7 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_ketukanWidget?.cancel());
+    unawaited(_ketukanNotifikasi?.cancel());
     super.dispose();
   }
 
@@ -70,6 +79,7 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
       // Ketukan widget saat aplikasi sudah berjalan hanya sampai ke sini lewat
       // penanda aksi: aktivitas menerima intent baru, bukan alur Dart.
       unawaited(_periksaAksiWidget());
+      _periksaAksiNotifikasi();
     }
   }
 
@@ -108,6 +118,18 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
       HomeWidgetService.selesaikanAksi();
       unawaited(_bukaCatatBank());
     }
+  }
+
+  /// Pengingat yang diketuk langsung membuka formulir catat, bukan Beranda.
+  ///
+  /// Kerangka ini hanya hidup setelah aplikasi terbuka, jadi ketukan yang
+  /// datang saat terkunci tetap menunggu sampai PIN benar — bukan membuka
+  /// formulir di belakang layar kunci.
+  void _periksaAksiNotifikasi() {
+    final aksi = NotificationService.aksiMenunggu();
+    if (!mounted || aksi == null) return;
+    NotificationService.selesaikanAksi();
+    if (aksi == NotificationService.aksiTambah) unawaited(_bukaTambah());
   }
 
   /// Hanya URI yang dikenal yang dilayani; URI lain cukup membuka aplikasi.

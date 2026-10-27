@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-import '../services/ai/gemini_service.dart';
-import 'backup/backup_remote.dart';
-import 'backup/backup_service.dart';
-import 'crypto/key_manager.dart';
-import 'crypto/pin_hasher.dart';
-import 'network/koneksi_service.dart';
-import 'db/app_database.dart';
-import 'settings/settings_repository.dart';
 import '../features/categories/data/category_repository.dart';
 import '../features/goals/data/goal_repository.dart';
 import '../features/reports/data/report_repository.dart';
 import '../features/transactions/data/transaction_repository.dart';
 import '../features/wallets/data/wallet_repository.dart';
+import '../services/ai/gemini_service.dart';
+import 'backup/backup_remote.dart';
+import 'backup/backup_service.dart';
+import 'crypto/key_manager.dart';
+import 'crypto/pin_hasher.dart';
+import 'db/app_database.dart';
+import 'network/koneksi_service.dart';
+import 'settings/settings_repository.dart';
 
 /// Kunci navigator akar.
 ///

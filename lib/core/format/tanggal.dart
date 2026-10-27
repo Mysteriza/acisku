@@ -12,10 +12,6 @@ String formatTanggalPanjang(DateTime waktu) =>
 String formatTanggalPendek(DateTime waktu) =>
     DateFormat('d MMM', kLocaleId).format(waktu);
 
-/// `Oktober 2026`
-String formatBulanTahun(DateTime waktu) =>
-    DateFormat('MMMM yyyy', kLocaleId).format(waktu);
-
 /// `14.05`, format 24 jam dengan pemisah titik.
 String formatJam(DateTime waktu) =>
     DateFormat('HH.mm', kLocaleId).format(waktu);

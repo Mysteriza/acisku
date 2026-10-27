@@ -9,7 +9,6 @@ void main() {
     String judul, {
     String? posisi,
     int nominal = 100000,
-    bool bisaTransfer = false,
     VoidCallback? onTap,
     Color warna = const Color(0xFF1E6B4E),
   }) => IsiKartu(
@@ -18,7 +17,6 @@ void main() {
     warna: warna,
     ikon: 'wallet',
     posisi: posisi,
-    bisaTransfer: bisaTransfer,
     onTap: onTap,
   );
 
@@ -37,20 +35,13 @@ void main() {
                 'Tunai',
                 nominal: 120000,
                 posisi: '1/3',
-                bisaTransfer: true,
                 onTap: onTapDompet,
               ),
-              kartu(
-                'Bank Jago',
-                nominal: 60000,
-                posisi: '2/3',
-                bisaTransfer: true,
-              ),
-              kartu('BRI', nominal: 70000, posisi: '3/3', bisaTransfer: true),
+              kartu('Bank Jago', nominal: 60000, posisi: '2/3'),
+              kartu('BRI', nominal: 70000, posisi: '3/3'),
             ],
             tersembunyi: false,
             onToggleSembunyi: () {},
-            onTransfer: () {},
           ),
         ),
       ),
@@ -98,6 +89,78 @@ void main() {
     // sambil bergerak masuk — bukan kotak kosong.
     expect(ukuranNominal(), greaterThan(kecil));
     expect(find.text('Tunai'), findsWidgets);
+
+    await gestur.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('swipe ke bawah tidak mengganti kartu yang mengintip', (
+    tester,
+  ) async {
+    await pasang(tester);
+
+    // Di belakang Total Saldo mengintip Tunai, dan Bank Jago di belakangnya.
+    expect(find.text('Tunai'), findsOneWidget);
+    expect(find.text('Bank Jago'), findsOneWidget);
+
+    final gestur = await tester.startGesture(
+      tester.getCenter(find.byType(TumpukanSaldo)),
+    );
+    await gestur.moveBy(const Offset(0, 40));
+    await tester.pump();
+
+    // Kartu sebelumnya (BRI, karena daftar berputar) tampil penuh di slot
+    // depan, tepat di bawah kartu yang sedang ditarik turun.
+    expect(find.text('BRI'), findsOneWidget);
+    // Kartu yang mengintip harus tetap Tunai. Bila ia hilang dan diganti BRI
+    // di slot yang sama, tumpukan tampak melompat ke kartu lain.
+    expect(find.text('Tunai'), findsOneWidget);
+
+    await gestur.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('swipe ke bawah kembali ke kartu sebelumnya', (tester) async {
+    await pasang(tester);
+
+    await tester.drag(find.byType(TumpukanSaldo), const Offset(0, 320));
+    await tester.pumpAndSettle();
+
+    // Total Saldo kartu pertama, jadi kartu sebelumnya adalah yang terakhir.
+    expect(find.text('3/3'), findsOneWidget);
+    expect(find.text('Total Saldo'), findsWidgets);
+  });
+
+  testWidgets('tumpukan pendek tidak menggambar kartu yang sama dua kali', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TumpukanSaldo(
+            kartu: [
+              kartu('Total Saldo', nominal: 250000),
+              kartu('Tunai', nominal: 120000),
+              kartu('BRI', nominal: 70000),
+            ],
+            tersembunyi: false,
+            onToggleSembunyi: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final gestur = await tester.startGesture(
+      tester.getCenter(find.byType(TumpukanSaldo)),
+    );
+    await gestur.moveBy(const Offset(0, 40));
+    await tester.pump();
+
+    // BRI kartu sebelumnya sekaligus kartu paling belakang: ia hanya boleh
+    // tampil sekali, yaitu di slot depan.
+    expect(find.text('BRI'), findsOneWidget);
+    expect(find.text('Tunai'), findsOneWidget);
 
     await gestur.up();
     await tester.pumpAndSettle();

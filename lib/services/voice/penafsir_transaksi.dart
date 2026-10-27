@@ -8,27 +8,43 @@ import 'transaksi_parser.dart';
 class TafsirTransaksi {
   const TafsirTransaksi({
     required this.tipe,
+    this.transfer = false,
     this.nominal,
     this.walletId,
+    this.dompetDariId,
+    this.dompetKeId,
     this.categoryId,
     this.catatan,
   });
 
-  /// `pemasukan` atau `pengeluaran`.
+  /// `pemasukan` atau `pengeluaran`. Diabaikan bila [transfer] bernilai benar,
+  /// karena perpindahan dompet tidak punya jenis keluar/masuk.
   final String tipe;
+
+  /// `true` bila ucapan memuat kata "transfer" → pindah dana antar dompet.
+  final bool transfer;
 
   /// `null` berarti ucapan tidak menyebut angka yang bisa dibaca.
   final int? nominal;
   final String? walletId;
+
+  /// Dompet asal dan tujuan untuk ucapan transfer.
+  final String? dompetDariId;
+  final String? dompetKeId;
+
   final String? categoryId;
   final String? catatan;
 }
 
 /// Hasil penguraian AI, bentuknya sama dengan yang dikembalikan `GeminiService`.
+///
+/// `tipe` bernilai `transfer` bila kalimatnya memindahkan dana antar dompet;
+/// `dompet` adalah dompet asal dan `dompetTujuan` dompet tujuannya.
 typedef JawabanAi = ({
   int nominal,
   String? tipe,
   String? dompet,
+  String? dompetTujuan,
   String? kategori,
   String? catatan,
 });
@@ -49,6 +65,35 @@ TafsirTransaksi tafsirkanUcapan({
 }) {
   final teks = transkrip.trim();
 
+  // Kata "transfer" menentukan sendiri jenisnya, termasuk bila AI menyebut
+  // lain: selama kalimatnya memindahkan dana, tidak ada kategori yang dipilih.
+  final transfer = TransaksiParser.transfer(teks) || ai?.tipe == 'transfer';
+  final nominal = ai?.nominal ?? TransaksiParser.nominal(teks);
+  final namaDompet = [for (final d in dompet) d.nama];
+
+  if (transfer) {
+    final dariKe = TransaksiParser.dompetTransfer(teks, namaDompet);
+    return TafsirTransaksi(
+      tipe: tipeAwal,
+      transfer: true,
+      nominal: nominal,
+      dompetDariId: _idDompet(
+        dompet,
+        _cocokkan(ai?.dompet, namaDompet) ?? dariKe.dari,
+      ),
+      dompetKeId: _idDompet(
+        dompet,
+        _cocokkan(ai?.dompetTujuan, namaDompet) ?? dariKe.ke,
+      ),
+      catatan: _catatanTransfer(
+        ai?.catatan,
+        teks,
+        namaDompet,
+        catatanTersimpan,
+      ),
+    );
+  }
+
   // Jenis transaksi menentukan daftar kategori yang boleh dipakai.
   final tipe = ai?.tipe ?? TransaksiParser.tipe(teks) ?? tipeAwal;
   final kategoriSebaris = [
@@ -56,15 +101,8 @@ TafsirTransaksi tafsirkanUcapan({
       if (k.tipe == tipe) k,
   ];
 
-  final nominal = ai?.nominal ?? TransaksiParser.nominal(teks);
-
-  final namaDompet = _cocokkanBebas(ai?.dompet, teks, [
-    for (final d in dompet) d.nama,
-  ]);
-  final walletId = dompet
-      .where((d) => d.nama == namaDompet)
-      .map((d) => d.id)
-      .firstOrNull;
+  final namaDompetTerpakai = _cocokkanBebas(ai?.dompet, teks, namaDompet);
+  final walletId = _idDompet(dompet, namaDompetTerpakai);
 
   final namaKategori = _cocokkanBebas(ai?.kategori, teks, [
     for (final k in kategoriSebaris) k.nama,
@@ -85,12 +123,40 @@ TafsirTransaksi tafsirkanUcapan({
     catatan: pilihCatatan(
       rapikanCatatan(
         ai?.catatan ?? teks,
-        namaDompet: [for (final d in dompet) d.nama],
+        namaDompet: namaDompet,
         kapitalTiapKata: ai?.catatan == null,
       ),
       catatanTersimpan,
     ),
   );
+}
+
+/// Id dompet dari nama yang sudah cocok.
+String? _idDompet(List<Dompet> dompet, String? nama) {
+  if (nama == null) return null;
+  return dompet.where((d) => d.nama == nama).map((d) => d.id).firstOrNull;
+}
+
+/// Catatan untuk ucapan transfer.
+///
+/// "transfer 50000 dari bank jago ke tunai" tidak punya catatan: seluruh
+/// kalimatnya hanya perintah. [rapikanCatatan] mengembalikan teks asli bila
+/// tidak ada sisa yang bisa dipakai, jadi sisa yang masih menyebut "transfer"
+/// dibuang alih-alih diulang sebagai catatan.
+String? _catatanTransfer(
+  String? dariAi,
+  String teks,
+  List<String> namaDompet,
+  List<String> tersimpan,
+) {
+  final rapi = rapikanCatatan(
+    dariAi ?? teks,
+    namaDompet: namaDompet,
+    kapitalTiapKata: dariAi == null,
+  );
+  if (rapi == null) return null;
+  if (dariAi == null && TransaksiParser.transfer(rapi)) return null;
+  return pilihCatatan(rapi, tersimpan);
 }
 
 /// Mencocokkan sebutan (dari AI) atau ucapan dengan satu nama.
@@ -186,8 +252,8 @@ String? rapikanCatatan(
       .replaceAll(
         RegExp(
           r'\b(beli|bayar|bayarin|jajan|catat|catet|terima|nerima|dapet|dapat|'
-          r'pakai|pake|dengan|dari|ke|di|buat|untuk|isi|transfer|kirim|sebesar|'
-          r'seharga|uang|duit|rupiah)\b',
+          r'pakai|pake|dengan|dari|ke|di|buat|untuk|isi|transfer|ditransfer|'
+          r'mentransfer|kirim|sebesar|seharga|uang|duit|rupiah)\b',
           caseSensitive: false,
         ),
         ' ',

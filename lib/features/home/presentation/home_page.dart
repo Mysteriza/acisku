@@ -18,7 +18,6 @@ import '../../settings/presentation/backup_aksi.dart';
 import '../../transactions/presentation/add_transaction_page.dart';
 import '../../transactions/presentation/history_page.dart';
 import '../../transactions/presentation/transaction_tile.dart';
-import '../../transfers/presentation/transfer_form_page.dart';
 import '../../wallets/presentation/dompet_sheet.dart';
 import 'tumpukan_saldo.dart';
 
@@ -90,7 +89,6 @@ class _HomePageState extends ConsumerState<HomePage> {
           rincianKiri: labelTipe(dompet[i].tipe) == dompet[i].nama
               ? null
               : labelTipe(dompet[i].tipe),
-          bisaTransfer: true,
           posisi: jumlahDompet > 1 ? '${i + 1}/$jumlahDompet' : null,
         ),
     ];
@@ -141,7 +139,6 @@ class _HomePageState extends ConsumerState<HomePage> {
         tinggiKartu: tinggiKartu,
         tersembunyi: _sembunyikan,
         onToggleSembunyi: () => setState(() => _sembunyikan = !_sembunyikan),
-        onTransfer: () => _buka(const TransferFormPage()),
       ),
     );
   }

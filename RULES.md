@@ -36,7 +36,8 @@ Kalau keduanya bertentangan, tanyakan satu kali, jangan menebak.
 
 ## 2. Alur kerja & verifikasi
 
-1. **Semua pengujian dilakukan di emulator Android**, bukan di HP fisik.
+1. **Semua pengujian dilakukan di emulator Android**, bukan di HP fisik — HP
+   yang muncul di `adb devices` bukan alat uji (lihat §2c).
    - AVD: `acisku_api36` (Pixel 7, API 36, x86_64).
    - Build uji: `--target-platform android-x64`; untuk HP: `android-arm64`.
    - `flutter`/`dart` dipanggil dari `C:\dev\flutter\bin\`.
@@ -47,17 +48,44 @@ Kalau keduanya bertentangan, tanyakan satu kali, jangan menebak.
    lulus semua.
 4. **Selesaikan masalah yang muncul di Problems/linter/analyzer**, jangan
    ditinggalkan.
-5. Setelah pengujian: hapus berkas sementara (`build/*.png`, `*.xml`), kembalikan
-   orientasi ke portrait, dan matikan emulator.
+5. Setelah pengujian: hapus berkas sementara (`build/*.png`, `*.xml`) dan
+   kembalikan orientasi ke portrait. Emulator **tetap menyala** — lihat §2c.
 6. **Selalu perbarui RULES.md** setiap ada instruksi baru.
 7. **Simpan salinan APK siap-pasang di root proyek** setelah setiap build rilis
    untuk HP, supaya bisa langsung diambil tanpa menelusuri `build/`.
    Namanya: `Acisku-<versi>-arm64.apk`. Berkas `.apk` tidak boleh di-commit.
-7a. **Setiap selesai mengubah kode, WAJIB build APK rilis** — jangan menunggu
-   diminta. Urutannya: `dart format` → `flutter analyze` → `flutter test` →
-   `flutter build apk --release --split-per-abi --obfuscate
-   --split-debug-info=build/symbols` → salin `app-arm64-v8a-release.apk` ke
-   `Acisku-<versi>-arm64.apk` di root → buktikan tanda tangannya.
+7a. **Urutan wajib setiap selesai mengubah kode.** Jangan lompat ke build:
+   1. **Code cleanup = skill `code-cleanup`.**
+      `c:\Users\rifqi\.agents\skills\code-cleanup\SKILL.md`. Ikuti isinya,
+      bukan tafsiran sendiri: riset dulu → pindai dengan alat → klasifikasi →
+      eksekusi → pindai ulang sampai nol temuan. Wajib juga: matriks bukti
+      hapus (§1G2, tanpa bukti jangan hapus), satu perilaku satu implementasi
+      (§1E), urutan import lewat linter `directives_ordering` (§1F, sudah aktif
+      di `analysis_options.yaml`), dan pass komentar `antislop-code` (§1G3).
+   2. **Security audit = skill `security-hardener`, diserahkan ke
+      `security-audit`.**
+      `c:\Users\rifqi\.agents\skills\security-hardener\SKILL.md` lalu
+      `...\security-audit\skills\security-audit\SKILL.md` (mode panduan).
+      Ikuti alurnya: riset praktik terbaru sesuai stack → model ancaman →
+      audit input/auth/rahasia/dependensi (OSV) → mitigasi → verifikasi →
+      tinjauan `security-audit` sampai **nol temuan `confirmed`**. Sisa
+      `needs_validation` dilaporkan apa adanya, tidak didiamkan.
+      Pemeriksaan tetap yang tidak boleh hilang: rahasia tidak masuk repo, tidak
+      ada log berisi PIN/token/nominal, query memakai parameter terikat,
+      manifest keras (`allowBackup=false`, `usesCleartextTraffic=false`, aturan
+      ekstraksi data mengecualikan semua), izin minimum.
+      **`FLAG_SECURE` tetap dilarang** (riwayat 2026-10-26) — jangan usulkan
+      sebagai temuan.
+   3. **Gerbang mutu** — `dart format` → `flutter analyze` bersih →
+      `flutter test` lulus semua.
+   4. **Build APK rilis** — `flutter build apk --release --split-per-abi
+      --obfuscate --split-debug-info=build/symbols`, lalu salin
+      `app-arm64-v8a-release.apk` ke `Acisku-<versi>-arm64.apk` di root dan
+      buktikan tanda tangannya dengan `apksigner verify --print-certs`.
+   5. **Pasang ke HP hanya bila diminta** (lihat 7b).
+   Langkah 1–3 tidak boleh dilewati dengan alasan "tidak ada waktu"; build tanpa
+   audit dianggap belum selesai. Cleanup & audit hanya boleh mengubah sesuatu
+   yang lolos bukti di dalam skill — §1.0 tetap berlaku.
 7b. **Memasang ke HP fisik hanya bila diminta eksplisit.** Jangan menjalankan
    `adb install` atas inisiatif sendiri, walaupun HP sedang tersambung. Build
    tetap jalan; pemasangan menunggu perintah.
@@ -128,6 +156,20 @@ Sumber:
    harian dilakukan dengan menjadwalkan kemunculan berikutnya (yang sudah
    ditangani `matchDateTimeComponents: DateTimeComponents.time`).
 
+## 2c. Emulator: nyalakan hanya untuk menguji, jangan dimatikan
+
+1. Emulator **hanya** dijalankan ketika kode perlu diuji di perangkat (UI,
+   animasi, notifikasi, widget, izin, alur navigasi). Menulis kode,
+   `flutter analyze`, `flutter test`, dan build tidak butuh emulator.
+2. Pengujian dilakukan di emulator `acisku_api36`. **Jangan** memakai HP fisik
+   yang kebetulan tersambung di `adb devices` sebagai alat uji; HP fisik hanya
+   untuk memasang APK setelah diminta (§2.7b).
+3. **Jangan menutup atau mematikan emulator** (`adb emu kill`, tutup jendela,
+   `Stop-Process`) kecuali pemilik aplikasi memerintahkannya — bisa saja masih
+   ada perintah pengujian berikutnya di percakapan yang sama.
+4. Boleh membersihkan keadaan di dalam emulator (mis. `pm clear`, atur ulang
+   pengingat) tanpa mematikannya, asal diberitahukan di laporan.
+
 ## 3. Pemulihan data saat menguji
 
 - Token cadangan uji ada di `acisku.token.json` (sudah di-gitignore) dan ikut
@@ -159,6 +201,10 @@ Sumber:
    tumpang tindih di mode mendatar.
 7. **Kartu saldo berurutan**: Total Saldo → 1/3 → 2/3 → 3/3 → kembali ke Total;
    arah sebaliknya juga berurutan. Penanda posisi tidak menghitung kartu total.
+   Saat tumpukan berputar ke belakang (swipe ke bawah), kartu yang mengintip
+   **naik satu slot dan tetap kartu yang sama**; kartu sebelumnya menunggu di
+   slot depan dan baru terlihat saat kartu atas bergeser turun. Kartu tidak
+   boleh berganti sendiri di slot yang sedang dilihat.
 8. **Nominal pada kartu bergerak masuk** dari pojok kanan atas ke tengah saat
    swipe, bukan kartu kosong yang tiba-tiba terisi.
 9. **Total Saldo menyorot Masuk dan Keluar** sebagai lencana, bukan teks kecil.
@@ -222,6 +268,24 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     kecil di pojok kanan atas menuju tempatnya di kiri. Titik awal/akhir animasi
     dihitung dari ukuran teks sebenarnya (`TextPainter`), bukan angka kira-kira,
     supaya tidak ada dua angka yang tampak berebut tempat.
+26. **Satu pintu untuk semua pencatatan: FAB Tambah di navbar.** Halaman Tambah
+    Transaksi punya tiga tab — **Pengeluaran**, **Pemasukan**, **Transfer**.
+    Tombol Transfer yang dulu menempel di kartu saldo **dihapus**; jangan
+    mengembalikannya, dan jangan membuat jalan masuk kedua untuk transfer.
+    Tab Transfer hanya untuk transaksi baru: baris transaksi lama tinggal di
+    tabel `transactions`, sedangkan transfer punya tabel sendiri.
+27. **Ucapan yang memuat kata "transfer" adalah transfer.** Termasuk bentuk
+    "ditransfer". Yang menentukan dompet asal/tujuan adalah kata penghubung
+    sebelum nama dompet (`dari` / `ke`), bukan urutan sebutan; tanpa penghubung,
+    sebutan pertama dianggap asal dan kedua tujuan. Contoh yang wajib tetap
+    terbaca: `transfer 50000 dari bank jago ke tunai`,
+    `25000 ditransfer dari BRI ke bank jago`,
+    `dari bank jago ke tunai ditransfer 30000`. Transfer tidak memilih kategori,
+    dan AI tidak boleh menimpanya menjadi pengeluaran/pemasukan.
+28. **Lembar Input Suara tidak menyalakan mikrofon sendiri.** Pengguna diberi
+    waktu membaca contoh ucapan; rekaman baru mulai setelah tombol mikrofon
+    ditekan (tombol yang sama menghentikannya). Contoh ucapan ditampilkan
+    sebagai kartu per contoh dengan huruf besar — bukan blok teks kecil.
 
 ## 5. Aturan data & perhitungan
 
@@ -394,6 +458,14 @@ Kalau sebuah kata tidak menambah informasi, hapus.
    `origWhen=<jam pengingat>` dengan `window=0` (presisi) atau `window=+1h`
    (izin belum aktif), lalu notifikasi `acisku_pengingat` muncul di
    `dumpsys notification`. Jangan mengaku "sudah jalan" tanpa itu.
+5. **Ketukan pada notifikasi pengingat mendarat di halaman Tambah Transaksi**,
+   bukan Beranda — sama seperti tombol "Catat Transaksi" pada widget. Bila
+   aplikasi sedang terkunci, formulir baru dibuka **setelah** layar kunci
+   dilewati, bukan di belakangnya. Caranya: notifikasi pengingat membawa
+   `payload` `tambah`; `NotificationService` menyimpan ketukan di memori
+   (bertahan melewati kunci karena kerangka aplikasi dibuang dan dibentuk
+   ulang) lalu `ShellUtama` membuka formulir. Jangan mengubah tujuan ini
+   menjadi Beranda.
 
 ---
 
@@ -661,6 +733,107 @@ Catatan: gunakan emulator Android; selalu ikuti aturan global.
     dompet mana pun);
   - `danaKembaliPerDompet` mengembalikan `{Tunai: 70.000, Bank Jago: 30.000}`
     dan tidak menghitung setoran tanpa dompet.
+
+### 2026-10-27 — Cleanup & audit wajib memakai skill
+
+- Instruksi pemilik: "code cleanup yang gue maksud itu skill, pastiin lu
+  ikutin skill itu, security audit juga dari skill".
+- Ditetapkan: cleanup memakai skill `code-cleanup` dan audit memakai skill
+  `security-hardener` yang wajib menyerahkan hasilnya ke `security-audit`.
+  Keduanya menyimpan aturan riset-dulu, jadi tidak boleh diganti dengan
+  tafsiran sendiri. Ringkasan masuk **§2.7a**.
+- Hasil pemakaian pertama:
+  1. `formatBulanTahun` dihapus: dideklarasikan, nol pemanggil.
+  2. Serialisasi HEX `#RRGGBB` yang terduplikasi di `komponen.dart` diganti
+     dengan `heksWarna` milik `core/format/warna.dart` (satu perilaku, satu
+     implementasi).
+  3. Lint `directives_ordering` diaktifkan; `dart fix --apply --code=
+     directives_ordering` merapikan 7 berkas, jalan kedua tidak menyisakan
+     temuan.
+  4. Audit keamanan: query seluruh parameter terikat, tidak ada path dari
+     input pengguna, kunci AI dikirim lewat header `x-goog-api-key`, kata sandi
+     tidak pernah masuk log, 130 paket lockfile bersih dari OSV.
+
+### 2026-10-27 — Swipe ke bawah pada tumpukan kartu melompat
+
+- Laporan pemilik: dari kartu Bank Jago (di belakangnya BRI), swipe ke bawah
+  malah mendarat di Tunai; arah ke atas normal.
+- Sebab: saat berputar ke belakang, lapisan digambar dari `i >= 2` saja lalu
+  kartu sebelumnya ditaruh di slot 1 — slot yang sedang dipakai kartu yang
+  mengintip. Jadi kartu di belakang berganti sendiri (BRI → Tunai) begitu jari
+  bergerak, tanpa pernah menjadi kartu depan.
+- Perbaikan di `_susun()` cabang `_seret > 0`: kartu yang mengintip ikut
+  digambar dan naik satu slot, sedangkan kartu sebelumnya menunggu di slot
+  depan (di bawah kartu yang sedang ditarik turun) baru terbuka saat kartu atas
+  memudar. Untuk tumpukan 2–3 kartu, lapisan yang kartunya sama dengan kartu
+  masuk dilewati supaya tidak tergambar dua kali.
+- Bukti: `test/features/home/tumpukan_saldo_test.dart` — tes baru gagal pada
+  kode lama ("Tunai" hilang saat digeser ke bawah) dan lulus sesudahnya; tes
+  tumpukan tiga kartu menjaga kartu tidak tampil dua kali.
+
+### 2026-10-27 — Transfer pindah ke tab, voice jadi lebih terbaca
+
+- Instruksi pemilik: tab ketiga **Transfer** di halaman Tambah Transaksi;
+  hapus tombol Transfer di kartu saldo; semua pencatatan lewat FAB Tambah.
+- Instruksi pemilik: "semua variasi, selama ada 'transfer' maka itu adalah
+  transfer" — dengan empat contoh kalimat yang wajib terbaca.
+- Instruksi pemilik: mikrofon jangan menyala sendiri saat popup Input Suara
+  terbuka, dan contoh ucapan harus mudah dibaca (huruf besar, pemisahan jelas).
+- Perubahan:
+  1. `AddTransactionPage` memakai `ModeCatat` (pengeluaran/pemasukan/transfer).
+     `_valid` dan `_simpan` bercabang ke `simpanTransfer`; segmen Transfer
+     disembunyikan saat mengubah transaksi lama.
+  2. `TransferFormPage` dihapus beserta tombol Transfer pada `IsiKartu`,
+     `TumpukanSaldo`, dan `_KartuDepan` (folder `transfers/` ikut hilang).
+  3. `TransaksiParser.transfer()` dan `dompetTransfer()` membaca pasangan
+     dompet dari kata `dari`/`ke`; `tafsirkanUcapan` mengembalikan
+     `transfer`, `dompetDariId`, `dompetKeId`. Skema AI ikut menambahkan
+     `dompet_tujuan`.
+  4. Lembar suara: `_siapkan()` tidak lagi memanggil `_mulai()`; tombol mikrofon
+     menjadi mulai/berhenti. Contoh ucapan dirender per kartu dengan
+     `bodyLarge` dan contoh transfer.
+- Bukti: `test/services/voice/penafsir_transaksi_test.dart` (empat kalimat
+  pemilik aplikasi, AI tidak boleh menimpa jenis transfer, transfer + catatan,
+  ucapan tanpa "transfer" tetap pengeluaran), dan
+  `test/features/transactions/tab_tambah_transaksi_test.dart` (tiga tab,
+  panel dompet asal/tujuan menggantikan dompet+kategori, label tombol, tab
+  transfer tidak muncul saat mengubah).
+
+### 2026-10-27 — Emulator jangan dimatikan, pengingat mendarat di form
+
+- Instruksi pemilik: emulator hanya dijalankan saat kode perlu diuji, bukan HP
+  fisik di `adb devices`; emulator **tidak boleh ditutup/dimatikan** sebelum
+  diperintahkan (bisa ada prompt berikutnya). Ringkasnya masuk **§2c**, dan
+  §2.5 yang dulu menyuruh "matikan emulator" dibetulkan.
+- Instruksi pemilik: ketukan pada notifikasi pengingat harus membuka halaman
+  **Tambah Transaksi** setelah melewati app lock, bukan Beranda.
+- Perubahan:
+  1. Notifikasi pengingat dijadwalkan dengan `payload: 'tambah'`.
+  2. `NotificationService` mencatat ketukan (`siapkan()` membaca
+     `onDidReceiveNotificationResponse` dan `getNotificationAppLaunchDetails`),
+     menyimpannya di memori supaya bertahan melewati kunci, dan menyiarkan
+     ketukan yang datang saat aplikasi sudah berjalan.
+  3. `main()` membaca detail peluncuran sebelum `runApp` — detail itu hanya
+     dilaporkan sekali — dan kegagalannya dicatat ke `debug.log`, tidak
+     menahan aplikasi dibuka.
+  4. `ShellUtama` membuka formulir dari ketukan itu saat pertama tampil,
+     saat aplikasi kembali ke depan, dan saat ketukan datang selagi terbuka.
+     Kerangka ini hanya hidup setelah layar kunci dilewati, jadi formulir tidak
+     pernah terbuka di belakang kunci.
+  5. Data zona waktu tidak lagi dimuat di `siapkan()`, hanya saat menjadwalkan
+     (`_siapkanZona`), supaya pembukaan aplikasi tidak tertahan.
+
+### 2026-10-27 — Label tab Tambah Transaksi terpotong
+
+- Laporan pemilik: teks **Pengeluaran** dan **Pemasukan** terpotong ke bawah.
+- Sebab (diukur, bukan ditebak): dengan tiga segmen, tiap segmen hanya sisa
+  ~55 px untuk label karena ikon panah dan ikon pilih ikut memakan lebar —
+  label terlipat 3–4 baris (55×80 px) lalu terpotong tinggi segmen yang tetap.
+- Perbaikan: segmen diisi teks saja (`maxLines: 1` + elipsis sebagai jaring
+  aman), `showSelectedIcon: false`, dan padding horizontal `Spacing.sm`.
+  Hasil ukur ulang: tiap label 93×20 px, satu baris.
+- Bukti: tes `label tab tidak terpotong di layar sempit` — tinggi label wajib
+  < 30 px pada 360 dp dan < 38 px saat huruf sistem 1,3×.
 
 ### Hasil pemeriksaan UI 2026-10-26 (5 dompet, 5 target)
 Sudah diperbaiki pada batch ini:

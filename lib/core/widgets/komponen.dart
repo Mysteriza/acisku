@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../format/ikon.dart';
+import '../format/warna.dart';
 import '../theme/metrics.dart';
 
 /// Kepala seksi: judul di kiri, aksi teks di kanan.
@@ -435,7 +436,7 @@ class _DialogWarnaState extends State<_DialogWarna> {
   void initState() {
     super.initState();
     _hsv = HSVColor.fromColor(widget.awal);
-    _hex = TextEditingController(text: _hexDari(_hsv.toColor()));
+    _hex = TextEditingController(text: heksWarna(_hsv.toColor().toARGB32()));
   }
 
   @override
@@ -444,14 +445,9 @@ class _DialogWarnaState extends State<_DialogWarna> {
     super.dispose();
   }
 
-  static String _hexDari(Color warna) {
-    final rgb = warna.toARGB32() & 0xFFFFFF;
-    return '#${rgb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
-  }
-
   void _ubahHsv(HSVColor baru) {
     setState(() => _hsv = baru);
-    final teks = _hexDari(baru.toColor());
+    final teks = heksWarna(baru.toColor().toARGB32());
     if (_hex.text.toUpperCase() != teks) {
       _hex.value = TextEditingValue(
         text: teks,
@@ -491,7 +487,7 @@ class _DialogWarnaState extends State<_DialogWarna> {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  _hexDari(warna),
+                  heksWarna(warna.toARGB32()),
                   style: tema.textTheme.titleMedium?.copyWith(
                     color:
                         ThemeData.estimateBrightnessForColor(warna) ==

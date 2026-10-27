@@ -8,6 +8,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'app.dart';
 import 'core/debug/log_debug.dart';
 import 'core/format/tanggal.dart';
+import 'services/notifications/notification_service.dart';
 import 'services/widget_bridge/home_widget_service.dart';
 
 Future<void> main() async {
@@ -23,6 +24,16 @@ Future<void> main() async {
   // Tidak ditunggu: layar kunci harus tampil pada frame pertama. Formatter
   // tanggal Indonesia hanya dipakai setelah layar terbuka.
   unawaited(initializeDateFormatting(kLocaleId));
+
+  // Pengingat yang diketuk harus mendarat di formulir catat, bukan Beranda.
+  // Detail peluncuran hanya dilaporkan sekali, jadi dibaca sebelum layar
+  // pertama; init ini belum memuat data zona waktu. Kegagalan di sini tidak
+  // boleh menahan aplikasi dibuka.
+  try {
+    await NotificationService().siapkan();
+  } on Object catch (galat, jejak) {
+    log.galat('Notifikasi gagal disiapkan', galat, jejak);
+  }
 
   runApp(const ProviderScope(child: AciskuApp()));
 

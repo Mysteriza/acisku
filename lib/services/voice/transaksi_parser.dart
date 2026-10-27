@@ -113,6 +113,82 @@ class TransaksiParser {
     return null;
   }
 
+  /// `true` bila ucapan memuat kata "transfer".
+  ///
+  /// Kata ini yang menentukan jenisnya: begitu muncul — termasuk bentuk
+  /// "ditransfer" — ucapannya perpindahan antar dompet, bukan pengeluaran
+  /// atau pemasukan, apa pun kata kerja lain di kalimatnya.
+  static bool transfer(String teks) => RegExp(
+    r'\b(transfer|ditransfer|mentransfer|transfernya)\b',
+    caseSensitive: false,
+  ).hasMatch(teks);
+
+  /// Pasangan dompet pada ucapan transfer.
+  ///
+  /// Urutan sebutan tidak menentukan; yang dibaca adalah kata penghubung tepat
+  /// sebelum nama dompet. Jadi "dari bank jago ke tunai ditransfer 30000" dan
+  /// "25000 ditransfer dari BRI ke bank jago" sama-sama terbaca.
+  static ({String? dari, String? ke}) dompetTransfer(
+    String teks,
+    Iterable<String> kandidat,
+  ) {
+    final hurufKecil = teks.toLowerCase();
+    final temuan = <({int mulai, int akhir, String nama})>[];
+
+    for (final nama in kandidat) {
+      final bersih = nama.trim().toLowerCase();
+      if (bersih.isEmpty) continue;
+      for (final m in RegExp(RegExp.escape(bersih)).allMatches(hurufKecil)) {
+        temuan.add((mulai: m.start, akhir: m.end, nama: nama));
+      }
+    }
+    if (temuan.isEmpty) return (dari: null, ke: null);
+
+    // Nama terpanjang menang bila letaknya bertumpuk ("Bank Jago" vs "Jago").
+    temuan.sort((a, b) {
+      final beda = a.mulai.compareTo(b.mulai);
+      return beda != 0
+          ? beda
+          : (b.akhir - b.mulai).compareTo(a.akhir - a.mulai);
+    });
+    final dipakai = <({int mulai, int akhir, String nama})>[];
+    for (final t in temuan) {
+      final bertumpuk = dipakai.any(
+        (d) => t.mulai < d.akhir && d.mulai < t.akhir,
+      );
+      if (!bertumpuk) dipakai.add(t);
+    }
+
+    String? dari;
+    String? ke;
+    var batas = 0;
+    for (final t in dipakai) {
+      final penghubung = _penghubungTerakhir(
+        hurufKecil.substring(batas, t.mulai),
+      );
+      batas = t.akhir;
+      if (penghubung == 'dari' && dari == null) dari = t.nama;
+      if (penghubung == 'ke' && ke == null) ke = t.nama;
+    }
+
+    // Tanpa kata penghubung yang jelas, urutan sebutan dipakai: dompet pertama
+    // dianggap asal, dompet kedua tujuan.
+    if (dari == null && ke == null) {
+      dari = dipakai.first.nama;
+      if (dipakai.length > 1) ke = dipakai[1].nama;
+    }
+    return (dari: dari, ke: ke);
+  }
+
+  /// Kata penghubung (`dari`/`ke`) yang paling akhir di dalam [teks].
+  static String? _penghubungTerakhir(String teks) {
+    String? hasil;
+    for (final m in RegExp(r'\b(dari|ke)\b').allMatches(teks)) {
+      hasil = m.group(1);
+    }
+    return hasil;
+  }
+
   /// Kata yang menandakan uang keluar.
   static const List<String> _kataKeluar = [
     'beli',

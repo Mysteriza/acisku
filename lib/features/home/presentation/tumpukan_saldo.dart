@@ -19,7 +19,6 @@ class IsiKartu {
     this.rincianKiri,
     this.rincianKanan,
     this.sorotRincian = false,
-    this.bisaTransfer = false,
     this.posisi,
   });
 
@@ -46,9 +45,6 @@ class IsiKartu {
   /// angka yang ingin dibaca cepat, jadi tidak boleh sekadar menemani kaki
   /// kartu dengan huruf kecil.
   final bool sorotRincian;
-
-  /// Hanya kartu dompet yang bisa memulai transfer.
-  final bool bisaTransfer;
 
   /// Penanda posisi seperti `2/3`, hanya untuk kartu dompet. Kartu Total Saldo
   /// sengaja kosong karena bukan bagian dari hitungan dompet.
@@ -102,14 +98,12 @@ class TumpukanSaldo extends StatefulWidget {
     required this.kartu,
     required this.tersembunyi,
     required this.onToggleSembunyi,
-    required this.onTransfer,
     this.tinggiKartu = 178,
   });
 
   final List<IsiKartu> kartu;
   final bool tersembunyi;
   final VoidCallback onToggleSembunyi;
-  final VoidCallback onTransfer;
   final double tinggiKartu;
 
   @override
@@ -249,8 +243,16 @@ class _TumpukanSaldoState extends State<TumpukanSaldo>
       );
     } else {
       final mundur = _seret;
-      for (var i = _lapisMaks - 1; i >= 2; i--) {
+      // Tumpukan berputar ke belakang: kartu yang mengintip naik satu slot
+      // (bukan diganti kartu lain), dan yang paling belakang keluar pandangan.
+      //
+      // Pada tumpukan pendek (2–3 kartu) kartu sebelumnya sekaligus menempati
+      // slot belakang, jadi lapisan itu dilewati supaya kartunya tidak tampil
+      // dua kali.
+      final masuk = (depan - 1 + n) % n;
+      for (var i = _lapisMaks - 1; i >= 1; i--) {
         if (i >= n) continue;
+        if ((depan + i) % n == masuk) continue;
         final j = i + mundur;
         hasil.add(
           _Lapisan(
@@ -263,14 +265,15 @@ class _TumpukanSaldoState extends State<TumpukanSaldo>
           ),
         );
       }
-      // Kartu sebelumnya naik dari belakang.
+      // Kartu sebelumnya sudah menunggu di slot depan, bukan menggantikan
+      // kartu di slot 1. Kalau ia ditaruh di slot 1, kartu yang terlihat di
+      // belakang berganti sendiri begitu jari bergerak ke bawah.
       if (n > 1) {
-        final j = 1 - mundur;
         hasil.add(
           _Lapisan(
-            indeks: (depan - 1 + n) % n,
-            atas: dasar - _sela * j,
-            skala: (1 - 0.05 * j).clamp(0.0, 1.0),
+            indeks: masuk,
+            atas: dasar,
+            skala: 1 - 0.04 * (1 - mundur),
             opasitas: 1,
             miring: 0,
             depan: false,
@@ -330,7 +333,6 @@ class _TumpukanSaldoState extends State<TumpukanSaldo>
                                   isi: widget.kartu[l.indeks],
                                   tersembunyi: widget.tersembunyi,
                                   onToggleSembunyi: widget.onToggleSembunyi,
-                                  onTransfer: widget.onTransfer,
                                   pudarNominal: l.pudarNominal,
                                 )
                               : (l.kemajuanMasuk ?? 0) > 0
@@ -338,7 +340,6 @@ class _TumpukanSaldoState extends State<TumpukanSaldo>
                                   isi: widget.kartu[l.indeks],
                                   tersembunyi: widget.tersembunyi,
                                   onToggleSembunyi: widget.onToggleSembunyi,
-                                  onTransfer: widget.onTransfer,
                                   kemajuanMasuk: l.kemajuanMasuk,
                                 )
                               : _KartuBelakang(
@@ -364,7 +365,6 @@ class _KartuDepan extends StatelessWidget {
     required this.isi,
     required this.tersembunyi,
     required this.onToggleSembunyi,
-    required this.onTransfer,
     this.kemajuanMasuk,
     this.pudarNominal = 0,
   });
@@ -372,7 +372,6 @@ class _KartuDepan extends StatelessWidget {
   final IsiKartu isi;
   final bool tersembunyi;
   final VoidCallback onToggleSembunyi;
-  final VoidCallback onTransfer;
 
   /// 0..1 ketika kartu ini sedang naik menggantikan kartu depan. `null` untuk
   /// kartu yang sudah menetap.
@@ -533,19 +532,6 @@ class _KartuDepan extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (isi.bisaTransfer)
-                        TextButton.icon(
-                          onPressed: onTransfer,
-                          style: TextButton.styleFrom(
-                            foregroundColor: atas,
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: Spacing.sm,
-                            ),
-                          ),
-                          icon: const Icon(Icons.swap_horiz, size: 18),
-                          label: const Text('Transfer'),
-                        ),
                     ],
                   ),
                 ),
