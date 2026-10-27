@@ -49,6 +49,13 @@ Kalau keduanya bertentangan, tanyakan satu kali, jangan menebak.
 8. **Build rilis untuk HP wajib memakai kunci rilis**, bukan kunci debug:
    pastikan `android/key.properties` ada, lalu buktikan dengan
    `apksigner verify --print-certs`.
+9. **Play Protect akan memblokir pemasangan APK sendiri** ("App blocked to
+   protect your device") karena manifest memakai
+   `BIND_NOTIFICATION_LISTENER_SERVICE`. Ini **diharapkan**, bukan kerusakan:
+   beri tahu cara memasangnya (`adb install -r`, atau matikan sementara
+   "Scan apps with Play Protect" lalu nyalakan lagi). Jangan menyarankan
+   menghapus fitur bank hanya untuk meloloskan pemasangan. Detailnya di
+   README → *Kalau Google Play Protect memblokir pemasangan*.
 
 ## 3. Pemulihan data saat menguji
 

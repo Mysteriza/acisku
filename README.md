@@ -498,6 +498,48 @@ Simpan folder `build/symbols` (di-gitignore) di tempat aman. Tanpa berkas itu,
 stack trace rilis hanya berisi nama simbol yang sudah diacak. Untuk Play Store
 gunakan `flutter build appbundle` dengan flag yang sama.
 
+### Kalau Google Play Protect memblokir pemasangan
+
+APK yang dipasang sendiri (bukan dari Play Store) bisa ditolak Play Protect
+dengan pesan **"App blocked to protect your device — This app can request access
+to sensitive data."** Itu bukan tanda aplikasinya rusak. Penyebabnya kombinasi
+dua hal:
+
+1. APK ditandatangani kunci sendiri yang belum dikenal Google, **dan**
+2. manifest mendeklarasikan `BIND_NOTIFICATION_LISTENER_SERVICE` — kemampuan
+   membaca seluruh notifikasi, yang oleh Play Protect digolongkan sebagai akses
+   data sensitif (dipakai fitur **baca notifikasi bank**).
+
+Akibatnya Play Protect memberi blokir keras (hanya ada tombol *Got it*), bukan
+peringatan biasa dengan pilihan *Install anyway* seperti APK lain.
+
+**Cara memasang, pilih salah satu:**
+
+- **Lewat kabel (paling andal, tidak menyentuh setelan keamanan):**
+
+  ```bash
+  adb install -r Acisku-1.1.0-arm64.apk
+  ```
+
+  Untuk pembaruan versi berikutnya cukup ulangi perintah yang sama; versi lama
+  di perangkat otomatis diganti tanpa kehilangan data.
+
+- **Lewat HP:**
+
+  1. Buka file APK dari **file manager** (mis. Files → Downloads), bukan dari
+     aplikasi chat. Berkas yang diterima lewat WhatsApp sering langsung diblokir.
+  2. Kalau tetap muncul blokir: buka **Play Store → foto profil → Play Protect →
+     ikon ⚙ (kanan atas) → matikan "Scan apps with Play Protect"**.
+  3. Pasang APK-nya, lalu **nyalakan kembali** pemindaian tersebut.
+
+- Untuk sementara memakai aplikasi tanpa fitur bank: matikan sakelar di
+  **Pengaturan**, tetapi blokirnya tetap terjadi karena yang dibaca Play Protect
+  adalah manifest, bukan sakelar.
+
+**Ini akan terulang setiap ada build baru**, karena setiap build menghasilkan APK
+dengan sidik yang belum dikenal. Satu-satunya cara menghilangkannya permanen
+adalah distribusi resmi (Play Store atau kanal yang dipercaya Play Protect).
+
 ---
 
 ## Ikon aplikasi
