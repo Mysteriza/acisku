@@ -136,8 +136,7 @@ Future<HasilCadangan?> backupManualKeCloud(
       'Backup: ${hasil.status.name}, ${hasil.jumlahTransaksi} transaksi.',
     );
     pesan(switch (hasil.status) {
-      StatusCadangan.terkirim =>
-        'Backup berhasil: ${hasil.jumlahTransaksi} transaksi terkirim.',
+      StatusCadangan.terkirim => 'Backup berhasil!',
       StatusCadangan.tidakBerubah => 'Tidak ada yang perlu dicadangkan.',
     });
     return hasil;

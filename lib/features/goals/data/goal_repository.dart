@@ -54,7 +54,11 @@ GROUP BY g.id
   ///
   /// Dompet boleh kosong (setoran tanpa memotong saldo), jadi join-nya harus
   /// left outer — inner join akan menghilangkan baris tersebut dari riwayat.
-  Stream<List<BarisSetoran>> watchRiwayat(String goalId) {
+  ///
+  /// [batas] memotong jumlah baris yang dibaca. Riwayat sebuah target bisa
+  /// berisi ribuan setoran harian; tanpa batas, seluruh tabel masuk ke memori
+  /// setiap kali lembar riwayat dibuka. Lembar riwayat memintanya bertahap.
+  Stream<List<BarisSetoran>> watchRiwayat(String goalId, {int? batas}) {
     final kueri =
         _db.select(_db.savingContributions).join([
             leftOuterJoin(
@@ -70,6 +74,8 @@ GROUP BY g.id
             OrderingTerm.desc(_db.savingContributions.terjadiPada),
             OrderingTerm.desc(_db.savingContributions.dibuatPada),
           ]);
+
+    if (batas != null) kueri.limit(batas);
 
     return kueri.watch().map(
       (baris) => baris

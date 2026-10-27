@@ -44,6 +44,7 @@ TafsirTransaksi tafsirkanUcapan({
   required String tipeAwal,
   List<Dompet> dompet = const [],
   List<Kategori> kategori = const [],
+  List<String> catatanTersimpan = const [],
   JawabanAi? ai,
 }) {
   final teks = transkrip.trim();
@@ -78,7 +79,17 @@ TafsirTransaksi tafsirkanUcapan({
     nominal: nominal,
     walletId: walletId,
     categoryId: categoryId,
-    catatan: rapikanCatatan(ai?.catatan ?? teks),
+    // Dompet disebut lebih dulu, lalu catatannya dibersihkan dari angka,
+    // kata kerja, dan nama dompet yang sudah terpakai di atas. Catatan dari AI
+    // sudah rapi, jadi hanya ucapan mentah yang dihuruf-besarkan tiap kata.
+    catatan: pilihCatatan(
+      rapikanCatatan(
+        ai?.catatan ?? teks,
+        namaDompet: [for (final d in dompet) d.nama],
+        kapitalTiapKata: ai?.catatan == null,
+      ),
+      catatanTersimpan,
+    ),
   );
 }
 
@@ -135,18 +146,48 @@ String? _cocokkan(String? sebutan, List<String> kandidat) {
   return null;
 }
 
-/// Membuang angka dan kata kerja dari ucapan supaya catatan enak dibaca.
+/// Membuang angka, kata kerja, dan nama dompet dari ucapan supaya catatan
+/// enak dibaca.
+///
+/// "beli makan ayam sabana 15000 dari bank jago" → "Ayam sabana". Dompet yang
+/// disebut di ucapan sudah terpakai di kolom dompet, jadi mengulanginya di
+/// catatan hanya derau.
 ///
 /// Teks yang seluruhnya angka/kata kerja dikembalikan apa adanya: catatan
 /// kosong lebih buruk daripada catatan yang sedikit berlebihan.
-String? rapikanCatatan(String? teks) {
+String? rapikanCatatan(
+  String? teks, {
+  List<String> namaDompet = const [],
+  bool kapitalTiapKata = false,
+}) {
   if (teks == null || teks.trim().isEmpty) return null;
 
-  final hasil = teks
-      .replaceAll(RegExp(r'\d[\d.,]*'), ' ')
+  var hasil = teks.replaceAll(RegExp(r'\d[\d.,]*'), ' ');
+
+  // Nama dompet dibuang lebih dulu, termasuk bentuk panjangnya ("Bank Jago"
+  // menghapus juga kata "bank" dan "jago").
+  for (final nama in namaDompet) {
+    if (nama.trim().isEmpty) continue;
+    hasil = hasil.replaceAll(
+      RegExp(RegExp.escape(nama), caseSensitive: false),
+      ' ',
+    );
+    for (final bagian in nama.split(RegExp(r'\s+'))) {
+      if (bagian.length < 4) continue;
+      hasil = hasil.replaceAll(
+        RegExp('\\b${RegExp.escape(bagian)}\\b', caseSensitive: false),
+        ' ',
+      );
+    }
+  }
+
+  hasil = hasil
+      .replaceAll(RegExp(r'\b\d+\b'), ' ')
       .replaceAll(
         RegExp(
-          r'\b(beli|bayar|jajan|terima|nerima|dapat|pakai|pake)\b',
+          r'\b(beli|bayar|bayarin|jajan|catat|catet|terima|nerima|dapet|dapat|'
+          r'pakai|pake|dengan|dari|ke|di|buat|untuk|isi|transfer|kirim|sebesar|'
+          r'seharga|uang|duit|rupiah)\b',
           caseSensitive: false,
         ),
         ' ',
@@ -154,6 +195,70 @@ String? rapikanCatatan(String? teks) {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
+  // Kata kerja makan/minum hanya dibuang bila masih ada kata lain yang
+  // tersisa: "makan ayam sabana" → "ayam sabana", tetapi "makan siang" tetap
+  // utuh dan tidak menjadi "siang".
+  final kata = hasil.isEmpty ? <String>[] : hasil.split(' ');
+  if (kata.length > 1 &&
+      const {
+        'makan',
+        'minum',
+        'sarapan',
+        'jajan',
+      }.contains(kata.first.toLowerCase())) {
+    kata.removeAt(0);
+    hasil = kata.join(' ').trim();
+  }
+
   if (hasil.isEmpty) return teks.trim();
-  return hasil[0].toUpperCase() + hasil.substring(1);
+  if (!kapitalTiapKata) {
+    return hasil[0].toUpperCase() + hasil.substring(1);
+  }
+  return _kapitalisasi(hasil);
+}
+
+/// Memakai catatan yang sudah pernah dipakai bila isinya sama.
+///
+/// "ayam sabana" yang baru diketik dari suara akan memakai catatan lama
+/// "Ayam Sabana" — jadi riwayat tidak terbelah menjadi dua ejaan untuk
+/// transaksi yang sama.
+String? pilihCatatan(String? kandidat, List<String> tersimpan) {
+  if (kandidat == null || kandidat.trim().isEmpty) return null;
+  final cari = kandidat.toLowerCase().trim();
+
+  for (final t in tersimpan) {
+    if (t.toLowerCase().trim() == cari) return t;
+  }
+
+  // Satu catatan memuat yang lain, mis. ucapan "ayam sabana" versus catatan
+  // lama "Ayam Sabana enak". Yang terpanjang menang supaya tidak memilih
+  // potongan yang terlalu pendek.
+  String? terbaik;
+  var panjang = 0;
+  for (final t in tersimpan) {
+    final n = t.toLowerCase().trim();
+    if (n.length < 3) continue;
+    if (!(n.contains(cari) || cari.contains(n))) continue;
+    if (n.length > panjang) {
+      terbaik = t;
+      panjang = n.length;
+    }
+  }
+  return terbaik ?? kandidat.trim();
+}
+
+/// Huruf besar di awal tiap kata, tanpa merusak ejaan yang sudah benar.
+///
+/// "spotify" → "Spotify"; "GoPay" dan "BANK BCA" dibiarkan apa adanya.
+String _kapitalisasi(String teks) {
+  return teks
+      .split(' ')
+      .map((kata) {
+        if (kata.isEmpty) return kata;
+        final adaKapital = kata.substring(1).contains(RegExp('[A-Z]'));
+        final semuaKapital = kata == kata.toUpperCase();
+        if (adaKapital || semuaKapital) return kata;
+        return kata[0].toUpperCase() + kata.substring(1);
+      })
+      .join(' ');
 }

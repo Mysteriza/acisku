@@ -484,7 +484,9 @@ class _KartuDepan extends StatelessWidget {
                               Flexible(
                                 child: _Rincian(
                                   teks: isi.rincianKiri!,
-                                  warna: isi.sorotRincian ? atas : redup,
+                                  warna: isi.sorotRincian
+                                      ? _warnaArah(atas, _ArahRincian.masuk)
+                                      : redup,
                                   sorot: isi.sorotRincian,
                                   ringkas: ringkas,
                                   arah: _ArahRincian.masuk,
@@ -497,7 +499,9 @@ class _KartuDepan extends StatelessWidget {
                               Flexible(
                                 child: _Rincian(
                                   teks: isi.rincianKanan!,
-                                  warna: isi.sorotRincian ? atas : redup,
+                                  warna: isi.sorotRincian
+                                      ? _warnaArah(atas, _ArahRincian.keluar)
+                                      : redup,
                                   sorot: isi.sorotRincian,
                                   ringkas: ringkas,
                                   arah: _ArahRincian.keluar,
@@ -600,7 +604,7 @@ class _KartuBelakang extends StatelessWidget {
             child: Icon(ikonDari(isi.ikon), size: 11, color: atas),
           ),
           const SizedBox(width: Spacing.sm),
-          Expanded(
+          Flexible(
             child: Text(
               isi.judul,
               maxLines: 1,
@@ -608,9 +612,20 @@ class _KartuBelakang extends StatelessWidget {
               style: tema.textTheme.labelSmall?.copyWith(color: atas),
             ),
           ),
-          Text(
-            tersembunyi ? 'Rp•••' : formatRupiah(isi.nominal),
-            style: tema.textTheme.labelMedium?.copyWith(color: atas),
+          const SizedBox(width: Spacing.sm),
+          // Nominal kartu belakang ikut mengecil bila digitnya panjang; hanya
+          // baris atas kartu ini yang terlihat, jadi angka terpotong di sini
+          // terbaca seperti saldo yang salah.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                tersembunyi ? 'Rp•••' : formatRupiah(isi.nominal),
+                maxLines: 1,
+                style: tema.textTheme.labelMedium?.copyWith(color: atas),
+              ),
+            ),
           ),
         ],
       ),
@@ -677,16 +692,22 @@ class _Rincian extends StatelessWidget {
           ),
           const SizedBox(width: Spacing.xs),
           Flexible(
-            child: Text(
-              _teksTampil,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: tema.textTheme.labelMedium?.copyWith(
-                // Teks lencana dinaikkan satu langkah dan ditebalkan: angka
-                // masuk/keluar harus terbaca sebagai angka utama, bukan
-                // keterangan tambahan.
-                color: warna,
-                fontWeight: FontWeight.w700,
+            // Angka mengecil sendiri bila digitnya panjang. Sebelumnya teks
+            // dipotong elipsis, sehingga nominal seperti Rp1.250.000 tampil
+            // sebagai "Rp1.250…" — angka uang tidak boleh tampil separuh.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _teksTampil,
+                maxLines: 1,
+                style: tema.textTheme.labelMedium?.copyWith(
+                  // Teks lencana dinaikkan satu langkah dan ditebalkan: angka
+                  // masuk/keluar harus terbaca sebagai angka utama, bukan
+                  // keterangan tambahan.
+                  color: warna,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
@@ -701,3 +722,17 @@ Color _warnaTeks(Color latar) =>
     ThemeData.estimateBrightnessForColor(latar) == Brightness.dark
     ? Colors.white
     : const Color(0xFF16211C);
+
+/// Warna lencana Masuk (hijau) dan Keluar (merah) yang tetap kontras.
+///
+/// Kartu Total Saldo berlatar hijau tua, jadi hijau pekat akan tenggelam di
+/// atasnya; di kartu terang sebaliknya. Nuansa dipilih menurut kecerahan
+/// kartu, bukan warna tetap, supaya kedua lencana selalu terbaca **dan**
+/// tetap bisa dibedakan sebagai dua arah yang berbeda.
+Color _warnaArah(Color atasKartu, _ArahRincian arah) {
+  final kartuGelap = atasKartu.computeLuminance() > 0.5;
+  if (arah == _ArahRincian.masuk) {
+    return kartuGelap ? const Color(0xFF9BE7BF) : const Color(0xFF1E6B4E);
+  }
+  return kartuGelap ? const Color(0xFFFFB4A6) : const Color(0xFFA93B32);
+}

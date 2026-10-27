@@ -191,12 +191,21 @@ class _FormDompetState extends ConsumerState<FormDompet> {
               inputFormatters: const [RupiahInputFormatter()],
               decoration: InputDecoration(
                 labelText: _baru ? 'Saldo awal' : 'Saldo saat ini',
-                helperText: _baru
-                    ? null
-                    : 'Ubah angka untuk menyesuaikan saldo. Riwayat transaksi '
-                          'tidak berubah.',
               ),
             ),
+            // Penjelasan ditaruh sebagai teks sendiri, bukan `helperText`:
+            // helperText hanya satu baris dan memotong kalimatnya menjadi
+            // "… Riwaya". Di sini teks bebas turun ke baris berikutnya.
+            if (!_baru)
+              Padding(
+                padding: const EdgeInsets.only(top: Spacing.xs),
+                child: Text(
+                  'Riwayat transaksi tidak berubah.',
+                  style: tema.textTheme.bodySmall?.copyWith(
+                    color: tema.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             const SizedBox(height: Spacing.lg),
             BagianLipat(
               judul: 'Ikon',

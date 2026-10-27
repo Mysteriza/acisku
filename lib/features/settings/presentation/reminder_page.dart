@@ -41,7 +41,12 @@ class _ReminderPageState extends ConsumerState<ReminderPage> {
   /// Menyimpan daftar lalu menyusun ulang seluruh notifikasi.
   Future<void> _simpan(List<Pengingat> baru) async {
     final repo = await ref.read(settingsRepositoryProvider.future);
-    if (baru.any((p) => p.aktif)) await _layanan.mintaIzin();
+    if (baru.any((p) => p.aktif)) {
+      await _layanan.mintaIzin();
+      // Izin alarm presisi diminta sekali di sini, supaya pengingat berbunyi
+      // tepat pada jamnya, bukan kapan pun Android mengizinkan.
+      await _layanan.mintaIzinPresisi();
+    }
 
     await repo.setPengingatDaftar(baru);
     await _layanan.jadwalkanDaftar(baru);

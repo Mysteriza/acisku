@@ -4,6 +4,15 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- Pengingat harian disusun sebagai notifikasi terjadwal. Setelah HP
+         dimatikan, jadwalnya hilang dari sistem; izin ini yang membuat Acisku
+         boleh menyusunnya ulang saat HP menyala lagi. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Pengingat harus berbunyi pada jam yang ditulis pengguna. Android 12+
+         memakai izin ini untuk alarm presisi; bila pengguna menolaknya, jadwal
+         tetap berjalan dengan mode tidak presisi (bisa terlambat beberapa
+         menit), bukan gagal. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
 
     <application
         android:label="Acisku"
@@ -65,6 +74,25 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.CONFIGURATION_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Dua penerima milik flutter_local_notifications. Pluginnya TIDAK
+             mendaftarkannya sendiri, dan tanpa keduanya notifikasi terjadwal
+             tidak pernah muncul sama sekali — pengingat harian yang sudah
+             dijadwalkan hanya tersimpan sebagai jadwal yang tidak pernah
+             ditepati. Jangan dihapus. -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
 

@@ -98,7 +98,10 @@ class KartuLembut extends StatelessWidget {
         borderRadius: BorderRadius.circular(Radii.sheet),
         border: Border.all(color: garis ?? tema.colorScheme.outline),
       ),
-      child: child,
+      // Material transparan dibutuhkan ListTile di dalam kartu: tanpa ini
+      // sapuan tinta (ripple) digambar di bawah warna kartu sehingga tidak
+      // pernah terlihat, dan Flutter mengeluarkan peringatan kerangka.
+      child: Material(type: MaterialType.transparency, child: child),
     );
 
     if (onTap == null) return isi;

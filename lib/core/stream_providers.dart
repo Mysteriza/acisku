@@ -67,10 +67,15 @@ final progresTargetProvider = StreamProvider<List<ProgresTarget>>((ref) async* {
   yield* repo.watchProgres();
 });
 
-/// Riwayat setoran satu target, terbaru dulu.
-final riwayatTargetProvider = StreamProvider.family<List<BarisSetoran>, String>(
-  (ref, goalId) async* {
-    final repo = await ref.watch(goalRepositoryProvider.future);
-    yield* repo.watchRiwayat(goalId);
-  },
-);
+/// Riwayat setoran satu target, terbaru dulu, sebanyak [batas] baris pertama.
+///
+/// `batas` ikut jadi bagian kunci provider supaya setiap penambahan batas
+/// membaca kueri baru; nilai `null` berarti seluruh riwayat (dipakai uji).
+final riwayatTargetProvider =
+    StreamProvider.family<List<BarisSetoran>, ({String goalId, int? batas})>((
+      ref,
+      kunci,
+    ) async* {
+      final repo = await ref.watch(goalRepositoryProvider.future);
+      yield* repo.watchRiwayat(kunci.goalId, batas: kunci.batas);
+    });

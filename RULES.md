@@ -76,6 +76,13 @@ Kalau keduanya bertentangan, tanyakan satu kali, jangan menebak.
    + pesan singkat, bukan tombol diam tanpa penjelasan.
 5. **Tidak boleh ada teks terpotong tanpa sengaja** — jam, nominal, dan label
    penting harus utuh; yang boleh memendek hanya teks sekunder.
+   - Kalau kalimat penjelas panjang, **jangan** taruh di `helperText` (satu
+     baris, memotong jadi "… Riwaya"). Taruh sebagai `Text` sendiri di bawah
+     kolom, atau pendekkan kalimatnya.
+   - **Angka uang tidak pernah boleh berakhir dengan elipsis.** Pakai
+     `FittedBox(fit: BoxFit.scaleDown)` supaya teksnya mengecil menyesuaikan
+     panjang digit. Berlaku untuk Total Saldo, nominal kartu di belakang, dan
+     lencana Masuk/Keluar.
 6. **Harus adaptif terhadap rotasi**: tidak ada halaman yang tidak bisa
    di-scroll, tidak ada elemen yang tertutup FAB/bilah navigasi, tidak ada
    tumpang tindih di mode mendatar.
@@ -84,6 +91,9 @@ Kalau keduanya bertentangan, tanyakan satu kali, jangan menebak.
 8. **Nominal pada kartu bergerak masuk** dari pojok kanan atas ke tengah saat
    swipe, bukan kartu kosong yang tiba-tiba terisi.
 9. **Total Saldo menyorot Masuk dan Keluar** sebagai lencana, bukan teks kecil.
+   Warna wajib berbeda: lencana **Masuk hijau**, lencana **Keluar merah**.
+   Nuansanya dipilih menurut kecerahan kartu (hijau muda di kartu gelap, hijau
+   pekat di kartu terang) supaya tetap kontras.
 10. **Widget layar utama**: teks dan tombol besar, latar bisa diatur
     transparansinya 10–100% langsung dari layar utama (tombol ⚙ di widget);
     ketukan pada tombol catat **langsung membuka form Tambah Transaksi**,
@@ -109,6 +119,17 @@ berhasil: N transaksi terkirim", bukan tambahan "(terenkripsi PIN)". Kalau
 sebuah kata tidak menambah informasi, hapus.
 18. **Input suara mengisi empat kolom sekaligus** (jumlah, dompet, kategori,
     catatan) tanpa menunggu urutan isian manual.
+    - Lembar suara hanya punya **tombol mikrofon mengambang dan Batal**.
+      Tidak ada tombol "Selesai": rekaman berhenti sendiri dan formulir
+      langsung terisi.
+    - Catatan dirapikan dari ucapan: angka, kata kerja, dan nama dompet
+      dibuang ("beli makan ayam sabana 15000 dari bank jago" → "Ayam Sabana").
+      AI dipakai bila API key tersedia; tanpa key, parser lokal bekerja.
+    - **Catatan lama yang cocok dipakai ulang**, supaya riwayat tidak pecah
+      menjadi dua ejaan untuk transaksi yang sama.
+    - Lembar suara menampilkan **contoh ucapan** keluar dan masuk, karena
+      polanya (kata kerja + objek + nominal + "pake/dari/ke" + dompet) tidak
+      bisa ditebak pengguna baru.
 19. **Kunci otomatis** hanya punya pilihan: Segera, 15 detik, 30 detik,
     1 menit, 2 menit, 3 menit. Tidak ada 5 menit.
 20. Label durasi **selalu ber-spasi** ("1 menit", bukan "1menit").
@@ -119,6 +140,10 @@ sebuah kata tidak menambah informasi, hapus.
     kategori; tombol Simpan yang mati harus selalu punya alasan yang terlihat.
 23. **Lencana Masuk/Keluar tidak boleh terpotong** — termasuk di kartu pendek
     saat HP mendatar (kata "Masuk"/"Keluar" boleh dibuang, angkanya wajib utuh).
+24. **Daftar yang bisa tumbuh panjang wajib bertahap.** Target 10 per halaman;
+    riwayat setoran 30 baris per tahap dengan tombol "Muat 30 catatan lagi";
+    riwayat transaksi 50 baris. Daftar juga harus bisa di-scroll melewati FAB
+    (padding bawah minimal `targetSentuh + xl`).
 
 ## 5. Aturan data & perhitungan
 
@@ -243,6 +268,23 @@ sebuah kata tidak menambah informasi, hapus.
    keuangan.
 5. Mode ini untuk diagnosis, bukan pemakaian sehari-hari: default mati, dan
    fitur baru wajib memakai `LogDebug` alih-alih `print`.
+
+## 7d. Pengingat dan notifikasi terjadwal
+
+1. Pengingat adalah notifikasi **terjadwal milik sistem**. `flutter_local_notifications`
+   **tidak** mendaftarkan receiver-nya sendiri; manifest aplikasi **wajib**
+   memuat `ScheduledNotificationReceiver` dan `ScheduledNotificationBootReceiver`
+   plus izin `RECEIVE_BOOT_COMPLETED`. Tanpa `ScheduledNotificationReceiver`
+   pengingat tersimpan sebagai jadwal yang tidak pernah ditepati — ini pernah
+   terjadi dan membuat fitur pengingat mati total.
+2. Jam pengingat harus tepat. Minta izin alarm presisi
+   (`SCHEDULE_EXACT_ALARM` + `requestExactAlarmsPermission()`) saat pengguna
+   menyimpan pengingat; bila ditolak, jadwal tetap dibuat dengan mode tidak
+   presisi, bukan dilewati.
+3. Membuktikan pengingat bekerja: `adb shell dumpsys alarm | grep -A4 acisku`
+   harus menampilkan `ScheduledNotificationReceiver` dengan `origWhen` sesuai
+   jam pengingat, dan notifikasi `acisku_pengingat` muncul di
+   `dumpsys notification`. Jangan mengaku "sudah jalan" tanpa keduanya.
 
 ---
 
@@ -434,6 +476,36 @@ Catatan: gunakan emulator Android; selalu ikuti aturan global.
   `nominal: 20000, tipe: masuk, lawan: "GoPay"`; formulir terbuka dengan tombol
   **Pemasukan** `selected=true`, isi 20.000, catatan "GoPay". Teks BRI keluar
   menghasilkan `nominal: 750, tipe: keluar, lawan: ""`.
+
+### 2026-10-27 — Batch 8 perbaikan (target, riwayat, suara, angka, pengingat)
+
+1. **Kelola Target**: tombol hapus pada kartu terakhir tertutup FAB → padding
+   bawah daftar dinaikkan melewati tinggi tombol.
+2. **Riwayat target** dimuat bertahap 30 baris (dulu seluruh riwayat masuk
+   memori sekaligus) dengan tombol *Muat 30 catatan lagi*.
+3. **Pesan backup** cukup "Backup berhasil!" — tanpa jumlah transaksi.
+4. **Pengingat ikut cadangan** dan dibuktikan benar-benar berbunyi.
+5. **Input suara**: tanpa tombol "Selesai"; hanya mikrofon mengambang + Batal;
+   otomatis mengisi jumlah, kategori, dan catatan; catatan pintar
+   (contoh: "beli makan ayam sabana 15000 dari bank jago" → "Ayam Sabana"),
+   memakai ulang catatan lama bila cocok; AI dipakai bila API key tersimpan,
+   selain itu parser lokal; lembar suara menampilkan contoh ucapan.
+6. **Ubah dompet**: teks "… Riwaya" terpotong → penjelasan dipindah keluar dari
+   `helperText` menjadi baris sendiri dan dipendekkan.
+7. **Angka kartu**: lencana Masuk/Keluar memakai `FittedBox` (angka mengecil,
+   tidak pernah elipsis), Total Saldo ikut menyesuaikan, dan warna dibedakan —
+   **Masuk hijau, Keluar merah**.
+8. **Pengingat benar-benar bekerja**: akar masalahnya receiver notifikasi
+   terjadwal tidak pernah didaftarkan di manifest, sehingga jadwal tersimpan
+   tanpa pernah ditepati. Ditambah `ScheduledNotificationReceiver`,
+   `ScheduledNotificationBootReceiver`, izin `RECEIVE_BOOT_COMPLETED`, dan
+   permintaan izin alarm presisi (`SCHEDULE_EXACT_ALARM`).
+- Bukti di emulator: `dumpsys alarm` menampilkan
+  `ScheduledNotificationReceiver` dengan `origWhen=2026-10-27 20:00:00`;
+  setelah jam emulator dimajukan ke 19:58:50, notifikasi `acisku_pengingat`
+  muncul pada 20:00:18 berisi "Acisku" / "Sudah catat pengeluaran hari ini?".
+  Kartu: Total Saldo `Rp184.736.866.830` utuh dan lencana "Keluar Rp9.876.543"
+  tampil penuh. Tombol hapus target terakhir berada di y=2064, FAB di bawahnya.
 
 ### Hasil pemeriksaan UI 2026-10-26 (5 dompet, 5 target)
 Sudah diperbaiki pada batch ini:

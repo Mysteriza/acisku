@@ -241,15 +241,31 @@ class _SheetDanaState extends ConsumerState<_SheetDana> {
 }
 
 /// Riwayat setoran dan penarikan sebuah target.
-class _SheetRiwayat extends ConsumerWidget {
+///
+/// Riwayat dimuat bertahap 30 baris. Target yang dipakai bertahun-tahun bisa
+/// punya ribuan setoran; memuat semuanya sekaligus membuat lembar ini lambat
+/// dibuka dan boros memori, sedangkan daftar yang hanya bisa digulir tanpa
+/// henti juga menyulitkan pengguna melihat awal riwayatnya.
+class _SheetRiwayat extends ConsumerStatefulWidget {
   const _SheetRiwayat({required this.goal});
 
   final TargetTabungan goal;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SheetRiwayat> createState() => _SheetRiwayatState();
+}
+
+class _SheetRiwayatState extends ConsumerState<_SheetRiwayat> {
+  static const int _tahap = 30;
+
+  int _batas = _tahap;
+
+  @override
+  Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final riwayat = ref.watch(riwayatTargetProvider(goal.id));
+    final riwayat = ref.watch(
+      riwayatTargetProvider((goalId: widget.goal.id, batas: _batas)),
+    );
 
     return DraggableScrollableSheet(
       expand: false,
@@ -271,7 +287,7 @@ class _SheetRiwayat extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Riwayat: ${goal.nama}',
+                        'Riwayat: ${widget.goal.nama}',
                         style: tema.textTheme.titleMedium,
                       ),
                       Text(
@@ -294,10 +310,16 @@ class _SheetRiwayat extends ConsumerWidget {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (_, _) =>
                   const Center(child: Text('Riwayat tidak dapat dimuat.')),
-              data: (baris) {
-                if (baris.isEmpty) {
+              data: (semua) {
+                if (semua.isEmpty) {
                   return const Center(child: Text('Belum ada catatan.'));
                 }
+
+                // `semua` sudah dibatasi `_batas`, jadi selama jumlahnya
+                // pas dengan batas, kemungkinan ada baris lain di bawahnya.
+                final masihAda = semua.length >= _batas;
+                final baris = semua;
+
                 return ListView.separated(
                   controller: kontrol,
                   padding: const EdgeInsets.fromLTRB(
@@ -306,10 +328,23 @@ class _SheetRiwayat extends ConsumerWidget {
                     Spacing.lg,
                     Spacing.xl,
                   ),
-                  itemCount: baris.length,
+                  itemCount: baris.length + (masihAda ? 1 : 0),
                   separatorBuilder: (_, _) =>
                       const SizedBox(height: Spacing.sm),
                   itemBuilder: (context, i) {
+                    if (i == baris.length) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: Spacing.sm),
+                          child: TextButton.icon(
+                            onPressed: () => setState(() => _batas += _tahap),
+                            icon: const Icon(Icons.expand_more, size: 18),
+                            label: const Text('Muat 30 catatan lagi'),
+                          ),
+                        ),
+                      );
+                    }
+
                     final b = baris[i];
                     final masuk = b.setoran.nominal >= 0;
                     final nominal = b.setoran.nominal.abs();

@@ -52,7 +52,9 @@ void main() {
     expect(hasil.tipe, TipeTransaksi.pengeluaran);
     expect(hasil.walletId, 'w-tunai');
     expect(hasil.categoryId, 'k-makan');
-    expect(hasil.catatan, 'Kopi tunai makan');
+    // Nama dompet yang sudah terpakai dibuang dari catatan, dan tiap kata
+    // diberi huruf besar karena ini ucapan mentah.
+    expect(hasil.catatan, 'Kopi Makan');
   });
 
   test('kategori mengikuti jenis yang disebut, bukan jenis awal form', () {
@@ -98,11 +100,80 @@ void main() {
     );
 
     expect(hasil.nominal, isNull);
-    expect(hasil.catatan, 'Di kantin');
+    // Kata depan "di" dibuang, jadi catatannya nama tempatnya saja.
+    expect(hasil.catatan, 'Kantin');
   });
 
   test('catatan hanya berisi angka dikembalikan apa adanya', () {
     expect(rapikanCatatan('15000'), '15000');
     expect(rapikanCatatan('   '), isNull);
+  });
+
+  group('catatan dari ucapan', () {
+    String? catatanDari(String ucapan, {List<String> tersimpan = const []}) =>
+        tafsirkanUcapan(
+          transkrip: ucapan,
+          tipeAwal: TipeTransaksi.pengeluaran,
+          dompet: daftarDompet,
+          kategori: daftarKategori,
+          catatanTersimpan: tersimpan,
+        ).catatan;
+
+    test('contoh pemilik aplikasi menjadi catatan pendek', () {
+      // "beli makan ayam sabana 15000 dari bank jago" → "Ayam Sabana"
+      expect(
+        catatanDari('beli makan ayam sabana 15000 dari bank jago'),
+        'Ayam Sabana',
+      );
+      expect(catatanDari('beli jajan cakwe 7000 pake bank jago'), 'Cakwe');
+      expect(
+        catatanDari('bayar langganan Spotify 25000 pake bank jago'),
+        'Langganan Spotify',
+      );
+      expect(catatanDari('nerima uang dari ayah 1000000 ke bank jago'), 'Ayah');
+      expect(catatanDari('dapet uang saku 250000 ke bank jago'), 'Saku');
+    });
+
+    test('catatan lama yang cocok dipakai ulang', () {
+      expect(
+        catatanDari(
+          'beli makan ayam sabana 15000 dari bank jago',
+          tersimpan: ['Ayam Sabana', 'Kopi susu'],
+        ),
+        'Ayam Sabana',
+      );
+    });
+
+    test('ejaan lama menang walau ucapan memakai huruf kecil', () {
+      expect(
+        catatanDari(
+          'beli jajan cakwe 7000 pake bank jago',
+          tersimpan: ['Cakwe Medan'],
+        ),
+        'Cakwe Medan',
+      );
+    });
+
+    test('catatan AI tidak diubah ejaannya', () {
+      final hasil = tafsirkanUcapan(
+        transkrip: 'kopi tadi pagi',
+        tipeAwal: TipeTransaksi.pengeluaran,
+        dompet: daftarDompet,
+        kategori: daftarKategori,
+        ai: (
+          nominal: 18000,
+          tipe: TipeTransaksi.pengeluaran,
+          dompet: 'Jago',
+          kategori: 'Makan & Minum',
+          catatan: 'Kopi susu',
+        ),
+      );
+
+      expect(hasil.catatan, 'Kopi susu');
+    });
+
+    test('nama dompet di ucapan tidak masuk catatan', () {
+      expect(rapikanCatatan('kopi jago', namaDompet: ['Bank Jago']), 'Kopi');
+    });
   });
 }

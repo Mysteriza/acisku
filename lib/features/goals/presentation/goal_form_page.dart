@@ -68,11 +68,14 @@ class _GoalFormPageState extends ConsumerState<GoalFormPage> {
             children: [
               Expanded(
                 child: ListView.builder(
+                  // Ruang bawah harus melewati tombol tambah target yang
+                  // mengambang: tanpa ini tombol hapus pada kartu terakhir
+                  // tertutup FAB dan tidak bisa disentuh sama sekali.
                   padding: const EdgeInsets.fromLTRB(
                     Spacing.lg,
                     Spacing.lg,
                     Spacing.lg,
-                    Spacing.lg,
+                    Spacing.targetSentuh + Spacing.xxl,
                   ),
                   itemCount: potong.length,
                   itemBuilder: (_, i) => _KartuTarget(

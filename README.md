@@ -23,14 +23,14 @@ disimpan terenkripsi di perangkat.
 | Transaksi | Tambah/ubah/hapus, input manual atau suara, riwayat dengan pencarian (jeda 250 ms), filter, paginasi 50 baris, subtotal harian. Input suara mengisi **jumlah, dompet, kategori, dan catatan sekaligus** tanpa menunggu urutan isian manual. Kolom catatan punya lima belas chip catatan terakhir untuk isian cepat. Jam transaksi punya tempat sendiri di barisnya, jadi tidak terpotong walau catatan panjang |
 | Kategori & dompet | Tambah, ubah, hapus — termasuk kategori bawaan. Halaman kategori dipisah dua tab (**Pengeluaran** dan **Pemasukan**). Geser baris ke kiri untuk menghapus, selalu lewat dialog konfirmasi. Kartu dompet di Beranda bisa diketuk untuk mengubah nama, jenis, dan **saldo saat ini**; selisihnya disimpan sebagai saldo awal supaya riwayat transaksi tidak dihitung ulang bersama. Transaksi lama tetap utuh dan tetap menampilkan nama kategori yang dihapus |
 | Transfer | Pindah dana antar dompet tanpa mengubah total saldo gabungan |
-| Target tabungan | Target, tenggat, riwayat setoran, 52 pilihan ikon, tanda tercapai otomatis. Dana boleh dicatat **tanpa** memilih dompet, dan dana yang sudah dimiliki bisa diisi sekaligus saat target dibuat. Kartu target di Beranda bisa diketuk untuk langsung menambah dana; maksimal 3 kartu tampil, sisanya lewat "Lihat target lain". Halaman **Kelola Target** menampilkan 10 target per halaman dan menyediakan tambah dana, tarik dana (uang kembali ke dompet), setel saldo, dan riwayat setoran yang bisa dihapus |
+| Target tabungan | Target, tenggat, riwayat setoran, 52 pilihan ikon, tanda tercapai otomatis. Dana boleh dicatat **tanpa** memilih dompet, dan dana yang sudah dimiliki bisa diisi sekaligus saat target dibuat. Kartu target di Beranda bisa diketuk untuk langsung menambah dana; maksimal 3 kartu tampil, sisanya lewat "Lihat target lain". Halaman **Kelola Target** menampilkan 10 target per halaman dan menyediakan tambah dana, tarik dana (uang kembali ke dompet), setel saldo, dan riwayat setoran yang bisa dihapus. Riwayat setoran dimuat **bertahap 30 baris** dengan tombol *Muat 30 catatan lagi*, jadi target yang dipakai bertahun-tahun tidak menarik ribuan baris sekaligus |
 | Laporan | Periode preset, filter tipe/dompet/kategori, rata-rata harian, perbandingan periode, donut kategori, tren batang, 5 pengeluaran terbesar |
 | Asisten AI | Chat Gemini dengan konteks keuangan nyata (20 transaksi terakhir, 5 kategori teratas, saldo per dompet). **Kepribadian**: teman Gen-Z yang santai, lucu, dan sarkas — nyindir kebiasaan jajan berdasarkan data, bukan ngejek orang. Jawaban dibatasi 1–2 kalimat (≤40 kata), tanpa pembuka khas AI, `maxOutputTokens` 320 supaya hemat kuota. **Hanya membaca**: tidak punya kemampuan menambah, mengubah, atau menghapus catatan. Prompt sistem memisahkan blok DATA dari instruksi dan mengabaikan perintah yang menyusup lewat catatan atau nama kategori. Hapus percakapan selalu lewat konfirmasi |
-| Input suara | `speech_to_text` locale `id_ID`. Rekaman berhenti sendiri setelah pengguna diam, lalu transkrip langsung mengisi form tanpa tombol tambahan. Hasil tetap di form untuk dikonfirmasi, tidak pernah tersimpan otomatis |
+| Input suara | `speech_to_text` locale `id_ID`. Hanya ada satu kendali: tombol mikrofon mengambang — **tidak ada tombol "Selesai"**. Rekaman berhenti sendiri setelah pengguna diam, lalu formulir langsung terisi jumlah, jenis, dompet, dan catatan tanpa ketukan tambahan; tombol **Batal** membuang rekaman. Catatan dibersihkan otomatis ("beli makan ayam sabana 15000 dari bank jago" → **Ayam Sabana**) dan memakai ulang catatan lama bila isinya sama, supaya riwayat tidak pecah jadi dua ejaan. AI dipakai bila API key tersimpan; tanpa key, parser lokal yang bekerja. Lembar ini juga menampilkan contoh ucapan keluar dan masuk |
 | Izin | Notifikasi dan mikrofon diminta sekali saat aplikasi pertama kali dibuka, lewat dialog sistem masing-masing plugin. Boleh dilewati; Acisku tetap jalan penuh tanpa keduanya |
 | Keamanan | PIN 6 digit Argon2id, biometrik, kunci otomatis (Segera / 15 detik / 30 detik / 1 menit / 2 menit / 3 menit). PIN bisa diganti atau dimatikan di **Pengaturan → PIN aplikasi**. Saat aplikasi terkunci, semua halaman yang terbuka ditutup lebih dulu sehingga layar kunci tidak pernah tertutup halaman lain |
 | Cadangan | **Manual**: tarik Beranda ke bawah, langsung dikirim tanpa dialog konfirmasi. Dilewati bila isi tidak berubah sejak backup terakhir atau database masih kosong — pesannya "Tidak ada yang perlu dicadangkan." Waktu backup terakhir tampil di Pengaturan. Pemulihan dari cadangan terbaru lewat **Pengaturan → Cadangan**, dan **preferensi aplikasi ikut dipulihkan** (token serta kunci API tidak pernah ikut) |
-| Pengaturan | Tema, privasi, API key AI, pengingat harian (banyak jam sekaligus, tiap jam punya pesan sendiri, bisa diubah/dihapus/dinonaktifkan), reset data, hapus seluruh data |
+| Pengaturan | Tema, privasi, API key AI, pengingat harian (banyak jam sekaligus, tiap jam punya pesan sendiri, bisa diubah/dihapus/dinonaktifkan dan **benar-benar berbunyi pada jamnya**), baca notifikasi bank, mode debugging, reset data, hapus seluruh data |
 | Widget | Widget layar utama 4x2 yang **mengikuti tema sistem** (gelap/terang berganti sendiri, tanpa membuka aplikasi). Tata letak ringkas: satu baris kepala (label + ⚙), total saldo besar, dua lencana **Masuk/Keluar selebar sama**, lalu tombol "Catat Transaksi" yang menyerap sisa tinggi — tidak ada ruang kosong menganggur dan **tidak ada cap waktu sinkronisasi** karena widget memang selalu ikut data aplikasi. Tombol itu **langsung membuka formulir Tambah Transaksi**, bukan Beranda, termasuk saat aplikasi masih terkunci. Tombol ⚙ membuka pengaturan transparansi latar 10–100% langsung dari layar utama; teks dan tombol tetap pekat |
 | Notifikasi bank | **Opsional, mati secara bawaan.** Notifikasi transaksi dari **Bank Jago** dan **BRI** (BRImo) dibaca untuk menawarkan pencatatan: Acisku menampilkan notifikasi "Rp39.000 · Jago", sekali ketuk membuka formulir yang nominal, jenis, dan dompetnya sudah terisi — pilih kategori, selesai. Hanya paket bank itu yang dibaca, dan hanya bila sakelar di Pengaturan menyala |
 | Mode debugging | Di **Pengaturan → Lanjutan**. Saat menyala, semua kejadian penting dan galat dicatat ke `debug.log`, bisa dibaca dan disalin dari halaman **Log debug**. Mati untuk pemakaian sehari-hari |
@@ -78,13 +78,35 @@ selama pengembangan.
 |---|---|
 | Database SQLCipher, PIN, token cadangan | Jalan normal (Keystore emulator) |
 | Izin notifikasi & mikrofon | Dialog sistem asli, seperti di HP |
-| Notifikasi & pengingat | Jalan |
+| Notifikasi & pengingat | Jalan, termasuk pada jam yang ditentukan (lihat catatan di bawah) |
 | Sidik jari | Harus didaftarkan dulu di **Settings → Security → Fingerprint**; sentuhannya disimulasikan dengan `adb emu finger touch 1` atau menu Extended Controls → Fingerprint |
 | Speech-to-Text | Perlu image **Google Play** (sudah dipakai di atas) dan mikrofon host |
 | Widget layar utama | Jalan di launcher emulator |
 
 `screencap` dan rekaman layar bekerja di seluruh halaman aplikasi — `FLAG_SECURE`
 sengaja tidak dipakai, jadi tidak ada layar yang tampil hitam.
+
+### Menguji pengingat tanpa menunggu berjam-jam
+
+Pengingat adalah notifikasi terjadwal milik sistem, jadi yang bisa diperiksa
+adalah apakah Android benar-benar memegang jadwalnya:
+
+```bash
+adb shell dumpsys alarm | grep -A4 acisku
+```
+
+Baris yang benar berisi `ScheduledNotificationReceiver` dan waktu
+`origWhen=... <jam pengingat>`. Untuk memastikan notifikasinya muncul tanpa
+menunggu, majukan jam emulator lalu kembalikan:
+
+```bash
+# 19:58:50 hari ini, sesaat sebelum pengingat 20:00
+adb shell cmd alarm set-time 1793105930000
+adb shell dumpsys notification --noredact | grep -A3 pkg=com.acisku.acisku
+```
+
+Notifikasi bernama `acisku_pengingat` yang berisi judul **Acisku** dan pesan
+pengingatnya berarti jalurnya utuh. Kembalikan jam ke waktu nyata setelah itu.
 
 ---
 

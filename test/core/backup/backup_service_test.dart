@@ -5,6 +5,7 @@ import 'package:acisku/core/backup/backup_service.dart';
 import 'package:acisku/core/db/app_database.dart';
 import 'package:acisku/core/db/tables.dart';
 import 'package:acisku/core/errors/failure.dart';
+import 'package:acisku/core/settings/pengingat.dart';
 import 'package:acisku/core/settings/settings_repository.dart';
 import 'package:acisku/features/transactions/data/transaction_repository.dart';
 import 'package:acisku/features/wallets/data/wallet_repository.dart';
@@ -312,6 +313,56 @@ void main() {
 
       expect(pengaturan[MetaKey.bacaBankAktif], '1');
       expect(pengaturan[MetaKey.debugAktif], '1');
+    });
+
+    test('pengingat buatan pengguna ikut kembali setelah pemulihan', () async {
+      // Pengingat disimpan sebagai daftar di dalam satu nilai JSON; tanpa
+      // pencadangan, pengguna harus menyusun ulang jam dan pesannya sendiri.
+      final repo = SettingsRepository(db);
+      await repo.setPengingatDaftar(const [
+        Pengingat(id: 'a', jam: 7, menit: 15, pesan: 'Sarapan dulu, catat!'),
+        Pengingat(id: 'b', jam: 21, menit: 0, pesan: 'Rekap belanja hari ini'),
+      ]);
+
+      final muatan = await muatanSekarang();
+      final pengaturan = muatan['settings']! as Map<String, String>;
+      expect(pengaturan[MetaKey.pengingatDaftar], isNotNull);
+
+      // Pulihkan muatan itu ke database kosong.
+      await layanan(
+        MockClient((permintaan) async {
+          if (permintaan.url.path == '/backups') {
+            return http.Response(
+              jsonEncode({
+                'backups': [
+                  {'id': 'baru', 'time': '2026-10-25T10:00:00Z', 'bytes': 10},
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response(jsonEncode(muatan), 200);
+        }),
+      ).pulihkanCadangan(
+        (await layanan(
+          MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'backups': [
+                  {'id': 'baru', 'time': '2026-10-25T10:00:00Z', 'bytes': 10},
+                ],
+              }),
+              200,
+            ),
+          ),
+        ).cadanganTerbaru())!,
+      );
+
+      final daftar = await SettingsRepository(db).pengingatDaftar();
+      expect(daftar, hasLength(2));
+      expect(daftar.first.jam, 7);
+      expect(daftar.first.pesan, 'Sarapan dulu, catat!');
+      expect(daftar.last.jam, 21);
     });
 
     test('pemulihan mengembalikan sakelar dari cadangan', () async {

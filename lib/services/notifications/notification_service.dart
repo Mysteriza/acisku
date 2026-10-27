@@ -40,6 +40,24 @@ class NotificationService {
     return await android?.requestNotificationsPermission() ?? false;
   }
 
+  /// Meminta izin alarm presisi (Android 12+).
+  ///
+  /// Tanpa izin ini pengingat tetap dijadwalkan, tetapi Android boleh
+  /// menundanya; dengan izin, notifikasi muncul pada jam yang ditulis pengguna.
+  /// Mengembalikan `true` bila jadwal presisi boleh dipakai.
+  Future<bool> mintaIzinPresisi() async {
+    await siapkan();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) return false;
+
+    if (await android.canScheduleExactNotifications() == true) return true;
+    final diberikan = await android.requestExactAlarmsPermission() ?? false;
+    return diberikan || await android.canScheduleExactNotifications() == true;
+  }
+
   /// Menyusun ulang seluruh pengingat: jadwal lama dibatalkan lebih dulu,
   /// lalu setiap pengingat aktif dijadwalkan harian pada jamnya sendiri.
   Future<void> jadwalkanDaftar(List<Pengingat> daftar) async {
@@ -47,6 +65,16 @@ class NotificationService {
     for (var id = _idAwal; id <= _idAkhir; id++) {
       await _plugin.cancel(id: id);
     }
+
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    // Presisi bila diizinkan; kalau tidak, jadwal tetap dibuat dengan mode
+    // tidak presisi supaya pengingat tidak hilang sama sekali.
+    final mode = await android?.canScheduleExactNotifications() == true
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
 
     final aktif = [
       for (final p in daftar)
@@ -82,7 +110,7 @@ class NotificationService {
             priority: Priority.defaultPriority,
           ),
         ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: mode,
         matchDateTimeComponents: DateTimeComponents.time,
       );
     }

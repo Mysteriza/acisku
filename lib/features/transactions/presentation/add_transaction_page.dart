@@ -230,24 +230,33 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     final hasil = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => const _LembarSuara(),
     );
     if (hasil == null || hasil.isEmpty || !mounted) return;
 
     final daftarDompet = ref.read(dompetAktifProvider).value ?? [];
     final daftarKategori = ref.read(kategoriSemuaProvider).value ?? [];
+    final catatanLama = ref.read(catatanTerbaruProvider).value ?? const [];
 
     // AI lebih toleran terhadap ucapan bebas; parser lokal tetap menjadi
-    // cadangan bila API key belum diatur atau panggilan gagal.
+    // cadangan bila API key belum diatur atau panggilan gagal. Tanpa API key,
+    // panggilan AI dilewati sama sekali supaya formulir tidak menunggu
+    // percobaan yang pasti gagal.
     JawabanAi? ai;
     try {
-      ai = await ref
-          .read(geminiServiceProvider)
-          .uraiTransaksi(
-            hasil,
-            dompet: [for (final d in daftarDompet) d.nama],
-            kategori: [for (final k in daftarKategori) k.nama],
-          );
+      final adaKunci =
+          (await ref.read(geminiServiceProvider).bacaKunci())?.isNotEmpty ??
+          false;
+      if (adaKunci) {
+        ai = await ref
+            .read(geminiServiceProvider)
+            .uraiTransaksi(
+              hasil,
+              dompet: [for (final d in daftarDompet) d.nama],
+              kategori: [for (final k in daftarKategori) k.nama],
+            );
+      }
     } on Object {
       // Diamkan: input suara tidak boleh gagal total karena AI.
     }
@@ -258,6 +267,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
       tipeAwal: _tipe,
       dompet: daftarDompet,
       kategori: daftarKategori,
+      catatanTersimpan: catatanLama,
       ai: ai,
     );
 
@@ -659,9 +669,10 @@ class _PetakKategori extends StatelessWidget {
 
 /// Lembar rekam suara.
 ///
-/// Rekaman langsung dimulai, dan begitu mesin pengenal suara selesai, transkrip
-/// dikembalikan ke form tanpa perlu tombol tambahan. Hasil tetap masuk form
-/// untuk dikonfirmasi, jadi tidak ada transaksi yang tersimpan sendiri.
+/// Hanya ada satu kendali: tombol mikrofon. Rekaman berhenti sendiri setelah
+/// pengguna diam, lalu lembar langsung ditutup dan formulir terisi — pengguna
+/// tidak perlu menekan "Selesai" untuk menyimpan ucapannya. Satu-satunya
+/// tombol lain adalah **Batal**.
 class _LembarSuara extends StatefulWidget {
   const _LembarSuara();
 
@@ -703,6 +714,7 @@ class _LembarSuaraState extends State<_LembarSuara> {
     setState(() {
       _merekam = true;
       _galat = null;
+      _teks = '';
     });
     await _layanan.mulai((teks) {
       if (mounted) setState(() => _teks = teks);
@@ -723,11 +735,11 @@ class _LembarSuaraState extends State<_LembarSuara> {
     Navigator.of(context).pop(_teks);
   }
 
-  Future<void> _selesai() async {
+  Future<void> _batal() async {
+    _ditutup = true;
     await _layanan.berhenti();
     if (!mounted) return;
-    setState(() => _merekam = false);
-    _terapkan();
+    Navigator.of(context).pop();
   }
 
   @override
@@ -741,56 +753,170 @@ class _LembarSuaraState extends State<_LembarSuara> {
         Spacing.lg,
         MediaQuery.of(context).viewInsets.bottom + Spacing.lg,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Input suara', style: tema.textTheme.titleMedium),
-          const SizedBox(height: Spacing.sm),
-          Text(
-            _merekam
-                ? 'Sedang mendengarkan… sebutkan transaksi, misal "makan siang '
-                      'lima puluh ribu".'
-                : 'Sebutkan transaksi, misal "makan siang lima puluh ribu".',
-            style: tema.textTheme.bodySmall,
-          ),
-          const SizedBox(height: Spacing.lg),
-          Container(
-            constraints: const BoxConstraints(minHeight: 72),
-            padding: const EdgeInsets.all(Spacing.md),
-            decoration: BoxDecoration(
-              color: tema.colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(Radii.kontrol),
-              border: Border.all(color: tema.colorScheme.outline),
-            ),
-            child: Text(
-              _teks.isEmpty ? 'Belum ada ucapan.' : _teks,
-              style: tema.textTheme.bodyMedium,
-            ),
-          ),
-          if (_galat != null) ...[
-            const SizedBox(height: Spacing.sm),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Text(
-              _galat!,
-              style: tema.textTheme.bodySmall?.copyWith(
-                color: tema.colorScheme.error,
+              _merekam ? 'Mendengarkan…' : 'Input suara',
+              textAlign: TextAlign.center,
+              style: tema.textTheme.titleMedium,
+            ),
+            const SizedBox(height: Spacing.xs),
+            Text(
+              _merekam
+                  ? 'Sebutkan transaksinya. Berhenti sendiri saat kamu diam.'
+                  : 'Ketuk mikrofon lalu sebutkan transaksinya.',
+              textAlign: TextAlign.center,
+              style: tema.textTheme.bodySmall,
+            ),
+            const SizedBox(height: Spacing.lg),
+            Container(
+              constraints: const BoxConstraints(minHeight: 84),
+              padding: const EdgeInsets.all(Spacing.md),
+              decoration: BoxDecoration(
+                color: tema.colorScheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(Radii.kontrol),
+                border: Border.all(color: tema.colorScheme.outline),
+              ),
+              child: Text(
+                _teks.isEmpty ? 'Belum ada ucapan.' : _teks,
+                style: tema.textTheme.bodyMedium?.copyWith(
+                  color: _teks.isEmpty
+                      ? tema.colorScheme.onSurfaceVariant
+                      : tema.colorScheme.onSurface,
+                ),
               ),
             ),
+            if (_galat != null) ...[
+              const SizedBox(height: Spacing.sm),
+              Text(
+                _galat!,
+                textAlign: TextAlign.center,
+                style: tema.textTheme.bodySmall?.copyWith(
+                  color: tema.colorScheme.error,
+                ),
+              ),
+            ],
+            const SizedBox(height: Spacing.lg),
+            Center(
+              child: _TombolMikro(merekam: _merekam, onTap: _mulai),
+            ),
+            const SizedBox(height: Spacing.sm),
+            TextButton(onPressed: _batal, child: const Text('Batal')),
+            const SizedBox(height: Spacing.md),
+            _ContohUcapan(tema: tema),
           ],
-          const SizedBox(height: Spacing.lg),
-          FilledButton.icon(
-            onPressed: _merekam ? _selesai : _mulai,
-            icon: Icon(_merekam ? Icons.stop : Icons.mic),
-            label: Text(_merekam ? 'Selesai' : 'Mulai merekam'),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tombol mikrofon mengambang: satu-satunya kendali di lembar suara.
+class _TombolMikro extends StatelessWidget {
+  const _TombolMikro({required this.merekam, required this.onTap});
+
+  final bool merekam;
+  final VoidCallback onTap;
+
+  static const double _diameter = 76;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final warna = merekam ? tema.colorScheme.error : tema.colorScheme.primary;
+
+    return Semantics(
+      button: true,
+      label: merekam ? 'Sedang merekam' : 'Mulai merekam',
+      child: Material(
+        color: warna,
+        shape: const CircleBorder(),
+        elevation: 4,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: _diameter,
+            height: _diameter,
+            child: Icon(
+              merekam ? Icons.graphic_eq : Icons.mic,
+              size: 34,
+              color: tema.colorScheme.onPrimary,
+            ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Contoh ucapan: pola yang dikenali aplikasi.
+///
+/// Ditulis sebagai pasangan arah keluar/masuk supaya pengguna melihat bahwa
+/// jenis transaksi cukup ditentukan dari kata kerja yang dipakai, dan bahwa
+/// dompet disebut di akhir.
+class _ContohUcapan extends StatelessWidget {
+  const _ContohUcapan({required this.tema});
+
+  final ThemeData tema;
+
+  static const List<(String, List<String>)> _contoh = [
+    (
+      'Pengeluaran',
+      [
+        'beli jajan cakwe 7000 pake bank jago',
+        'beli makan ayam sabana 15000 pake tunai',
+        'bayar langganan Spotify 25000 pake bank jago',
+      ],
+    ),
+    (
+      'Pemasukan',
+      [
+        'nerima uang dari ayah 1000000 ke bank jago',
+        'nerima uang makan punya teman 12000 ke tunai',
+        'dapet uang saku 250000 ke bank jago',
+      ],
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final gayaJudul = tema.textTheme.labelMedium?.copyWith(
+      color: tema.colorScheme.onSurfaceVariant,
+    );
+    final gayaContoh = tema.textTheme.bodySmall?.copyWith(
+      fontStyle: FontStyle.italic,
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(Spacing.md),
+      decoration: BoxDecoration(
+        color: tema.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(Radii.kontrol),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Contoh ucapan', style: gayaJudul),
+          for (final (judul, contoh) in _contoh) ...[
+            const SizedBox(height: Spacing.sm),
+            Text(judul, style: gayaJudul),
+            for (final c in contoh)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text('“$c”', style: gayaContoh),
+              ),
+          ],
           const SizedBox(height: Spacing.sm),
-          TextButton(
-            onPressed: () async {
-              await _layanan.berhenti();
-              if (!context.mounted) return;
-              Navigator.of(context).pop();
-            },
-            child: const Text('Batal'),
+          Text(
+            'Jumlah, dompet, dan catatan terisi otomatis. Kategori dipilih '
+            'dari nama yang kamu sebut, sisanya kamu tentukan sendiri.',
+            style: tema.textTheme.bodySmall?.copyWith(
+              color: tema.colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
