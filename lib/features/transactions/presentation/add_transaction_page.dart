@@ -304,8 +304,21 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     // membuat kategori tidak pernah ikut terisi (§4.31b).
     final daftarDompet = ref.read(dompetAktifProvider).value ?? const [];
     final daftarKategori = ref.read(kategoriSemuaProvider).value ?? const [];
+    // Riwayat catatan dipisah per jenis: ucapan di tab Pengeluaran tidak boleh
+    // memakai catatan Pemasukan atau Transfer, supaya pembelajaran kategorinya
+    // tetap akurat (§4.31f).
     final riwayatCatatan =
-        ref.read(catatanRiwayatProvider(null)).value ?? const [];
+        ref
+            .read(
+              catatanRiwayatProvider((
+                tipe: _mode == ModeCatat.transfer
+                    ? TransactionRepository.tipeTransfer
+                    : _tipe,
+                kategoriId: null,
+              )),
+            )
+            .value ??
+        const <CatatanRiwayat>[];
     final catatanLama = [for (final c in riwayatCatatan) c.catatan];
 
     // Pengenalan sepenuhnya lokal: tidak ada panggilan AI, jadi formulir terisi
@@ -319,8 +332,10 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
       catatanTersimpan: catatanLama,
       // Catatan yang pernah dicatat mengajari kategorinya sendiri: ucapan yang
       // tidak memuat kata kunci apa pun tetap terisi bila catatannya dikenal.
+      // Catatan pemindahan dana tidak punya kategori, jadi dilewati.
       kategoriCatatan: {
-        for (final c in riwayatCatatan) c.catatan.toLowerCase(): c.kategoriId,
+        for (final c in riwayatCatatan)
+          if (c.kategoriId != null) c.catatan.toLowerCase(): c.kategoriId!,
       },
     );
 
@@ -652,7 +667,10 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
           ),
           _SaranCatatan(
             catatan: _catatan,
-            kategoriId: _categoryId,
+            tipe: _mode == ModeCatat.transfer
+                ? TransactionRepository.tipeTransfer
+                : _tipe,
+            kategoriId: _mode == ModeCatat.transfer ? null : _categoryId,
             daftarKategori: kategori.value ?? const [],
             onPilih: (teks, kategoriId) => setState(() {
               _catatan.text = teks;
@@ -680,13 +698,14 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
 
 /// Isian cepat dari catatan yang pernah dipakai.
 ///
-/// Daftar diambil dari riwayat transaksi, jadi tidak ada daftar terpisah yang
-/// bisa basi. Bila kategori sudah dipilih, hanya catatan kategori itu yang
-/// ditampilkan; bila belum, semuanya — dengan urutan yang mendahulukan catatan
-/// yang mirip dengan isi kolom sekarang.
+/// Daftar diambil dari riwayat transaksi **jenis itu saja**, jadi catatan
+/// Pengeluaran, Pemasukan, dan Transfer tidak pernah bercampur. Bila kategori
+/// sudah dipilih, daftarnya menyempit ke kategori itu; bila belum, semuanya —
+/// dengan urutan yang mendahulukan catatan yang mirip isi kolom sekarang.
 class _SaranCatatan extends ConsumerStatefulWidget {
   const _SaranCatatan({
     required this.catatan,
+    required this.tipe,
     required this.kategoriId,
     required this.daftarKategori,
     required this.onPilih,
@@ -694,6 +713,10 @@ class _SaranCatatan extends ConsumerStatefulWidget {
 
   /// Kolom catatan yang sedang diisi; dipakai untuk mengurutkan saran.
   final TextEditingController catatan;
+
+  /// Jenis transaksi yang sedang dibuka: `pengeluaran`, `pemasukan`, atau
+  /// `TransactionRepository.tipeTransfer`.
+  final String tipe;
   final String? kategoriId;
   final List<Kategori> daftarKategori;
   final void Function(String catatan, String? kategoriId) onPilih;
@@ -706,7 +729,8 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
   /// Jumlah chip yang tampil sebelum diminta semua.
   static const int _tampilAwal = 10;
 
-  Kategori? _kategori(String id) {
+  Kategori? _kategori(String? id) {
+    if (id == null) return null;
     for (final k in widget.daftarKategori) {
       if (k.id == id) return k;
     }
@@ -726,12 +750,13 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
     return [...cocok, ...sisa];
   }
 
-  Future<void> _bukaSemua(List<CatatanRiwayat> daftar) async {
+  Future<void> _bukaSemua() async {
     final pilihan = await showModalBottomSheet<CatatanRiwayat>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => _SemuaCatatan(
+        tipe: widget.tipe,
         kategoriId: widget.kategoriId,
         labelKategori: (id) => _kategori(id)?.nama,
         onKelola: _kelola,
@@ -791,7 +816,11 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
     if (!mounted || baru == null || baru.isEmpty || baru == c.catatan) return;
 
     final repo = await ref.read(transactionRepositoryProvider.future);
-    final jumlah = await repo.gantiCatatan(lama: c.catatan, baru: baru);
+    final jumlah = await repo.gantiCatatan(
+      lama: c.catatan,
+      baru: baru,
+      tipe: widget.tipe,
+    );
     if (!mounted) return;
 
     // Kolom yang sedang berisi teks lama ikut diperbarui, supaya yang tersimpan
@@ -808,7 +837,7 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
 
   Future<void> _hapusCatatan(CatatanRiwayat c) async {
     final repo = await ref.read(transactionRepositoryProvider.future);
-    final jumlah = await repo.jumlahCatatan(c.catatan);
+    final jumlah = await repo.jumlahCatatan(c.catatan, tipe: widget.tipe);
     if (!mounted) return;
 
     // Memakai konfirmasi bersama supaya bentuk dialognya sama dengan
@@ -823,7 +852,7 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
     );
     if (!yakin || !mounted) return;
 
-    await repo.hapusCatatan(c.catatan);
+    await repo.hapusCatatan(c.catatan, tipe: widget.tipe);
     if (!mounted) return;
     if (widget.catatan.text.trim() == c.catatan) {
       widget.catatan.text = '';
@@ -834,7 +863,14 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final saran =
-        ref.watch(catatanRiwayatProvider(widget.kategoriId)).value ??
+        ref
+            .watch(
+              catatanRiwayatProvider((
+                tipe: widget.tipe,
+                kategoriId: widget.kategoriId,
+              )),
+            )
+            .value ??
         const <CatatanRiwayat>[];
     if (saran.isEmpty) return const SizedBox.shrink();
 
@@ -856,34 +892,43 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
                 ),
               ),
               const SizedBox(height: Spacing.xs),
-              Wrap(
-                spacing: Spacing.sm,
-                runSpacing: Spacing.xs,
-                children: [
-                  for (final c in tampil)
-                    GestureDetector(
-                      // Tekan lama = kelola catatan. Ketukan biasa tetap mengisi
-                      // kolom, jadi pintasan ini tidak menambah tombol di layar.
-                      onLongPress: () => _kelola(c),
-                      child: ActionChip(
-                        avatar: _avatar(c),
-                        label: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 160),
-                          child: Text(
-                            c.catatan,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+              // Satu baris yang digeser menyamping. Tingginya mengikuti isi, bukan
+              // angka tetap: dengan huruf sistem diperbesar, pil yang lebih tinggi
+              // akan terpotong kalau barisnya dipatok. Karena hanya sepuluh pil
+              // yang tampil, semua bisa dibangun sekaligus tanpa biaya berarti.
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < tampil.length; i++) ...[
+                      if (i > 0) const SizedBox(width: Spacing.sm),
+                      GestureDetector(
+                        // Tekan lama = kelola catatan. Ketukan biasa tetap
+                        // mengisi kolom, jadi tidak ada tombol tambahan di layar.
+                        onLongPress: () => _kelola(tampil[i]),
+                        child: ActionChip(
+                          avatar: _avatar(tampil[i]),
+                          label: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 160),
+                            child: Text(
+                              tampil[i].catatan,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          onPressed: () => widget.onPilih(
+                            tampil[i].catatan,
+                            tampil[i].kategoriId,
                           ),
                         ),
-                        onPressed: () =>
-                            widget.onPilih(c.catatan, c.kategoriId),
                       ),
-                    ),
-                ],
+                    ],
+                  ],
+                ),
               ),
               if (urut.length > _tampilAwal)
                 TextButton(
-                  onPressed: () => _bukaSemua(urut),
+                  onPressed: _bukaSemua,
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
@@ -897,12 +942,31 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
     );
   }
 
-  /// Ikon kategori catatan, hanya saat kategori belum dipilih — kalau sudah,
-  /// semua chip pasti dari kategori yang sama sehingga ikonnya jadi derau.
-  Widget? _avatar(CatatanRiwayat c) {
-    if (widget.kategoriId != null) return null;
+  /// Ikon kategori milik catatan itu.
+  ///
+  /// Selalu ditampilkan, termasuk saat kategori sudah dipilih: menyembunyikannya
+  /// membuat tampilan berubah sendiri hanya karena satu pil diketuk, dan ikonnya
+  /// tetap berguna sebagai penanda konteks tiap catatan. Pil tanpa ikon juga
+  /// membuat deretan terlihat tidak rata, jadi selalu ada ikon pengganti.
+  Widget _avatar(CatatanRiwayat c) {
     final kategori = _kategori(c.kategoriId);
-    if (kategori == null) return null;
+
+    // Catatan pemindahan dana tidak berkategori.
+    if (c.kategoriId == null) {
+      return const CircleAvatar(
+        backgroundColor: Color(0x1AFFFFFF),
+        child: Icon(Icons.swap_horiz, size: 14),
+      );
+    }
+
+    // Kategori sudah dihapus tetapi catatannya masih tersimpan sebagai riwayat.
+    if (kategori == null) {
+      return const CircleAvatar(
+        backgroundColor: Color(0x1AFFFFFF),
+        child: Icon(Icons.label_outline, size: 14),
+      );
+    }
+
     return CircleAvatar(
       backgroundColor: Color(kategori.warna).withValues(alpha: 0.16),
       child: Icon(
@@ -970,13 +1034,15 @@ class _DialogUbahCatatanState extends State<_DialogUbahCatatan> {
 /// menutup lembar.
 class _SemuaCatatan extends ConsumerStatefulWidget {
   const _SemuaCatatan({
+    required this.tipe,
     required this.kategoriId,
     required this.labelKategori,
     required this.onKelola,
   });
 
+  final String tipe;
   final String? kategoriId;
-  final String? Function(String kategoriId) labelKategori;
+  final String? Function(String? kategoriId) labelKategori;
   final Future<void> Function(CatatanRiwayat catatan) onKelola;
 
   @override
@@ -990,7 +1056,14 @@ class _SemuaCatatanState extends ConsumerState<_SemuaCatatan> {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final semua =
-        ref.watch(catatanRiwayatProvider(widget.kategoriId)).value ??
+        ref
+            .watch(
+              catatanRiwayatProvider((
+                tipe: widget.tipe,
+                kategoriId: widget.kategoriId,
+              )),
+            )
+            .value ??
         const <CatatanRiwayat>[];
     final kunci = _cari.trim().toLowerCase();
     final hasil = kunci.isEmpty

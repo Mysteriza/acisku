@@ -14,11 +14,14 @@ typedef BarisTransaksi = ({
 
 /// Satu catatan yang pernah dipakai, beserta kategori terakhir untuk catatan
 /// itu. Dipakai sebagai isian cepat dan sebagai sumber belajar kategori.
+///
+/// [kategoriId] `null` berarti catatan itu milik pemindahan dana, yang memang
+/// tidak berkategori.
 class CatatanRiwayat {
-  const CatatanRiwayat({required this.catatan, required this.kategoriId});
+  const CatatanRiwayat({required this.catatan, this.kategoriId});
 
   final String catatan;
-  final String kategoriId;
+  final String? kategoriId;
 }
 
 class TransactionRepository {
@@ -117,66 +120,150 @@ class TransactionRepository {
     _db.transactions,
   )..where((t) => t.id.equals(id))).getSingleOrNull();
 
-  /// Berapa transaksi aktif yang memakai catatan ini.
+  /// Jenis untuk catatan pindah dana.
   ///
-  /// Dipakai layar konfirmasi sebelum catatan diubah atau dihapus: mengubah
-  /// catatan berarti menyentuh riwayat, jadi jumlahnya harus disebut dulu.
-  Future<int> jumlahCatatan(String catatan) async {
+  /// Pemindahan tinggal di tabelnya sendiri, jadi nilai ini tidak pernah masuk
+  /// kolom `tipe` tabel transaksi; ia hanya dipakai sebagai kunci riwayat
+  /// catatan supaya Pengeluaran, Pemasukan, dan Transfer tidak bercampur.
+  static const String tipeTransfer = 'transfer';
+
+  bool _pindahDana(String tipe) => tipe == tipeTransfer;
+
+  /// Berapa baris aktif yang memakai catatan ini, **hanya untuk jenis itu**.
+  ///
+  /// Catatan yang teksnya sama pada Pengeluaran dan Pemasukan adalah dua entri
+  /// berbeda, jadi hitungannya pun dipisah.
+  Future<int> jumlahCatatan(String catatan, {required String tipe}) async {
+    if (_pindahDana(tipe)) {
+      final kueri = _db.selectOnly(_db.transfers)
+        ..addColumns([_db.transfers.id.count()])
+        ..where(
+          _db.transfers.catatan.equals(catatan) &
+              _db.transfers.dihapusPada.isNull(),
+        );
+      final hasil = await kueri.getSingle();
+      return hasil.read(_db.transfers.id.count()) ?? 0;
+    }
+
     final kueri = _db.selectOnly(_db.transactions)
       ..addColumns([_db.transactions.id.count()])
       ..where(
         _db.transactions.catatan.equals(catatan) &
+            _db.transactions.tipe.equals(tipe) &
             _db.transactions.dihapusPada.isNull(),
       );
     final hasil = await kueri.getSingle();
     return hasil.read(_db.transactions.id.count()) ?? 0;
   }
 
-  /// Mengganti teks catatan pada **semua** transaksi yang memakainya.
+  /// Mengganti teks catatan pada baris jenis itu yang memakainya.
   ///
   /// Catatan bukan entitas tersendiri, jadi mengganti namanya hanya bisa
   /// dilakukan dengan mengganti teksnya. Nominal, dompet, kategori, dan tanggal
-  /// tidak tersentuh.
-  Future<int> gantiCatatan({required String lama, required String baru}) async {
+  /// tidak tersentuh, dan jenis lain tidak ikut berubah.
+  Future<int> gantiCatatan({
+    required String lama,
+    required String baru,
+    required String tipe,
+  }) async {
     final rapi = baru.trim();
-    return (_db.update(
-      _db.transactions,
-    )..where((t) => t.catatan.equals(lama) & t.dihapusPada.isNull())).write(
-      TransactionsCompanion(
-        catatan: Value(rapi.isEmpty ? null : rapi),
-        diubahPada: Value(DateTime.now().millisecondsSinceEpoch),
-      ),
-    );
+    final sekarang = DateTime.now().millisecondsSinceEpoch;
+
+    if (_pindahDana(tipe)) {
+      return (_db.update(
+        _db.transfers,
+      )..where((t) => t.catatan.equals(lama) & t.dihapusPada.isNull())).write(
+        TransfersCompanion(
+          catatan: Value(rapi.isEmpty ? null : rapi),
+          diubahPada: Value(sekarang),
+        ),
+      );
+    }
+
+    return (_db.update(_db.transactions)..where(
+          (t) =>
+              t.catatan.equals(lama) &
+              t.tipe.equals(tipe) &
+              t.dihapusPada.isNull(),
+        ))
+        .write(
+          TransactionsCompanion(
+            catatan: Value(rapi.isEmpty ? null : rapi),
+            diubahPada: Value(sekarang),
+          ),
+        );
   }
 
-  /// Menghapus teks catatan dari transaksi yang memakainya.
+  /// Menghapus teks catatan dari baris jenis itu yang memakainya.
   ///
-  /// Transaksinya tetap ada; hanya catatannya yang dikosongkan.
-  Future<int> hapusCatatan(String catatan) async {
-    return (_db.update(
-      _db.transactions,
-    )..where((t) => t.catatan.equals(catatan) & t.dihapusPada.isNull())).write(
-      TransactionsCompanion(
-        catatan: const Value(null),
-        diubahPada: Value(DateTime.now().millisecondsSinceEpoch),
-      ),
-    );
+  /// Barisnya tetap ada; hanya catatannya yang dikosongkan.
+  Future<int> hapusCatatan(String catatan, {required String tipe}) async {
+    final sekarang = DateTime.now().millisecondsSinceEpoch;
+
+    if (_pindahDana(tipe)) {
+      return (_db.update(_db.transfers)
+            ..where((t) => t.catatan.equals(catatan) & t.dihapusPada.isNull()))
+          .write(
+            TransfersCompanion(
+              catatan: const Value(null),
+              diubahPada: Value(sekarang),
+            ),
+          );
+    }
+
+    return (_db.update(_db.transactions)..where(
+          (t) =>
+              t.catatan.equals(catatan) &
+              t.tipe.equals(tipe) &
+              t.dihapusPada.isNull(),
+        ))
+        .write(
+          TransactionsCompanion(
+            catatan: const Value(null),
+            diubahPada: Value(sekarang),
+          ),
+        );
   }
 
-  /// Catatan yang pernah dipakai beserta kategori terakhirnya, terbaru dulu.
+  /// Catatan jenis [tipe] beserta kategori terakhirnya, terbaru dulu.
   ///
-  /// Sumbernya tabel transaksi, jadi catatan ikut hilang saat transaksinya
-  /// dihapus dan tidak ada daftar terpisah yang bisa basi. Kategori terakhir
-  /// dipakai untuk mengajari formulir: ucapan "kwetiau 17000" tanpa kata kunci
-  /// tetap mendapat kategori yang pernah dipilih untuk catatan itu.
+  /// Sumbernya tabel yang menyimpan transaksinya, jadi catatan ikut hilang saat
+  /// barisnya dihapus dan tidak ada daftar terpisah yang bisa basi. Untuk
+  /// [tipeTransfer] sumbernya tabel `transfers`, yang tidak punya kategori.
   ///
   /// `category_id` adalah kolom telanjang dengan satu agregat `MAX()`, dan
   /// SQLite menjamin kolom telanjang diambil dari baris yang menghasilkan nilai
   /// maksimum — yaitu kategori dari pemakaian terakhir, bukan sembarang baris.
   Stream<List<CatatanRiwayat>> watchCatatanRiwayat({
+    required String tipe,
     int batas = 50,
     String? kategoriId,
   }) {
+    if (_pindahDana(tipe)) {
+      return _db
+          .customSelect(
+            '''
+SELECT catatan, MAX(terjadi_pada) AS terakhir
+FROM transfers
+WHERE dihapus_pada IS NULL
+  AND catatan IS NOT NULL
+  AND TRIM(catatan) <> ''
+GROUP BY catatan
+ORDER BY terakhir DESC
+LIMIT ?
+''',
+            variables: [Variable<int>(batas)],
+            readsFrom: {_db.transfers},
+          )
+          .watch()
+          .map(
+            (baris) => [
+              for (final b in baris)
+                CatatanRiwayat(catatan: b.read<String>('catatan')),
+            ],
+          );
+    }
+
     final saringKategori = kategoriId == null ? '' : 'AND category_id = ?';
 
     return _db
@@ -185,6 +272,7 @@ class TransactionRepository {
 SELECT catatan, category_id, MAX(terjadi_pada) AS terakhir
 FROM transactions
 WHERE dihapus_pada IS NULL
+  AND tipe = ?
   AND catatan IS NOT NULL
   AND TRIM(catatan) <> ''
   $saringKategori
@@ -193,6 +281,7 @@ ORDER BY terakhir DESC
 LIMIT ?
 ''',
           variables: [
+            Variable<String>(tipe),
             if (kategoriId != null) Variable<String>(kategoriId),
             Variable<int>(batas),
           ],

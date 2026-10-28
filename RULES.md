@@ -195,6 +195,17 @@ Sumber:
 
 ## 4. Aturan UI/UX
 
+0. **Screenshot panjang (scroll capture) sistem tidak didukung Flutter.** Pesan
+   "Scroll capture isn't available in this app" berasal dari OS: Android
+   membutuhkan `ScrollCaptureCallback` pada view yang menggulir, sedangkan
+   Flutter merender ke satu `FlutterView` yang tidak menyediakannya.
+   - Bukti di mesin ini: framework `C:\dev\flutter\packages\flutter\lib` tidak
+     memuat satu pun rujukan `ScrollCapture`, dan jar
+     `flutter_embedding_release` tidak punya entri bernama itu.
+   - Jadi **jangan** menjanjikan dukungan scroll capture lewat pengaturan atau
+     manifest. Kalau pemilik meminta, satu-satunya jalan yang masih wajar adalah
+     fitur ekspor gambar di dalam aplikasi — dan itu pekerjaan baru yang harus
+     disetujui lebih dulu, bukan tambalan.
 1. **Bahasa aplikasi: Indonesia**, konsisten, tanpa istilah teknis aneh.
 2. **Layar kunci: tombol sidik jari berupa ikon di slot kiri angka 0** pada
    papan angka. Bukan tombol lepas di atas papan, bukan di tempat lain.
@@ -405,38 +416,63 @@ Kalau sebuah kata tidak menambah informasi, hapus.
       jenis tidak pernah muncul kembali.
     - Ini yang mengisi kategori untuk ucapan tanpa kata kunci, misalnya
       "kwetiau 17000" setelah "Kwetiau" pernah dicatat.
-31d. **Panel "Catatan terakhir" ringkas, tersaring, dan bisa dicari.**
-    1. Paling banyak **10 chip** di formulir; sisanya lewat tombol
-       **Semua catatan (N)** yang membuka lembar berisi pencarian dan daftar
-       bergulir. Jangan menumpahkan semua chip inline — formulir jadi melompat
-       dan tombol Simpan terdorong jauh ke bawah.
-    2. Daftar maksimum **50** catatan terbaru.
-    3. Bila kategori sudah dipilih, daftar **hanya** berisi catatan dari
-       kategori itu; bila belum, semua catatan ditampilkan dengan **ikon
-       kategori** supaya pengguna tahu catatan itu milik kategori mana.
-    4. Mengetuk catatan mengisi kolom catatan **dan** kategorinya (bila kategori
+31d. **Panel "Catatan terakhir": satu baris, ikon selalu tampil, bisa dicari.**
+    1. Pil disusun **satu baris mendatar** yang digeser menyamping
+       (`SingleChildScrollView` + `Row`), paling banyak **10** pil.
+       **Tingginya mengikuti isi, jangan dipatok angka tetap**: dengan huruf
+       sistem 1,3× pil menjadi lebih tinggi dan baris bertinggi tetap memotongnya
+       tanpa melempar galat. Karena hanya sepuluh, semua boleh dibangun sekaligus
+       — `ListView` lazily di sini justru menyulitkan pengukuran dan pengujian.
+       Jangan memakai `Wrap` bertingkat.
+    2. Sisanya lewat tombol **Semua catatan (N)** yang membuka lembar berisi
+       pencarian dan daftar bergulir. Lembar itu membaca provider yang sama,
+       jadi hasil ubah/hapus langsung terlihat tanpa menutup lembar.
+    3. Daftar maksimum **50** catatan terbaru.
+    4. Bila kategori sudah dipilih, daftar **hanya** berisi catatan kategori
+       itu. **Setiap pil selalu berikon** — dulu ikon disembunyikan saat kategori
+       terpilih, dan itu membuat tampilan berubah sendiri hanya karena satu pil
+       diketuk. Catatan pindah dana memakai `swap_horiz`; catatan yang kategorinya
+       sudah dihapus memakai `label_outline`. Pil tanpa ikon membuat deretan
+       tidak rata.
+    5. Mengetuk catatan mengisi kolom catatan **dan** kategorinya (bila kategori
        masih kosong) — satu ketukan, tanpa AI.
-    5. Urutan: catatan yang cocok dengan isi kolom lebih dulu, sisanya terbaru
+    6. Urutan: catatan yang cocok dengan isi kolom lebih dulu, sisanya terbaru
        dulu.
-    6. **Jangan menampilkan berapa kali catatan dipakai.** Hitungan pemakaian
+    7. **Jangan menampilkan berapa kali catatan dipakai.** Hitungan pemakaian
        tidak informatif di layar dan mengotori tampilan.
-    7. Catatan baru langsung muncul setelah transaksi disimpan (query menonton
-       tabel `transactions` lewat `readsFrom`); jangan menunggu pembukaan ulang.
-31e. **Catatan bisa diubah dan dihapus dari tempat catatan dipakai.**
+    8. Catatan baru langsung muncul setelah transaksi disimpan (query menonton
+       tabel lewat `readsFrom`); jangan menunggu pembukaan ulang.
+31e. **Riwayat catatan dipisah per jenis: Pengeluaran, Pemasukan, Transfer.**
+    - Sumbernya tabel yang menyimpan transaksinya: `transactions` disaring
+      `tipe = ?`, sedangkan Transfer dari tabel `transfers` (punya kolom
+      `catatan` sendiri). **Tidak perlu migrasi dan tidak ada tabel daftar
+      terpisah** yang bisa basi.
+    - Akibat yang wajib dijaga: teks yang sama pada dua jenis adalah **dua entri
+      berbeda**. `jumlahCatatan`, `gantiCatatan`, dan `hapusCatatan` semuanya
+      menerima `tipe` dan hanya menyentuh jenis itu — mengubah catatan di tab
+      Pengeluaran tidak boleh mengubah catatan berteks sama di Pemasukan atau
+      Transfer.
+    - Pembelajaran kategori (§4.31c) dan pemakaian ulang ejaan catatan ikut
+      terpisah, karena keduanya membaca daftar yang sama. Catatan pindah dana
+      tidak punya kategori sehingga dilewati saat membangun peta belajar.
+    - Kunci provider: `(tipe, kategoriId)`. Transfer memakai
+      `TransactionRepository.tipeTransfer` karena tabel `transactions` tidak
+      pernah menyimpan nilai itu.
+31f. **Catatan bisa diubah dan dihapus dari tempat catatan dipakai.**
     - Jalur masuknya **tekan lama pada pil catatan** dan **menu di lembar
       Semua catatan**; tidak ada layar Pengaturan tersendiri untuk catatan.
       Alasannya: catatan selalu lahir dan dipakai di formulir Tambah, sedangkan
       layar Pengaturan akan menjadi tempat ketiga dengan data yang sama. Lembar
       "Semua catatan" sudah berfungsi sebagai daftar kelola (ada pencarian).
-    - **Ubah** = mengganti teks catatan pada **semua** transaksi yang
+    - **Ubah** = mengganti teks catatan pada baris **jenis itu** yang
       memakainya, dalam satu `UPDATE`. Nominal, dompet, kategori, dan tanggal
       **tidak boleh** berubah; mengosongkan teks berarti catatan itu hilang.
-    - **Hapus** = mengosongkan teks catatan pada transaksi itu. **Transaksinya
-      tetap ada** — catatan bukan data uang.
+    - **Hapus** = mengosongkan teks catatan pada baris itu. **Barisnya tetap
+      ada** — catatan bukan data uang.
     - Konfirmasi hapus memakai `konfirmasiSederhana` bersama dan **wajib
-      menyebut jumlah transaksi** yang terpengaruh, karena tindakan ini
-      menyentuh riwayat. Jumlah itu hanya muncul di konfirmasi, tidak di daftar
-      (§4.31d butir 6).
+      menyebut jumlah** baris yang terpengaruh, karena tindakan ini menyentuh
+      riwayat. Jumlah itu hanya muncul di konfirmasi, tidak di daftar
+      (§4.31d butir 7).
     - Dialog ubah **memiliki** `TextEditingController`-nya sendiri
       (`_DialogUbahCatatan`). Jangan membuat lalu membuang controller di
       pemanggil: field masih membangun ulang selama animasi tutup dan Flutter

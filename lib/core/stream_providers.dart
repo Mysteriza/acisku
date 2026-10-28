@@ -44,15 +44,21 @@ final transaksiHariProvider =
     });
 
 /// Catatan yang pernah dipakai, untuk isian cepat dan untuk mempelajari
-/// kategori. Kuncinya id kategori: bila kategori sudah dipilih, daftar hanya
-/// berisi catatan dari kategori itu sehingga tetap pendek.
+/// kategori.
+///
+/// Kuncinya jenis transaksi + id kategori: catatan Pengeluaran, Pemasukan, dan
+/// Transfer tidak pernah bercampur, dan bila kategori sudah dipilih daftarnya
+/// menyempit ke kategori itu sehingga tetap pendek.
 final catatanRiwayatProvider =
-    StreamProvider.family<List<CatatanRiwayat>, String?>((
-      ref,
-      kategoriId,
-    ) async* {
+    StreamProvider.family<
+      List<CatatanRiwayat>,
+      ({String tipe, String? kategoriId})
+    >((ref, kunci) async* {
       final repo = await ref.watch(transactionRepositoryProvider.future);
-      yield* repo.watchCatatanRiwayat(kategoriId: kategoriId);
+      yield* repo.watchCatatanRiwayat(
+        tipe: kunci.tipe,
+        kategoriId: kunci.kategoriId,
+      );
     });
 
 final targetProvider = StreamProvider<List<TargetTabungan>>((ref) async* {
