@@ -37,14 +37,6 @@ final kategoriSemuaProvider = StreamProvider<List<Kategori>>((ref) async* {
   yield* repo.watchSemua();
 });
 
-final kategoriTipeProvider = StreamProvider.family<List<Kategori>, String>((
-  ref,
-  tipe,
-) async* {
-  final repo = await ref.watch(categoryRepositoryProvider.future);
-  yield* repo.watchTipe(tipe);
-});
-
 final transaksiHariProvider =
     StreamProvider.family<List<BarisTransaksi>, DateTime>((ref, hari) async* {
       final repo = await ref.watch(transactionRepositoryProvider.future);

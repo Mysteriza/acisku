@@ -2,6 +2,7 @@ import 'package:acisku/core/db/app_database.dart';
 import 'package:acisku/core/db/tables.dart';
 import 'package:acisku/core/format/tanggal.dart';
 import 'package:acisku/core/providers.dart';
+import 'package:acisku/features/categories/data/category_repository.dart';
 import 'package:acisku/features/transactions/presentation/add_transaction_page.dart';
 import 'package:acisku/features/wallets/data/wallet_repository.dart';
 import 'package:acisku/services/voice/speech_service.dart';
@@ -82,6 +83,19 @@ void main() {
       ikon: 'account_balance',
       warna: 0xFF17513C,
     );
+    final kategori = CategoryRepository(db);
+    await kategori.simpan(
+      nama: 'Makan & Minum',
+      tipe: TipeTransaksi.pengeluaran,
+      ikon: 'restaurant',
+      warna: 0xFFB4553C,
+    );
+    await kategori.simpan(
+      nama: 'Transportasi',
+      tipe: TipeTransaksi.pengeluaran,
+      ikon: 'directions_car',
+      warna: 0xFF1E6B4E,
+    );
   });
 
   tearDown(() => db.close());
@@ -109,6 +123,17 @@ void main() {
   Future<void> bukaLembar(WidgetTester tester) async {
     await tester.tap(find.byIcon(Icons.mic_none));
     await tester.pumpAndSettle();
+  }
+
+  /// Mengucapkan sesuatu lalu menunggu formulir benar-benar terisi.
+  ///
+  /// Lembar ditutup lebih dulu, dan setelah itu formulir menunggu daftar dompet
+  /// serta kategori dari database. Satu `pumpAndSettle` saja belum cukup.
+  Future<void> ucapkan(WidgetTester tester, String teks) async {
+    mesin.ucap(teks);
+    for (var i = 0; i < 5; i++) {
+      await tester.pumpAndSettle();
+    }
   }
 
   testWidgets('tombol mic menyiapkan ulang saat mesin belum siap', (
@@ -146,8 +171,7 @@ void main() {
     expect(find.byIcon(Icons.graphic_eq), findsOneWidget);
     expect(mesin.kaliMulai, 1);
 
-    mesin.ucap('jajan kopi 18rb pake tunai');
-    await tester.pumpAndSettle();
+    await ucapkan(tester, 'jajan kopi 18rb pake tunai');
 
     expect(find.text('Input suara'), findsNothing);
     expect(find.text('18.000'), findsOneWidget);
@@ -161,16 +185,34 @@ void main() {
     await lepas(tester);
   });
 
+  testWidgets('ucapan mengisi kategori, bukan hanya nominal dan dompet', (
+    tester,
+  ) async {
+    await pasang(tester);
+    await bukaLembar(tester);
+
+    // Daftar kategori belum pernah dibaca layar mana pun sebelum ini. Dulu
+    // daftar itu dibaca kosong, sehingga "makan" tidak menemukan kategorinya
+    // dan tombol Simpan tetap mati walau nominal dan dompet sudah terisi.
+    await ucapkan(tester, 'beli makan ayam alibaba 17000 pakai tunai');
+
+    expect(find.text('17.000'), findsOneWidget);
+    final simpan = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Simpan Transaksi'),
+    );
+    expect(simpan.onPressed, isNotNull);
+
+    await lepas(tester);
+  });
+
   testWidgets('ucapan kedua menggantikan isian ucapan pertama', (tester) async {
     await pasang(tester);
 
     await bukaLembar(tester);
-    mesin.ucap('jajan kopi 18rb pake tunai');
-    await tester.pumpAndSettle();
+    await ucapkan(tester, 'jajan kopi 18rb pake tunai');
 
     await bukaLembar(tester);
-    mesin.ucap('beli bensin 50rb pake bank jago');
-    await tester.pumpAndSettle();
+    await ucapkan(tester, 'beli bensin 50rb pake bank jago');
 
     expect(find.text('50.000'), findsOneWidget);
     expect(find.text('18.000'), findsNothing);
@@ -218,8 +260,7 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.mic));
     await tester.pumpAndSettle();
-    mesin.ucap('beli kopi 20rb pake tunai');
-    await tester.pumpAndSettle();
+    await ucapkan(tester, 'beli kopi 20rb pake tunai');
 
     expect(mesin.kaliMulai, 2);
     expect(find.text('20.000'), findsOneWidget);

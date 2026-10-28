@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:speech_to_text/speech_recognition_error.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+
+import '../../core/debug/log_debug.dart';
 
 /// Antarmuka mesin suara.
 ///
@@ -29,54 +32,47 @@ abstract class MesinSuara {
   Future<void> batalkan();
 }
 
-/// Pembungkus `speech_to_text` dengan locale Indonesia.
+/// Pembungkus `speech_to_text` dengan bahasa Indonesia.
 ///
-/// Satu sesi rekam **harus** diakhiri `stop()` atau `cancel()`. Dokumentasi
-/// paket menyatakan itu, termasuk untuk sesi yang berhenti sendiri karena jeda
-/// habis. Tanpa penutupan, sesi berikutnya sering tidak pernah mulai sehingga
-/// lembar suara terlihat "tidak merespons" pada percobaan kedua.
+/// Urutan dari plugin Android: `notListening` → hasil akhir → `done`. Jadi sesi
+/// tidak boleh ditutup saat `notListening`, dan `cancel()` tidak boleh dipakai
+/// untuk menutup — ia membuang hasil akhir sekaligus memutus sambungan pengenal.
 class SpeechService implements MesinSuara {
-  SpeechService({
-    SpeechToText? speech,
-    this.batasDengar = const Duration(seconds: 20),
-    this.jedaSelesai = const Duration(milliseconds: 1500),
-  }) : _speech = speech ?? SpeechToText();
+  SpeechService({SpeechToText? speech}) : _speech = speech ?? SpeechToText();
 
   final SpeechToText _speech;
-  final Duration batasDengar;
-  final Duration jedaSelesai;
 
-  /// Jeda tunggu hasil akhir setelah mesin berhenti mendengarkan.
+  /// Bahasa pengenalan yang diminta ke mesin suara.
   ///
-  /// Android mengirim `notListening` lebih dulu, lalu hasil akhir menyusul
-  /// (plugin baru mengirim `done` setelah itu). Menutup sesi saat
-  /// `notListening` membuat hasil akhirnya dibuang.
-  static const Duration _tungguHasil = Duration(milliseconds: 700);
+  /// Dipatok, jangan diganti hasil `locales()`: di Android 13+ daftar itu hanya
+  /// memuat bahasa *on-device* dan cadangannya menyasar paket yang bukan
+  /// pengenal di HP Samsung, sehingga isinya bahasa sistem saja dan ucapan
+  /// Indonesia dikenali sebagai Inggris (§4.29).
+  static const String bahasa = 'id_ID';
 
-  /// Jeda diam yang ditoleransi **sebelum** ada kata pertama.
+  /// Nama bahasa untuk ditampilkan ke pengguna.
+  static const String labelBahasa = 'Indonesia';
+
+  /// Batas satu sesi rekam, dan jeda diam yang menutupnya lebih awal.
+  static const Duration batasDengar = Duration(seconds: 30);
+  static const Duration jedaSelesai = Duration(seconds: 3);
+
+  /// Batas menunggu hasil akhir setelah mesin berhenti mendengarkan.
   ///
-  /// `pauseFor` berlaku sejak mikrofon menyala, bukan sejak pengguna mulai
-  /// bicara. Dengan jeda pendek, rekaman berhenti sendiri sebelum sempat
-  /// diucapkan apa pun; karena itu awalnya diberi ruang lebih longgar, lalu
-  /// dipersingkat lewat `changePauseFor` begitu ada kata yang dikenali
-  /// (dokumentasi plugin menyarankan pola ini).
-  static const Duration _jedaAwal = Duration(seconds: 7);
+  /// Lewat dari ini, ucapan terakhir yang sudah dikenali yang dipakai.
+  static const Duration tungguHasilAkhir = Duration(milliseconds: 1200);
 
   bool _siap = false;
   bool _sesiAktif = false;
   bool _membatalkan = false;
-  bool _adaHasil = false;
-  int _percobaan = 0;
-  Timer? _penutupTertunda;
+  bool _mendengar = false;
+  bool _akhirDiterima = false;
 
-  /// Locale yang benar-benar dikenal perangkat.
-  ///
-  /// Memaksa `id_ID` saat perangkat tidak punya modelnya membuat Android
-  /// langsung menolak: rekaman berhenti seketika tanpa satu kata pun. Jadi
-  /// dipakai `id_ID` bila terdaftar, selain itu biarkan perangkat memilih.
-  String? _localeId;
+  /// Ucapan terakhir yang dikenali pada sesi berjalan.
+  String _teksTerakhir = '';
 
-  void Function(String)? _onHasil;
+  Timer? _penutup;
+
   void Function()? _saatSelesai;
   void Function(String pesan)? _saatGalat;
 
@@ -97,39 +93,13 @@ class SpeechService implements MesinSuara {
     } on Object {
       _siap = false;
     }
-
-    // Pencarian locale sengaja **tidak** masuk perhitungan kesiapan: panggilan
-    // platform itu bisa menggantung di sebagian perangkat, dan bila ikut
-    // ditunggu, `siapkan()` tidak pernah selesai — mikrofon lalu tampak mati
-    // total karena tombolnya menolak memulai rekaman.
-    if (_siap) _localeId = await _pilihLocale();
     return _siap;
-  }
-
-  /// `id_ID` bila perangkat mendukungnya, atau `null` untuk locale bawaan.
-  ///
-  /// Dibatasi dua detik: mikrofon harus tetap bisa dipakai walau daftar bahasa
-  /// lama tidak menjawab.
-  Future<String?> _pilihLocale() async {
-    try {
-      final daftar = await _speech.locales().timeout(
-        const Duration(seconds: 2),
-        onTimeout: () => const <LocaleName>[],
-      );
-      for (final bahasa in daftar) {
-        final kode = bahasa.localeId.toLowerCase().replaceAll('-', '_');
-        if (kode == 'id_id' || kode.startsWith('id_')) return bahasa.localeId;
-      }
-    } on Object {
-      // Daftar bahasa tidak terbaca: biarkan perangkat memilih sendiri.
-    }
-    return null;
   }
 
   @override
   Future<void> mulai(void Function(String) onHasil) async {
     if (!_siap) {
-      // Coba siapkan ulang sekali: percobaan pertama bisa gagal karena mesin
+      // Sekali coba siapkan ulang: percobaan pertama bisa gagal karena mesin
       // suara belum selesai menyiapkan dirinya.
       final berhasil = await siapkan(
         saatSelesai: _saatSelesai ?? () {},
@@ -137,52 +107,88 @@ class SpeechService implements MesinSuara {
       );
       if (!berhasil) {
         _saatGalat?.call(
-          'Pengenalan suara HP tidak aktif. Buka Setelan → Bahasa & masukan → '
-          'Input suara, lalu aktifkan layanannya.',
+          'Mikrofon tidak bisa dipakai. Periksa izin mikrofon aplikasi ini.',
         );
         return;
       }
     }
 
     _membatalkan = false;
-    _adaHasil = false;
-    _onHasil = onHasil;
-    _penutupTertunda?.cancel();
+    _teksTerakhir = '';
+    _akhirDiterima = false;
+
+    if (await _dengar(onHasil)) return;
+
+    // Mesin menolak tanpa mengirim status apa pun — biasanya karena sesi
+    // sebelumnya belum benar-benar tertutup. Bersihkan lalu coba sekali lagi;
+    // tanpa ini lembar suara diam saja dan pengguna tidak tahu apa-apa.
+    LogDebug.instance.peringatan(
+      'Input suara: mesin menolak mulai, sesi dibersihkan lalu diulang.',
+    );
+    await _paksaTutup();
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+
+    if (await _dengar(onHasil)) return;
+
+    _sesiAktif = false;
+    LogDebug.instance.galat('Input suara: mikrofon tidak mau menyala.');
+    _saatGalat?.call(
+      'Mikrofon masih dipakai aplikasi lain. Tutup aplikasi itu, lalu coba '
+      'lagi.',
+    );
+  }
+
+  /// Satu percobaan menyalakan mikrofon.
+  ///
+  /// `false` berarti mesin diam saja (tanpa status `listening`), jadi perlu diulang.
+  Future<bool> _dengar(void Function(String) onHasil) async {
+    _mendengar = false;
     _sesiAktif = true;
     try {
       await _speech.listen(
-        onResult: (hasil) {
-          final teks = hasil.recognizedWords.trim();
-          if (teks.isEmpty) return;
-
-          // Kata pertama sudah masuk: mulai hitung jeda pendek untuk sisa
-          // kalimat, supaya rekaman tidak menunggu lama setelah pengguna diam.
-          if (!_adaHasil) {
-            _adaHasil = true;
-            try {
-              _speech.changePauseFor(jedaSelesai);
-            } on Object {
-              // Sesi boleh saja sudah berakhir; jeda awal tetap dipakai.
-            }
-          }
-          onHasil(hasil.recognizedWords);
-        },
+        onResult: (hasil) => _terimaHasil(hasil, onHasil),
         listenOptions: SpeechListenOptions(
-          localeId: _localeId,
+          localeId: bahasa,
           listenFor: batasDengar,
-          pauseFor: _jedaAwal,
+          pauseFor: jedaSelesai,
           partialResults: true,
-          // Galat ditangani sendiri: `cancelOnError` akan menutup sesi sebelum
-          // teks yang sudah dikenali sempat dipakai.
-          cancelOnError: false,
         ),
       );
-    } on Object {
+    } on Object catch (galat) {
       _sesiAktif = false;
-      _saatGalat?.call(
-        'Layanan suara HP tidak merespons. Periksa pengaturan Input suara di '
-        'Setelan, lalu coba lagi.',
-      );
+      LogDebug.instance.galat('Input suara: listen ditolak', galat);
+      _saatGalat?.call('Rekaman tidak bisa dimulai. Coba lagi.');
+      return true;
+    }
+
+    // Status `listening` dikirim plugin sebelum perintah `listen` selesai. Bila
+    // belum terlihat, beri jeda satu frame dulu sebelum menyimpulkan bahwa
+    // mikrofon menolak — jangan membuang sesi yang sebenarnya berjalan.
+    if (!_mendengar) {
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+    }
+    if (!_mendengar) {
+      _sesiAktif = false;
+      return false;
+    }
+    LogDebug.instance.info('Input suara: mikrofon menyala.');
+    return true;
+  }
+
+  void _terimaHasil(
+    SpeechRecognitionResult hasil,
+    void Function(String) onHasil,
+  ) {
+    final teks = hasil.recognizedWords.trim();
+    if (teks.isNotEmpty) {
+      _teksTerakhir = teks;
+      onHasil(teks);
+    }
+    if (hasil.finalResult) {
+      _akhirDiterima = true;
+      // Hasil akhir adalah tanda paling kuat bahwa ucapan sudah lengkap: tutup
+      // sekarang, supaya formulir terisi tanpa menunggu jeda diam.
+      unawaited(_selesaikan());
     }
   }
 
@@ -190,18 +196,83 @@ class SpeechService implements MesinSuara {
   Future<void> berhenti() async {
     if (!_sesiAktif) return;
     try {
-      // `stop` mengirim hasil akhir; status `done` menyusul dan menutup sesi.
+      // `stop` meminta hasil akhir; status `done` menyusul dan menutup sesi.
       await _speech.stop();
     } on Object {
-      await _tutupSesi();
+      await _selesaikan();
+      return;
     }
+    // Kalau mesin tidak melapor apa pun, jangan biarkan tombol menyala terus.
+    _jadwalkanTutup();
   }
 
   @override
   Future<void> batalkan() async {
     _membatalkan = true;
-    _percobaan = 0;
     if (!_sesiAktif) return;
+    await _paksaTutup();
+  }
+
+  void _terimaStatus(String status) {
+    final mendengar = status == 'listening';
+    if (_mendengar != mendengar) {
+      _mendengar = mendengar;
+      LogDebug.instance.info('Input suara: status $status.');
+    }
+
+    if (status == 'done') {
+      // Hasil akhir sudah diterima → tutup seketika. Kalau belum, beri waktu
+      // sebentar: Android mengirim `done` sebelum hasil akhirnya sampai.
+      if (_akhirDiterima) {
+        unawaited(_selesaikan());
+      } else {
+        _jadwalkanTutup();
+      }
+      return;
+    }
+    if (status == 'notListening') {
+      _jadwalkanTutup();
+    }
+  }
+
+  /// Menutup sesi setelah hasil akhir tidak kunjung datang.
+  void _jadwalkanTutup() {
+    if (!_sesiAktif || _penutup != null) return;
+    _penutup = Timer(tungguHasilAkhir, () => unawaited(_selesaikan()));
+  }
+
+  /// Menutup sesi sekali saja, lalu memberi tahu pemanggil.
+  ///
+  /// Memakai `stop`, bukan `cancel`: `cancel` membuang hasil akhir dan memutus
+  /// sambungan pengenal sehingga sesi berikutnya menunggu sambungan baru.
+  Future<void> _selesaikan() async {
+    _penutup?.cancel();
+    _penutup = null;
+    if (!_sesiAktif) return;
+    _sesiAktif = false;
+
+    final batal = _membatalkan;
+    _membatalkan = false;
+
+    if (_speech.isListening) {
+      try {
+        await _speech.stop();
+      } on Object {
+        // Sesi memang sudah berakhir; tidak ada yang perlu ditutup.
+      }
+    }
+
+    if (batal) return;
+    LogDebug.instance.info(
+      'Input suara: sesi ditutup, ${_teksTerakhir.length} karakter dikenali.',
+    );
+    _saatSelesai?.call();
+  }
+
+  /// Membuang sesi berjalan tanpa memedulikan hasilnya.
+  Future<void> _paksaTutup() async {
+    _penutup?.cancel();
+    _penutup = null;
     _sesiAktif = false;
     try {
       await _speech.cancel();
@@ -210,86 +281,18 @@ class SpeechService implements MesinSuara {
     }
   }
 
-  void _terimaStatus(String status) {
-    // `done` = seluruh hasil sudah dikirim → tutup sekarang.
-    if (status == 'done') {
-      _penutupTertunda?.cancel();
-      unawaited(_tutupSesi());
-      return;
-    }
-    // `notListening` hanya berarti mikrofon berhenti; hasil akhirnya menyusul.
-    if (status == 'notListening') {
-      _penutupTertunda?.cancel();
-      _penutupTertunda = Timer(_tungguHasil, () {
-        if (_sesiAktif) unawaited(_tutupSesi());
-      });
-    }
-  }
-
-  /// Menutup sesi sekali saja, lalu memberi tahu pemanggil.
-  ///
-  /// `cancel()` dipakai di sini — bukan `stop()` — karena hasil akhir sudah
-  /// dikirim sebelum status `done`; memanggil `stop()` lagi hanya menambah
-  /// penantian dua detik tanpa hasil baru.
-  Future<void> _tutupSesi({bool beriTahu = true}) async {
-    _penutupTertunda?.cancel();
-    if (!_sesiAktif) return;
-    _sesiAktif = false;
-    final batal = _membatalkan;
-    _membatalkan = false;
-
-    try {
-      await _speech.cancel();
-    } on Object {
-      // Bukan masalah: sesi memang sudah berakhir.
-    }
-
-    if (beriTahu && !batal) _saatSelesai?.call();
-  }
-
   void _terimaGalat(SpeechRecognitionError galat) {
-    // Android sering melaporkan `no_match`/`speech_timeout` tepat setelah
-    // sebagian ucapan dikenali. Kalau sudah ada teks, teks itu yang dipakai —
-    // membuangnya adalah sebab formulir tidak terisi walau pengguna bicara.
-    if (_adaHasil) {
-      unawaited(_tutupSesi());
+    final adaTeks = _teksTerakhir.isNotEmpty;
+    unawaited(_selesaikan());
+    if (adaTeks) {
+      // Ucapan yang sudah dikenali lebih berharga daripada kode galatnya.
+      LogDebug.instance.info(
+        'Input suara: galat ${galat.errorMsg} diabaikan, ucapan sudah terbaca.',
+      );
       return;
     }
-
-    // Sesi pertama bisa gagal karena recognizer belum siap (mis. masih sibuk
-    // melepas sesi sebelumnya). Mencoba ulang sekali-dua kali jauh lebih baik
-    // daripada menutup lembar saat pengguna belum sempat bicara.
-    if (_bolehUlangi(galat) && _percobaan < 2) {
-      _percobaan++;
-      unawaited(_ulangi());
-      return;
-    }
-
-    unawaited(_tutupSesi(beriTahu: false));
+    LogDebug.instance.peringatan('Input suara: galat ${galat.errorMsg}.');
     _saatGalat?.call(_pesanGalat(galat));
-  }
-
-  /// Galat yang biasanya hilang bila sesi diulang.
-  ///
-  /// Plugin menandai **semua** galat sebagai `permanent`, termasuk
-  /// `no_match`/`speech_timeout` yang jelas sementara, jadi penandanya tidak
-  /// dipakai; kode galatnya yang dinilai.
-  static bool _bolehUlangi(SpeechRecognitionError galat) {
-    final kode = galat.errorMsg.toLowerCase();
-    return kode.contains('no_match') ||
-        kode.contains('speech_timeout') ||
-        kode.contains('busy') ||
-        kode.contains('client') ||
-        kode.contains('server');
-  }
-
-  /// Mengulang sesi dengan hasil callback yang sama.
-  Future<void> _ulangi() async {
-    await Future<void>.delayed(const Duration(milliseconds: 400));
-    if (_membatalkan || !_siap) return;
-    final hasil = _onHasil;
-    if (hasil == null) return;
-    await mulai(hasil);
   }
 
   /// Pesan berbahasa Indonesia untuk galat mesin suara.
@@ -310,8 +313,9 @@ class SpeechService implements MesinSuara {
     if (kode.contains('no_match') || kode.contains('speech_timeout')) {
       return 'Ucapan tidak terdengar jelas. Coba ulangi lebih dekat.';
     }
-    if (kode.contains('insufficient')) {
-      return 'Kualitas suara kurang. Coba di tempat yang lebih tenang.';
+    if (kode.contains('language')) {
+      return 'Bahasa Indonesia belum terpasang di pengenalan suara HP. '
+          'Unduh paket bahasanya lewat tombol pengaturan di atas.';
     }
     return 'Rekaman gagal. Coba lagi.';
   }

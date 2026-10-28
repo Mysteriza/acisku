@@ -77,4 +77,16 @@ class IzinService {
       return false;
     }
   }
+
+  /// Membuka layar **Voice input** milik HP.
+  ///
+  /// Bahasa pengenalan suara dan paket bahasanya hanya bisa diatur di sana,
+  /// bukan dari dalam aplikasi. `false` berarti layar itu tidak bisa dibuka.
+  Future<bool> bukaPengaturanSuara() async {
+    try {
+      return await _kanal.invokeMethod<bool>('bukaPengaturanSuara') ?? false;
+    } on Object {
+      return false;
+    }
+  }
 }

@@ -1,25 +1,36 @@
-import 'dart:async';
-
 import 'package:acisku/services/voice/speech_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
-/// Mesin pengenal palsu yang bisa memicu status dan hasil seperti Android.
+/// Mesin pengenal palsu yang meniru urutan kejadian plugin di Android:
+/// `listening` → hasil sementara → hasil akhir → `notListening` → `done`.
 class _SpeechPalsu extends SpeechToText {
   _SpeechPalsu() : super.withMethodChannel();
 
   void Function(String)? _status;
   void Function(SpeechRecognitionError)? _galat;
-  void Function(String)? _hasil;
+  void Function(SpeechRecognitionResult)? _kandidat;
 
   int kaliListen = 0;
   int kaliStop = 0;
   int kaliCancel = 0;
-  bool bolehListen = true;
+
+  /// Berapa kali daftar bahasa perangkat diminta.
+  ///
+  /// Harus tetap nol: memanggilnya membuat mikrofon menunggu, dan pada HP
+  /// berbahasa Inggris membuat pengenalan jatuh ke bahasa sistem.
+  int kaliLocales = 0;
+
+  /// Jumlah percobaan `listen` pertama yang ditolak **tanpa kabar apa pun**,
+  /// seperti plugin saat sesi sebelumnya belum benar-benar tertutup.
+  int tolakDiamKali = 0;
+
+  /// Bila benar, `listen` melempar seperti mesin yang benar-benar bermasalah.
+  bool meledak = false;
+
   SpeechListenOptions? opsiTerakhir;
-  Duration? jedaDiubah;
 
   @override
   Future<bool> initialize({
@@ -49,53 +60,50 @@ class _SpeechPalsu extends SpeechToText {
     SpeechListenOptions? listenOptions,
   }) async {
     kaliListen++;
-    if (!bolehListen) throw Exception('mic busy');
     opsiTerakhir = listenOptions;
-    _hasil = (teks) => onResult?.call(
-      SpeechRecognitionResult([
-        SpeechRecognitionWords(teks, null, 1),
-      ], ResultType.finalResult.value),
-    );
+    if (meledak) throw Exception('mic rusak');
+    if (tolakDiamKali > 0) {
+      tolakDiamKali--;
+      return;
+    }
+    _kandidat = onResult;
+    _status?.call('listening');
   }
 
   @override
   Future<void> stop() async {
     kaliStop++;
-    // Mesin sungguhan mengirim hasil akhir lalu status `done`.
-    _hasil?.call('ucapan terakhir');
-    _status?.call('done');
+    // `stop` meminta hasil akhir: mesin mengirimnya, lalu menutup sesi.
+    ucapkan('ucapan terakhir', akhir: true);
+    tutupSesi();
   }
 
   @override
   Future<void> cancel() async {
     kaliCancel++;
+    _kandidat = null;
     _status?.call('notListening');
   }
 
   @override
-  void changePauseFor(Duration pauseFor) {
-    jedaDiubah = pauseFor;
-  }
-
-  @override
   Future<List<LocaleName>> locales() async {
-    if (gantungLocale) {
-      // Meniru perangkat yang tidak menjawab daftar bahasa sama sekali.
-      return Completer<List<LocaleName>>().future;
-    }
-    return daftarLocale;
+    kaliLocales++;
+    return [LocaleName('en_US', 'English (United States)')];
   }
 
-  bool gantungLocale = false;
+  /// Hasil pengenalan. Tanpa [akhir] ia bertindak sebagai hasil sementara.
+  void ucapkan(String teks, {bool akhir = false}) => _kandidat?.call(
+    SpeechRecognitionResult([
+      SpeechRecognitionWords(teks, null, 1),
+    ], (akhir ? ResultType.finalResult : ResultType.partial).value),
+  );
 
-  /// Perangkat yang tidak menyediakan bahasa Indonesia sama sekali.
-  List<LocaleName> daftarLocale = [
-    LocaleName('en_US', 'English (United States)'),
-    LocaleName('id_ID', 'Bahasa Indonesia'),
-  ];
+  /// Android menutup sesi dengan `notListening` lalu `done`.
+  void tutupSesi() {
+    _status?.call('notListening');
+    _status?.call('done');
+  }
 
-  void kirimStatus(String status) => _status?.call(status);
-  void ucapkan(String teks) => _hasil?.call(teks);
   void kirimGalat(String pesan, {bool permanen = false}) =>
       _galat?.call(SpeechRecognitionError(pesan, permanen));
 }
@@ -103,210 +111,222 @@ class _SpeechPalsu extends SpeechToText {
 void main() {
   late _SpeechPalsu mesin;
   late SpeechService layanan;
-  var selesai = 0;
-  final galat = <String>[];
-  final teks = <String>[];
+  late int selesai;
+  late List<String> galat;
+  late List<String> teks;
 
   setUp(() {
     mesin = _SpeechPalsu();
     layanan = SpeechService(speech: mesin);
     selesai = 0;
-    galat.clear();
-    teks.clear();
+    galat = [];
+    teks = [];
   });
 
   Future<void> siapkan() =>
       layanan.siapkan(saatSelesai: () => selesai++, saatGalat: galat.add);
 
-  test('sesi ditutup sendiri ketika mesin melapor selesai', () async {
-    await siapkan();
-    await layanan.mulai(teks.add);
-    mesin.kirimStatus('done');
-    await Future<void>.delayed(Duration.zero);
-
-    // `cancel` wajib dipanggil supaya sesi berikutnya tidak tertahan.
-    expect(mesin.kaliCancel, 1);
-    expect(selesai, 1);
-  });
-
-  test('sesi kedua tetap berjalan setelah sesi pertama selesai', () async {
-    await siapkan();
-
-    await layanan.mulai(teks.add);
-    mesin.kirimStatus('notListening');
-    mesin.kirimStatus('done');
-    await Future<void>.delayed(Duration.zero);
-
-    await layanan.mulai(teks.add);
-    mesin.kirimStatus('done');
-    await Future<void>.delayed(Duration.zero);
-
-    // Bug lama: percobaan kedua tidak pernah menghasilkan apa pun.
-    expect(mesin.kaliListen, 2);
-    expect(selesai, 2);
-  });
-
-  test('notListening saja tetap menutup sesi setelah jeda singkat', () async {
-    await siapkan();
-    await layanan.mulai(teks.add);
-
-    // Mesin berhenti mendengarkan; hasil akhirnya bisa menyusul.
-    mesin.kirimStatus('notListening');
-    await Future<void>.delayed(const Duration(milliseconds: 900));
-
-    expect(selesai, 1);
-    expect(mesin.kaliCancel, 1);
-  });
-
   test(
-    'menekan tombol lagi memakai stop dan menghasilkan hasil akhir',
+    'bahasa Indonesia dipatok, bukan diambil dari daftar perangkat',
     () async {
       await siapkan();
       await layanan.mulai(teks.add);
-      await layanan.berhenti();
 
-      expect(mesin.kaliStop, 1);
-      expect(teks, ['ucapan terakhir']);
-      expect(selesai, 1);
+      // HP berbahasa Inggris hanya mendaftarkan en_US. Kalau locale mengikuti
+      // daftar itu, ucapan Indonesia dikenali sebagai bahasa Inggris.
+      expect(mesin.opsiTerakhir?.localeId, 'id_ID');
+      expect(mesin.kaliLocales, 0);
     },
   );
+
+  test('merekam memakai batas 30 detik dan jeda diam 3 detik', () async {
+    await siapkan();
+    await layanan.mulai(teks.add);
+
+    expect(mesin.opsiTerakhir?.listenFor, const Duration(seconds: 30));
+    expect(mesin.opsiTerakhir?.pauseFor, const Duration(seconds: 3));
+    expect(mesin.opsiTerakhir?.partialResults, isTrue);
+  });
+
+  test('hasil akhir menutup sesi tanpa membatalkannya', () async {
+    await siapkan();
+    await layanan.mulai(teks.add);
+
+    mesin.ucapkan('beli makan ayam 17000', akhir: true);
+    await Future<void>.delayed(Duration.zero);
+
+    // `cancel` membuang hasil akhir dan memutus sambungan pengenal — itulah
+    // sebabnya jeda panjang dan lembar yang diam.
+    expect(mesin.kaliCancel, 0);
+    expect(selesai, 1);
+    expect(teks.last, 'beli makan ayam 17000');
+  });
+
+  test('hasil sementara tidak menutup sesi lebih awal', () async {
+    await siapkan();
+    await layanan.mulai(teks.add);
+
+    mesin.ucapkan('beli makan');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(selesai, 0);
+    expect(mesin.kaliCancel, 0);
+  });
+
+  test(
+    'notListening menunggu hasil akhir, bukan langsung membuang ucapan',
+    () async {
+      await siapkan();
+      await layanan.mulai(teks.add);
+
+      mesin.ucapkan('beli makan kwetiau 17000');
+      mesin.tutupSesi();
+      // Hasil akhir datang setelah status penutup, seperti di Android.
+      mesin.ucapkan('beli makan kwetiau 17000 pakai BRI', akhir: true);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(selesai, 1);
+      expect(teks.last, 'beli makan kwetiau 17000 pakai BRI');
+      expect(mesin.kaliCancel, 0);
+    },
+  );
+
+  test('sesi tanpa hasil akhir tetap ditutup setelah menunggu', () async {
+    await siapkan();
+    await layanan.mulai(teks.add);
+
+    mesin.ucapkan('beli makan kwetiau');
+    mesin.tutupSesi();
+    await Future<void>.delayed(
+      SpeechService.tungguHasilAkhir + const Duration(milliseconds: 300),
+    );
+
+    expect(selesai, 1);
+    // Ucapan sementara tetap dipakai, bukan dibuang.
+    expect(teks.last, 'beli makan kwetiau');
+  });
+
+  test('sesi kedua berjalan setelah sesi pertama selesai', () async {
+    await siapkan();
+
+    await layanan.mulai(teks.add);
+    mesin.ucapkan('jajan kopi 18000', akhir: true);
+    await Future<void>.delayed(Duration.zero);
+
+    await layanan.mulai(teks.add);
+    final sebelum = teks.length;
+    expect(sebelum, 1);
+    mesin.ucapkan('beli bensin 50000', akhir: true);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(mesin.kaliListen, 2);
+    expect(selesai, 2);
+    // Ucapan sesi pertama tidak boleh terbawa ke sesi kedua.
+    expect(teks.skip(sebelum), ['beli bensin 50000']);
+  });
+
+  test(
+    'mesin yang menolak diam-diam dibersihkan lalu diulang sekali',
+    () async {
+      await siapkan();
+      mesin.tolakDiamKali = 1;
+
+      await layanan.mulai(teks.add);
+
+      // Percobaan pertama tidak menghasilkan status apa pun; sesi dibersihkan
+      // lalu mikrofon dinyalakan lagi.
+      expect(mesin.kaliListen, 2);
+      expect(mesin.kaliCancel, 1);
+      expect(galat, isEmpty);
+
+      mesin.ucapkan('beli makan 20000', akhir: true);
+      await Future<void>.delayed(Duration.zero);
+      expect(teks.last, 'beli makan 20000');
+    },
+  );
+
+  test('penolakan diam yang berulang dilaporkan, bukan didiamkan', () async {
+    await siapkan();
+    mesin.tolakDiamKali = 99;
+
+    await layanan.mulai(teks.add);
+
+    expect(mesin.kaliListen, 2);
+    expect(galat.single, contains('Mikrofon masih dipakai'));
+  });
+
+  test('menekan tombol lagi memakai stop dan memakai hasil akhirnya', () async {
+    await siapkan();
+    await layanan.mulai(teks.add);
+    await layanan.berhenti();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(mesin.kaliStop, 1);
+    expect(teks.last, 'ucapan terakhir');
+    expect(selesai, 1);
+  });
 
   test('Batal membuang sesi tanpa memicu selesai', () async {
     await siapkan();
     await layanan.mulai(teks.add);
     await layanan.batalkan();
 
-    expect(mesin.kaliCancel, greaterThanOrEqualTo(1));
+    expect(mesin.kaliCancel, 1);
     expect(selesai, 0);
   });
 
-  test('galat tanpa hasil tampil sebagai pesan Indonesia', () async {
+  test('galat tanpa ucapan tampil sebagai pesan Indonesia', () async {
     await siapkan();
     await layanan.mulai(teks.add);
     mesin.kirimGalat('error_network');
     await Future<void>.delayed(Duration.zero);
 
     expect(galat.single, contains('koneksi'));
-    expect(selesai, 0);
-    expect(mesin.kaliCancel, 1);
   });
 
-  test('galat setelah ada ucapan tetap dipakai, bukan dibuang', () async {
+  test('galat diabaikan bila ucapan sudah terbaca', () async {
     await siapkan();
     await layanan.mulai(teks.add);
-    mesin.ucapkan('beli kopi 25rb pake tunai');
-    // Android sering melaporkan no_match tepat setelah sebagian ucapan dikenali.
+
+    // Android sering melapor `no_match`/`speech_timeout` setelah sebagian
+    // ucapan dikenali; teksnya lebih berharga daripada kode galat.
+    mesin.ucapkan('beli makan ayam 17000');
     mesin.kirimGalat('error_no_match');
     await Future<void>.delayed(Duration.zero);
 
+    expect(galat, isEmpty);
     expect(selesai, 1);
-    expect(galat, isEmpty);
-    expect(teks.last, 'beli kopi 25rb pake tunai');
+    expect(teks.last, 'beli makan ayam 17000');
   });
 
-  test('galat sementara diulang otomatis, bukan menutup lembar', () async {
+  test('galat bahasa menunjuk ke pengaturan paket bahasa', () async {
     await siapkan();
     await layanan.mulai(teks.add);
+    mesin.kirimGalat('error_language_unavailable');
+    await Future<void>.delayed(Duration.zero);
 
-    // Recognizer belum siap dan belum sempat bicara: putaran pertama gagal.
-    mesin.kirimGalat('error_no_match');
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-
-    // Sesi dimulai lagi dan tidak ada pesan galat yang ditampilkan.
-    expect(mesin.kaliListen, 2);
-    expect(galat, isEmpty);
-    expect(selesai, 0);
+    expect(galat.single, contains('paket bahasanya'));
   });
 
-  test('galat permanen tetap dilaporkan tanpa diulang', () async {
-    await siapkan();
-    await layanan.mulai(teks.add);
-    mesin.kirimGalat('error_permission');
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-
-    expect(mesin.kaliListen, 1);
-    expect(galat.single, contains('Izin mikrofon'));
-  });
-
-  test('locale Indonesia dipakai bila perangkat punya', () async {
-    await siapkan();
-    await layanan.mulai(teks.add);
-
-    expect(mesin.opsiTerakhir?.localeId, 'id_ID');
-  });
-
-  test('locale tidak dipaksa bila perangkat tidak punya bahasa Indonesia', () async {
-    mesin.daftarLocale = [LocaleName('en_US', 'English (US)')];
-    await siapkan();
-    await layanan.mulai(teks.add);
-
-    // Memaksa id_ID di perangkat tanpa modelnya membuat rekaman gagal seketika.
-    expect(mesin.opsiTerakhir?.localeId, isNull);
-  });
-
-  test('mesin tetap siap walau daftar bahasa menggantung', () async {
-    mesin.gantungLocale = true;
-    final jam = Stopwatch()..start();
-
-    final hasil = await layanan.siapkan(
-      saatSelesai: () => selesai++,
-      saatGalat: galat.add,
-    );
-    jam.stop();
-
-    // Penyiapan mikrofon tidak boleh ikut tertahan oleh panggilan platform itu.
-    expect(hasil, isTrue);
-    expect(jam.elapsed, lessThan(const Duration(seconds: 5)));
-
-    await layanan.mulai(teks.add);
-    expect(mesin.kaliListen, 1);
-  });
   test('mulai menyiapkan ulang sendiri bila belum siap', () async {
-    // Belum pernah dipanggil siapkan sama sekali.
     await layanan.mulai(teks.add);
 
     expect(mesin.kaliListen, 1);
     expect(galat, isEmpty);
   });
 
-  test('opsi merekam memakai locale Indonesia dan hasil parsial', () async {
+  test('mesin yang melempar galat melapor tanpa menggantung', () async {
     await siapkan();
+    mesin.meledak = true;
     await layanan.mulai(teks.add);
 
-    // Galat ditangani sendiri supaya teks yang sudah dikenali tidak dibuang.
-    expect(mesin.opsiTerakhir?.cancelOnError, isFalse);
-    expect(mesin.opsiTerakhir?.partialResults, isTrue);
-  });
+    expect(galat.single, contains('tidak bisa dimulai'));
 
-  test('jeda diam awal longgar, lalu dipersingkat setelah ada kata', () async {
-    await siapkan();
+    // Percobaan berikutnya harus bisa berjalan lagi.
+    mesin.meledak = false;
     await layanan.mulai(teks.add);
-
-    // Sebelum ada kata, beri waktu untuk mulai bicara.
-    expect(mesin.opsiTerakhir?.pauseFor, const Duration(seconds: 7));
-
-    mesin.ucapkan('beli kopi');
-
-    // Setelah kata pertama, sisa kalimat tidak perlu menunggu lama.
-    expect(mesin.jedaDiubah, const Duration(milliseconds: 1500));
-    expect(mesin.kaliListen, 1);
+    mesin.ucapkan('beli makan 15000', akhir: true);
+    await Future<void>.delayed(Duration.zero);
+    expect(selesai, 1);
   });
-
-  test(
-    'mesin yang menolak listen tidak meninggalkan sesi menggantung',
-    () async {
-      await siapkan();
-      mesin.bolehListen = false;
-      await layanan.mulai(teks.add);
-
-      expect(galat.single, contains('tidak merespons'));
-
-      // Percobaan berikutnya harus bisa berjalan lagi.
-      mesin.bolehListen = true;
-      await layanan.mulai(teks.add);
-      mesin.kirimStatus('done');
-      await Future<void>.delayed(Duration.zero);
-      expect(selesai, 1);
-    },
-  );
 }

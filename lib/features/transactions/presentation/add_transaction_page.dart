@@ -16,6 +16,7 @@ import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/komponen.dart';
 import '../../../core/widgets/konfirmasi_hapus.dart';
+import '../../../services/permissions/izin_service.dart';
 import '../../../services/voice/penafsir_transaksi.dart';
 import '../../../services/voice/speech_service.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
@@ -297,8 +298,11 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     _suaraTerbuka = false;
     if (hasil == null || hasil.isEmpty || !mounted) return;
 
-    final daftarDompet = ref.read(dompetAktifProvider).value ?? [];
-    final daftarKategori = ref.read(kategoriSemuaProvider).value ?? [];
+    // Dibaca dari provider yang sudah ditampilkan halaman ini. Provider yang
+    // belum ditonton bernilai null di sini, dan daftar kosong itulah yang dulu
+    // membuat kategori tidak pernah ikut terisi (§4.31b).
+    final daftarDompet = ref.read(dompetAktifProvider).value ?? const [];
+    final daftarKategori = ref.read(kategoriSemuaProvider).value ?? const [];
     final catatanLama = ref.read(catatanTerbaruProvider).value ?? const [];
 
     // Pengenalan sepenuhnya lokal: tidak ada panggilan AI, jadi formulir terisi
@@ -346,8 +350,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
+    // Satu daftar kategori untuk seluruh halaman, disaring per jenis di bawah.
+    final kategori = ref.watch(kategoriSemuaProvider);
     final dompet = ref.watch(dompetAktifProvider);
-    final kategori = ref.watch(kategoriTipeProvider(_tipe));
 
     return Scaffold(
       appBar: AppBar(
@@ -595,7 +600,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
             kategori.when(
               loading: () => const LinearProgressIndicator(),
               error: (_, _) => const Text('Kategori tidak dapat dimuat.'),
-              data: (daftar) => GridView.count(
+              data: (semua) => GridView.count(
                 crossAxisCount: 2,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -603,24 +608,25 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                 crossAxisSpacing: Spacing.sm,
                 childAspectRatio: 3.4,
                 children: [
-                  for (final k in daftar)
-                    _PetakKategori(
-                      kategori: k,
-                      aktif: _categoryId == k.id,
-                      onTap: () {
-                        if (!_jumlahTerisi) {
-                          _ingatkan(
-                            'Isi nominal dulu sebelum memilih kategori.',
-                          );
-                          return;
-                        }
-                        if (!_dompetTerpilih) {
-                          _ingatkan('Pilih dompet dulu, lalu kategori.');
-                          return;
-                        }
-                        setState(() => _categoryId = k.id);
-                      },
-                    ),
+                  for (final k in semua)
+                    if (k.tipe == _tipe)
+                      _PetakKategori(
+                        kategori: k,
+                        aktif: _categoryId == k.id,
+                        onTap: () {
+                          if (!_jumlahTerisi) {
+                            _ingatkan(
+                              'Isi nominal dulu sebelum memilih kategori.',
+                            );
+                            return;
+                          }
+                          if (!_dompetTerpilih) {
+                            _ingatkan('Pilih dompet dulu, lalu kategori.');
+                            return;
+                          }
+                          setState(() => _categoryId = k.id);
+                        },
+                      ),
                 ],
               ),
             ),
@@ -868,9 +874,10 @@ class _LembarSuaraState extends State<_LembarSuara> {
   late final MesinSuara _layanan = widget.layanan ?? SpeechService();
 
   /// Pengaman tampilan: mesin suara boleh saja tidak sempat melapor selesai,
-  /// tetapi tombol tidak boleh terus terlihat merekam. Batasnya di atas
-  /// `listenFor` milik [SpeechService] (25 detik).
-  static const Duration _batasMerekam = Duration(seconds: 30);
+  /// tetapi tombol tidak boleh terus terlihat merekam. Nilainya sama dengan
+  /// [SpeechService.batasDengar] supaya penjaga ini hanya menjadi jaring
+  /// pengaman, bukan menghentikan rekaman lebih awal.
+  static const Duration _batasMerekam = SpeechService.batasDengar;
 
   String _teks = '';
   String? _galat;
@@ -971,12 +978,20 @@ class _LembarSuaraState extends State<_LembarSuara> {
     });
   }
 
-  /// Menutup lembar dengan ucapan terakhir. Teks kosong berarti tidak ada
-  /// yang perlu diisikan, jadi lembar tetap terbuka supaya bisa diulang.
+  /// Menutup lembar dengan ucapan terakhir; teks kosong ditolak dengan pesan,
+  /// bukan diam.
   void _terapkan() {
     if (_ditutup) return;
     final teks = _teks.trim();
-    if (teks.isEmpty) return;
+    if (teks.isEmpty) {
+      if (_galat == null) {
+        setState(
+          () => _galat =
+              'Ucapan tidak terdengar. Ketuk mikrofon untuk mengulang.',
+        );
+      }
+      return;
+    }
     _ditutup = true;
     Navigator.of(context).pop(teks);
   }
@@ -987,6 +1002,20 @@ class _LembarSuaraState extends State<_LembarSuara> {
     await _layanan.batalkan();
     if (!mounted) return;
     Navigator.of(context).pop();
+  }
+
+  /// Mengantar pengguna ke layar Voice input milik HP.
+  ///
+  /// Bahasa pengenalan suara hanya bisa diubah di sana; aplikasi tidak bisa
+  /// memaksa bahasa yang belum terpasang di perangkat.
+  Future<void> _bukaPengaturanSuara() async {
+    final terbuka = await IzinService().bukaPengaturanSuara();
+    if (!mounted || terbuka) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Pengaturan suara tidak bisa dibuka dari sini.'),
+      ),
+    );
   }
 
   @override
@@ -1018,7 +1047,40 @@ class _LembarSuaraState extends State<_LembarSuara> {
               textAlign: TextAlign.center,
               style: tema.textTheme.bodySmall,
             ),
-            const SizedBox(height: Spacing.lg),
+            const SizedBox(height: Spacing.sm),
+            // Bahasa yang diminta ke mesin suara. Ditampilkan karena bila HP
+            // menyetel bahasa lain, ucapan Indonesia dikenali sebagai bahasa
+            // itu — dan itu tidak bisa diubah dari dalam aplikasi.
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.translate,
+                  size: 16,
+                  color: tema.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: Spacing.xs),
+                Flexible(
+                  child: Text(
+                    'Bahasa: ${SpeechService.labelBahasa} '
+                    '(${SpeechService.bahasa})',
+                    style: tema.textTheme.bodySmall?.copyWith(
+                      color: tema.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Spacing.xs),
+                TextButton(
+                  onPressed: _bukaPengaturanSuara,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
+                  ),
+                  child: const Text('Ubah'),
+                ),
+              ],
+            ),
+            const SizedBox(height: Spacing.sm),
             Container(
               constraints: const BoxConstraints(minHeight: 84),
               padding: const EdgeInsets.all(Spacing.md),

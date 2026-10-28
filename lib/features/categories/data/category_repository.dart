@@ -19,12 +19,6 @@ class CategoryRepository {
             ]))
           .watch();
 
-  Stream<List<Kategori>> watchTipe(String tipe) =>
-      (_db.select(_db.categories)
-            ..where((t) => t.dihapusPada.isNull() & t.tipe.equals(tipe))
-            ..orderBy([(t) => OrderingTerm.asc(t.urutan)]))
-          .watch();
-
   Future<String> simpan({
     String? id,
     required String nama,

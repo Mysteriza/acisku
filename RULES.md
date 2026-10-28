@@ -95,6 +95,12 @@ Bagian ini hanya yang khusus Acisku.
    root → `index_repository` untuk proyek ini → baru melapor. Kalau server MCP
    sedang dimatikan, **sebutkan di laporan** bahwa reindex belum dijalankan —
    jangan diamkan.
+   - Tool MCP hanya tersedia bila server sudah tersambung **dan** sesi chat
+     dimulai setelahnya. Kalau tool-nya belum ada di sesi, jalankan lewat CLI
+     server itu sendiri:
+     `codebase-memory-mcp cli index_repository --repo-path "d:\Devs\Mobile\Acisku" --mode full --persistence true`
+     lalu buktikan dengan `cli index_status --project D-Devs-Mobile-Acisku`.
+     Nama proyeknya mengikuti folder: `D-Devs-Mobile-Acisku`.
 8. **Build rilis untuk HP wajib memakai kunci rilis**, bukan kunci debug:
    pastikan `android/key.properties` ada, lalu buktikan dengan
    `apksigner verify --print-certs`.
@@ -311,22 +317,67 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     menyala seketika — tidak perlu ketukan kedua. _(Aturan 2026-10-27 pagi yang
     meminta mikrofon menunggu ditekan **diganti** oleh aturan ini.)_ Tombol yang
     sama menghentikan rekaman lebih awal.
-29. **Hasil akhir tidak boleh dibuang.** Android mengirim `notListening` sebelum
-    hasil akhirnya, dan sering melaporkan `no_match`/`speech_timeout` tepat
-    setelah sebagian ucapan dikenali. Karena itu `SpeechService` menunggu sesaat
-    sebelum menutup sesi, dan bila sudah ada teks maka teks itu yang dipakai —
-    bukan pesan galat. Ini yang membuat autofill diam walau pengguna bicara.
-30. **Jangan memaksa locale yang belum tentu ada, dan ulangi galat sementara.**
-    Locale `id_ID` hanya dipakai bila perangkat mendaftarkannya; kalau tidak,
-    biarkan perangkat memilih bahasanya — memaksa locale yang tidak ada membuat
-    Android menolak sesi seketika, sehingga rekaman berhenti sebelum pengguna
-    bicara. Galat `no_match`, `speech_timeout`, `busy`, `client`, dan `server`
-    diulang otomatis (maksimal dua kali); hanya galat izin/jaringan yang
-    dilaporkan sebagai pesan.
-31. **Jeda diam awal longgar, lalu dipersingkat.** `pauseFor` dihitung sejak
-    mikrofon menyala, bukan sejak pengguna mulai bicara; nilainya 7 detik lalu
-    diturunkan ke 1,5 detik lewat `changePauseFor` begitu ada kata pertama
-    (pola yang dianjurkan dokumentasi plugin).
+29. **Bahasa rekaman dipatok `id_ID`, tidak pernah ditanyakan ke perangkat.**
+    Ini hasil pemulihan ke versi paling awal yang berfungsi (commit `5a10df8`).
+    Jangan mengembalikan `locales()` atau locale pilihan perangkat.
+    - Bukti dari HP pemilik (Samsung SM-A546E, OneUI 8.5/Android 16): satu-satunya
+      `RecognitionService` adalah
+      `com.google.android.tts/...GoogleTTSRecognitionService`, sedangkan
+      `locales()` versi Android 13+ memakai
+      `checkRecognitionSupport` dan cadangannya menyasar paket
+      `com.google.android.googlequicksearchbox` — paket yang bukan pengenal di
+      HP ini. Akibatnya daftar bahasa hanya berisi bahasa sistem (`en_US`),
+      pemilihan locale gagal, `localeId` menjadi `null`, dan **ucapan Indonesia
+      dikenali sebagai bahasa Inggris**.
+    - **Bahasa ponsel berbahasa Inggris bukan halangan.** `EXTRA_LANGUAGE=id_ID`
+      mengalahkan bahasa sistem; itu sebabnya versi awal berfungsi walau
+      pengaturan ponsel berbahasa Inggris. Jangan menyimpulkan bug bahasa dari
+      bahasa sistem tanpa memeriksa perilaku ini.
+    - Memanggil `locales()` juga memakan sekitar 2 detik sebelum mikrofon hidup;
+      itulah jeda yang dikeluhkan. Karena itu tes menjaga `kaliLocales == 0`.
+30. **Sesi ditutup dengan `stop`, tidak pernah dengan `cancel`.** Urutan nyata
+    dari plugin Android: `notListening` → hasil akhir → `done`. Jadi:
+    - `notListening` **tidak boleh** menutup sesi. Yang terjadi adalah menunggu
+      hasil akhir paling lama `SpeechService.tungguHasilAkhir` (1,2 detik),
+      lalu memakai ucapan terakhir yang sudah dikenali.
+    - Hasil akhir (`finalResult`) menutup sesi seketika — inilah yang membuat
+      formulir terisi cepat, tanpa menunggu jeda diam 3 detik.
+    - `cancel()` membuang hasil akhir **dan** memutus sambungan ke pengenal;
+      menyambung lagi butuh lama. Ini penyebab dua keluhan sekaligus: rekaman
+      kedua "tidak memberi respons apa pun" (hasil akhirnya dibuang) dan
+      percobaan berikutnya butuh 10–15 detik (sambungan dibuat ulang).
+      `cancel()` hanya untuk Batal dan `dispose`.
+    - Kegagalan menyalakan mikrofon dikenali dari tidak adanya status
+      `listening` setelah `listen` (plugin mengembalikan `false` tanpa melempar
+      apa pun). Sesi dibersihkan lalu diulang **sekali**; bila masih gagal,
+      alasannya ditampilkan. Jangan biarkan lembar diam.
+    - Galat tanpa teks dilaporkan; galat yang datang setelah ada teks diabaikan,
+      karena ucapannya lebih berharga daripada kode galatnya.
+31. **Batas rekam tetap 30 detik dan jeda diam 3 detik.** Nilai ini yang
+    teruji; jangan menambahkan `changePauseFor` atau jeda diam bertingkat.
+    Mikrofon yang menyala lama dengan jeda panjang membuat lembar suara terasa
+    macet, dan pengguna tidak pernah menunggu lebih dari 30 detik.
+31a. **Bahasa yang sedang dipakai harus terlihat, dan bisa diubah dari aplikasi.**
+    Lembar suara menampilkan baris `Bahasa: Indonesia (id_ID)` beserta tombol
+    **Ubah**. Tombol itu memanggil kanal `acisku/izin` →
+    `bukaPengaturanSuara`, yang membuka
+    `samsung.voiceinput.action.GLOBAL_VOICE_INPUT_SETTINGS` (layar *Voice input*
+    berisi daftar paket bahasa offline), lalu
+    `Settings.ACTION_VOICE_INPUT_SETTINGS`, lalu detail aplikasi sebagai
+    cadangan terakhir. Jangan menampilkan pilihan bahasa di dalam aplikasi,
+    karena bahasa pengenal hanya bisa diganti lewat pengaturan sistem.
+31b. **Jalur suara hanya membaca data yang sudah ditampilkan layar itu.**
+    `ref.read(provider).value` bernilai `null` selama provider belum pernah
+    ditonton, dan daftar kosong itu membuat dompet/kategori tidak terisi.
+    Karena itu halaman Tambah Transaksi menonton **satu** `kategoriSemuaProvider`
+    di `build` (disaring per jenis di dalam widget) dan mengambil daftarnya
+    dengan `ref.read(...).value` saat suara selesai.
+    - Jangan membaca provider yang belum ditonton di jalur ini, dan jangan
+      menunggu `.future`-nya: menunggu provider stream yang baru dibuat bisa
+      menggantung tanpa batas waktu pada pengujian widget, dan pada perangkat
+      menambah jeda sebelum formulir terisi.
+    - Jalur suara harus tetap sinkron setelah lembar ditutup: tidak ada
+      `await` sebelum `setState`, jadi formulir terisi pada frame berikutnya.
 32. **Layar transparansi widget harus ikut mode gelap perangkat.** Warnanya dari
     `@color/widget_*` yang punya pasangan `values-night`; jangan menulis warna
     tetap di layout. Tema layar `TemaKonfigurasiWidget` memakai warna yang sama
@@ -1116,6 +1167,130 @@ Catatan: gunakan emulator Android; selalu ikuti aturan global.
     tepi kanan teks 970 px terhadap tepi dalam kartu ±990 px.
 - Instruksi pemilik kedua: **reindex codebase-memory MCP setiap selesai build
   `.apk`** → menjadi §2.7c.
+
+### 2026-10-28 — Voice dikembalikan ke versi awal (bahasa Indonesia)
+
+- Instruksi pemilik (7 poin): mikrofon terasa lambat ±2 detik, ucapan Indonesia
+  ditulis sebagai bahasa Inggris, minta **kembali ke versi paling awal** yang
+  berfungsi lalu pelajari apa yang berubah, tambahkan keterangan bahasa aktif,
+  tambahkan jalan pintas ke pengaturan bahasa suara HP, dan audit langsung ke
+  HP lewat USB debugging (bukan emulator).
+- Audit HP `RRCW00000000` (Samsung SM-A546E, OneUI 8.5/Android 16):
+  - `settings get secure voice_recognition_service` →
+    `com.google.android.tts/…GoogleTTSRecognitionService`.
+  - `cmd package query-services -a android.speech.RecognitionService` →
+    **1 layanan** (hanya itu).
+  - Layar *Voice input* (`samsung.voiceinput.action.GLOBAL_VOICE_INPUT_SETTINGS`)
+    memang sudah berbahasa **Bahasa Indonesia** dengan paket offline terunduh.
+    Jadi pengaturan HP bukan penyebabnya.
+- Sebab sebenarnya: `SpeechService` versi baru memanggil `locales()` lalu memilih
+  locale dari daftar perangkat. Di Android 13+ plugin memakai
+  `checkRecognitionSupport`, dan cadangannya menyasar paket
+  `com.google.android.googlequicksearchbox` — bukan pengenal yang ada di HP ini.
+  Daftar yang kembali hanya bahasa sistem (`en_US`), pencarian `id_` gagal,
+  `localeId` menjadi `null`, Android memakai bahasa sistem → **Inggris**.
+  Panggilan itu sendiri memakan ±2 detik → **jeda sebelum mikrofon menyala**.
+  Bahasa ponsel yang diset English memang berpengaruh: itulah yang membuat
+  locale turunan jatuh ke Inggris. Memaksa `id_ID` mengalahkannya.
+- Perbaikan: `SpeechService` dikembalikan ke bentuk commit `5a10df8`
+  (`localeId: 'id_ID'`, `listenFor` 30 detik, `pauseFor` 3 detik,
+  `partialResults`), tanpa `locales()`, tanpa `changePauseFor`, tanpa penantian
+  hasil akhir, tanpa pengulangan galat. → §4.29–31.
+- Tambahan: baris `Bahasa: Indonesia (id_ID)` + tombol **Ubah** di lembar suara,
+  kanal `acisku/izin` → `bukaPengaturanSuara` (tiga intent berurutan). → §4.31a.
+- Tes: `test/services/voice/speech_service_test.dart` ditulis ulang (12 tes)
+  dengan mesin palsu yang mencatat `kaliListen/kaliStop/kaliCancel/kaliLocales`
+  dan `opsiTerakhir`; satu tes menjaga `localeId == 'id_ID'` **dan**
+  `kaliLocales == 0` supaya bug ini tidak kembali. Suite penuh 229 tes lulus,
+  `flutter analyze` bersih, APK rilis terpasang di HP.
+
+### 2026-10-28 — Voice: kategori kosong, sesi kedua diam, respons lambat
+
+- Instruksi pemilik: percobaan pertama berhasil 3 detik tetapi **kategori tidak
+  terpilih**; percobaan kedua mendengar lalu berhenti tanpa respons padahal
+  seharusnya mengganti isian; percobaan berikutnya baru berhasil setelah
+  menunggu 10–15 detik.
+- Sebab 1 (kategori): `_bukaSuara` membaca `ref.read(kategoriSemuaProvider)`,
+  provider yang **tidak pernah ditonton** halaman ini (yang ditonton hanya
+  `dompetAktifProvider` dan `kategoriTipeProvider`). Pada pembacaan pertama
+  `AsyncValue.value` bernilai `null` → daftar kategori kosong → `tafsirkanUcapan`
+  tidak punya kandidat → `categoryId` `null`. Nominal dan dompet tetap terisi
+  karena providernya sudah hangat. Inilah sebabnya hanya kategori yang gagal.
+- Sebab 2 (sesi kedua diam + 10–15 detik): `_tutupSesi()` memanggil
+  `_speech.cancel()` dari dalam callback status `notListening`. Pada plugin
+  Android urutannya `notListening` → hasil akhir → `done`, jadi `cancel` di titik
+  itu **membuang hasil akhir**; kalau hasil sementara belum masuk, teksnya kosong
+  dan lembar diam tanpa pesan. `cancel` juga memutus sambungan ke
+  `GoogleTTSRecognitionService`, sehingga sesi berikutnya menunggu sambungan
+  baru. Gejalanya bergantung balapan waktu — persis seperti yang dilaporkan:
+  kadang instan, kadang diam, kadang 10–15 detik.
+- Perbaikan:
+  1. `SpeechService` ditulis ulang: `notListening` **tidak** menutup sesi,
+     hasil akhir menutup seketika, penutup cadangan 1,2 detik memakai ucapan
+     terakhir, `cancel` hanya untuk Batal, `stop` dipakai untuk menutup, dan
+     mikrofon yang menolak menyalakan diri dikenali dari tidak adanya status
+     `listening` lalu diulang sekali. → §4.30.
+  2. Halaman Tambah Transaksi menonton **satu** `kategoriSemuaProvider` dan
+     menyaring per jenis di widget; jalur suara membaca daftar itu dengan
+     `ref.read(...).value` tanpa `await`. → §4.31b.
+  3. Lembar suara tidak lagi diam: rekaman tanpa hasil menampilkan "Ucapan tidak
+     terdengar. Ketuk mikrofon untuk mengulang."
+- Bukti:
+  - `test/services/voice/speech_service_test.dart` ditulis ulang (15 tes):
+    urutan nyata plugin (`notListening` lalu hasil akhir), `kaliCancel == 0`
+    pada sesi normal, ucapan sementara tidak menutup sesi lebih awal, sesi
+    tanpa hasil akhir tetap ditutup setelah `tungguHasilAkhir`, penolakan diam
+    diulang lalu dilaporkan, galat diabaikan bila sudah ada teks.
+  - `test/features/transactions/lembar_suara_test.dart`: tes baru "ucapan
+    mengisi kategori, bukan hanya nominal dan dompet" memeriksa tombol
+    **Simpan Transaksi** aktif setelah ucapan — tombol itu hanya aktif bila
+    nominal, dompet, **dan** kategori terisi.
+  - Suite penuh **234 tes lulus**, `flutter analyze` bersih, APK rilis
+    (26,91 MB, signer `CN=Acisku`) terpasang di emulator.
+
+### 2026-10-28 — Cleanup & audit yang terlewat pada batch voice
+
+- Instruksi pemilik: menanyakan apakah `code-cleanup` dan `security-audit`
+  dijalankan sebelum build dan pasang. **Jawabannya tidak** — batch voice
+  sebelumnya langsung ke gerbang mutu, build, dan pasang. Itu melanggar §2.7a
+  langkah 1–2. Batch ini menjalankan keduanya dan membangun ulang.
+- Code cleanup (`code-cleanup`, riset: `dart analyze` + DCM `check-unused-code`
+  sebagai acuan; DCM tidak dipasang, jadi bukti diambil dari analyzer dan hitung
+  referensi):
+  - `kategoriTipeProvider` dihapus — nol referensi di `lib/` dan `test/` setelah
+    halaman Tambah Transaksi memakai `kategoriSemuaProvider`.
+  - `CategoryRepository.watchTipe` dihapus — satu-satunya pemakainya provider
+    yang baru dihapus tadi.
+  - `_batasMerekam` tidak lagi menyalin angka 30 detik; nilainya kini
+    `SpeechService.batasDengar`. Komentar lamanya juga salah (menyebut 25 detik).
+  - Pass komentar `antislop-code` pada berkas yang disentuh: blok 8–10 baris
+    dipotong menjadi 2–4 baris. Tidak ada kode yang diubah oleh pass ini.
+- Security audit (`security-hardener` → `security-audit`, mode panduan):
+  - Batas kepercayaan baru: aksi intent khas Samsung
+    (`samsung.voiceinput.action.GLOBAL_VOICE_INPUT_SETTINGS`) adalah nama bebas,
+    bukan aksi sistem, sehingga aplikasi lain bisa mendaftarkannya dan pengguna
+    bisa diarahkan ke layar buatan pihak lain. **Mitigasi:** tiap intent kandidat
+    diselesaikan lebih dulu, dan hanya paket `com.android.settings` /
+    `com.samsung.android.settings` yang boleh dibuka. Bila tidak ada yang cocok,
+    lembar suara menampilkan pesannya.
+  - Tetap: tidak ada rahasia di berkas yang berubah, `LogDebug` hanya mencatat
+    panjang ucapan (bukan isinya) dan tidak pernah PIN/token/nominal, tidak ada
+    query baru, manifest tetap `allowBackup=false`, `usesCleartextTraffic=false`,
+    `fullBackupContent=false`, `dataExtractionRules` mengecualikan semua.
+  - Dependensi: `flutter pub get` tidak melaporkan advisory (GitHub Advisory
+    DB) untuk `pubspec.lock` saat ini; tidak ada dependensi baru di batch ini.
+    SDK 3.47.8/3.13.7 sudah di atas batas CVE-2026-27704 (Dart 3.11 / Flutter
+    3.41).
+  - `needs_validation`: penolakan pembukaan pengaturan bila pengguna memakai
+    ROM yang menamai paket pengaturannya di luar dua awalan di atas — belum bisa
+    diuji di luar perangkat yang ada.
+- Bukti: build rilis sempat gagal karena `resolveActivity` mengembalikan
+  `ComponentName` (bukan `ResolveInfo`); setelah diperbaiki build bersih dan
+  APK terpasang di emulator. `cmd package resolve-activity -a
+  android.settings.VOICE_INPUT_SETTINGS` di emulator → `com.android.settings`,
+  jadi jalan pintas bahasa suara tetap lolos penyaringan. Gerbang mutu:
+  234 tes lulus, analyzer bersih; graf kode di-reindex (`nodes=1790`).
+
 
 ### Hasil pemeriksaan UI 2026-10-26 (5 dompet, 5 target)
 Sudah diperbaiki pada batch ini:

@@ -67,6 +67,11 @@ class MainActivity : FlutterFragmentActivity() {
                 "bukaAksesNotifikasi" -> {
                     hasil.success(bukaAksesNotifikasi())
                 }
+                // Membuka layar pengaturan Voice input milik HP, tempat bahasa
+                // pengenalan suara diatur dan paket bahasanya diunduh.
+                "bukaPengaturanSuara" -> {
+                    hasil.success(bukaPengaturanSuara())
+                }
                 else -> hasil.notImplemented()
             }
         }
@@ -99,6 +104,43 @@ class MainActivity : FlutterFragmentActivity() {
                 false
             }
         }
+    }
+
+    /**
+     * Membuka layar **Voice input** milik HP.
+     *
+     * Urutannya: aksi khas Samsung (`samsung.voiceinput.action`), lalu aksi
+     * standar Android (`android.settings.VOICE_INPUT_SETTINGS`), lalu pengaturan
+     * aplikasi ini. Layar itulah tempat bahasa pengenalan suara dipilih dan
+     * paket bahasanya diunduh — bukan sesuatu yang bisa diatur dari dalam
+     * aplikasi.
+     *
+     * Aksi Samsung adalah nama bebas, bukan aksi sistem, sehingga aplikasi lain
+     * bisa mendaftarkannya. Karena itu tujuannya diperiksa lebih dulu: hanya
+     * aplikasi pengaturan sistem yang boleh dibuka dari sini.
+     */
+    private fun bukaPengaturanSuara(): Boolean {
+        val calon = listOf(
+            Intent("samsung.voiceinput.action.GLOBAL_VOICE_INPUT_SETTINGS"),
+            Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS),
+            Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:$packageName"),
+            ),
+        )
+
+        for (intent in calon) {
+            val tujuan = intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val paket = tujuan.resolveActivity(packageManager)?.packageName
+            if (paket == null || PAKET_PENGATURAN.none { paket.startsWith(it) }) continue
+            try {
+                startActivity(tujuan)
+                return true
+            } catch (_: Exception) {
+                // Coba jalan masuk berikutnya.
+            }
+        }
+        return false
     }
 
     /**
@@ -145,5 +187,11 @@ class MainActivity : FlutterFragmentActivity() {
         const val AKSI_TAMBAH = "tambah"
         const val AKSI_CATAT_BANK = "catatBank"
         private const val SKEMA_AKSI = "acisku"
+
+        /** Paket aplikasi pengaturan yang boleh dibuka dari Acisku. */
+        private val PAKET_PENGATURAN = listOf(
+            "com.android.settings",
+            "com.samsung.android.settings",
+        )
     }
 }
