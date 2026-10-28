@@ -896,7 +896,7 @@ class _LembarSuaraState extends State<_LembarSuara> {
     super.dispose();
   }
 
-  Future<void> _siapkan() async {
+  Future<void> _siapkan({bool langsungRekam = true}) async {
     final ok = await _layanan.siapkan(
       saatSelesai: _saatRekamanSelesai,
       saatGalat: _saatGalat,
@@ -906,13 +906,15 @@ class _LembarSuaraState extends State<_LembarSuara> {
     setState(() {
       _siap = ok;
       if (!ok) {
-        _galat = 'Mikrofon tidak tersedia. Periksa izin aplikasi.';
+        _galat =
+            'Pengenalan suara HP tidak aktif. Buka Setelan → Bahasa & masukan → '
+            'Input suara, aktifkan layanannya, lalu buka lembar ini lagi.';
       }
     });
 
     // Mikrofon langsung menyala: pengguna menekan tombol mic untuk berbicara,
     // bukan untuk membaca panduan.
-    if (ok) await _mulai();
+    if (ok && langsungRekam) await _mulai();
   }
 
   /// Menekan tombol saat merekam menghentikan rekaman lebih awal; kalau tidak
@@ -926,7 +928,13 @@ class _LembarSuaraState extends State<_LembarSuara> {
   }
 
   Future<void> _mulai() async {
-    if (!_siap) return;
+    // Tombol tidak boleh diam saja. Kalau mesin suara belum siap, siapkan ulang
+    // sekali; bila tetap gagal, alasannya tampil di lembar.
+    if (!_siap) {
+      await _siapkan(langsungRekam: false);
+      if (!_siap) return;
+    }
+
     setState(() {
       _merekam = true;
       _galat = null;

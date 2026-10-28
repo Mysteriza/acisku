@@ -89,6 +89,12 @@ Bagian ini hanya yang khusus Acisku.
 7b. **Memasang ke HP fisik hanya bila diminta eksplisit.** Jangan menjalankan
    `adb install` atas inisiatif sendiri, walaupun HP sedang tersambung. Build
    tetap jalan; pemasangan menunggu perintah.
+7c. **Setiap selesai build `.apk`, jalankan reindexing codebase-memory MCP.**
+   Graf kode yang basi membuat pencarian simbol dan pelacakan pemanggil
+   menunjuk berkas yang sudah berubah. Urutannya: build selesai → salin APK ke
+   root → `index_repository` untuk proyek ini → baru melapor. Kalau server MCP
+   sedang dimatikan, **sebutkan di laporan** bahwa reindex belum dijalankan —
+   jangan diamkan.
 8. **Build rilis untuk HP wajib memakai kunci rilis**, bukan kunci debug:
    pastikan `android/key.properties` ada, lalu buktikan dengan
    `apksigner verify --print-certs`.
@@ -340,7 +346,6 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     menit tetap menjadi jaring pengaman.
 
 ## 5. Aturan data & perhitungan
-
 1. **Uang tidak boleh hilang atau muncul tanpa jejak.** Setiap operasi harus
    menjaga invarian: `Total Saldo = jumlah saldo semua dompet aktif`; mengubah,
    menghapus, atau memindahkan data harus mengembalikan/menyesuaikan saldo
@@ -375,6 +380,23 @@ Kalau sebuah kata tidak menambah informasi, hapus.
    model AI, sembunyikan saldo, **baca notifikasi bank**, **mode debugging**),
    **tetapi tidak pernah** token cadangan,
    API key, atau pembukuan perangkat (onboarding/izin/waktu backup).
+4a. **Cadangan berjalan otomatis tanpa mengganggu pengguna.** Tiga kesempatan:
+   (1) sekali setiap aplikasi dibuka — `ShellUtama` baru hidup setelah layar
+   kunci dilewati, jadi pencadangan tidak pernah berjalan di belakang kunci;
+   (2) saat aplikasi ditinggalkan ke latar belakang; (3) ketika pengguna
+   menekan **Keluar** dan menyetujuinya (dibatasi 5 detik supaya tombol tidak
+   menggantung). Logikanya di `lib/core/backup/backup_otomatis.dart`, bukan di
+   lapisan tampilan.
+   - **Tidak ada dialog dan tidak ada PIN baru.** Kunci diturunkan dari hash PIN
+     yang tersimpan (HKDF). Bila perangkat tidak memakai PIN, pencadangan
+     dilewati dan hanya dicatat di `debug.log`.
+   - Dilewati tanpa suara bila token belum diatur atau isi belum berubah sejak
+     cadangan terakhir (sidik isi sudah ada di `BackupService.cadangkan`).
+   - Kegagalan jaringan tidak pernah memunculkan pesan atau menghalangi
+     aplikasi; data lokal tidak tersentuh.
+   - **Tutup paksa tidak bisa dijamin.** Android boleh mematikan proses tanpa
+     menjalankan kode apa pun; jangan menjanjikan pencadangan pada tutup paksa
+     di dokumentasi pengguna.
 5. Cadangan = JSON, database lokal = SQLite terenkripsi SQLCipher. Muatan
    cadangan **dienkripsi AES-256-GCM** sebelum dikirim; server hanya menyimpan
    amplop (`kdf`, salt, nonce, ciphertext). Versi 2 menurunkan kunci dari hash
@@ -1043,6 +1065,57 @@ Catatan: gunakan emulator Android; selalu ikuti aturan global.
     dibuka, prefs berisi `w_tanggal=2026-10-29` dan widget tergambar normal
     (Rp0/Rp0 tanpa crash). Cabang "tanggal lewat → Rp0" belum bisa dipaksa dari
     shell karena `APPWIDGET_UPDATE` adalah broadcast terlindung.
+
+### 2026-10-28 — Cadangan otomatis
+
+- Instruksi pemilik: cadangan berjalan sendiri ketika aplikasi dibuka (setelah
+  app lock), cukup sekali; kalau bisa juga saat aplikasi ditutup — lewat Back +
+  konfirmasi Keluar maupun tutup paksa.
+- Perubahan:
+  1. `lib/core/backup/backup_otomatis.dart` baru: `BackupOtomatis.jalankanSekali()`
+     (sekali per pembukaan aplikasi, penanda di instance provider) dan
+     `jalankan()` untuk kesempatan lain. Tanpa dialog; kunci dari hash PIN
+     tersimpan; semua kegagalan hanya dicatat ke `debug.log`.
+  2. `ShellUtama`: menjalankan sekali saat kerangka hidup (yaitu setelah layar
+     kunci dilewati), saat `paused`/`detached`, dan pada tombol Keluar sebelum
+     `SystemNavigator.pop()` dengan batas 5 detik.
+  3. `ambilKunciCadangan` memakai `kunciTanpaDialog()` dari core, menghapus
+     duplikasi penurunan kunci.
+- Bukti:
+  - `test/core/backup/backup_otomatis_test.dart` (4 tes): sekali per pembukaan,
+    pembukaan berikutnya dapat kesempatan baru, tanpa token dilewati, dan
+    kegagalan jaringan tidak dilempar ke pemanggil.
+  - Emulator `acisku_api36`: setelah aplikasi dibuka, `debug.log` mencatat satu
+    baris `Backup otomatis dilewati: PIN belum aktif.` — bukti hook berjalan
+    sekali setelah layar kunci. (Emulator tidak punya PIN maupun token, jadi
+    pengiriman sungguhan tidak terjadi.)
+- **Batas yang diakui:** tutup paksa tidak bisa dijamin. Android boleh
+  mematikan proses tanpa menjalankan kode; yang tersedia hanya hook
+  `paused`/`detached` sebagai kesempatan tambahan.
+
+### 2026-10-28 — Saldo kecil di kartu belakang rata kanan + reindex MCP
+
+- Instruksi pemilik: teks saldo di pojok kanan atas kartu terlalu ke kiri;
+  harus menempel mati di tepi kanan, sepanjang apa pun digitnya.
+- Sebab: nominal di `_KartuBelakang` dibungkus `Flexible(flex: 2)` berisi
+  `FittedBox`. `Flexible` memberi batas atas, bukan lebar penuh, sehingga
+  kotaknya hanya selebar teksnya dan berhenti di tengah ruang yang tersedia.
+- Perbaikan pertama (`Align` di dalam `Flexible`) salah: kotaknya jadi lebih
+  lebar dari teksnya sehingga angka **hilang** pada sebagian lebar layar.
+- Perbaikan yang dipakai: judul `Expanded` (tight, mengisi seluruh sisa) dan
+  nominal **tanpa** `Flexible`/`Align` — `FittedBox(scaleDown)` selebar angkanya
+  sendiri, jadi otomatis mentok ke tepi kanan dan hanya mengecil bila baris
+  benar-benar sempit.
+- Bukti:
+  - Tes baru `nominal kartu belakang rata kanan, sepanjang apa pun digitnya`:
+    tepi kanan untuk Rp1.000 dan Rp987.654.321 wajib sama (toleransi 0,5 px).
+    Tes ini **gagal** pada susunan lama (465,4 vs 536,7) dan lulus pada susunan
+    baru.
+  - Emulator pada geometri HP (1080×2340, dpi 450), mode gelap, dan
+    `font_scale 1.3`: angka tetap tampil dan menempel di tepi kanan;
+    tepi kanan teks 970 px terhadap tepi dalam kartu ±990 px.
+- Instruksi pemilik kedua: **reindex codebase-memory MCP setiap selesai build
+  `.apk`** → menjadi §2.7c.
 
 ### Hasil pemeriksaan UI 2026-10-26 (5 dompet, 5 target)
 Sudah diperbaiki pada batch ini:

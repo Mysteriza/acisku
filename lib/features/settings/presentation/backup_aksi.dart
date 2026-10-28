@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backup/backup_otomatis.dart';
 import '../../../core/backup/backup_remote.dart';
 import '../../../core/backup/backup_service.dart';
 import '../../../core/backup/cadangan_kripto.dart';
@@ -30,15 +31,8 @@ Future<KunciCadangan?> ambilKunciCadangan(
   final tersimpan = ref.read(kunciCadanganProvider);
   if (tersimpan != null) return tersimpan;
 
-  final bahan = await ref.read(pinHasherProvider).bahanCadangan();
-  if (bahan != null) {
-    final kunci = await KunciCadangan.dariHashPin(
-      bahan.hash,
-      pinSalt: bahan.salt,
-    );
-    ref.read(kunciCadanganProvider.notifier).simpan(kunci);
-    return kunci;
-  }
+  final dariHash = await ref.read(backupOtomatisProvider).kunciTanpaDialog();
+  if (dariHash != null) return dariHash;
 
   if (!context.mounted) return null;
   final pin = await mintaPin(

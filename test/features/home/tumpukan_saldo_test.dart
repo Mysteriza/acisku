@@ -1,3 +1,4 @@
+import 'package:acisku/core/format/rupiah.dart';
 import 'package:acisku/features/home/presentation/tumpukan_saldo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,6 +49,37 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('nominal kartu belakang rata kanan, sepanjang apa pun digitnya', (
+    tester,
+  ) async {
+    /// Tepi kanan teks nominal pada kartu yang mengintip di belakang.
+    Future<double> tepiKanan(int nominal) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TumpukanSaldo(
+              kartu: [
+                kartu('Total Saldo', nominal: 250000),
+                kartu('Tunai', nominal: nominal),
+              ],
+              tersembunyi: false,
+              onToggleSembunyi: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return tester.getTopRight(find.text(formatRupiah(nominal))).dx;
+    }
+
+    final pendek = await tepiKanan(1000);
+    final panjang = await tepiKanan(987654321);
+
+    // Dulu angka pendek berhenti di tengah karena kotaknya ikut melebar
+    // mengikuti ruang yang tersedia, bukan mengikuti panjang teks.
+    expect(panjang, closeTo(pendek, 0.5));
+  });
 
   testWidgets('kartu total tidak menampilkan posisi', (tester) async {
     await pasang(tester);

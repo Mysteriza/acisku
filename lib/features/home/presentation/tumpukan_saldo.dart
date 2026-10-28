@@ -656,12 +656,13 @@ class _KartuBelakang extends StatelessWidget {
             child: Icon(ikonDari(isi.ikon), size: 11, color: atas),
           ),
           const SizedBox(width: Spacing.sm),
-          // Judul mengambil sisa lebar, nominal tetap menempel di tepi kanan
-          // seperti sebelumnya. Keduanya fleksibel dengan perbandingan tetap
-          // supaya angka panjang mengecil (bukan terpotong) tanpa mendorong
-          // nominal ke tengah.
+          // Judul mengisi seluruh sisa lebar (tight), nominal **tidak** ikut
+          // fleksibel sehingga lebarnya selebar angkanya sendiri dan otomatis
+          // mentok ke tepi kanan. `FittedBox` hanya mengecilkan angka bila
+          // barisnya benar-benar sempit. Jangan bungkus nominal dengan
+          // `Flexible`/`Align`: keduanya membuat kotaknya lebih lebar daripada
+          // teksnya, dan angka bisa hilang sama sekali pada lebar tertentu.
           Expanded(
-            flex: 3,
             child: Text(
               isi.judul,
               maxLines: 1,
@@ -670,16 +671,15 @@ class _KartuBelakang extends StatelessWidget {
             ),
           ),
           const SizedBox(width: Spacing.sm),
-          Flexible(
-            flex: 2,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text(
-                tersembunyi ? 'Rp•••' : formatRupiah(isi.nominal),
-                maxLines: 1,
-                style: tema.textTheme.labelMedium?.copyWith(color: atas),
-              ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              tersembunyi ? 'Rp•••' : formatRupiah(isi.nominal),
+              maxLines: 1,
+              softWrap: false,
+              textAlign: TextAlign.right,
+              style: tema.textTheme.labelMedium?.copyWith(color: atas),
             ),
           ),
         ],

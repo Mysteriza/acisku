@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backup/backup_otomatis.dart';
 import '../../../core/debug/log_debug.dart';
 import '../../../core/network/koneksi_service.dart';
 import '../../../core/providers.dart';
@@ -53,8 +54,11 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
       if (aksi == NotificationService.aksiTambah) unawaited(_bukaTambah());
     });
     unawaited(_segarkanWidget());
+    // Cadangan otomatis sekali per pembukaan aplikasi: kerangka ini baru hidup
+    // setelah layar kunci dilewati, jadi pencadangan tidak pernah berjalan di
+    // belakang kunci.
+    unawaited(ref.read(backupOtomatisProvider).jalankanSekali());
     // Aplikasi yang baru dibuka dari widget atau dari pengingat harus langsung
-    // mendarat di formulir catat transaksi.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         unawaited(_periksaAksiWidget());
@@ -80,6 +84,15 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
       // penanda aksi: aktivitas menerima intent baru, bukan alur Dart.
       unawaited(_periksaAksiWidget());
       _periksaAksiNotifikasi();
+      return;
+    }
+
+    // Aplikasi ditinggalkan: cara terakhir menyelamatkan data sebelum proses
+    // dimatikan pengguna. Android tidak menjamin kode sempat berjalan pada
+    // tutup paksa, jadi ini kesempatan tambahan, bukan jaminan.
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(ref.read(backupOtomatisProvider).jalankan());
     }
   }
 
@@ -216,7 +229,15 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
       judul: 'Keluar dari Acisku?',
       labelYa: 'Keluar',
     );
-    if (keluar) await SystemNavigator.pop();
+    if (!keluar) return;
+
+    // Sebelum aplikasi ditutup: kirim cadangan yang belum terkirim. Percobaan
+    // ini dibatasi waktunya supaya tombol Keluar tidak terasa menggantung.
+    await ref
+        .read(backupOtomatisProvider)
+        .jalankan()
+        .timeout(const Duration(seconds: 5), onTimeout: () => false);
+    await SystemNavigator.pop();
   }
 
   @override

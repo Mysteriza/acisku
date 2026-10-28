@@ -94,17 +94,28 @@ class SpeechService implements MesinSuara {
         onStatus: _terimaStatus,
         onError: _terimaGalat,
       );
-      if (_siap) _localeId = await _pilihLocale();
     } on Object {
       _siap = false;
     }
+
+    // Pencarian locale sengaja **tidak** masuk perhitungan kesiapan: panggilan
+    // platform itu bisa menggantung di sebagian perangkat, dan bila ikut
+    // ditunggu, `siapkan()` tidak pernah selesai — mikrofon lalu tampak mati
+    // total karena tombolnya menolak memulai rekaman.
+    if (_siap) _localeId = await _pilihLocale();
     return _siap;
   }
 
   /// `id_ID` bila perangkat mendukungnya, atau `null` untuk locale bawaan.
+  ///
+  /// Dibatasi dua detik: mikrofon harus tetap bisa dipakai walau daftar bahasa
+  /// lama tidak menjawab.
   Future<String?> _pilihLocale() async {
     try {
-      final daftar = await _speech.locales();
+      final daftar = await _speech.locales().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => const <LocaleName>[],
+      );
       for (final bahasa in daftar) {
         final kode = bahasa.localeId.toLowerCase().replaceAll('-', '_');
         if (kode == 'id_id' || kode.startsWith('id_')) return bahasa.localeId;
@@ -118,8 +129,19 @@ class SpeechService implements MesinSuara {
   @override
   Future<void> mulai(void Function(String) onHasil) async {
     if (!_siap) {
-      _saatGalat?.call('Mikrofon belum siap. Tutup lalu buka lagi lembar ini.');
-      return;
+      // Coba siapkan ulang sekali: percobaan pertama bisa gagal karena mesin
+      // suara belum selesai menyiapkan dirinya.
+      final berhasil = await siapkan(
+        saatSelesai: _saatSelesai ?? () {},
+        saatGalat: _saatGalat,
+      );
+      if (!berhasil) {
+        _saatGalat?.call(
+          'Pengenalan suara HP tidak aktif. Buka Setelan → Bahasa & masukan → '
+          'Input suara, lalu aktifkan layanannya.',
+        );
+        return;
+      }
     }
 
     _membatalkan = false;
@@ -157,7 +179,10 @@ class SpeechService implements MesinSuara {
       );
     } on Object {
       _sesiAktif = false;
-      _saatGalat?.call('Rekaman tidak bisa dimulai. Coba lagi.');
+      _saatGalat?.call(
+        'Layanan suara HP tidak merespons. Periksa pengaturan Input suara di '
+        'Setelan, lalu coba lagi.',
+      );
     }
   }
 

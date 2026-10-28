@@ -17,14 +17,20 @@ class _MesinPalsu implements MesinSuara {
   void Function(String)? _hasil;
 
   int kaliMulai = 0;
+  int kaliSiapkan = 0;
+
+  /// Putaran pertama gagal siap; putaran kedua berhasil.
+  bool gagalSiapPertama = false;
 
   @override
   Future<bool> siapkan({
     required void Function() saatSelesai,
     void Function(String pesan)? saatGalat,
   }) async {
+    kaliSiapkan++;
     _selesai = saatSelesai;
     _galat = saatGalat;
+    if (gagalSiapPertama && kaliSiapkan == 1) return false;
     return true;
   }
 
@@ -104,6 +110,31 @@ void main() {
     await tester.tap(find.byIcon(Icons.mic_none));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('tombol mic menyiapkan ulang saat mesin belum siap', (
+    tester,
+  ) async {
+    mesin.gagalSiapPertama = true;
+    await pasang(tester);
+    await bukaLembar(tester);
+
+    // Putaran pertama gagal: tombol tidak merekam, tetapi alasannya terlihat.
+    expect(find.byIcon(Icons.mic), findsOneWidget);
+    expect(
+      find.textContaining('Pengenalan suara HP tidak aktif'),
+      findsOneWidget,
+    );
+
+    // Ketukan berikutnya menyiapkan ulang lalu mulai merekam.
+    await tester.tap(find.byIcon(Icons.mic));
+    await tester.pumpAndSettle();
+
+    expect(mesin.kaliSiapkan, 2);
+    expect(mesin.kaliMulai, 1);
+    expect(find.byIcon(Icons.graphic_eq), findsOneWidget);
+
+    await lepas(tester);
+  });
 
   testWidgets('mikrofon menyala sendiri dan ucapan mengisi formulir', (
     tester,

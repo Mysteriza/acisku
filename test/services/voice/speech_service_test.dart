@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:acisku/services/voice/speech_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
@@ -76,7 +78,15 @@ class _SpeechPalsu extends SpeechToText {
   }
 
   @override
-  Future<List<LocaleName>> locales() async => daftarLocale;
+  Future<List<LocaleName>> locales() async {
+    if (gantungLocale) {
+      // Meniru perangkat yang tidak menjawab daftar bahasa sama sekali.
+      return Completer<List<LocaleName>>().future;
+    }
+    return daftarLocale;
+  }
+
+  bool gantungLocale = false;
 
   /// Perangkat yang tidak menyediakan bahasa Indonesia sama sekali.
   List<LocaleName> daftarLocale = [
@@ -234,6 +244,31 @@ void main() {
     expect(mesin.opsiTerakhir?.localeId, isNull);
   });
 
+  test('mesin tetap siap walau daftar bahasa menggantung', () async {
+    mesin.gantungLocale = true;
+    final jam = Stopwatch()..start();
+
+    final hasil = await layanan.siapkan(
+      saatSelesai: () => selesai++,
+      saatGalat: galat.add,
+    );
+    jam.stop();
+
+    // Penyiapan mikrofon tidak boleh ikut tertahan oleh panggilan platform itu.
+    expect(hasil, isTrue);
+    expect(jam.elapsed, lessThan(const Duration(seconds: 5)));
+
+    await layanan.mulai(teks.add);
+    expect(mesin.kaliListen, 1);
+  });
+  test('mulai menyiapkan ulang sendiri bila belum siap', () async {
+    // Belum pernah dipanggil siapkan sama sekali.
+    await layanan.mulai(teks.add);
+
+    expect(mesin.kaliListen, 1);
+    expect(galat, isEmpty);
+  });
+
   test('opsi merekam memakai locale Indonesia dan hasil parsial', () async {
     await siapkan();
     await layanan.mulai(teks.add);
@@ -264,7 +299,7 @@ void main() {
       mesin.bolehListen = false;
       await layanan.mulai(teks.add);
 
-      expect(galat.single, contains('tidak bisa dimulai'));
+      expect(galat.single, contains('tidak merespons'));
 
       // Percobaan berikutnya harus bisa berjalan lagi.
       mesin.bolehListen = true;
