@@ -13,6 +13,14 @@ class HomeWidgetService {
   static const String kunciPengeluaran = 'w_pengeluaran_hari_ini';
   static const String kunciPemasukan = 'w_pemasukan_hari_ini';
 
+  /// Tanggal (`yyyy-MM-dd`) yang dirujuk angka masuk/keluar.
+  ///
+  /// Widget menggambar ulang angka tersimpan tanpa bisa membaca database
+  /// terenkripsi, jadi tanpa penanda ini angka kemarin tetap tampil sebagai
+  /// "hari ini" setelah tengah malam. `AciskuWidgetProvider` membandingkannya
+  /// dengan tanggal perangkat dan menampilkan Rp0 bila sudah lewat hari.
+  static const String kunciTanggal = 'w_tanggal';
+
   /// Aksi yang diminta dari widget, ditulis `MainActivity` saat aktivitas
   /// diluncurkan dengan URI `acisku://add` atau `acisku://catat-bank`.
   static const String kunciAksi = 'w_aksi';
@@ -45,7 +53,45 @@ class HomeWidgetService {
       kunciPemasukan,
       formatRupiah(pemasukanHariIni),
     );
+    await HomeWidget.saveWidgetData<String>(kunciTanggal, tanggalHariIni());
     await HomeWidget.updateWidget(androidName: namaWidgetAndroid);
+    await jadwalkanPenyegaran();
+  }
+
+  /// `yyyy-MM-dd` hari ini menurut perangkat.
+  ///
+  /// Formatnya harus sama dengan yang dibaca sisi Kotlin; tanpa nol di depan,
+  /// "2026-1-5" tidak akan cocok dengan keluaran `LocalDate`.
+  static String tanggalHariIni([DateTime? sekarang]) {
+    final waktu = sekarang ?? DateTime.now();
+    final bulan = waktu.month.toString().padLeft(2, '0');
+    final hari = waktu.day.toString().padLeft(2, '0');
+    return '${waktu.year}-$bulan-$hari';
+  }
+
+  /// Menyuruh sistem menggambar ulang widget tepat setelah tengah malam.
+  ///
+  /// Ini API resmi plugin (`scheduleWidgetUpdates`), bukan alarm buatan
+  /// sendiri: plugin yang menyiapkan alarm, menangani reboot, dan memilih mode
+  /// tidak presisi bila izin alarm presisi tidak diberikan. Widget tetap
+  /// menyegarkan diri tiap 30 menit lewat `updatePeriodMillis`, jadi jadwal ini
+  /// hanya membuat pergantian hari terlihat tepat waktu.
+  static Future<void> jadwalkanPenyegaran() async {
+    final sekarang = DateTime.now();
+    final tengahMalam = DateTime(
+      sekarang.year,
+      sekarang.month,
+      sekarang.day + 1,
+    );
+    try {
+      await HomeWidget.scheduleWidgetUpdates([
+        tengahMalam,
+        tengahMalam.add(const Duration(days: 1)),
+      ], androidName: namaWidgetAndroid);
+    } on Object {
+      // Penjadwalan hanya mempercepat; angka tetap benar karena widget
+      // membandingkan tanggal saat digambar ulang tiap 30 menit.
+    }
   }
 
   // ── Deteksi transaksi bank ────────────────────────────────

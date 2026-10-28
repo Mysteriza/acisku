@@ -10,6 +10,7 @@ import android.net.Uri
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetPlugin
+import java.time.LocalDate
 
 /**
  * Widget 4x2. Hanya menampilkan angka ringkasan yang sudah diformat Dart,
@@ -35,20 +36,32 @@ class AciskuWidgetProvider : AppWidgetProvider() {
             Uri.parse("acisku://add"),
         )
         val alfa = PreferensiWidget.alfa(context)
+        // Angka masuk/keluar hanya berlaku untuk tanggal yang tertulis. Setelah
+        // tengah malam angka kemarin tidak boleh tampil sebagai "hari ini".
+        val angkaHariIni = data.getString("w_tanggal", null)?.let {
+            it == LocalDate.now().toString()
+        } ?: false
+        val nol = context.getString(R.string.widget_nominal_nol)
 
         for (id in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.acisku_widget)
             views.setTextViewText(
                 R.id.widget_total,
-                data.getString("w_total_saldo", "Rp0"),
+                data.getString("w_total_saldo", nol),
             )
             views.setTextViewText(
                 R.id.widget_keluar,
-                data.getString("w_pengeluaran_hari_ini", "Rp0"),
+                when (angkaHariIni) {
+                    true -> data.getString("w_pengeluaran_hari_ini", nol)
+                    false -> nol
+                },
             )
             views.setTextViewText(
                 R.id.widget_masuk,
-                data.getString("w_pemasukan_hari_ini", "Rp0"),
+                when (angkaHariIni) {
+                    true -> data.getString("w_pemasukan_hari_ini", nol)
+                    false -> nol
+                },
             )
             // Hanya lapisan latar yang dipudarkan; teks dan tombol tetap pekat.
             views.setFloat(R.id.widget_latar, "setAlpha", alfa)

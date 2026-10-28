@@ -96,6 +96,19 @@
             </intent-filter>
         </receiver>
 
+        <!-- Penerima alarm penyegaran widget milik home_widget. Pluginnya TIDAK
+             mendaftarkannya sendiri; tanpa ini `scheduleWidgetUpdates` tidak
+             pernah dikirim dan widget hanya ikut berubah saat aplikasi dibuka. -->
+        <receiver
+            android:name="es.antonborri.home_widget.HomeWidgetScheduledUpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Pengaturan transparansi widget, dibuka dari layar utama. -->
         <activity
             android:name=".WidgetKonfigurasiActivity"

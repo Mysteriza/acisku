@@ -17,6 +17,7 @@ class _SpeechPalsu extends SpeechToText {
   int kaliCancel = 0;
   bool bolehListen = true;
   SpeechListenOptions? opsiTerakhir;
+  Duration? jedaDiubah;
 
   @override
   Future<bool> initialize({
@@ -68,6 +69,20 @@ class _SpeechPalsu extends SpeechToText {
     kaliCancel++;
     _status?.call('notListening');
   }
+
+  @override
+  void changePauseFor(Duration pauseFor) {
+    jedaDiubah = pauseFor;
+  }
+
+  @override
+  Future<List<LocaleName>> locales() async => daftarLocale;
+
+  /// Perangkat yang tidak menyediakan bahasa Indonesia sama sekali.
+  List<LocaleName> daftarLocale = [
+    LocaleName('en_US', 'English (United States)'),
+    LocaleName('id_ID', 'Bahasa Indonesia'),
+  ];
 
   void kirimStatus(String status) => _status?.call(status);
   void ucapkan(String teks) => _hasil?.call(teks);
@@ -179,14 +194,67 @@ void main() {
     expect(teks.last, 'beli kopi 25rb pake tunai');
   });
 
-  test('opsi merekam memakai locale Indonesia dan hasil parsial', () async {
+  test('galat sementara diulang otomatis, bukan menutup lembar', () async {
+    await siapkan();
+    await layanan.mulai(teks.add);
+
+    // Recognizer belum siap dan belum sempat bicara: putaran pertama gagal.
+    mesin.kirimGalat('error_no_match');
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+
+    // Sesi dimulai lagi dan tidak ada pesan galat yang ditampilkan.
+    expect(mesin.kaliListen, 2);
+    expect(galat, isEmpty);
+    expect(selesai, 0);
+  });
+
+  test('galat permanen tetap dilaporkan tanpa diulang', () async {
+    await siapkan();
+    await layanan.mulai(teks.add);
+    mesin.kirimGalat('error_permission');
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+
+    expect(mesin.kaliListen, 1);
+    expect(galat.single, contains('Izin mikrofon'));
+  });
+
+  test('locale Indonesia dipakai bila perangkat punya', () async {
     await siapkan();
     await layanan.mulai(teks.add);
 
     expect(mesin.opsiTerakhir?.localeId, 'id_ID');
+  });
+
+  test('locale tidak dipaksa bila perangkat tidak punya bahasa Indonesia', () async {
+    mesin.daftarLocale = [LocaleName('en_US', 'English (US)')];
+    await siapkan();
+    await layanan.mulai(teks.add);
+
+    // Memaksa id_ID di perangkat tanpa modelnya membuat rekaman gagal seketika.
+    expect(mesin.opsiTerakhir?.localeId, isNull);
+  });
+
+  test('opsi merekam memakai locale Indonesia dan hasil parsial', () async {
+    await siapkan();
+    await layanan.mulai(teks.add);
+
     // Galat ditangani sendiri supaya teks yang sudah dikenali tidak dibuang.
     expect(mesin.opsiTerakhir?.cancelOnError, isFalse);
     expect(mesin.opsiTerakhir?.partialResults, isTrue);
+  });
+
+  test('jeda diam awal longgar, lalu dipersingkat setelah ada kata', () async {
+    await siapkan();
+    await layanan.mulai(teks.add);
+
+    // Sebelum ada kata, beri waktu untuk mulai bicara.
+    expect(mesin.opsiTerakhir?.pauseFor, const Duration(seconds: 7));
+
+    mesin.ucapkan('beli kopi');
+
+    // Setelah kata pertama, sisa kalimat tidak perlu menunggu lama.
+    expect(mesin.jedaDiubah, const Duration(milliseconds: 1500));
+    expect(mesin.kaliListen, 1);
   });
 
   test(

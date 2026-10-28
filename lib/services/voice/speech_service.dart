@@ -53,12 +53,30 @@ class SpeechService implements MesinSuara {
   /// `notListening` membuat hasil akhirnya dibuang.
   static const Duration _tungguHasil = Duration(milliseconds: 700);
 
+  /// Jeda diam yang ditoleransi **sebelum** ada kata pertama.
+  ///
+  /// `pauseFor` berlaku sejak mikrofon menyala, bukan sejak pengguna mulai
+  /// bicara. Dengan jeda pendek, rekaman berhenti sendiri sebelum sempat
+  /// diucapkan apa pun; karena itu awalnya diberi ruang lebih longgar, lalu
+  /// dipersingkat lewat `changePauseFor` begitu ada kata yang dikenali
+  /// (dokumentasi plugin menyarankan pola ini).
+  static const Duration _jedaAwal = Duration(seconds: 7);
+
   bool _siap = false;
   bool _sesiAktif = false;
   bool _membatalkan = false;
   bool _adaHasil = false;
+  int _percobaan = 0;
   Timer? _penutupTertunda;
 
+  /// Locale yang benar-benar dikenal perangkat.
+  ///
+  /// Memaksa `id_ID` saat perangkat tidak punya modelnya membuat Android
+  /// langsung menolak: rekaman berhenti seketika tanpa satu kata pun. Jadi
+  /// dipakai `id_ID` bila terdaftar, selain itu biarkan perangkat memilih.
+  String? _localeId;
+
+  void Function(String)? _onHasil;
   void Function()? _saatSelesai;
   void Function(String pesan)? _saatGalat;
 
@@ -76,10 +94,25 @@ class SpeechService implements MesinSuara {
         onStatus: _terimaStatus,
         onError: _terimaGalat,
       );
+      if (_siap) _localeId = await _pilihLocale();
     } on Object {
       _siap = false;
     }
     return _siap;
+  }
+
+  /// `id_ID` bila perangkat mendukungnya, atau `null` untuk locale bawaan.
+  Future<String?> _pilihLocale() async {
+    try {
+      final daftar = await _speech.locales();
+      for (final bahasa in daftar) {
+        final kode = bahasa.localeId.toLowerCase().replaceAll('-', '_');
+        if (kode == 'id_id' || kode.startsWith('id_')) return bahasa.localeId;
+      }
+    } on Object {
+      // Daftar bahasa tidak terbaca: biarkan perangkat memilih sendiri.
+    }
+    return null;
   }
 
   @override
@@ -91,18 +124,31 @@ class SpeechService implements MesinSuara {
 
     _membatalkan = false;
     _adaHasil = false;
+    _onHasil = onHasil;
     _penutupTertunda?.cancel();
     _sesiAktif = true;
     try {
       await _speech.listen(
         onResult: (hasil) {
-          if (hasil.recognizedWords.trim().isNotEmpty) _adaHasil = true;
+          final teks = hasil.recognizedWords.trim();
+          if (teks.isEmpty) return;
+
+          // Kata pertama sudah masuk: mulai hitung jeda pendek untuk sisa
+          // kalimat, supaya rekaman tidak menunggu lama setelah pengguna diam.
+          if (!_adaHasil) {
+            _adaHasil = true;
+            try {
+              _speech.changePauseFor(jedaSelesai);
+            } on Object {
+              // Sesi boleh saja sudah berakhir; jeda awal tetap dipakai.
+            }
+          }
           onHasil(hasil.recognizedWords);
         },
         listenOptions: SpeechListenOptions(
-          localeId: 'id_ID',
+          localeId: _localeId,
           listenFor: batasDengar,
-          pauseFor: jedaSelesai,
+          pauseFor: _jedaAwal,
           partialResults: true,
           // Galat ditangani sendiri: `cancelOnError` akan menutup sesi sebelum
           // teks yang sudah dikenali sempat dipakai.
@@ -129,6 +175,7 @@ class SpeechService implements MesinSuara {
   @override
   Future<void> batalkan() async {
     _membatalkan = true;
+    _percobaan = 0;
     if (!_sesiAktif) return;
     _sesiAktif = false;
     try {
@@ -183,8 +230,41 @@ class SpeechService implements MesinSuara {
       unawaited(_tutupSesi());
       return;
     }
+
+    // Sesi pertama bisa gagal karena recognizer belum siap (mis. masih sibuk
+    // melepas sesi sebelumnya). Mencoba ulang sekali-dua kali jauh lebih baik
+    // daripada menutup lembar saat pengguna belum sempat bicara.
+    if (_bolehUlangi(galat) && _percobaan < 2) {
+      _percobaan++;
+      unawaited(_ulangi());
+      return;
+    }
+
     unawaited(_tutupSesi(beriTahu: false));
     _saatGalat?.call(_pesanGalat(galat));
+  }
+
+  /// Galat yang biasanya hilang bila sesi diulang.
+  ///
+  /// Plugin menandai **semua** galat sebagai `permanent`, termasuk
+  /// `no_match`/`speech_timeout` yang jelas sementara, jadi penandanya tidak
+  /// dipakai; kode galatnya yang dinilai.
+  static bool _bolehUlangi(SpeechRecognitionError galat) {
+    final kode = galat.errorMsg.toLowerCase();
+    return kode.contains('no_match') ||
+        kode.contains('speech_timeout') ||
+        kode.contains('busy') ||
+        kode.contains('client') ||
+        kode.contains('server');
+  }
+
+  /// Mengulang sesi dengan hasil callback yang sama.
+  Future<void> _ulangi() async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (_membatalkan || !_siap) return;
+    final hasil = _onHasil;
+    if (hasil == null) return;
+    await mulai(hasil);
   }
 
   /// Pesan berbahasa Indonesia untuk galat mesin suara.

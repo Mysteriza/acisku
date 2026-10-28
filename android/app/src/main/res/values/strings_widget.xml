@@ -12,4 +12,5 @@
     <string name="widget_atribut_simpan">Simpan</string>
     <string name="widget_atribut_batal">Batal</string>
     <string name="widget_atribut_nilai">%1$d%%</string>
+    <string name="widget_nominal_nol">Rp0</string>
 </resources>

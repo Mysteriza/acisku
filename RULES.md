@@ -310,15 +310,34 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     setelah sebagian ucapan dikenali. Karena itu `SpeechService` menunggu sesaat
     sebelum menutup sesi, dan bila sudah ada teks maka teks itu yang dipakai —
     bukan pesan galat. Ini yang membuat autofill diam walau pengguna bicara.
-30. **Layar transparansi widget harus ikut mode gelap perangkat.** Warnanya dari
+30. **Jangan memaksa locale yang belum tentu ada, dan ulangi galat sementara.**
+    Locale `id_ID` hanya dipakai bila perangkat mendaftarkannya; kalau tidak,
+    biarkan perangkat memilih bahasanya — memaksa locale yang tidak ada membuat
+    Android menolak sesi seketika, sehingga rekaman berhenti sebelum pengguna
+    bicara. Galat `no_match`, `speech_timeout`, `busy`, `client`, dan `server`
+    diulang otomatis (maksimal dua kali); hanya galat izin/jaringan yang
+    dilaporkan sebagai pesan.
+31. **Jeda diam awal longgar, lalu dipersingkat.** `pauseFor` dihitung sejak
+    mikrofon menyala, bukan sejak pengguna mulai bicara; nilainya 7 detik lalu
+    diturunkan ke 1,5 detik lewat `changePauseFor` begitu ada kata pertama
+    (pola yang dianjurkan dokumentasi plugin).
+32. **Layar transparansi widget harus ikut mode gelap perangkat.** Warnanya dari
     `@color/widget_*` yang punya pasangan `values-night`; jangan menulis warna
     tetap di layout. Tema layar `TemaKonfigurasiWidget` memakai warna yang sama
     untuk latar jendela.
-31. **Layar konfigurasi widget tidak menyaring aksi atau paket pengirim.**
+33. **Layar konfigurasi widget tidak menyaring aksi atau paket pengirim.**
     Peluncur tiap merek memanggilnya dengan cara berbeda; penyaringan itulah
     yang membuat tombol "Pengaturan" pada tekan-lama widget tidak berbuat apa
     pun. Yang diperiksa cukup id widget milik provider Acisku bila sistem sudah
     mengenalnya (§6.9).
+34. **Widget harus benar tanpa aplikasi dibuka.** Angka masuk/keluar hanya
+    berlaku untuk tanggal yang tertulis di `w_tanggal` (`yyyy-MM-dd`);
+    `AciskuWidgetProvider` menampilkan Rp0 bila tanggalnya sudah lewat, karena
+    widget tidak bisa membaca database terenkripsi sendiri. Penyegaran tepat
+    tengah malam memakai `HomeWidget.scheduleWidgetUpdates` (API resmi plugin),
+    yang **wajib** disertai pendaftaran `HomeWidgetScheduledUpdateReceiver` di
+    manifest — plugin tidak mendaftarkannya sendiri. `updatePeriodMillis` 30
+    menit tetap menjadi jaring pengaman.
 
 ## 5. Aturan data & perhitungan
 
@@ -998,6 +1017,32 @@ Catatan: gunakan emulator Android; selalu ikuti aturan global.
   - Emulator `acisku_api36` mode gelap: layar transparansi tampil gelap dengan
     teks terang; mode terang kembali seperti semula; peluncuran tanpa aksi
     (`am start -n …WidgetKonfigurasiActivity`) tetap membuka layar.
+
+### 2026-10-28 — Voice berhenti seketika, widget basi
+
+- Laporan pemilik: rekaman berhenti sesaat setelah mic ditekan (sebelum bicara),
+  dan angka masuk/keluar widget hanya berubah setelah aplikasi dibuka.
+- Sebab voice (dari source plugin, bukan dugaan): `localeId: 'id_ID'` dipaksa
+  meski perangkat belum tentu punya modelnya, dan plugin menandai **semua**
+  galat sebagai `permanent` — termasuk `no_match`/`speech_timeout` — sehingga
+  satu kegagalan kecil langsung menutup lembar.
+- Perbaikan voice: locale dipilih dari `locales()` perangkat (atau `null`),
+  galat sementara diulang otomatis (maks. 2×) sebelum menyerah, jeda diam awal
+  7 detik lalu 1,5 detik setelah ada kata pertama.
+- Widget: angka harian diberi tanggal (`w_tanggal`) dan ditolkan sendiri setelah
+  lewat hari; penyegaran tengah malam memakai `scheduleWidgetUpdates` plus
+  `HomeWidgetScheduledUpdateReceiver` di manifest.
+- Bukti:
+  - `test/services/voice/speech_service_test.dart` (10 tes baru/ubah: galat
+    sementara diulang tanpa pesan, galat izin tetap dilaporkan, locale dipakai
+    bila ada, locale tidak dipaksa bila tidak ada, jeda awal 7 s lalu 1,5 s).
+  - `test/services/widget/widget_tanggal_test.dart`: format `yyyy-MM-dd` dan
+    tanggal berubah tepat lewat tengah malam.
+  - Emulator: `dumpsys alarm` memuat
+    `es.antonborri.home_widget.action.SCHEDULED_UPDATE`; setelah aplikasi
+    dibuka, prefs berisi `w_tanggal=2026-10-29` dan widget tergambar normal
+    (Rp0/Rp0 tanpa crash). Cabang "tanggal lewat → Rp0" belum bisa dipaksa dari
+    shell karena `APPWIDGET_UPDATE` adalah broadcast terlindung.
 
 ### Hasil pemeriksaan UI 2026-10-26 (5 dompet, 5 target)
 Sudah diperbaiki pada batch ini:
