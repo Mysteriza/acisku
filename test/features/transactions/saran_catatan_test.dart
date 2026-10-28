@@ -130,4 +130,56 @@ void main() {
 
     await lepas(tester);
   });
+
+  testWidgets('menekan lama pil catatan membuka opsi kelola', (tester) async {
+    await pasang(tester);
+
+    await tester.longPress(find.widgetWithText(ActionChip, 'Makanan 12'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ubah catatan'), findsOneWidget);
+    expect(find.text('Hapus catatan'), findsOneWidget);
+
+    await lepas(tester);
+  });
+
+  testWidgets('mengubah catatan dari pil memperbarui daftar', (tester) async {
+    await pasang(tester);
+
+    await tester.longPress(find.widgetWithText(ActionChip, 'Makanan 12'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ubah catatan'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).last, 'Makanan Enak');
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(ActionChip, 'Makanan Enak'), findsOneWidget);
+    expect(find.widgetWithText(ActionChip, 'Makanan 12'), findsNothing);
+
+    await lepas(tester);
+  });
+
+  testWidgets('menghapus catatan mengosongkannya, bukan transaksinya', (
+    tester,
+  ) async {
+    await pasang(tester);
+
+    await tester.longPress(find.widgetWithText(ActionChip, 'Makanan 12'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus catatan'));
+    await tester.pumpAndSettle();
+
+    // Konfirmasi menyebut akibatnya lebih dulu.
+    expect(find.textContaining('Dipakai'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Hapus'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(ActionChip, 'Makanan 12'), findsNothing);
+    final tersisa = await db.select(db.transactions).get();
+    expect(tersisa, hasLength(14), reason: 'transaksi tidak boleh ikut hilang');
+
+    await lepas(tester);
+  });
 }

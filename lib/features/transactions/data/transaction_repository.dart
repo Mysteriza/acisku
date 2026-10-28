@@ -117,6 +117,52 @@ class TransactionRepository {
     _db.transactions,
   )..where((t) => t.id.equals(id))).getSingleOrNull();
 
+  /// Berapa transaksi aktif yang memakai catatan ini.
+  ///
+  /// Dipakai layar konfirmasi sebelum catatan diubah atau dihapus: mengubah
+  /// catatan berarti menyentuh riwayat, jadi jumlahnya harus disebut dulu.
+  Future<int> jumlahCatatan(String catatan) async {
+    final kueri = _db.selectOnly(_db.transactions)
+      ..addColumns([_db.transactions.id.count()])
+      ..where(
+        _db.transactions.catatan.equals(catatan) &
+            _db.transactions.dihapusPada.isNull(),
+      );
+    final hasil = await kueri.getSingle();
+    return hasil.read(_db.transactions.id.count()) ?? 0;
+  }
+
+  /// Mengganti teks catatan pada **semua** transaksi yang memakainya.
+  ///
+  /// Catatan bukan entitas tersendiri, jadi mengganti namanya hanya bisa
+  /// dilakukan dengan mengganti teksnya. Nominal, dompet, kategori, dan tanggal
+  /// tidak tersentuh.
+  Future<int> gantiCatatan({required String lama, required String baru}) async {
+    final rapi = baru.trim();
+    return (_db.update(
+      _db.transactions,
+    )..where((t) => t.catatan.equals(lama) & t.dihapusPada.isNull())).write(
+      TransactionsCompanion(
+        catatan: Value(rapi.isEmpty ? null : rapi),
+        diubahPada: Value(DateTime.now().millisecondsSinceEpoch),
+      ),
+    );
+  }
+
+  /// Menghapus teks catatan dari transaksi yang memakainya.
+  ///
+  /// Transaksinya tetap ada; hanya catatannya yang dikosongkan.
+  Future<int> hapusCatatan(String catatan) async {
+    return (_db.update(
+      _db.transactions,
+    )..where((t) => t.catatan.equals(catatan) & t.dihapusPada.isNull())).write(
+      TransactionsCompanion(
+        catatan: const Value(null),
+        diubahPada: Value(DateTime.now().millisecondsSinceEpoch),
+      ),
+    );
+  }
+
   /// Catatan yang pernah dipakai beserta kategori terakhirnya, terbaru dulu.
   ///
   /// Sumbernya tabel transaksi, jadi catatan ikut hilang saat transaksinya

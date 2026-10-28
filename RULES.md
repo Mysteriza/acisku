@@ -422,6 +422,25 @@ Kalau sebuah kata tidak menambah informasi, hapus.
        tidak informatif di layar dan mengotori tampilan.
     7. Catatan baru langsung muncul setelah transaksi disimpan (query menonton
        tabel `transactions` lewat `readsFrom`); jangan menunggu pembukaan ulang.
+31e. **Catatan bisa diubah dan dihapus dari tempat catatan dipakai.**
+    - Jalur masuknya **tekan lama pada pil catatan** dan **menu di lembar
+      Semua catatan**; tidak ada layar Pengaturan tersendiri untuk catatan.
+      Alasannya: catatan selalu lahir dan dipakai di formulir Tambah, sedangkan
+      layar Pengaturan akan menjadi tempat ketiga dengan data yang sama. Lembar
+      "Semua catatan" sudah berfungsi sebagai daftar kelola (ada pencarian).
+    - **Ubah** = mengganti teks catatan pada **semua** transaksi yang
+      memakainya, dalam satu `UPDATE`. Nominal, dompet, kategori, dan tanggal
+      **tidak boleh** berubah; mengosongkan teks berarti catatan itu hilang.
+    - **Hapus** = mengosongkan teks catatan pada transaksi itu. **Transaksinya
+      tetap ada** — catatan bukan data uang.
+    - Konfirmasi hapus memakai `konfirmasiSederhana` bersama dan **wajib
+      menyebut jumlah transaksi** yang terpengaruh, karena tindakan ini
+      menyentuh riwayat. Jumlah itu hanya muncul di konfirmasi, tidak di daftar
+      (§4.31d butir 6).
+    - Dialog ubah **memiliki** `TextEditingController`-nya sendiri
+      (`_DialogUbahCatatan`). Jangan membuat lalu membuang controller di
+      pemanggil: field masih membangun ulang selama animasi tutup dan Flutter
+      melempar "controller used after being disposed".
 32. **Layar transparansi widget harus ikut mode gelap perangkat.** Warnanya dari
     `@color/widget_*` yang punya pasangan `values-night`; jangan menulis warna
     tetap di layout. Tema layar `TemaKonfigurasiWidget` memakai warna yang sama

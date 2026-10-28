@@ -131,4 +131,98 @@ void main() {
     expect(hasil, hasLength(50));
     expect(hasil.first.catatan, 'Catatan 59');
   });
+
+  group('kelola catatan', () {
+    test('mengubah catatan mengganti teks di semua transaksi', () async {
+      final dasar = DateTime(2026, 10, 20, 9);
+      await catat('Kwetiaw', dasar);
+      await catat('Kwetiaw', dasar.add(const Duration(hours: 1)));
+      await catat('Bensin', dasar.add(const Duration(hours: 2)));
+
+      final jumlah = await transaksi.gantiCatatan(
+        lama: 'Kwetiaw',
+        baru: 'Kwetiau',
+      );
+
+      expect(jumlah, 2);
+      final hasil = await transaksi.watchCatatanRiwayat().first;
+      expect([for (final c in hasil) c.catatan], ['Bensin', 'Kwetiau']);
+    });
+
+    test(
+      'mengubah catatan tidak menyentuh nominal, dompet, atau kategori',
+      () async {
+        final dasar = DateTime(2026, 10, 20, 9);
+        final id = await transaksi.simpan(
+          tipe: TipeTransaksi.pengeluaran,
+          nominal: 17000,
+          walletId: walletId,
+          categoryId: kategoriMakan,
+          catatan: 'Kwetiaw',
+          terjadiPada: dasar,
+        );
+
+        await transaksi.gantiCatatan(lama: 'Kwetiaw', baru: 'Kwetiau');
+
+        final baris = await transaksi.cariSatu(id);
+        expect(baris!.catatan, 'Kwetiau');
+        expect(baris.nominal, 17000);
+        expect(baris.walletId, walletId);
+        expect(baris.categoryId, kategoriMakan);
+        expect(baris.terjadiPada, dasar.millisecondsSinceEpoch);
+      },
+    );
+
+    test('mengosongkan teks saat diubah berarti catatan itu hilang', () async {
+      await catat('Sementara', DateTime(2026, 10, 20, 9));
+
+      final jumlah = await transaksi.gantiCatatan(
+        lama: 'Sementara',
+        baru: '   ',
+      );
+
+      expect(jumlah, 1);
+      final hasil = await transaksi.watchCatatanRiwayat().first;
+      expect(hasil, isEmpty);
+    });
+
+    test(
+      'menghapus catatan mengosongkan teks tanpa menghapus transaksi',
+      () async {
+        final dasar = DateTime(2026, 10, 20, 9);
+        final id = await transaksi.simpan(
+          tipe: TipeTransaksi.pengeluaran,
+          nominal: 17000,
+          walletId: walletId,
+          categoryId: kategoriMakan,
+          catatan: 'Kwetiaw',
+          terjadiPada: dasar,
+        );
+        await catat('Kwetiaw', dasar.add(const Duration(hours: 1)));
+
+        expect(await transaksi.jumlahCatatan('Kwetiaw'), 2);
+        final jumlah = await transaksi.hapusCatatan('Kwetiaw');
+
+        expect(jumlah, 2);
+        expect((await transaksi.cariSatu(id))!.catatan, isNull);
+        expect(await transaksi.watchCatatanRiwayat().first, isEmpty);
+      },
+    );
+
+    test('hitungan pemakaian hanya menghitung transaksi aktif', () async {
+      final dasar = DateTime(2026, 10, 20, 9);
+      await catat('Kwetiaw', dasar);
+      final id = await transaksi.simpan(
+        tipe: TipeTransaksi.pengeluaran,
+        nominal: 20000,
+        walletId: walletId,
+        categoryId: kategoriMakan,
+        catatan: 'Kwetiaw',
+        terjadiPada: dasar.add(const Duration(hours: 1)),
+      );
+      await transaksi.hapus(id);
+
+      expect(await transaksi.jumlahCatatan('Kwetiaw'), 1);
+    });
+  });
 }

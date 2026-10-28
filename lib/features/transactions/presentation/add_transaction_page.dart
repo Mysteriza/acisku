@@ -732,12 +732,102 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => _SemuaCatatan(
-        daftar: daftar,
+        kategoriId: widget.kategoriId,
         labelKategori: (id) => _kategori(id)?.nama,
+        onKelola: _kelola,
       ),
     );
     if (pilihan == null || !mounted) return;
     widget.onPilih(pilihan.catatan, pilihan.kategoriId);
+  }
+
+  /// Ubah atau hapus satu catatan.
+  ///
+  /// Catatan bukan entitas tersendiri: mengubahnya berarti mengganti teksnya
+  /// pada semua transaksi yang memakainya, dan menghapusnya berarti
+  /// mengosongkan catatan itu. Karena keduanya menyentuh riwayat, jumlah
+  /// transaksi yang terpengaruh disebut lebih dulu.
+  Future<void> _kelola(CatatanRiwayat c) async {
+    final aksi = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Ubah catatan'),
+              subtitle: Text(c.catatan),
+              onTap: () => Navigator.of(context).pop('ubah'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Hapus catatan'),
+              subtitle: const Text(
+                'Transaksinya tetap ada, catatannya dikosongkan.',
+              ),
+              onTap: () => Navigator.of(context).pop('hapus'),
+            ),
+            const SizedBox(height: Spacing.sm),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || aksi == null) return;
+
+    if (aksi == 'ubah') {
+      await _ubahCatatan(c);
+    } else {
+      await _hapusCatatan(c);
+    }
+  }
+
+  Future<void> _ubahCatatan(CatatanRiwayat c) async {
+    final baru = await showDialog<String>(
+      context: context,
+      builder: (_) => _DialogUbahCatatan(awal: c.catatan),
+    );
+    if (!mounted || baru == null || baru.isEmpty || baru == c.catatan) return;
+
+    final repo = await ref.read(transactionRepositoryProvider.future);
+    final jumlah = await repo.gantiCatatan(lama: c.catatan, baru: baru);
+    if (!mounted) return;
+
+    // Kolom yang sedang berisi teks lama ikut diperbarui, supaya yang tersimpan
+    // tidak berbeda dengan yang terlihat.
+    if (widget.catatan.text.trim() == c.catatan) {
+      widget.onPilih(baru, c.kategoriId);
+    }
+    if (jumlah > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Catatan diubah pada $jumlah transaksi.')),
+      );
+    }
+  }
+
+  Future<void> _hapusCatatan(CatatanRiwayat c) async {
+    final repo = await ref.read(transactionRepositoryProvider.future);
+    final jumlah = await repo.jumlahCatatan(c.catatan);
+    if (!mounted) return;
+
+    // Memakai konfirmasi bersama supaya bentuk dialognya sama dengan
+    // penghapusan lain di aplikasi ini.
+    final yakin = await konfirmasiSederhana(
+      context,
+      judul: 'Hapus catatan "${c.catatan}"?',
+      pesan: jumlah == 0
+          ? 'Catatan ini tidak dipakai transaksi mana pun.'
+          : 'Dipakai $jumlah transaksi. Catatannya dikosongkan; nominal, '
+                'dompet, kategori, dan tanggalnya tidak berubah.',
+    );
+    if (!yakin || !mounted) return;
+
+    await repo.hapusCatatan(c.catatan);
+    if (!mounted) return;
+    if (widget.catatan.text.trim() == c.catatan) {
+      widget.catatan.text = '';
+    }
   }
 
   @override
@@ -771,17 +861,23 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
                 runSpacing: Spacing.xs,
                 children: [
                   for (final c in tampil)
-                    ActionChip(
-                      avatar: _avatar(c),
-                      label: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 160),
-                        child: Text(
-                          c.catatan,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                    GestureDetector(
+                      // Tekan lama = kelola catatan. Ketukan biasa tetap mengisi
+                      // kolom, jadi pintasan ini tidak menambah tombol di layar.
+                      onLongPress: () => _kelola(c),
+                      child: ActionChip(
+                        avatar: _avatar(c),
+                        label: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 160),
+                          child: Text(
+                            c.catatan,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
+                        onPressed: () =>
+                            widget.onPilih(c.catatan, c.kategoriId),
                       ),
-                      onPressed: () => widget.onPilih(c.catatan, c.kategoriId),
                     ),
                 ],
               ),
@@ -818,28 +914,89 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
   }
 }
 
-/// Daftar lengkap catatan, bisa dicari dan digulir.
-class _SemuaCatatan extends StatefulWidget {
-  const _SemuaCatatan({required this.daftar, required this.labelKategori});
+/// Dialog ubah catatan.
+///
+/// Controller dimiliki dialog, bukan pemanggilnya: kalau pemanggil yang
+/// membuangnya, field masih membangun ulang selama animasi tutup dan Flutter
+/// melempar "controller used after being disposed".
+class _DialogUbahCatatan extends StatefulWidget {
+  const _DialogUbahCatatan({required this.awal});
 
-  final List<CatatanRiwayat> daftar;
-  final String? Function(String kategoriId) labelKategori;
+  final String awal;
 
   @override
-  State<_SemuaCatatan> createState() => _SemuaCatatanState();
+  State<_DialogUbahCatatan> createState() => _DialogUbahCatatanState();
 }
 
-class _SemuaCatatanState extends State<_SemuaCatatan> {
+class _DialogUbahCatatanState extends State<_DialogUbahCatatan> {
+  late final TextEditingController _teks = TextEditingController(
+    text: widget.awal,
+  );
+
+  @override
+  void dispose() {
+    _teks.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Ubah catatan'),
+      content: TextField(
+        controller: _teks,
+        autofocus: true,
+        maxLength: 200,
+        decoration: const InputDecoration(labelText: 'Catatan'),
+        onSubmitted: (nilai) => Navigator.of(context).pop(nilai.trim()),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_teks.text.trim()),
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Daftar lengkap catatan, bisa dicari, digulir, dan dikelola.
+///
+/// Menonton provider sendiri supaya hasil ubah/hapus langsung terlihat tanpa
+/// menutup lembar.
+class _SemuaCatatan extends ConsumerStatefulWidget {
+  const _SemuaCatatan({
+    required this.kategoriId,
+    required this.labelKategori,
+    required this.onKelola,
+  });
+
+  final String? kategoriId;
+  final String? Function(String kategoriId) labelKategori;
+  final Future<void> Function(CatatanRiwayat catatan) onKelola;
+
+  @override
+  ConsumerState<_SemuaCatatan> createState() => _SemuaCatatanState();
+}
+
+class _SemuaCatatanState extends ConsumerState<_SemuaCatatan> {
   String _cari = '';
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
+    final semua =
+        ref.watch(catatanRiwayatProvider(widget.kategoriId)).value ??
+        const <CatatanRiwayat>[];
     final kunci = _cari.trim().toLowerCase();
     final hasil = kunci.isEmpty
-        ? widget.daftar
+        ? semua
         : [
-            for (final c in widget.daftar)
+            for (final c in semua)
               if (c.catatan.toLowerCase().contains(kunci)) c,
           ];
 
@@ -889,7 +1046,13 @@ class _SemuaCatatanState extends State<_SemuaCatatan> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: nama == null ? null : Text(nama),
+                        trailing: IconButton(
+                          tooltip: 'Ubah atau hapus catatan',
+                          icon: const Icon(Icons.more_vert),
+                          onPressed: () => widget.onKelola(c),
+                        ),
                         onTap: () => Navigator.of(context).pop(c),
+                        onLongPress: () => widget.onKelola(c),
                       );
                     },
                   ),
