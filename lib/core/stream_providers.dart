@@ -43,11 +43,17 @@ final transaksiHariProvider =
       yield* repo.watchHari(hari);
     });
 
-/// Catatan transaksi yang terakhir dipakai, untuk isian cepat di form.
-final catatanTerbaruProvider = StreamProvider<List<String>>((ref) async* {
-  final repo = await ref.watch(transactionRepositoryProvider.future);
-  yield* repo.watchCatatanTerbaru();
-});
+/// Catatan yang pernah dipakai, untuk isian cepat dan untuk mempelajari
+/// kategori. Kuncinya id kategori: bila kategori sudah dipilih, daftar hanya
+/// berisi catatan dari kategori itu sehingga tetap pendek.
+final catatanRiwayatProvider =
+    StreamProvider.family<List<CatatanRiwayat>, String?>((
+      ref,
+      kategoriId,
+    ) async* {
+      final repo = await ref.watch(transactionRepositoryProvider.future);
+      yield* repo.watchCatatanRiwayat(kategoriId: kategoriId);
+    });
 
 final targetProvider = StreamProvider<List<TargetTabungan>>((ref) async* {
   final repo = await ref.watch(goalRepositoryProvider.future);

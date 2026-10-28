@@ -111,6 +111,67 @@ void main() {
     expect(hasil.walletId, 'w-tunai');
   });
 
+  group('kategori dipelajari dari riwayat catatan', () {
+    final kategoriRiwayat = [
+      kategori('k-makan', 'Makan & Minum', TipeTransaksi.pengeluaran),
+      kategori('k-trans', 'Transportasi', TipeTransaksi.pengeluaran),
+    ];
+
+    test('ucapan tanpa kata kunci tetap dapat kategori dari catatan', () {
+      // "kwetiau" tidak ada di kamus kata kunci, tetapi pernah dicatat dengan
+      // kategori Makan & Minum — itulah yang dipakai.
+      final hasil = tafsirkanUcapan(
+        transkrip: 'beli kwetiau 17000 pake tunai',
+        tipeAwal: TipeTransaksi.pengeluaran,
+        dompet: daftarDompet,
+        kategori: kategoriRiwayat,
+        kategoriCatatan: {'kwetiau': 'k-makan'},
+      );
+
+      expect(hasil.catatan, 'Kwetiau');
+      expect(hasil.categoryId, 'k-makan');
+    });
+
+    test('kata kunci bawaan menang atas riwayat', () {
+      final hasil = tafsirkanUcapan(
+        transkrip: 'isi bensin 50rb pake tunai',
+        tipeAwal: TipeTransaksi.pengeluaran,
+        dompet: daftarDompet,
+        kategori: kategoriRiwayat,
+        // Riwayat keliru mengingat "bensin" sebagai Makan & Minum.
+        kategoriCatatan: {'bensin': 'k-makan'},
+      );
+
+      expect(hasil.categoryId, 'k-trans');
+    });
+
+    test('riwayat yang kategorinya sudah tidak ada diabaikan', () {
+      final hasil = tafsirkanUcapan(
+        transkrip: 'beli kwetiau 17000 pake tunai',
+        tipeAwal: TipeTransaksi.pengeluaran,
+        dompet: daftarDompet,
+        kategori: kategoriRiwayat,
+        kategoriCatatan: {'kwetiau': 'k-sudah-dihapus'},
+      );
+
+      expect(hasil.categoryId, isNull);
+    });
+
+    test('riwayat tidak dipakai untuk jenis transaksi lain', () {
+      final hasil = tafsirkanUcapan(
+        transkrip: 'dapet kwetiau 17000 ke tunai',
+        tipeAwal: TipeTransaksi.pemasukan,
+        dompet: daftarDompet,
+        // Kategori Makan & Minum hanya ada untuk pengeluaran.
+        kategori: kategoriRiwayat,
+        kategoriCatatan: {'kwetiau': 'k-makan'},
+      );
+
+      expect(hasil.tipe, TipeTransaksi.pemasukan);
+      expect(hasil.categoryId, isNull);
+    });
+  });
+
   test('ucapan tanpa angka tidak menebak nominal', () {
     final hasil = tafsirkanUcapan(
       transkrip: 'jajan di kantin',

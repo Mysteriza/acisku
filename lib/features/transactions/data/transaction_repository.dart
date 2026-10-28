@@ -12,6 +12,15 @@ typedef BarisTransaksi = ({
   Dompet dompet,
 });
 
+/// Satu catatan yang pernah dipakai, beserta kategori terakhir untuk catatan
+/// itu. Dipakai sebagai isian cepat dan sebagai sumber belajar kategori.
+class CatatanRiwayat {
+  const CatatanRiwayat({required this.catatan, required this.kategoriId});
+
+  final String catatan;
+  final String kategoriId;
+}
+
 class TransactionRepository {
   TransactionRepository(this._db);
 
@@ -108,30 +117,51 @@ class TransactionRepository {
     _db.transactions,
   )..where((t) => t.id.equals(id))).getSingleOrNull();
 
-  /// Catatan yang terakhir dipakai, terbaru dulu, tanpa duplikat.
+  /// Catatan yang pernah dipakai beserta kategori terakhirnya, terbaru dulu.
   ///
-  /// Dipakai sebagai isian cepat di bawah kolom catatan: kebiasaan mencatat
-  /// berulang ("Ayam Sabana") tidak perlu diketik ulang. Sumbernya tabel
-  /// transaksi, jadi catatan yang transaksinya dihapus ikut hilang dan tidak
-  /// ada daftar terpisah yang bisa basi.
-  Stream<List<String>> watchCatatanTerbaru({int batas = 15}) {
+  /// Sumbernya tabel transaksi, jadi catatan ikut hilang saat transaksinya
+  /// dihapus dan tidak ada daftar terpisah yang bisa basi. Kategori terakhir
+  /// dipakai untuk mengajari formulir: ucapan "kwetiau 17000" tanpa kata kunci
+  /// tetap mendapat kategori yang pernah dipilih untuk catatan itu.
+  ///
+  /// `category_id` adalah kolom telanjang dengan satu agregat `MAX()`, dan
+  /// SQLite menjamin kolom telanjang diambil dari baris yang menghasilkan nilai
+  /// maksimum — yaitu kategori dari pemakaian terakhir, bukan sembarang baris.
+  Stream<List<CatatanRiwayat>> watchCatatanRiwayat({
+    int batas = 50,
+    String? kategoriId,
+  }) {
+    final saringKategori = kategoriId == null ? '' : 'AND category_id = ?';
+
     return _db
         .customSelect(
           '''
-SELECT catatan
+SELECT catatan, category_id, MAX(terjadi_pada) AS terakhir
 FROM transactions
 WHERE dihapus_pada IS NULL
   AND catatan IS NOT NULL
   AND TRIM(catatan) <> ''
+  $saringKategori
 GROUP BY catatan
-ORDER BY MAX(terjadi_pada) DESC
+ORDER BY terakhir DESC
 LIMIT ?
 ''',
-          variables: [Variable<int>(batas)],
+          variables: [
+            if (kategoriId != null) Variable<String>(kategoriId),
+            Variable<int>(batas),
+          ],
           readsFrom: {_db.transactions},
         )
         .watch()
-        .map((baris) => [for (final b in baris) b.read<String>('catatan')]);
+        .map(
+          (baris) => [
+            for (final b in baris)
+              CatatanRiwayat(
+                catatan: b.read<String>('catatan'),
+                kategoriId: b.read<String>('category_id'),
+              ),
+          ],
+        );
   }
 
   Future<String> simpan({

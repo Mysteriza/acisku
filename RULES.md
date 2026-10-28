@@ -392,6 +392,36 @@ Kalau sebuah kata tidak menambah informasi, hapus.
       perangkat.
     - Tidak ada `await` sebelum `setState` di jalur ini; formulir terisi pada
       frame berikutnya.
+31c. **Kategori dipelajari dari riwayat catatan.** Urutan sumber kategori:
+    nama kategori yang disebut → kata kunci bawaan → **kategori yang pernah
+    dipakai untuk catatan yang sama**. Urutan itu tidak boleh dibalik: kata
+    kunci lebih dipercaya daripada riwayat.
+    - Sumbernya tabel transaksi (`GROUP BY catatan`, ambil `category_id` dari
+      baris terakhir), **bukan** tabel daftar terpisah — jadi catatan ikut hilang
+      saat transaksinya dihapus dan tidak ada data yang bisa basi. Tidak perlu
+      migrasi.
+    - Hasil riwayat **hanya dipakai bila kategorinya masih ada dan jenisnya
+      cocok** dengan transaksi itu, jadi kategori yang dihapus atau berpindah
+      jenis tidak pernah muncul kembali.
+    - Ini yang mengisi kategori untuk ucapan tanpa kata kunci, misalnya
+      "kwetiau 17000" setelah "Kwetiau" pernah dicatat.
+31d. **Panel "Catatan terakhir" ringkas, tersaring, dan bisa dicari.**
+    1. Paling banyak **10 chip** di formulir; sisanya lewat tombol
+       **Semua catatan (N)** yang membuka lembar berisi pencarian dan daftar
+       bergulir. Jangan menumpahkan semua chip inline — formulir jadi melompat
+       dan tombol Simpan terdorong jauh ke bawah.
+    2. Daftar maksimum **50** catatan terbaru.
+    3. Bila kategori sudah dipilih, daftar **hanya** berisi catatan dari
+       kategori itu; bila belum, semua catatan ditampilkan dengan **ikon
+       kategori** supaya pengguna tahu catatan itu milik kategori mana.
+    4. Mengetuk catatan mengisi kolom catatan **dan** kategorinya (bila kategori
+       masih kosong) — satu ketukan, tanpa AI.
+    5. Urutan: catatan yang cocok dengan isi kolom lebih dulu, sisanya terbaru
+       dulu.
+    6. **Jangan menampilkan berapa kali catatan dipakai.** Hitungan pemakaian
+       tidak informatif di layar dan mengotori tampilan.
+    7. Catatan baru langsung muncul setelah transaksi disimpan (query menonton
+       tabel `transactions` lewat `readsFrom`); jangan menunggu pembukaan ulang.
 32. **Layar transparansi widget harus ikut mode gelap perangkat.** Warnanya dari
     `@color/widget_*` yang punya pasangan `values-night`; jangan menulis warna
     tetap di layout. Tema layar `TemaKonfigurasiWidget` memakai warna yang sama

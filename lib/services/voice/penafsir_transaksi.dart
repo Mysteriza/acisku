@@ -180,6 +180,7 @@ TafsirTransaksi tafsirkanUcapan({
   List<Dompet> dompet = const [],
   List<Kategori> kategori = const [],
   List<String> catatanTersimpan = const [],
+  Map<String, String> kategoriCatatan = const {},
 }) {
   final teks = transkrip.trim();
   final namaDompet = [for (final d in dompet) d.nama];
@@ -207,18 +208,40 @@ TafsirTransaksi tafsirkanUcapan({
   final namaDompetTerpakai = _dompetDariUcapan(teks, namaDompet);
   final namaKategori = _kategoriDariUcapan(teks, kategoriSebaris);
 
+  // Catatan dirapikan lebih dulu: dompet dan angka sudah terpakai di atas,
+  // jadi yang tersisa hanyalah inti catatannya.
+  final catatan = pilihCatatan(
+    rapikanCatatan(teks, namaDompet: namaDompet, kapitalTiapKata: true),
+    catatanTersimpan,
+  );
+
   return TafsirTransaksi(
     tipe: tipe,
     nominal: TransaksiParser.nominal(teks),
     walletId: _idDompet(dompet, namaDompetTerpakai),
-    categoryId: _idDompetKategori(kategoriSebaris, namaKategori),
-    // Dompet disebut lebih dulu, lalu catatannya dibersihkan dari angka, kata
-    // kerja, dan nama dompet yang sudah terpakai di atas.
-    catatan: pilihCatatan(
-      rapikanCatatan(teks, namaDompet: namaDompet, kapitalTiapKata: true),
-      catatanTersimpan,
-    ),
+    // Nama kategori dan kata kunci lebih kuat daripada riwayat; riwayat dipakai
+    // saat keduanya tidak menemukan apa pun, mis. ucapan "kwetiau 17000".
+    categoryId:
+        _idDompetKategori(kategoriSebaris, namaKategori) ??
+        _kategoriDariRiwayat(catatan, kategoriSebaris, kategoriCatatan),
+    catatan: catatan,
   );
+}
+
+/// Kategori yang pernah dipakai untuk catatan yang sama.
+///
+/// Hasilnya hanya dipakai bila kategorinya masih ada **dan** jenisnya cocok
+/// dengan transaksi ini, jadi kategori yang dihapus atau berganti jenis tidak
+/// pernah muncul kembali dari sini.
+String? _kategoriDariRiwayat(
+  String? catatan,
+  List<Kategori> kandidat,
+  Map<String, String> kategoriCatatan,
+) {
+  if (catatan == null) return null;
+  final id = kategoriCatatan[catatan.toLowerCase()];
+  if (id == null) return null;
+  return kandidat.any((k) => k.id == id) ? id : null;
 }
 
 /// Id dompet dari nama yang sudah cocok.

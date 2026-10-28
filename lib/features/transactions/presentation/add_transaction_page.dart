@@ -20,6 +20,7 @@ import '../../../services/permissions/izin_service.dart';
 import '../../../services/voice/penafsir_transaksi.dart';
 import '../../../services/voice/speech_service.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
+import '../data/transaction_repository.dart';
 
 /// Isian awal formulir, dipakai saat transaksi datang dari notifikasi bank.
 ///
@@ -303,7 +304,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     // membuat kategori tidak pernah ikut terisi (§4.31b).
     final daftarDompet = ref.read(dompetAktifProvider).value ?? const [];
     final daftarKategori = ref.read(kategoriSemuaProvider).value ?? const [];
-    final catatanLama = ref.read(catatanTerbaruProvider).value ?? const [];
+    final riwayatCatatan =
+        ref.read(catatanRiwayatProvider(null)).value ?? const [];
+    final catatanLama = [for (final c in riwayatCatatan) c.catatan];
 
     // Pengenalan sepenuhnya lokal: tidak ada panggilan AI, jadi formulir terisi
     // segera setelah rekaman selesai. Ucapan yang tidak dikenali tetap
@@ -314,6 +317,11 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
       dompet: daftarDompet,
       kategori: daftarKategori,
       catatanTersimpan: catatanLama,
+      // Catatan yang pernah dicatat mengajari kategorinya sendiri: ucapan yang
+      // tidak memuat kata kunci apa pun tetap terisi bila catatannya dikenal.
+      kategoriCatatan: {
+        for (final c in riwayatCatatan) c.catatan.toLowerCase(): c.kategoriId,
+      },
     );
 
     if (tafsir.transfer && widget.transaksiId != null) {
@@ -643,7 +651,17 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
             // termasuk saat input suara mengisinya sebelum kategori dipilih.
           ),
           _SaranCatatan(
-            onPilih: (teks) => setState(() => _catatan.text = teks),
+            catatan: _catatan,
+            kategoriId: _categoryId,
+            daftarKategori: kategori.value ?? const [],
+            onPilih: (teks, kategoriId) => setState(() {
+              _catatan.text = teks;
+              // Kategori hanya diisi bila belum ada: saat kategori sudah dipilih,
+              // daftar memang sudah tersaring, jadi tidak perlu diubah.
+              if (_categoryId == null && kategoriId != null) {
+                _categoryId = kategoriId;
+              }
+            }),
           ),
           const SizedBox(height: Spacing.sm),
           OutlinedButton.icon(
@@ -660,51 +678,221 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   }
 }
 
-/// Catatan yang terakhir dipakai, ditawarkan sebagai chip di bawah kolom.
+/// Isian cepat dari catatan yang pernah dipakai.
 ///
-/// Kebiasaan mencatat berulang ("Ayam Sabana") cukup diketik sekali: ketukan
-/// berikutnya mengisi kolomnya langsung. Daftarnya berasal dari transaksi
-/// terakhir dan dibatasi lima belas entri.
-class _SaranCatatan extends ConsumerWidget {
-  const _SaranCatatan({required this.onPilih});
+/// Daftar diambil dari riwayat transaksi, jadi tidak ada daftar terpisah yang
+/// bisa basi. Bila kategori sudah dipilih, hanya catatan kategori itu yang
+/// ditampilkan; bila belum, semuanya — dengan urutan yang mendahulukan catatan
+/// yang mirip dengan isi kolom sekarang.
+class _SaranCatatan extends ConsumerStatefulWidget {
+  const _SaranCatatan({
+    required this.catatan,
+    required this.kategoriId,
+    required this.daftarKategori,
+    required this.onPilih,
+  });
 
-  final ValueChanged<String> onPilih;
+  /// Kolom catatan yang sedang diisi; dipakai untuk mengurutkan saran.
+  final TextEditingController catatan;
+  final String? kategoriId;
+  final List<Kategori> daftarKategori;
+  final void Function(String catatan, String? kategoriId) onPilih;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final saran = ref.watch(catatanTerbaruProvider).value ?? const <String>[];
+  ConsumerState<_SaranCatatan> createState() => _SaranCatatanState();
+}
+
+class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
+  /// Jumlah chip yang tampil sebelum diminta semua.
+  static const int _tampilAwal = 10;
+
+  Kategori? _kategori(String id) {
+    for (final k in widget.daftarKategori) {
+      if (k.id == id) return k;
+    }
+    return null;
+  }
+
+  /// Saran yang cocok dengan isi kolom lebih dulu, sisanya tetap urut terbaru.
+  List<CatatanRiwayat> _urut(List<CatatanRiwayat> daftar, String ketikan) {
+    final kunci = ketikan.trim().toLowerCase();
+    if (kunci.isEmpty) return daftar;
+
+    final cocok = <CatatanRiwayat>[];
+    final sisa = <CatatanRiwayat>[];
+    for (final c in daftar) {
+      (c.catatan.toLowerCase().contains(kunci) ? cocok : sisa).add(c);
+    }
+    return [...cocok, ...sisa];
+  }
+
+  Future<void> _bukaSemua(List<CatatanRiwayat> daftar) async {
+    final pilihan = await showModalBottomSheet<CatatanRiwayat>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _SemuaCatatan(
+        daftar: daftar,
+        labelKategori: (id) => _kategori(id)?.nama,
+      ),
+    );
+    if (pilihan == null || !mounted) return;
+    widget.onPilih(pilihan.catatan, pilihan.kategoriId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final saran =
+        ref.watch(catatanRiwayatProvider(widget.kategoriId)).value ??
+        const <CatatanRiwayat>[];
     if (saran.isEmpty) return const SizedBox.shrink();
 
-    final tema = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: Spacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Catatan terakhir',
-            style: tema.textTheme.labelSmall?.copyWith(
-              color: tema.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: Spacing.xs),
-          Wrap(
-            spacing: Spacing.sm,
-            runSpacing: Spacing.xs,
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: widget.catatan,
+      builder: (context, nilai, _) {
+        final urut = _urut(saran, nilai.text);
+        final tampil = urut.take(_tampilAwal).toList();
+
+        return Padding(
+          padding: const EdgeInsets.only(top: Spacing.sm),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final teks in saran)
-                ActionChip(
-                  label: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 180),
-                    child: Text(
-                      teks,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              Text(
+                'Catatan terakhir',
+                style: tema.textTheme.labelSmall?.copyWith(
+                  color: tema.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: Spacing.xs),
+              Wrap(
+                spacing: Spacing.sm,
+                runSpacing: Spacing.xs,
+                children: [
+                  for (final c in tampil)
+                    ActionChip(
+                      avatar: _avatar(c),
+                      label: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 160),
+                        child: Text(
+                          c.catatan,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      onPressed: () => widget.onPilih(c.catatan, c.kategoriId),
                     ),
+                ],
+              ),
+              if (urut.length > _tampilAwal)
+                TextButton(
+                  onPressed: () => _bukaSemua(urut),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
                   ),
-                  onPressed: () => onPilih(teks),
+                  child: Text('Semua catatan (${urut.length})'),
                 ),
             ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// Ikon kategori catatan, hanya saat kategori belum dipilih — kalau sudah,
+  /// semua chip pasti dari kategori yang sama sehingga ikonnya jadi derau.
+  Widget? _avatar(CatatanRiwayat c) {
+    if (widget.kategoriId != null) return null;
+    final kategori = _kategori(c.kategoriId);
+    if (kategori == null) return null;
+    return CircleAvatar(
+      backgroundColor: Color(kategori.warna).withValues(alpha: 0.16),
+      child: Icon(
+        ikonDari(kategori.ikon),
+        size: 14,
+        color: Color(kategori.warna),
+      ),
+    );
+  }
+}
+
+/// Daftar lengkap catatan, bisa dicari dan digulir.
+class _SemuaCatatan extends StatefulWidget {
+  const _SemuaCatatan({required this.daftar, required this.labelKategori});
+
+  final List<CatatanRiwayat> daftar;
+  final String? Function(String kategoriId) labelKategori;
+
+  @override
+  State<_SemuaCatatan> createState() => _SemuaCatatanState();
+}
+
+class _SemuaCatatanState extends State<_SemuaCatatan> {
+  String _cari = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final kunci = _cari.trim().toLowerCase();
+    final hasil = kunci.isEmpty
+        ? widget.daftar
+        : [
+            for (final c in widget.daftar)
+              if (c.catatan.toLowerCase().contains(kunci)) c,
+          ];
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        Spacing.lg,
+        Spacing.md,
+        Spacing.lg,
+        MediaQuery.of(context).viewInsets.bottom + Spacing.md,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Semua catatan', style: tema.textTheme.titleMedium),
+          const SizedBox(height: Spacing.sm),
+          TextField(
+            autofocus: false,
+            decoration: const InputDecoration(
+              labelText: 'Cari catatan',
+              prefixIcon: Icon(Icons.search),
+            ),
+            onChanged: (nilai) => setState(() => _cari = nilai),
+          ),
+          const SizedBox(height: Spacing.sm),
+          Flexible(
+            child: hasil.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(Spacing.lg),
+                    child: Text(
+                      'Tidak ada catatan yang cocok.',
+                      textAlign: TextAlign.center,
+                      style: tema.textTheme.bodySmall,
+                    ),
+                  )
+                : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: hasil.length,
+                    itemBuilder: (context, i) {
+                      final c = hasil[i];
+                      final nama = widget.labelKategori(c.kategoriId);
+                      return ListTile(
+                        dense: true,
+                        title: Text(
+                          c.catatan,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: nama == null ? null : Text(nama),
+                        onTap: () => Navigator.of(context).pop(c),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
