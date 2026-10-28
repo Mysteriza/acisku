@@ -339,10 +339,11 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     - Memanggil `locales()` juga memakan sekitar 2 detik sebelum mikrofon hidup;
       itulah jeda yang dikeluhkan. Karena itu tes menjaga `kaliLocales == 0`.
 30. **Setiap awal sesi didahului `cancel()`, dan setiap akhir sesi melepas mikrofon.**
-    **Titik pulih fitur mic: commit `2b68e2d`.** Di commit itulah input suara
-    terbukti berfungsi di HP pemilik (dua sesi berurutan, mikrofon dilepas tiap
-    sesi, 2 detik diam → autofill). Bila fitur mic harus dikembalikan, revert
-    fitur mic ke commit itu lebih dulu, jangan menambal di atas keadaan rusak.
+    **Titik pulih fitur mic: commit `c84fd48`.** Di commit itulah input suara
+    dinyatakan **berfungsi sempurna** oleh pemilik: dua sesi berurutan, mikrofon
+    dilepas tiap sesi, 2 detik diam → autofill, dan catatan bersih dari "Rp".
+    Bila fitur mic harus dikembalikan, revert fitur mic ke commit itu lebih
+    dulu, jangan menambal di atas keadaan rusak.
     Fakta dari sumber plugin Android yang menentukan aturan ini:
     - `startListening` **menolak diam-diam** — `result.success(false)`, tanpa galat
       dan tanpa status — bila flag `listening` di sisi native masih `true`.
