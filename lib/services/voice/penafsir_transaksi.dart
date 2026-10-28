@@ -352,6 +352,13 @@ String? rapikanCatatan(
     ' ',
   );
 
+  // "Rp" / "Rp." / "IDR" menempel pada angka yang sudah dibuang di atas, jadi
+  // sisanya harus ikut hilang — kalau tidak, catatan berbunyi "Rp" saja.
+  hasil = hasil.replaceAll(
+    RegExp(r'\b(?:rp|idr)\.?\s*', caseSensitive: false),
+    ' ',
+  );
+
   // Nama dompet dibuang lebih dulu, termasuk bentuk panjangnya ("Bank Jago"
   // menghapus juga kata "bank" dan "jago").
   for (final nama in namaDompet) {

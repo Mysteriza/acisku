@@ -189,6 +189,18 @@ void main() {
     test('nama dompet di ucapan tidak masuk catatan', () {
       expect(rapikanCatatan('kopi jago', namaDompet: ['Bank Jago']), 'Kopi');
     });
+
+    test('awalan Rp ikut terbuang, bukan jadi catatan', () {
+      // Pengenal suara sering menulis nominal sebagai "Rp17000"; angkanya
+      // dibuang untuk kolom nominal, "Rp"-nya jangan tertinggal di catatan.
+      expect(
+        catatanDari('beli makan ayam alibaba Rp17000 pakai tunai'),
+        'Ayam Alibaba',
+      );
+      expect(catatanDari('bayar parkir Rp. 5000 pake tunai'), 'Parkir');
+      expect(catatanDari('jajan kopi IDR 18000 pake bank jago'), 'Kopi');
+      expect(rapikanCatatan('Rp 20000'), 'Rp 20000');
+    });
   });
 
   group('ucapan transfer', () {
