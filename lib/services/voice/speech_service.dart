@@ -38,17 +38,26 @@ abstract class MesinSuara {
 class SpeechService implements MesinSuara {
   SpeechService({
     SpeechToText? speech,
-    this.batasDengar = const Duration(seconds: 25),
-    this.jedaSelesai = const Duration(seconds: 3),
+    this.batasDengar = const Duration(seconds: 20),
+    this.jedaSelesai = const Duration(milliseconds: 1500),
   }) : _speech = speech ?? SpeechToText();
 
   final SpeechToText _speech;
   final Duration batasDengar;
   final Duration jedaSelesai;
 
+  /// Jeda tunggu hasil akhir setelah mesin berhenti mendengarkan.
+  ///
+  /// Android mengirim `notListening` lebih dulu, lalu hasil akhir menyusul
+  /// (plugin baru mengirim `done` setelah itu). Menutup sesi saat
+  /// `notListening` membuat hasil akhirnya dibuang.
+  static const Duration _tungguHasil = Duration(milliseconds: 700);
+
   bool _siap = false;
   bool _sesiAktif = false;
   bool _membatalkan = false;
+  bool _adaHasil = false;
+  Timer? _penutupTertunda;
 
   void Function()? _saatSelesai;
   void Function(String pesan)? _saatGalat;
@@ -81,18 +90,23 @@ class SpeechService implements MesinSuara {
     }
 
     _membatalkan = false;
+    _adaHasil = false;
+    _penutupTertunda?.cancel();
     _sesiAktif = true;
     try {
       await _speech.listen(
-        onResult: (hasil) => onHasil(hasil.recognizedWords),
+        onResult: (hasil) {
+          if (hasil.recognizedWords.trim().isNotEmpty) _adaHasil = true;
+          onHasil(hasil.recognizedWords);
+        },
         listenOptions: SpeechListenOptions(
           localeId: 'id_ID',
           listenFor: batasDengar,
           pauseFor: jedaSelesai,
           partialResults: true,
-          // Dokumentasi paket: dengan `cancelOnError` sesi ditutup otomatis
-          // saat galat permanen, jadi percobaan berikutnya tetap bisa dipakai.
-          cancelOnError: true,
+          // Galat ditangani sendiri: `cancelOnError` akan menutup sesi sebelum
+          // teks yang sudah dikenali sempat dipakai.
+          cancelOnError: false,
         ),
       );
     } on Object {
@@ -125,10 +139,18 @@ class SpeechService implements MesinSuara {
   }
 
   void _terimaStatus(String status) {
-    // `done` = seluruh hasil sudah dikirim, `notListening` = berhenti
-    // mendengarkan. Keduanya menandakan sesi selesai.
-    if (status == 'done' || status == 'notListening') {
+    // `done` = seluruh hasil sudah dikirim → tutup sekarang.
+    if (status == 'done') {
+      _penutupTertunda?.cancel();
       unawaited(_tutupSesi());
+      return;
+    }
+    // `notListening` hanya berarti mikrofon berhenti; hasil akhirnya menyusul.
+    if (status == 'notListening') {
+      _penutupTertunda?.cancel();
+      _penutupTertunda = Timer(_tungguHasil, () {
+        if (_sesiAktif) unawaited(_tutupSesi());
+      });
     }
   }
 
@@ -138,6 +160,7 @@ class SpeechService implements MesinSuara {
   /// dikirim sebelum status `done`; memanggil `stop()` lagi hanya menambah
   /// penantian dua detik tanpa hasil baru.
   Future<void> _tutupSesi({bool beriTahu = true}) async {
+    _penutupTertunda?.cancel();
     if (!_sesiAktif) return;
     _sesiAktif = false;
     final batal = _membatalkan;
@@ -153,8 +176,13 @@ class SpeechService implements MesinSuara {
   }
 
   void _terimaGalat(SpeechRecognitionError galat) {
-    // Sesi ditutup tanpa memberi tahu "selesai": percobaan yang gagal tidak
-    // boleh mengisi formulir dengan ucapan setengah jadi.
+    // Android sering melaporkan `no_match`/`speech_timeout` tepat setelah
+    // sebagian ucapan dikenali. Kalau sudah ada teks, teks itu yang dipakai —
+    // membuangnya adalah sebab formulir tidak terisi walau pengguna bicara.
+    if (_adaHasil) {
+      unawaited(_tutupSesi());
+      return;
+    }
     unawaited(_tutupSesi(beriTahu: false));
     _saatGalat?.call(_pesanGalat(galat));
   }

@@ -28,18 +28,10 @@ class WidgetKonfigurasiActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Layar ini dipanggil launcher setiap kali pengguna memilih "Pengaturan"
-        // pada widget, dan pemanggilnya berbeda-beda tiap merek (peluncur,
-        // systemui, atau aplikasi Pengaturan). Daftar paket tepercaya tidak
-        // bisa ditebak, jadi yang diperiksa adalah permintaannya: hanya
-        // permintaan konfigurasi widget yang dilayani, dan id widgetnya harus
-        // milik Acisku bila sistem sudah mengenalnya.
-        val aksi = intent?.action
-        if (aksi != null && aksi != AppWidgetManager.ACTION_APPWIDGET_CONFIGURE) {
-            finish()
-            return
-        }
-
+        // Layar ini hanya dipanggil peluncur (pemasangan baru atau "Pengaturan"
+        // pada widget) dan tombol ⚙ di widget, tetapi tiap merek mengirim aksi
+        // dan paket pengirim yang berbeda. Yang diperiksa: id widget harus milik
+        // Acisku bila sistem sudah mengenalnya; aksi intent tidak disaring.
         idWidget = intent?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID,

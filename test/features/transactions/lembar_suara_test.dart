@@ -105,13 +105,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('ucapan mengisi nominal dan dompet tanpa menunggu jaringan', (
+  testWidgets('mikrofon menyala sendiri dan ucapan mengisi formulir', (
     tester,
   ) async {
     await pasang(tester);
     await bukaLembar(tester);
-    await tester.tap(find.byIcon(Icons.mic));
-    await tester.pumpAndSettle();
+
+    // Lembar terbuka sudah dalam keadaan merekam.
+    expect(find.byIcon(Icons.graphic_eq), findsOneWidget);
+    expect(mesin.kaliMulai, 1);
 
     mesin.ucap('jajan kopi 18rb pake tunai');
     await tester.pumpAndSettle();
@@ -132,14 +134,10 @@ void main() {
     await pasang(tester);
 
     await bukaLembar(tester);
-    await tester.tap(find.byIcon(Icons.mic));
-    await tester.pumpAndSettle();
     mesin.ucap('jajan kopi 18rb pake tunai');
     await tester.pumpAndSettle();
 
     await bukaLembar(tester);
-    await tester.tap(find.byIcon(Icons.mic));
-    await tester.pumpAndSettle();
     mesin.ucap('beli bensin 50rb pake bank jago');
     await tester.pumpAndSettle();
 
@@ -166,8 +164,6 @@ void main() {
   ) async {
     await pasang(tester);
     await bukaLembar(tester);
-    await tester.tap(find.byIcon(Icons.mic));
-    await tester.pumpAndSettle();
 
     expect(find.byIcon(Icons.graphic_eq), findsOneWidget);
 
@@ -186,8 +182,6 @@ void main() {
     await pasang(tester);
     await bukaLembar(tester);
 
-    await tester.tap(find.byIcon(Icons.mic));
-    await tester.pumpAndSettle();
     mesin.selesai();
     await tester.pumpAndSettle();
 
@@ -207,8 +201,6 @@ void main() {
   ) async {
     await pasang(tester);
     await bukaLembar(tester);
-    await tester.tap(find.byIcon(Icons.mic));
-    await tester.pumpAndSettle();
 
     mesin.galat('Ucapan tidak terdengar jelas. Coba ulangi lebih dekat.');
     await tester.pumpAndSettle();

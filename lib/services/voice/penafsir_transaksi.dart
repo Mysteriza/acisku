@@ -375,7 +375,8 @@ String? rapikanCatatan(
         RegExp(
           r'\b(beli|bayar|bayarin|jajan|catat|catet|terima|nerima|dapet|dapat|'
           r'pakai|pake|dengan|dari|ke|di|buat|untuk|isi|transfer|ditransfer|'
-          r'mentransfer|kirim|sebesar|seharga|uang|duit|rupiah)\b',
+          r'mentransfer|kirim|sebesar|seharga|uang|duit|rupiah|'
+          r'tolong|mohon|dong|sih|nih|deh|ya|kak|bang|min)\b',
           caseSensitive: false,
         ),
         ' ',

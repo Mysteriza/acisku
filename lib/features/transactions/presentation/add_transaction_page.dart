@@ -909,10 +909,14 @@ class _LembarSuaraState extends State<_LembarSuara> {
         _galat = 'Mikrofon tidak tersedia. Periksa izin aplikasi.';
       }
     });
+
+    // Mikrofon langsung menyala: pengguna menekan tombol mic untuk berbicara,
+    // bukan untuk membaca panduan.
+    if (ok) await _mulai();
   }
 
-  /// Mikrofon hanya menyala setelah pengguna menekannya sendiri, supaya ada
-  /// waktu membaca contoh ucapan sebelum mulai bicara.
+  /// Menekan tombol saat merekam menghentikan rekaman lebih awal; kalau tidak
+  /// sedang merekam, rekaman baru dimulai.
   Future<void> _ketukMikro() async {
     if (_merekam) {
       await _layanan.berhenti();

@@ -101,7 +101,7 @@
             android:name=".WidgetKonfigurasiActivity"
             android:exported="true"
             android:label="@string/widget_atribut_judul"
-            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+            android:theme="@style/TemaKonfigurasiWidget">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>

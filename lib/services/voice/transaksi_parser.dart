@@ -141,7 +141,31 @@ class TransaksiParser {
     for (final nama in kandidat) {
       if (hurufKecil.contains(nama.toLowerCase())) return nama;
     }
+    // Pengenal suara kadang menggabungkan kata: "bankjago". Dibandingkan lagi
+    // tanpa spasi sebelum menyerah.
+    final rapat = hurufKecil.replaceAll(RegExp(r'\s+'), '');
+    for (final nama in kandidat) {
+      final namaRapat = nama.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+      if (namaRapat.isNotEmpty && rapat.contains(namaRapat)) return nama;
+    }
     return null;
+  }
+
+  /// Teks tanpa spasi beserta peta indeks ke teks aslinya.
+  ///
+  /// Dipakai untuk mencocokkan nama yang diucapkan menyatu ("bankjago") namun
+  /// tetap tahu posisinya di kalimat asli, sehingga kata `dari`/`ke` sebelum
+  /// nama itu masih bisa dibaca.
+  static ({String teks, List<int> peta}) _rapatkan(String teks) {
+    final buf = StringBuffer();
+    final peta = <int>[];
+    for (var i = 0; i < teks.length; i++) {
+      final c = teks[i];
+      if (c.trim().isEmpty) continue;
+      buf.write(c.toLowerCase());
+      peta.add(i);
+    }
+    return (teks: buf.toString(), peta: peta);
   }
 
   /// `true` bila ucapan memuat kata "transfer".
@@ -210,6 +234,23 @@ class TransaksiParser {
       if (bersih.isEmpty) continue;
       for (final m in RegExp(RegExp.escape(bersih)).allMatches(hurufKecil)) {
         temuan.add((mulai: m.start, akhir: m.end, nama: nama));
+      }
+    }
+    if (temuan.isEmpty) return const [];
+
+    // Nama yang diucapkan menyatu ("bankjago") dicari di teks tanpa spasi.
+    final rapat = _rapatkan(hurufKecil);
+    for (final nama in kandidat) {
+      final namaRapat = nama.trim().toLowerCase().replaceAll(
+        RegExp(r'\s+'),
+        '',
+      );
+      if (namaRapat.isEmpty) continue;
+      for (final m in RegExp(RegExp.escape(namaRapat)).allMatches(rapat.teks)) {
+        final mulai = rapat.peta[m.start];
+        final akhir = rapat.peta[m.end - 1] + 1;
+        final sudahAda = temuan.any((t) => mulai < t.akhir && t.mulai < akhir);
+        if (!sudahAda) temuan.add((mulai: mulai, akhir: akhir, nama: nama));
       }
     }
     if (temuan.isEmpty) return const [];

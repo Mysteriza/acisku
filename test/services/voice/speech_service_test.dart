@@ -70,6 +70,7 @@ class _SpeechPalsu extends SpeechToText {
   }
 
   void kirimStatus(String status) => _status?.call(status);
+  void ucapkan(String teks) => _hasil?.call(teks);
   void kirimGalat(String pesan, {bool permanen = false}) =>
       _galat?.call(SpeechRecognitionError(pesan, permanen));
 }
@@ -108,6 +109,7 @@ void main() {
 
     await layanan.mulai(teks.add);
     mesin.kirimStatus('notListening');
+    mesin.kirimStatus('done');
     await Future<void>.delayed(Duration.zero);
 
     await layanan.mulai(teks.add);
@@ -117,6 +119,18 @@ void main() {
     // Bug lama: percobaan kedua tidak pernah menghasilkan apa pun.
     expect(mesin.kaliListen, 2);
     expect(selesai, 2);
+  });
+
+  test('notListening saja tetap menutup sesi setelah jeda singkat', () async {
+    await siapkan();
+    await layanan.mulai(teks.add);
+
+    // Mesin berhenti mendengarkan; hasil akhirnya bisa menyusul.
+    mesin.kirimStatus('notListening');
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+
+    expect(selesai, 1);
+    expect(mesin.kaliCancel, 1);
   });
 
   test(
@@ -141,24 +155,37 @@ void main() {
     expect(selesai, 0);
   });
 
-  test('galat mesin tampil sebagai pesan Indonesia', () async {
+  test('galat tanpa hasil tampil sebagai pesan Indonesia', () async {
     await siapkan();
     await layanan.mulai(teks.add);
     mesin.kirimGalat('error_network');
     await Future<void>.delayed(Duration.zero);
 
     expect(galat.single, contains('koneksi'));
-    // Sesi tetap ditutup walau gagal, jadi percobaan berikutnya bisa dipakai.
     expect(selesai, 0);
     expect(mesin.kaliCancel, 1);
   });
 
-  test('opsi merekam memakai locale Indonesia dan cancelOnError', () async {
+  test('galat setelah ada ucapan tetap dipakai, bukan dibuang', () async {
+    await siapkan();
+    await layanan.mulai(teks.add);
+    mesin.ucapkan('beli kopi 25rb pake tunai');
+    // Android sering melaporkan no_match tepat setelah sebagian ucapan dikenali.
+    mesin.kirimGalat('error_no_match');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(selesai, 1);
+    expect(galat, isEmpty);
+    expect(teks.last, 'beli kopi 25rb pake tunai');
+  });
+
+  test('opsi merekam memakai locale Indonesia dan hasil parsial', () async {
     await siapkan();
     await layanan.mulai(teks.add);
 
     expect(mesin.opsiTerakhir?.localeId, 'id_ID');
-    expect(mesin.opsiTerakhir?.cancelOnError, isTrue);
+    // Galat ditangani sendiri supaya teks yang sudah dikenali tidak dibuang.
+    expect(mesin.opsiTerakhir?.cancelOnError, isFalse);
     expect(mesin.opsiTerakhir?.partialResults, isTrue);
   });
 

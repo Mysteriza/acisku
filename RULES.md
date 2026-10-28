@@ -300,10 +300,25 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     `25000 ditransfer dari BRI ke bank jago`,
     `dari bank jago ke tunai ditransfer 30000`. Transfer tidak memilih kategori,
     dan tidak boleh diperlakukan sebagai pengeluaran atau pemasukan.
-28. **Lembar Input Suara tidak menyalakan mikrofon sendiri.** Pengguna diberi
-    waktu membaca contoh ucapan; rekaman baru mulai setelah tombol mikrofon
-    ditekan (tombol yang sama menghentikannya). Contoh ucapan ditampilkan
-    sebagai kartu per contoh dengan huruf besar — bukan blok teks kecil.
+28. **Lembar Input Suara langsung merekam begitu dibuka.** Menekan tombol mic di
+    halaman Tambah Transaksi adalah perintah untuk berbicara, jadi mikrofon
+    menyala seketika — tidak perlu ketukan kedua. _(Aturan 2026-10-27 pagi yang
+    meminta mikrofon menunggu ditekan **diganti** oleh aturan ini.)_ Tombol yang
+    sama menghentikan rekaman lebih awal.
+29. **Hasil akhir tidak boleh dibuang.** Android mengirim `notListening` sebelum
+    hasil akhirnya, dan sering melaporkan `no_match`/`speech_timeout` tepat
+    setelah sebagian ucapan dikenali. Karena itu `SpeechService` menunggu sesaat
+    sebelum menutup sesi, dan bila sudah ada teks maka teks itu yang dipakai —
+    bukan pesan galat. Ini yang membuat autofill diam walau pengguna bicara.
+30. **Layar transparansi widget harus ikut mode gelap perangkat.** Warnanya dari
+    `@color/widget_*` yang punya pasangan `values-night`; jangan menulis warna
+    tetap di layout. Tema layar `TemaKonfigurasiWidget` memakai warna yang sama
+    untuk latar jendela.
+31. **Layar konfigurasi widget tidak menyaring aksi atau paket pengirim.**
+    Peluncur tiap merek memanggilnya dengan cara berbeda; penyaringan itulah
+    yang membuat tombol "Pengaturan" pada tekan-lama widget tidak berbuat apa
+    pun. Yang diperiksa cukup id widget milik provider Acisku bila sistem sudah
+    mengenalnya (§6.9).
 
 ## 5. Aturan data & perhitungan
 
@@ -951,6 +966,38 @@ Catatan: gunakan emulator Android; selalu ikuti aturan global.
   - Widget terpasang di emulator (id=6, host NexusLauncher) sebagai bahan uji,
     tetapi menu tekan-lama Pixel Launcher tidak terbuka oleh long-press sintetis,
     jadi jalur "Settings" dari menu belum bisa direproduksi di sini.
+
+### 2026-10-27 — Voice autofill diam, widget Settings, mode gelap
+
+- Laporan pemilik: setelah berhenti bicara tidak ada yang terisi; tombol
+  "Pengaturan" pada tekan-lama widget tetap tidak berfungsi; layar transparansi
+  widget tidak ikut mode gelap.
+- Sebab voice (dari sumber plugin, bukan dugaan): Android mengirim status
+  `notListening` dari `onEndOfSpeech` **sebelum** hasil akhir, dan
+  `SpeechService` dulu langsung `cancel()` saat itu sehingga hasil akhirnya
+  dibuang. Selain itu `cancelOnError: true` membuat Android membatalkan sesi
+  pada `no_match`/`speech_timeout` — galat yang biasanya menyusul setelah
+  ucapan sudah dikenali — dan layar menampilkan pesan galat, bukan mengisi
+  formulir.
+- Perbaikan voice: menunggu 700 ms setelah `notListening` sebelum menutup,
+  menutup segera saat `done`, memakai teks yang sudah ada bila galat datang,
+  `cancelOnError` dimatikan (galat ditangani sendiri), jeda diam dipersingkat
+  ke 1,5 s, dan mikrofon langsung aktif saat lembar dibuka.
+- Perbaikan parsing: nama dompet yang diucapkan menyatu ("bankjago") dikenali
+  lewat pencocokan tanpa spasi, dan kata pengisi ("tolong", "dong", "sih") tidak
+  masuk catatan.
+- Perbaikan widget: penyaringan aksi pada layar konfigurasi dihapus (penyebab
+  tombol "Pengaturan" tetap diam di One UI), dan seluruh warna layar
+  transparansi kini dari `@color/widget_*` dengan pasangan `values-night`.
+- Bukti:
+  - `test/services/voice/speech_service_test.dart` (9 tes, termasuk "notListening
+    saja tetap menutup sesi setelah jeda" dan "galat setelah ada ucapan tetap
+    dipakai").
+  - `test/features/transactions/lembar_suara_test.dart` (5 tes, termasuk
+    "mikrofon menyala sendiri dan ucapan mengisi formulir").
+  - Emulator `acisku_api36` mode gelap: layar transparansi tampil gelap dengan
+    teks terang; mode terang kembali seperti semula; peluncuran tanpa aksi
+    (`am start -n …WidgetKonfigurasiActivity`) tetap membuka layar.
 
 ### Hasil pemeriksaan UI 2026-10-26 (5 dompet, 5 target)
 Sudah diperbaiki pada batch ini:
