@@ -871,7 +871,9 @@ class _LembarSuara extends StatefulWidget {
 }
 
 class _LembarSuaraState extends State<_LembarSuara> {
-  late final MesinSuara _layanan = widget.layanan ?? SpeechService();
+  // Satu mesin untuk seluruh aplikasi: `initialize()` cukup sekali dan status
+  // dari plugin tidak berpindah pemilik saat lembar dibuka ulang.
+  late final MesinSuara _layanan = widget.layanan ?? SpeechService.bersama;
 
   /// Pengaman tampilan: mesin suara boleh saja tidak sempat melapor selesai,
   /// tetapi tombol tidak boleh terus terlihat merekam. Nilainya sama dengan
@@ -897,8 +899,8 @@ class _LembarSuaraState extends State<_LembarSuara> {
   @override
   void dispose() {
     _penjaga?.cancel();
-    // Sesi yang masih berjalan wajib dibuang; tanpa ini sesi berikutnya sering
-    // tidak pernah mulai sehingga lembar terasa tidak merespons.
+    // Sesi yang masih berjalan wajib dilepas; tanpa ini sesi berikutnya
+    // ditolak pengenal tanpa kabar sehingga lembar terasa tidak merespons.
     unawaited(_layanan.batalkan());
     super.dispose();
   }
@@ -912,11 +914,8 @@ class _LembarSuaraState extends State<_LembarSuara> {
 
     setState(() {
       _siap = ok;
-      if (!ok) {
-        _galat =
-            'Pengenalan suara HP tidak aktif. Buka Setelan → Bahasa & masukan → '
-            'Input suara, aktifkan layanannya, lalu buka lembar ini lagi.';
-      }
+      // Satu sumber teks: jangan menulis kalimat kedua untuk kegagalan yang sama.
+      if (!ok) _galat = SpeechService.pesanTidakSiap;
     });
 
     // Mikrofon langsung menyala: pengguna menekan tombol mic untuk berbicara,
