@@ -243,8 +243,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                 ),
                 const SizedBox(height: Spacing.md),
                 Text(
-                  'Backup tidak berjalan otomatis. Tarik Beranda ke bawah untuk '
-                  'mengirim cadangan; pengiriman dilewati bila tidak ada '
+                  'Cadangan dikirim otomatis setiap aplikasi dibuka dan ditutup, '
+                  'selama PIN aktif dan Token terpasang. Tarik Beranda ke bawah '
+                  'untuk mengirim sekarang; pengiriman dilewati bila tidak ada '
                   'perubahan sejak backup terakhir.',
                   style: tema.textTheme.bodySmall,
                 ),

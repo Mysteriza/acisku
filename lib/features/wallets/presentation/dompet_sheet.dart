@@ -14,14 +14,17 @@ import '../../../services/widget_bridge/widget_sync.dart';
 
 /// Membuka formulir dompet dalam lembar bawah.
 ///
-/// Dipakai dari halaman Dompet dan dari kartu dompet di Beranda, sehingga
-/// keduanya menawarkan isian yang sama.
-Future<void> tampilkanFormDompet(
+/// Dipakai dari halaman Dompet, dari kartu dompet di Beranda, dan dari formulir
+/// Tambah Transaksi saat belum ada dompet sama sekali.
+///
+/// Mengembalikan id dompet yang baru disimpan, supaya pemanggil bisa langsung
+/// memilihnya — pengguna tidak perlu mencari dompet yang baru ia buat.
+Future<String?> tampilkanFormDompet(
   BuildContext context, {
   Dompet? awal,
   int saldoSaatIni = 0,
 }) {
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     builder: (_) => FormDompet(awal: awal, saldoSaatIni: saldoSaatIni),
@@ -132,7 +135,7 @@ class _FormDompetState extends ConsumerState<FormDompet> {
         : _saldoAwalMula + (saldoIsian - widget.saldoSaatIni);
 
     final repo = await ref.read(walletRepositoryProvider.future);
-    await repo.simpan(
+    final id = await repo.simpan(
       id: widget.awal?.id,
       nama: nama,
       tipe: _tipe,
@@ -142,7 +145,8 @@ class _FormDompetState extends ConsumerState<FormDompet> {
     );
     await sinkronkanWidget(ref);
 
-    if (mounted) Navigator.of(context).pop();
+    // Id dikembalikan supaya pemanggil bisa langsung memilih dompet ini.
+    if (mounted) Navigator.of(context).pop(id);
   }
 
   Future<void> _hapus() async {

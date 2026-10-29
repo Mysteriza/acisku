@@ -20,6 +20,7 @@ import '../../../services/permissions/izin_service.dart';
 import '../../../services/voice/penafsir_transaksi.dart';
 import '../../../services/voice/speech_service.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
+import '../../wallets/presentation/dompet_sheet.dart';
 import '../data/transaction_repository.dart';
 
 /// Isian awal formulir, dipakai saat transaksi datang dari notifikasi bank.
@@ -282,6 +283,28 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
         setState(() => _sibuk = false);
       }
     }
+  }
+
+  /// Membuat dompet dari dalam formulir ini.
+  ///
+  /// Formulir dompet dibuka sebagai lembar di atas formulir, bukan halaman
+  /// baru: isian transaksi yang sudah diketik tidak hilang. Dompet yang baru
+  /// dibuat langsung terpilih, jadi pengguna tidak perlu mencarinya lagi.
+  Future<void> _buatDompet() async {
+    final baru = await tampilkanFormDompet(context);
+    if (!mounted || baru == null) return;
+
+    setState(() {
+      if (_mode == ModeCatat.transfer) {
+        if (_dariId == null) {
+          _dariId = baru;
+        } else if (_keId == null && _dariId != baru) {
+          _keId = baru;
+        }
+      } else {
+        _walletId = baru;
+      }
+    });
   }
 
   Future<void> _bukaSuara() async {
@@ -567,6 +590,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                 if (_keId == id) _keId = null;
               }),
               onKe: (id) => setState(() => _keId = id),
+              onBuatDompet: _buatDompet,
             )
           else ...[
             Text('Dompet', style: tema.textTheme.labelMedium),
@@ -576,10 +600,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
               error: (_, _) => const Text('Dompet tidak dapat dimuat.'),
               data: (daftar) {
                 if (daftar.isEmpty) {
-                  return Text(
-                    'Belum ada dompet. Buat dompet dulu di Beranda.',
-                    style: tema.textTheme.bodySmall,
-                  );
+                  return _BelumAdaDompet(onBuat: _buatDompet);
                 }
                 return Wrap(
                   spacing: Spacing.sm,
@@ -1136,6 +1157,61 @@ class _SemuaCatatanState extends ConsumerState<_SemuaCatatan> {
   }
 }
 
+/// Ajakan membuat dompet saat dompetnya belum ada.
+///
+/// Tanpa dompet, transaksi tidak bisa disimpan — jadi keadaan kosong di sini
+/// harus memberi jalan keluar, bukan sekadar keterangan. Panduan lama menyuruh
+/// "buat dompet dulu di Beranda", padahal Beranda tidak punya pembuatan dompet;
+/// tombol ini langsung membuka formulir dompet yang sebenarnya.
+class _BelumAdaDompet extends StatelessWidget {
+  const _BelumAdaDompet({required this.onBuat, this.pesan});
+
+  final VoidCallback onBuat;
+  final String? pesan;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(Spacing.md),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Radii.kontrol),
+        border: Border.all(color: tema.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.account_balance_wallet_outlined,
+                size: 18,
+                color: tema.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: Spacing.sm),
+              Expanded(
+                child: Text(
+                  pesan ??
+                      'Belum ada dompet. Dompet dipakai untuk mencatat ke mana '
+                          'uang masuk dan keluar.',
+                  style: tema.textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Spacing.sm),
+          FilledButton.icon(
+            onPressed: onBuat,
+            icon: const Icon(Icons.add),
+            label: const Text('Buat dompet'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Dua deret dompet untuk transfer: asal dan tujuan.
 ///
 /// Dompet yang sudah dipilih sebagai asal tidak muncul lagi di tujuan, jadi
@@ -1147,6 +1223,7 @@ class _DompetTransfer extends StatelessWidget {
     required this.ke,
     required this.onDari,
     required this.onKe,
+    required this.onBuatDompet,
   });
 
   final AsyncValue<List<Dompet>> dompet;
@@ -1154,6 +1231,7 @@ class _DompetTransfer extends StatelessWidget {
   final String? ke;
   final ValueChanged<String> onDari;
   final ValueChanged<String> onKe;
+  final VoidCallback onBuatDompet;
 
   @override
   Widget build(BuildContext context) {
@@ -1182,7 +1260,13 @@ class _DompetTransfer extends StatelessWidget {
       error: (_, _) => const Text('Dompet tidak dapat dimuat.'),
       data: (daftar) {
         if (daftar.length < 2) {
-          return const Text('Transfer butuh minimal dua dompet.');
+          return _BelumAdaDompet(
+            onBuat: onBuatDompet,
+            pesan: daftar.isEmpty
+                ? 'Belum ada dompet. Transfer butuh dua dompet.'
+                : 'Transfer butuh dua dompet. Buat satu dompet lagi untuk '
+                      'melanjutkan.',
+          );
         }
         return Wrap(
           spacing: Spacing.sm,

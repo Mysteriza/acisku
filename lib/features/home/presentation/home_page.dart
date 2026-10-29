@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/db/app_database.dart';
 import '../../../core/format/ikon.dart';
 import '../../../core/format/label_tipe_dompet.dart';
 import '../../../core/format/rupiah.dart';
@@ -147,6 +148,8 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// berarti minta cadangan manual ke cloud.
   Widget _daftar() {
     final tema = Theme.of(context);
+    final adaDompet =
+        (ref.watch(dompetAktifProvider).value ?? const <Dompet>[]).isNotEmpty;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -164,6 +167,19 @@ class _HomePageState extends ConsumerState<HomePage> {
           Spacing.xxl + 64,
         ),
         children: [
+          // Tanpa dompet, tidak ada yang bisa dicatat. Beranda menyebutkan itu
+          // di sini beserta jalan keluarnya, bukan menampilkan Rp0 tanpa
+          // penjelasan.
+          if (!adaDompet) ...[
+            KosongSeksi(
+              ikon: Icons.account_balance_wallet_outlined,
+              judul: 'Belum ada dompet',
+              keterangan: 'Dompet dipakai untuk mencatat ke mana uang masuk dan keluar.',
+              aksi: 'Buat dompet',
+              onAksi: () => tampilkanFormDompet(context),
+            ),
+            const SizedBox(height: Spacing.lg),
+          ],
           KepalaSeksi(
             judul: 'Target Tabungan',
             aksi: 'Kelola',

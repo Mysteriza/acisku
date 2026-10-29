@@ -213,6 +213,21 @@ Sumber:
 3. **Kolom input nominal tidak menampilkan tulisan "Rp"** di semua form.
 4. **Ketukan yang belum bisa diproses harus terasa**: getaran (`HapticFeedback`)
    + pesan singkat, bukan tombol diam tanpa penjelasan.
+4a. **Aplikasi baru wajib bisa dipakai tanpa jalan buntu.** Setelah instal, semua
+   kosong: belum ada dompet, kategori, target, maupun transaksi.
+   - **Jangan menulis panduan yang menunjuk tempat yang salah.** Pesan lama
+     "Buat dompet dulu di Beranda" menyesatkan: Beranda hanya bisa mengubah
+     dompet yang sudah ada, pembuatannya di Pengaturan. Setiap teks panduan
+     wajib menunjuk tombol yang benar-benar ada di layar itu.
+   - **Keadaan kosong harus punya jalan keluar di tempat.** Bila dompet belum
+     ada, formulir Tambah Transaksi dan Beranda menampilkan ajakan
+     **Buat dompet** yang langsung membuka formulir dompet — bukan sekadar
+     keterangan. Modalitas dipakai (lembar di atas formulir), bukan halaman
+     baru, supaya isian yang sudah diketik tidak hilang.
+   - **Setelah dibuat, dompet langsung terpilih** (`tampilkanFormDompet`
+     mengembalikan id dompet yang disimpan). Pengguna tidak perlu mencari lagi.
+   - Mode Transfer butuh dua dompet; bila kurang, sebutkan jumlahnya dan
+     tawarkan pembuatan dompet yang sama.
 5. **Tidak boleh ada teks terpotong tanpa sengaja** — jam, nominal, dan label
    penting harus utuh; yang boleh memendek hanya teks sekunder.
    - Kalau kalimat penjelas panjang, **jangan** taruh di `helperText` (satu
@@ -620,6 +635,14 @@ Acisku.
    data lewat repository di `data/`. Domain tidak tahu widget, UI tidak tahu SQL.
 2. **Teks panjang** (README, RULES) diperiksa dari karakter rusak/non-Latin
    setelah ditulis.
+2a. **Efek samping tidak boleh menggagalkan atau menggantung penyimpanan.**
+   Penyegaran widget layar utama (`sinkronkanWidget`) berjalan **setelah** data
+   tersimpan, jadi kegagalan maupun kelambatannya hanya dicatat ke log.
+   - Beri batas waktu (3 detik) dan tangkap galatnya. Dulu galat ini dilempar ke
+     pemanggil, dan bila kanal platform tidak pernah menjawab, lembar dompet
+     tidak tertutup serta tombol Simpan terkunci padahal datanya sudah masuk.
+   - Aturan umumnya: pekerjaan "tampilan tambahan" (widget, notifikasi
+     pengingat, haptik) tidak boleh menentukan berhasil/gagalnya alur utama.
 
 ## 7b. Membaca notifikasi bank
 

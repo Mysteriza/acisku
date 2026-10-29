@@ -39,12 +39,16 @@ class WalletFormPage extends ConsumerWidget {
             const Center(child: Text('Dompet tidak dapat dimuat.')),
         data: (daftar) {
           if (daftar.isEmpty) {
-            return const Padding(
-              padding: EdgeInsets.all(Spacing.lg),
+            return Padding(
+              padding: const EdgeInsets.all(Spacing.lg),
               child: KosongSeksi(
                 ikon: Icons.account_balance_wallet_outlined,
                 judul: 'Belum ada dompet',
-                keterangan: 'Tekan tombol Dompet untuk membuat dompet baru.',
+                keterangan:
+                    'Dompet dipakai untuk mencatat ke mana uang masuk dan '
+                    'keluar.',
+                aksi: 'Buat dompet',
+                onAksi: () => tampilkanFormDompet(context),
               ),
             );
           }
