@@ -10,6 +10,7 @@ import '../../../core/format/tanggal.dart';
 import '../../../core/providers.dart';
 import '../../../core/settings/preferensi_runtime.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/medan_rahasia.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 import 'backup_aksi.dart';
 
@@ -28,6 +29,10 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   bool _memuat = true;
   bool _sibuk = false;
   bool _tokenAda = false;
+
+  /// Nilai token yang tersimpan, dimuat hanya untuk ditampilkan di
+  /// [MedanRahasia]. Tidak pernah ditulis ke log maupun ikut ke cadangan.
+  String? _tokenNilai;
   bool _ubahToken = false;
   bool _lihatToken = false;
   String? _galatToken;
@@ -50,11 +55,13 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   Future<void> _muat() async {
     final layanan = await _layanan();
     final tokenAda = await layanan.punyaToken();
+    final token = tokenAda ? await layanan.tokenTersimpan() : null;
     final terakhir = await layanan.terakhirDibackup();
     if (!mounted) return;
 
     setState(() {
       _tokenAda = tokenAda;
+      _tokenNilai = token;
       _terakhir = terakhir;
       _memuat = false;
     });
@@ -81,6 +88,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
       setState(() {
         _tokenAda = true;
+        _tokenNilai = isi;
         _ubahToken = false;
         _token.clear();
       });
@@ -123,6 +131,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
     setState(() {
       _tokenAda = false;
+      _tokenNilai = null;
       _ubahToken = false;
       _terakhir = null;
     });
@@ -236,10 +245,13 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                       : '${formatTanggalLengkap(_terakhir!)} · '
                             '${formatJam(_terakhir!)}',
                 ),
-                _Baris(
-                  ikon: Icons.vpn_key_outlined,
-                  judul: 'Token',
-                  nilai: _tokenAda ? 'Terpasang' : 'Belum diatur',
+                MedanRahasia(
+                  label: 'Token tersimpan',
+                  nilai: _tokenNilai,
+                  keterangan: _tokenAda
+                      ? 'Ketuk mata atau salin untuk memakai token ini di '
+                            'perangkat lain. PIN diminta lebih dulu.'
+                      : 'Tanpa token, backup ke cloud tidak bisa dipakai.',
                 ),
                 const SizedBox(height: Spacing.md),
                 Text(
@@ -259,7 +271,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                 ),
                 const SizedBox(height: Spacing.xl),
 
-                Text('Token server', style: tema.textTheme.titleMedium),
+                Text('Token baru', style: tema.textTheme.titleMedium),
                 const SizedBox(height: Spacing.xs),
                 Text(
                   'Tempel token dari server cadangan Acisku. Token disimpan di '

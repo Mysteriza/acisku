@@ -68,6 +68,37 @@ const Map<String, List<String>> _kataKunciKategori = {
     'sabana',
     'gofood',
     'grabfood',
+    // Kuliner yang sering diucapkan tapi tidak ada di daftar awal.
+    'kwetiau',
+    'kwetiaw',
+    'bakmi',
+    'soto',
+    'rawon',
+    'gado',
+    'seblak',
+    'dimsum',
+    'siomay',
+    'batagor',
+    'pempek',
+    'bubur',
+    'roti',
+    'susu',
+    'gorengan',
+    'warteg',
+    'padang',
+    'hokben',
+    'kfc',
+    'mcd',
+    'burger',
+    'pizza',
+    'sushi',
+    'donat',
+    'kue',
+    'catering',
+    'prasmanan',
+    'bekal',
+    'cilok',
+    'cimol',
   ],
   'Transportasi': [
     'bensin',
@@ -85,6 +116,27 @@ const Map<String, List<String>> _kataKunciKategori = {
     'bengkel',
     'servis',
     'tiket',
+    // Bahan bakar, transportasi daring, dan angkutan umum lain.
+    'bbm',
+    'solar',
+    'dexlite',
+    'spbu',
+    'shell',
+    'ojol',
+    'maxim',
+    'indriver',
+    'krl',
+    'mrt',
+    'lrt',
+    'transjakarta',
+    'angkutan',
+    'grabcar',
+    'gocar',
+    'travel',
+    'oli',
+    'stnk',
+    'etoll',
+    'flazz',
   ],
   'Belanja': [
     'belanja',
@@ -99,6 +151,20 @@ const Map<String, List<String>> _kataKunciKategori = {
     'baju',
     'sepatu',
     'celana',
+    // Belanja harian dan toko yang sering disebut.
+    'sayur',
+    'buah',
+    'pasar',
+    'grocery',
+    'hypermart',
+    'lottemart',
+    'transmart',
+    'elektronik',
+    'gadget',
+    'aksesoris',
+    'kosmetik',
+    'skincare',
+    'laundry',
   ],
   'Tagihan': [
     'listrik',
@@ -115,6 +181,18 @@ const Map<String, List<String>> _kataKunciKategori = {
     'pln',
     'pdam',
     'telkom',
+    // Langganan, iuran, dan setoran rutin.
+    'gas',
+    'elpiji',
+    'indihome',
+    'biznet',
+    'iuran',
+    'asuransi',
+    'donasi',
+    'zakat',
+    'infaq',
+    'sedekah',
+    'tvkabel',
   ],
   'Kesehatan': [
     'obat',
@@ -125,6 +203,12 @@ const Map<String, List<String>> _kataKunciKategori = {
     'vitamin',
     'masker',
     'periksa',
+    // Kunjungan dan pembelian obat.
+    'vaksin',
+    'gigi',
+    'dentist',
+    'lab',
+    'fisioterapi',
   ],
   'Hiburan': [
     'nonton',
@@ -135,6 +219,11 @@ const Map<String, List<String>> _kataKunciKategori = {
     'konser',
     'liburan',
     'youtube',
+    'steam',
+    'karaoke',
+    'wisata',
+    'hotel',
+    'pesawat',
   ],
   'Pendidikan': [
     'buku',
@@ -144,6 +233,11 @@ const Map<String, List<String>> _kataKunciKategori = {
     'spp',
     'seminar',
     'les',
+    'udemy',
+    'coursera',
+    'pelatihan',
+    'modul',
+    'atk',
   ],
   'Rumah': [
     'rumah',
@@ -154,9 +248,16 @@ const Map<String, List<String>> _kataKunciKategori = {
     'deterjen',
     'galon',
     'kontrakan',
+    'renovasi',
+    'furnitur',
+    'meja',
+    'kursi',
+    'prabot',
+    'kebersihan',
+    'sapu',
   ],
-  'Gaji': ['gaji', 'upah', 'honor', 'payroll', 'gajian'],
-  'Bonus': ['bonus', 'insentif', 'komisi', 'thr'],
+  'Gaji': ['gaji', 'upah', 'honor', 'payroll', 'gajian', 'lembur', 'tunjangan'],
+  'Bonus': ['bonus', 'insentif', 'komisi', 'thr', 'reward', 'cashback'],
   'Investasi': [
     'investasi',
     'dividen',
@@ -164,8 +265,12 @@ const Map<String, List<String>> _kataKunciKategori = {
     'saham',
     'reksadana',
     'crypto',
+    'obligasi',
+    'deposito',
+    'emas',
+    'bibit',
   ],
-  'Hadiah': ['hadiah', 'kado', 'angpao', 'angpau'],
+  'Hadiah': ['hadiah', 'kado', 'angpao', 'angpau', 'hampers', 'souvenir'],
 };
 
 /// Menerjemahkan satu ucapan menjadi isian form, sepenuhnya lokal.
@@ -441,6 +546,17 @@ String? rapikanCatatan(
 /// "ayam sabana" yang baru diketik dari suara akan memakai catatan lama
 /// "Ayam Sabana" — jadi riwayat tidak terbelah menjadi dua ejaan untuk
 /// transaksi yang sama.
+///
+/// Pencocokan bertingkat, dari yang paling pasti:
+/// 1. sama persis (tanpa beda huruf besar/kecil),
+/// 2. salah satu memuat yang lain,
+/// 3. **mirip** — beda beberapa huruf saja, untuk menangkap salah ketik
+///    pengenal suara ("kwetiaw" untuk "Kwetiau").
+///
+/// Langkah 3 sengaja konservatif: satu beda huruf per lima huruf, paling banyak
+/// tiga, dan panjangnya tidak boleh berbeda jauh. Tanpa batas itu, catatan yang
+/// benar-benar lain bisa tertukar — dan catatan salah lebih buruk daripada
+/// catatan baru yang belum pernah dipakai.
 String? pilihCatatan(String? kandidat, List<String> tersimpan) {
   if (kandidat == null || kandidat.trim().isEmpty) return null;
   final cari = kandidat.toLowerCase().trim();
@@ -463,7 +579,75 @@ String? pilihCatatan(String? kandidat, List<String> tersimpan) {
       panjang = n.length;
     }
   }
-  return terbaik ?? kandidat.trim();
+  if (terbaik != null) return terbaik;
+
+  return _catatanMirip(cari, tersimpan) ?? kandidat.trim();
+}
+
+/// Catatan tersimpan yang paling mirip dengan [cari], atau `null`.
+String? _catatanMirip(String cari, List<String> tersimpan) {
+  final batas = batasBedaHuruf(cari.length);
+  if (batas == 0) return null;
+
+  String? terbaik;
+  var jarakTerbaik = batas + 1;
+  for (final t in tersimpan) {
+    final n = t.toLowerCase().trim();
+    if (n.isEmpty) continue;
+
+    // Panjang yang terlalu jauh berbeda bukan salah ketik, melainkan catatan
+    // lain. Jarak dua huruf pada "kopi" versus "koperasi" tidak masuk akal.
+    final panjangAcuan = cari.length > n.length ? cari.length : n.length;
+    if (n.length < cari.length * 0.6 || cari.length < n.length * 0.6) continue;
+    if (panjangAcuan > 3 && (cari.length - n.length).abs() > batas) continue;
+
+    final jarak = _jarakHuruf(cari, n);
+    if (jarak <= batas && jarak < jarakTerbaik) {
+      jarakTerbaik = jarak;
+      terbaik = t;
+    }
+  }
+  return terbaik;
+}
+
+/// Berapa beda huruf yang masih dianggap salah ketik untuk panjang [panjang].
+///
+/// Satu beda per lima huruf, maksimal tiga, dan tidak ada toleransi untuk teks
+/// yang sangat pendek: "es" dan "teh" hanya berjarak dua huruf tetapi keduanya
+/// catatan yang berbeda.
+int batasBedaHuruf(int panjang) {
+  if (panjang < 5) return 0;
+  if (panjang < 10) return 1;
+  if (panjang < 15) return 2;
+  return 3;
+}
+
+/// Jarak Levenshtein dua teks pendek (jumlah huruf yang perlu diganti,
+/// disisipkan, atau dibuang).
+int _jarakHuruf(String a, String b) {
+  if (a == b) return 0;
+  if (a.isEmpty) return b.length;
+  if (b.isEmpty) return a.length;
+
+  var sebelumnya = List<int>.generate(b.length + 1, (i) => i);
+  var sekarang = List<int>.filled(b.length + 1, 0);
+
+  for (var i = 1; i <= a.length; i++) {
+    sekarang[0] = i;
+    for (var j = 1; j <= b.length; j++) {
+      final biaya = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+      final hapus = sebelumnya[j] + 1;
+      final sisip = sekarang[j - 1] + 1;
+      final ganti = sebelumnya[j - 1] + biaya;
+      sekarang[j] = hapus < sisip
+          ? (hapus < ganti ? hapus : ganti)
+          : (sisip < ganti ? sisip : ganti);
+    }
+    final tukar = sebelumnya;
+    sebelumnya = sekarang;
+    sekarang = tukar;
+  }
+  return sebelumnya[b.length];
 }
 
 /// Huruf besar di awal tiap kata, tanpa merusak ejaan yang sudah benar.

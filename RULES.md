@@ -598,6 +598,20 @@ Kalau sebuah kata tidak menambah informasi, hapus.
    tidak punya hash tersebut.
 8. **Pemasangan baru: satu PIN untuk satu hal.** Setelah install ulang,
    pengguna tidak boleh disuruh membuat PIN baru lalu dimintai PIN lama.
+9. **Token cadangan dan kunci API bisa dilihat serta disalin pemiliknya, tapi
+   lewat PIN.** Keduanya disimpan di Android Keystore dan tidak pernah masuk
+   cadangan maupun log.
+   - Satu komponen untuk keduanya: `MedanRahasia` (`lib/core/widgets/`).
+     Bawaannya **tersamarkan** (4 huruf awal/akhir saja); tombol mata dan tombol
+     salin sama-sama meminta PIN lebih dulu lewat `mintaIzinRahasia`.
+   - Setelah PIN benar, baris itu **tetap terbuka selama halaman dibuka** —
+     jangan meminta PIN pada setiap ketukan mata; itu menyiksa pemakaian wajar.
+   - Menyalin berarti **nilai penuh** ke papan klip, dengan pemberitahuan.
+     Ini permintaan pemilik secara sadar, bukan kebocoran; jangan "memperbaiki"
+     dengan menyalin versi tersamar.
+   - Halaman pengaturan hanya **membaca** rahasia untuk ditampilkan. Tidak boleh
+     ada jalur yang menulis nilai rahasia ke log, ke pesan galat, atau ke
+     cadangan.
    Layar "Buat PIN" wajib menawarkan **"Sudah punya cadangan? Pulihkan"**;
    PIN yang diketik di sana dipakai membuka amplop cadangan **sekaligus**
    menjadi PIN aplikasi. Salt dan parameter Argon2id diambil dari amplop, jadi
@@ -743,3 +757,43 @@ Acisku.
    ("Anda"). Prompt ekstraksi input suara tetap kaku (JSON) — jangan diberi gaya.
 7. Prompt persona dan batasannya ada di `lib/services/ai/asisten_prompt.dart`
    dan dikunci oleh `test/services/ai/asisten_prompt_test.dart`.
+
+## 8b. Aturan sumber AI banyak (rotasi kunci)
+
+1. **Satu daftar sumber, bukan satu kunci.** Pengguna boleh menyimpan beberapa
+   sumber: Google AI, Groq, OpenRouter, DeepSeek. Bentuk permintaan hanya dua —
+   Google punya REST sendiri, tiga lainnya memakai bentuk `chat/completions`
+   OpenAI. Jangan menulis implementasi keempat yang isinya sama.
+2. **Urutan daftar = urutan percobaan.** Sumber paling atas dipakai lebih dulu.
+   Jangan mengurutkan ulang sendiri (mis. berdasarkan "yang terakhir berhasil"),
+   karena itu menghilangkan kendali pengguna atas biaya dan privasi.
+3. **Sumber yang baru gagal dilewati sebentar, bukan dicoba pada setiap pesan.**
+   Kuota habis (HTTP 429) memakai jeda 300 detik; galat lain 60 detik. Tanpa
+   jeda, satu kunci mati memperlambat setiap pertanyaan sesudahnya.
+4. **Galat menyebut penyedia dan sumbernya.** "Kunci API ditolak" tanpa nama
+   sumber tidak bisa ditindaklanjuti. Semua sumber yang dicoba disebutkan.
+5. **Kunci per sumber di Android Keystore** dengan nama `ai_kunci_<id>_v1`
+   (namespace sendiri, tidak boleh bertabrakan dengan `db_key_v1` atau
+   `gemini_api_key_v1`). **Daftar sumber juga tidak ikut cadangan** — daftar
+   tanpa kunci di perangkat baru hanya menampilkan sumber yang tidak bisa
+   dipakai.
+6. **Nama model diketik pengguna dan masuk ke URL untuk Google**, jadi bentuknya
+   dibatasi (`PenyediaAi.galatModel`): tanpa `/`, tanpa `..`, tanpa spasi.
+   Penolakan terjadi sebelum jaringan disentuh (`test/services/ai/pengirim_ai_test.dart`).
+7. **Hanya satu jalur: daftar sumber.** Tidak ada kunci Google tunggal terpisah —
+   Google adalah penyedia di daftar, sama seperti yang lain. (Aturan sebelumnya
+   yang mempertahankan "kunci Google jalur lama" sudah **diganti** oleh aturan
+   ini.) Kunci tunggal dari versi lama dipindahkan sekali oleh
+   `SumberAiRepository.migrasiKunciLama()` menjadi sumber `Google AI`, lalu
+   dihapus dari tempat lamanya: rahasia tidak boleh hilang diam-diam, dan tidak
+   boleh juga tertinggal menganggur tanpa jalan dilihat atau dihapus.
+8. **Jawaban Asisten wajib menyebut penyedia dan model yang menjawab**, di atas
+   gelembung jawaban (`'<Penyedia> · <model>'`). Pengguna berhak tahu ke mana
+   ringkasan keuangannya dikirim, dan dengan kunci bergilir itu tidak bisa
+   ditebak. Pesan pertanyaan dan pesan galat tidak diberi label sumber.
+9. **Layar pengaturan sumber** ada di `lib/features/settings/presentation/ai_settings_page.dart`;
+   kunci yang tersimpan — termasuk kunci per sumber saat mengubah — ditampilkan
+   lewat `MedanRahasia` (aturan §6.9), dan penyedia tidak bisa diganti saat
+   mengubah sumber: menambah sumber baru lebih jujur daripada menimpa kunci lama.
+   Setiap sumber tampil sebagai baris yang bisa **diubah, diaktifkan/dimatikan,
+   diuji, dan dihapus** — daftar itu satu-satunya tempat mengelola kunci.

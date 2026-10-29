@@ -11,7 +11,10 @@ void main() {
   Future<void> pasang(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [kunciAiProvider.overrideWith((ref) async => 'kunci-uji')],
+        overrides: [
+          // Test ini soal tata letak, bukan soal gerbang kunci AI.
+          adaKunciAiProvider.overrideWith((ref) async => true),
+        ],
         child: MaterialApp(
           home: Builder(
             builder: (context) {

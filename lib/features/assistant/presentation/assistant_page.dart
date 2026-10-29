@@ -7,7 +7,8 @@ import '../../../core/format/tanggal.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/konfirmasi_hapus.dart';
-import '../../../services/ai/gemini_config.dart';
+import '../../../services/ai/asisten_prompt.dart';
+import '../../../services/ai/sumber_ai.dart';
 import '../../settings/presentation/ai_settings_page.dart';
 import '../domain/chat_message.dart';
 
@@ -113,20 +114,32 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
     _gulirKeBawah();
 
     try {
-      final layanan = ref.read(geminiServiceProvider);
-      final pengaturan = await ref.read(settingsRepositoryProvider.future);
-      final model = await pengaturan.modelAi() ?? GeminiConfig.model;
+      final rotasi = await ref.read(rotasiAiProvider.future);
 
-      final jawaban = await layanan.tanya(
-        pertanyaan: teks,
-        riwayat: _pesan.where((p) => !p.gagal).take(20).toList(),
-        konteks: await _konteks(),
-        model: model,
+      // Sumber AI berputar: kunci yang bermasalah dilewati, sumber berikutnya
+      // dipakai. Jawaban membawa sumbernya supaya layar bisa menyebut siapa
+      // yang menjawab — pengguna berhak tahu data keuangannya dikirim ke mana.
+      final jawaban = await rotasi.tanya(
+        permintaan: PermintaanAi(
+          prompt: teks,
+          riwayat: _pesan.where((p) => !p.gagal).take(20).toList(),
+          systemInstruction: promptSistemAsisten(await _konteks()),
+          maxToken: 320,
+          suhu: 0.7,
+        ),
       );
 
       if (!mounted) return;
+      final sumber = jawaban.sumber;
       setState(() {
-        _pesan.add(ChatMessage.asisten(jawaban));
+        _pesan.add(
+          ChatMessage.asisten(
+            jawaban.teks,
+            penjawab: sumber == null
+                ? null
+                : '${sumber.penyedia.nama} · ${sumber.model}',
+          ),
+        );
         _sibuk = false;
       });
     } on AciskuFailure catch (e) {
@@ -167,7 +180,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final kunci = ref.watch(kunciAiProvider);
+    final kunci = ref.watch(adaKunciAiProvider);
     // Tombol tambah yang menonjol di bilah navigasi bisa menutupi kolom input,
     // jadi bagian bawahnya diberi ruang selama papan ketik tertutup. Saat
     // mengetik, tombol itu disembunyikan oleh kerangka aplikasi.
@@ -196,8 +209,8 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
       body: kunci.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => const Center(child: Text('Status AI tidak terbaca.')),
-        data: (kunciApi) {
-          if (kunciApi == null) {
+        data: (adaKunci) {
+          if (!adaKunci) {
             // Saat HP mendatar tinggi badan tinggal sedikit, sehingga isi
             // yang terpusat meluber ke bawah dan tertutup tombol tambah di
             // atas bilah navigasi. Isinya dibuat bisa digulir dan ruang
@@ -239,8 +252,8 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                           ),
                           const SizedBox(height: Spacing.xs),
                           Text(
-                            'Isi API key Google AI dulu, biar gue bisa '
-                            'nyindir pengeluaran lo.',
+                            'Tambahkan sumber AI dulu — Google AI, Groq, atau '
+                            'yang lain — biar gue bisa nyindir pengeluaran lo.',
                             textAlign: TextAlign.center,
                             style: tema.textTheme.bodySmall,
                           ),
@@ -260,7 +273,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                               ),
                             ),
                             icon: const Icon(Icons.key_outlined, size: 18),
-                            label: const Text('Isi API key'),
+                            label: const Text('Atur sumber AI'),
                           ),
                         ],
                       ),
@@ -311,7 +324,8 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                     children: [
                       Expanded(
                         child: Text(
-                          'Ringkasan keuangan Anda dikirim ke Google saat bertanya.',
+                          'Ringkasan keuangan Anda dikirim ke sumber AI yang '
+                          'Anda pilih setiap kali bertanya.',
                           style: tema.textTheme.bodySmall,
                         ),
                       ),
@@ -427,38 +441,72 @@ class _Gelembung extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final dariSaya = pesan.dariPengguna;
+    final penjawab = pesan.penjawab;
+
+    final gelembung = Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Spacing.md,
+        vertical: Spacing.sm,
+      ),
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.of(context).size.width * 0.82,
+      ),
+      decoration: BoxDecoration(
+        color: pesan.gagal
+            ? tema.colorScheme.errorContainer
+            : dariSaya
+            ? tema.colorScheme.primary
+            : tema.colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(Radii.kartu),
+        border: dariSaya || pesan.gagal
+            ? null
+            : Border.all(color: tema.colorScheme.outline),
+      ),
+      child: Text(
+        pesan.teks,
+        style: tema.textTheme.bodyMedium?.copyWith(
+          color: dariSaya
+              ? tema.colorScheme.onPrimary
+              : pesan.gagal
+              ? tema.colorScheme.onErrorContainer
+              : tema.colorScheme.onSurface,
+        ),
+      ),
+    );
 
     return Align(
       alignment: dariSaya ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: Spacing.sm),
-        padding: const EdgeInsets.symmetric(
-          horizontal: Spacing.md,
-          vertical: Spacing.sm,
-        ),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.82,
-        ),
-        decoration: BoxDecoration(
-          color: pesan.gagal
-              ? tema.colorScheme.errorContainer
-              : dariSaya
-              ? tema.colorScheme.primary
-              : tema.colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(Radii.kartu),
-          border: dariSaya || pesan.gagal
-              ? null
-              : Border.all(color: tema.colorScheme.outline),
-        ),
-        child: Text(
-          pesan.teks,
-          style: tema.textTheme.bodyMedium?.copyWith(
-            color: dariSaya
-                ? tema.colorScheme.onPrimary
-                : pesan.gagal
-                ? tema.colorScheme.onErrorContainer
-                : tema.colorScheme.onSurface,
-          ),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: Spacing.sm),
+        // Penyebut sumber diletakkan di atas gelembung, bukan di dalamnya:
+        // kalau menyatu, pengguna mengira penyedia ikut "berbicara".
+        child: Column(
+          crossAxisAlignment: dariSaya
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
+          children: [
+            if (penjawab != null) ...[
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.smart_toy_outlined,
+                    size: 12,
+                    color: tema.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: Spacing.xs),
+                  Text(
+                    penjawab,
+                    style: tema.textTheme.bodySmall?.copyWith(
+                      color: tema.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: Spacing.xs),
+            ],
+            gelembung,
+          ],
         ),
       ),
     );

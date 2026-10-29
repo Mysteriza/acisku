@@ -118,17 +118,17 @@ void main() {
     ];
 
     test('ucapan tanpa kata kunci tetap dapat kategori dari catatan', () {
-      // "kwetiau" tidak ada di kamus kata kunci, tetapi pernah dicatat dengan
+      // "lakban" tidak ada di kamus kata kunci, tetapi pernah dicatat dengan
       // kategori Makan & Minum — itulah yang dipakai.
       final hasil = tafsirkanUcapan(
-        transkrip: 'beli kwetiau 17000 pake tunai',
+        transkrip: 'beli lakban 17000 pake tunai',
         tipeAwal: TipeTransaksi.pengeluaran,
         dompet: daftarDompet,
         kategori: kategoriRiwayat,
-        kategoriCatatan: {'kwetiau': 'k-makan'},
+        kategoriCatatan: {'lakban': 'k-makan'},
       );
 
-      expect(hasil.catatan, 'Kwetiau');
+      expect(hasil.catatan, 'Lakban');
       expect(hasil.categoryId, 'k-makan');
     });
 
@@ -147,11 +147,11 @@ void main() {
 
     test('riwayat yang kategorinya sudah tidak ada diabaikan', () {
       final hasil = tafsirkanUcapan(
-        transkrip: 'beli kwetiau 17000 pake tunai',
+        transkrip: 'beli lakban 17000 pake tunai',
         tipeAwal: TipeTransaksi.pengeluaran,
         dompet: daftarDompet,
         kategori: kategoriRiwayat,
-        kategoriCatatan: {'kwetiau': 'k-sudah-dihapus'},
+        kategoriCatatan: {'lakban': 'k-sudah-dihapus'},
       );
 
       expect(hasil.categoryId, isNull);
@@ -159,12 +159,12 @@ void main() {
 
     test('riwayat tidak dipakai untuk jenis transaksi lain', () {
       final hasil = tafsirkanUcapan(
-        transkrip: 'dapet kwetiau 17000 ke tunai',
+        transkrip: 'dapet lakban 17000 ke tunai',
         tipeAwal: TipeTransaksi.pemasukan,
         dompet: daftarDompet,
         // Kategori Makan & Minum hanya ada untuk pengeluaran.
         kategori: kategoriRiwayat,
-        kategoriCatatan: {'kwetiau': 'k-makan'},
+        kategoriCatatan: {'lakban': 'k-makan'},
       );
 
       expect(hasil.tipe, TipeTransaksi.pemasukan);
@@ -199,6 +199,29 @@ void main() {
           kategori: daftarKategori,
           catatanTersimpan: tersimpan,
         ).catatan;
+
+    test('salah ketik kecil memakai ejaan catatan lama', () {
+      // Pengenal suara kadang menulis "kwetiaw"; catatan lama "Kwetiau" dipakai
+      // supaya riwayat tidak terbelah dua ejaan untuk hal yang sama.
+      expect(
+        catatanDari('beli kwetiaw 17000 pake tunai', tersimpan: ['Kwetiau']),
+        'Kwetiau',
+      );
+      expect(
+        catatanDari('beli ayam sabanaa 15000', tersimpan: ['Ayam Sabana']),
+        'Ayam Sabana',
+      );
+    });
+
+    test('catatan yang benar-benar lain tidak dipaksa cocok', () {
+      // "Kopi" dan "Koperasi" berjarak jauh; keduanya catatan berbeda dan tidak
+      // boleh saling menimpa hanya karena hurufnya mirip.
+      expect(
+        catatanDari('beli koperasi 50000', tersimpan: ['Kopi']),
+        'Koperasi',
+      );
+      expect(catatanDari('beli es 5000', tersimpan: ['Teh']), 'Es');
+    });
 
     test('contoh pemilik aplikasi menjadi catatan pendek', () {
       // "beli makan ayam sabana 15000 dari bank jago" → "Ayam Sabana"

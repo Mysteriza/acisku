@@ -7,7 +7,10 @@ import '../features/goals/data/goal_repository.dart';
 import '../features/reports/data/report_repository.dart';
 import '../features/transactions/data/transaction_repository.dart';
 import '../features/wallets/data/wallet_repository.dart';
-import '../services/ai/gemini_service.dart';
+import '../services/ai/pengirim_ai.dart';
+import '../services/ai/rotasi_ai.dart';
+import '../services/ai/sumber_ai.dart';
+import '../services/ai/sumber_ai_repository.dart';
 import 'backup/backup_remote.dart';
 import 'backup/backup_service.dart';
 import 'crypto/key_manager.dart';
@@ -60,12 +63,37 @@ final appDatabaseProvider = FutureProvider<AppDatabase>((ref) async {
   return db;
 });
 
-/// Layanan AI dipakai bersama oleh Pengaturan dan Asisten.
-final geminiServiceProvider = Provider<GeminiService>((ref) => GeminiService());
+/// Pengirim HTTP ke satu sumber AI (Google atau OpenAI-compatible).
+final pengirimAiProvider = Provider<PengirimAi>((ref) => PengirimAi());
 
-/// Kunci API yang tersimpan. `null` berarti belum diatur.
-final kunciAiProvider = FutureProvider<String?>((ref) {
-  return ref.watch(geminiServiceProvider).bacaKunci();
+/// Daftar sumber AI beserta kuncinya di Android Keystore.
+///
+/// Kunci Google tunggal dari versi sebelumnya dipindahkan ke daftar di sini
+/// (sekali saja); sesudah itu hanya daftar yang dipakai.
+final sumberAiRepositoryProvider = FutureProvider<SumberAiRepository>((
+  ref,
+) async {
+  final pengaturan = await ref.watch(settingsRepositoryProvider.future);
+  final repo = SumberAiRepository(pengaturan: pengaturan);
+  await repo.migrasiKunciLama();
+  return repo;
+});
+
+/// Pengirim yang berpindah sumber saat satu sumber bermasalah.
+final rotasiAiProvider = FutureProvider<RotasiAi>((ref) async {
+  final sumber = await ref.watch(sumberAiRepositoryProvider.future);
+  return RotasiAi(sumber: sumber, pengirim: ref.watch(pengirimAiProvider));
+});
+
+/// Apakah Asisten bisa dipakai: ada minimal satu sumber aktif berkunci.
+final adaKunciAiProvider = FutureProvider<bool>((ref) {
+  return ref.watch(rotasiAiProvider.future).then((r) => r.adaYangSiap());
+});
+
+/// Daftar sumber AI menurut urutan percobaan. Di-invalidate setelah diubah.
+final daftarSumberAiProvider = FutureProvider<List<SumberAi>>((ref) async {
+  final repo = await ref.watch(sumberAiRepositoryProvider.future);
+  return repo.daftar();
 });
 
 /// Preferensi aplikasi. Bergantung pada database, jadi asinkron.

@@ -44,7 +44,6 @@ const Set<String> kunciPengaturanDicadangkan = {
   MetaKey.tema,
   MetaKey.autoLockDetik,
   MetaKey.biometrikAktif,
-  MetaKey.modelAi,
   MetaKey.saldoTersembunyi,
   MetaKey.pengingatDaftar,
   MetaKey.bacaBankAktif,
@@ -116,6 +115,12 @@ class BackupService {
   // ── Token ───────────────────────────────────────────────────────
 
   Future<bool> punyaToken() => _remote.punyaToken();
+
+  /// Token yang tersimpan, untuk ditampilkan atau disalin pemiliknya sendiri.
+  ///
+  /// Hanya dipakai layar pengaturan setelah PIN dikonfirmasi; tidak pernah
+  /// dipakai di jalur cadangan maupun ditulis ke log.
+  Future<String?> tokenTersimpan() => _remote.tokenTersimpan();
 
   Future<void> hapusToken() => _remote.hapusToken();
 

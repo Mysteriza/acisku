@@ -454,7 +454,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           _Judul('Asisten AI', tema),
           _Tautan(
             ikon: Icons.auto_awesome_outlined,
-            judul: 'API key Google AI',
+            judul: 'Sumber AI',
+            keterangan: 'Google AI, Groq, OpenRouter, DeepSeek',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const AiSettingsPage()),
             ),

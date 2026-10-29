@@ -19,7 +19,13 @@ abstract final class MetaKey {
   static const pengingatDaftar = 'pengingat_daftar_v1';
   static const backupTerakhir = 'backup_terakhir';
   static const sidikCadangan = 'backup_sidik_v1';
-  static const modelAi = 'model_ai';
+
+  /// Daftar sumber AI (penyedia, nama, model, urutan) sebagai JSON.
+  ///
+  /// **Sengaja tidak ikut cadangan**: kuncinya ada di Android Keystore, jadi
+  /// memulihkan daftar ini di perangkat lain hanya menghasilkan sumber yang
+  /// tidak bisa dipakai.
+  static const sumberAi = 'sumber_ai_v1';
   static const saldoTersembunyi = 'saldo_tersembunyi';
 
   /// Sakelar "Baca notifikasi bank".
@@ -182,9 +188,9 @@ class SettingsRepository {
   Future<void> setSidikCadangan(String nilai) =>
       _tulis(MetaKey.sidikCadangan, nilai);
 
-  // Model AI
-  Future<String?> modelAi() => _baca(MetaKey.modelAi);
-  Future<void> setModelAi(String model) => _tulis(MetaKey.modelAi, model);
+  // Sumber AI
+  Future<String?> sumberAi() => _baca(MetaKey.sumberAi);
+  Future<void> setSumberAi(String json) => _tulis(MetaKey.sumberAi, json);
 
   // Preferensi sesi yang tetap disimpan karena berguna antar pembukaan
   Future<bool> saldoTersembunyi() =>
