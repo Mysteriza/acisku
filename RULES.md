@@ -73,6 +73,12 @@ Bagian ini hanya yang khusus Acisku.
       panduan): riset → model ancaman → audit input/auth/rahasia/dependensi
       (OSV) → mitigasi → verifikasi, sampai **nol temuan `confirmed`**;
       `needs_validation` dilaporkan apa adanya.
+      **Berkas skill `security-audit` tidak terpasang di mesin ini** (hanya
+      `security-hardener` yang ada). Bila begitu, jalankan daftar periksa
+      `security-hardener` secara manual pada batas kepercayaan yang berubah, dan
+      sebutkan di laporan bahwa audit dijalankan manual — jangan mengaku
+      memakai skill yang tidak ada. Bila `osv-scanner` juga tidak terpasang,
+      audit dependensi dilaporkan sebagai `needs_validation`, bukan "aman".
       Tetap wajib: tidak ada rahasia di repo, tidak ada log berisi
       PIN/token/nominal, query terikat, manifest keras (`allowBackup=false`,
       `usesCleartextTraffic=false`, ekstraksi data dikecualikan), izin minimum.
