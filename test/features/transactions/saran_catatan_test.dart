@@ -2,6 +2,7 @@ import 'package:acisku/core/db/app_database.dart';
 import 'package:acisku/core/db/tables.dart';
 import 'package:acisku/core/format/tanggal.dart';
 import 'package:acisku/core/providers.dart';
+import 'package:acisku/core/theme/metrics.dart';
 import 'package:acisku/features/categories/data/category_repository.dart';
 import 'package:acisku/features/transactions/data/transaction_repository.dart';
 import 'package:acisku/features/transactions/presentation/add_transaction_page.dart';
@@ -223,6 +224,44 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(TextField, 'Makanan 3'), findsOneWidget);
+
+    await lepas(tester);
+  });
+
+  testWidgets('tombol titik tiga di semua catatan rata kanan', (tester) async {
+    await pasang(tester);
+
+    await tester.tap(find.text('Semua catatan (14)'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Makanan 3');
+    await tester.pumpAndSettle();
+
+    final baris = find.widgetWithText(ListTile, 'Makanan 3');
+    final titikTiga = find.descendant(
+      of: baris,
+      matching: find.byType(IconButton),
+    );
+    expect(titikTiga, findsOneWidget);
+
+    final kananBaris = tester.getRect(baris).right;
+    final kananIkon = tester
+        .getRect(
+          find.descendant(of: baris, matching: find.byIcon(Icons.more_vert)),
+        )
+        .right;
+
+    // Sisa ruang di kanan ikon hanya sisa bawaan kotak sentuh 48 dp; kalau
+    // melebar lagi, tombolnya kembali tampak menjorok ke tengah.
+    expect(
+      kananBaris - kananIkon,
+      lessThanOrEqualTo(Spacing.lg),
+      reason:
+          'jarak kanan ikon ${kananBaris - kananIkon} dp, '
+          'batasnya ${Spacing.lg} dp',
+    );
+
+    // Kotak sentuhnya tidak boleh ikut mengecil.
+    expect(tester.getSize(titikTiga).width, greaterThanOrEqualTo(24));
 
     await lepas(tester);
   });

@@ -77,6 +77,65 @@ void main() {
     });
   });
 
+  group('top up dibaca dari kata depan', () {
+    // Contoh asli dari perangkat: top up ShopeePay memakai saldo Jago.
+    test('top up ke seseorang adalah pengeluaran', () {
+      final hasil = PenafsirBank.tafsir(
+        aplikasi: 'Jago',
+        judul: 'Jago',
+        teks:
+            'Kamu telah melakukan top up Rp27.500 ke Rifqi Fachriza Sukmana. '
+            'Butuh bantuan? Silakan Tanya Jago di 1500 746.',
+      );
+
+      expect(hasil, isNotNull);
+      expect(hasil!.nominal, 27500);
+      expect(hasil.tipe, TipeTransaksi.pengeluaran);
+      expect(hasil.pemasukan, isFalse);
+      expect(hasil.lawan, 'Rifqi Fachriza Sukmana');
+      expect(hasil.ragu, isFalse);
+    });
+
+    test('top up dari bank lain ke rekening ini adalah pemasukan', () {
+      final hasil = PenafsirBank.tafsir(
+        aplikasi: 'Jago',
+        judul: 'Jago',
+        teks: 'Top up Rp100.000 dari BCA berhasil.',
+      );
+
+      expect(hasil!.nominal, 100000);
+      expect(hasil.tipe, TipeTransaksi.pemasukan);
+      // Catatan awal boleh memuat kata kerja di belakangnya; kolom catatan bisa
+      // disunting pengguna sebelum disimpan, yang penting arahnya benar.
+      expect(hasil.lawan, contains('BCA'));
+      expect(hasil.ragu, isFalse);
+    });
+
+    test('top up tanpa kata depan ditandai ragu', () {
+      // Tidak ada dasar untuk memilih arah; pengguna yang memutuskan.
+      final hasil = PenafsirBank.tafsir(
+        aplikasi: 'Jago',
+        judul: 'Jago',
+        teks: 'Top up Rp50.000 berhasil.',
+      );
+
+      expect(hasil!.tipe, TipeTransaksi.pengeluaran);
+      expect(hasil.ragu, isTrue);
+    });
+
+    test('kata arah yang tegas menang atas top up', () {
+      // "membayar" tidak boleh kalah oleh "top up" yang muncul lebih akhir.
+      final hasil = PenafsirBank.tafsir(
+        aplikasi: 'Jago',
+        judul: 'Jago',
+        teks: 'Kamu telah membayar Rp30.000 untuk top up GoPay.',
+      );
+
+      expect(hasil!.tipe, TipeTransaksi.pengeluaran);
+      expect(hasil.ragu, isFalse);
+    });
+  });
+
   group('BRI', () {
     test('notifikasi debit dibaca sebagai pengeluaran', () {
       final hasil = PenafsirBank.tafsir(

@@ -151,35 +151,52 @@ internal object PenafsirBank {
         "membayar", "pembayaran", "debit", "keluar", "penarikan", "tarik tunai",
         "mengirim", "transfer ke", "belanja", "bayar",
     )
-    private val KATA_MASUK = listOf(
-        "menerima", "diterima", "kredit", "masuk", "top up", "topup",
-        "isi saldo", "tambah saldo",
-    )
+    private val KATA_MASUK = listOf("menerima", "diterima", "kredit", "masuk")
+
+    /**
+     * Kata yang menyebut tindakan menambah saldo, bukan arah uang.
+     *
+     * "Top up" muncul di dua arah yang berlawanan: menambah saldo e-wallet
+     * memakai uang dari rekening ini (keluar), sedangkan top up rekening ini
+     * dari bank lain berarti uang masuk. Arahnya dibaca dari kata depan.
+     */
+    private val KATA_TAMBAH_SALDO =
+        listOf("top up", "topup", "isi saldo", "tambah saldo")
 
     fun tafsir(judul: String, teks: String): Hasil? {
         val gabung = "$judul $teks".trim()
         val nominal = nominalDari(gabung) ?: return null
         if (nominal <= 0L) return null
 
-        val hurufKecil = gabung.lowercase(Locale.ROOT)
-        val keluar = kataTerawal(hurufKecil, KATA_KELUAR)
-        val masuk = kataTerawal(hurufKecil, KATA_MASUK)
-
-        // Tanpa kata penanda, transaksi tetap ditawarkan sebagai pengeluaran
-        // (kasus paling umum) tetapi ditandai ragu supaya pengguna memeriksa
-        // jenisnya sendiri di formulir.
-        val tipe = when {
-            masuk != null && (keluar == null || masuk < keluar) -> MASUK
-            else -> KELUAR
-        }
-        val ragu = keluar == null && masuk == null
+        val arah = arahDari(gabung.lowercase(Locale.ROOT))
+        val tipe = if (arah == true) MASUK else KELUAR
 
         return Hasil(
             nominal = nominal,
             tipe = tipe,
             lawan = lawanDari(teks, tipe),
-            ragu = ragu,
+            // Tanpa arah yang pasti, transaksi tetap ditawarkan sebagai
+            // pengeluaran tetapi ditandai ragu supaya pengguna memeriksanya.
+            ragu = arah == null,
         )
+    }
+
+    /** `true` bila uang masuk, `false` bila keluar, `null` bila tidak pasti. */
+    private fun arahDari(hurufKecil: String): Boolean? {
+        val keluar = kataTerawal(hurufKecil, KATA_KELUAR)
+        val masuk = kataTerawal(hurufKecil, KATA_MASUK)
+
+        // Kata yang menyebut arah secara langsung selalu menang, dan yang lebih
+        // awal didahulukan karena satu notifikasi bisa memuat keduanya.
+        if (masuk != null && (keluar == null || masuk < keluar)) return true
+        if (keluar != null) return false
+
+        if (KATA_TAMBAH_SALDO.none { hurufKecil.contains(it) }) return null
+
+        val ke = hurufKecil.contains(" ke ")
+        val dari = hurufKecil.contains(" dari ")
+        if (ke == dari) return null
+        return dari
     }
 
     /** Posisi kemunculan paling awal dari daftar kata, atau `null`. */

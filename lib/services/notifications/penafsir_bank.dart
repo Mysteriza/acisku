@@ -134,6 +134,15 @@ abstract final class PenafsirBank {
     'diterima',
     'kredit',
     'masuk',
+  ];
+
+  /// Kata yang menyebut **tindakan menambah saldo**, bukan arah uang.
+  ///
+  /// "Top up" muncul di dua arah yang berlawanan: menambah saldo e-wallet
+  /// memakai uang dari rekening ini (keluar), sedangkan top up rekening ini
+  /// dari bank lain berarti uang masuk. Karena itu kata ini sengaja dipisah
+  /// dari [_kataMasuk]; arahnya dibaca dari kata depan, lihat [_arah].
+  static const List<String> _kataTambahSaldo = [
     'top up',
     'topup',
     'isi saldo',
@@ -156,23 +165,42 @@ abstract final class PenafsirBank {
     final nominal = _nominal(gabung);
     if (nominal == null || nominal <= 0) return null;
 
-    final kecil = gabung.toLowerCase();
-    final keluar = _posisiTerawal(kecil, _kataKeluar);
-    final masuk = _posisiTerawal(kecil, _kataMasuk);
-
-    // Tanpa kata penanda, transaksi tetap ditawarkan sebagai pengeluaran
-    // (kasus paling umum di notifikasi bank) tetapi ditandai ragu supaya
-    // pengguna memeriksa jenisnya sendiri.
-    final pemasukan = masuk != null && (keluar == null || masuk < keluar);
-    final ragu = masuk == null && keluar == null;
+    final arah = _arah(gabung.toLowerCase());
+    final pemasukan = arah ?? false;
 
     return KandidatBank(
       aplikasi: aplikasi,
       nominal: nominal,
       tipe: pemasukan ? TipeTransaksi.pemasukan : TipeTransaksi.pengeluaran,
       lawan: _lawan(teks, pemasukan),
-      ragu: ragu,
+      // Tanpa arah yang pasti, transaksi tetap ditawarkan sebagai pengeluaran
+      // (kasus paling umum di notifikasi bank) tetapi ditandai ragu supaya
+      // pengguna memeriksa jenisnya sendiri.
+      ragu: arah == null,
     );
+  }
+
+  /// `true` bila uang masuk, `false` bila keluar, `null` bila tidak pasti.
+  static bool? _arah(String kecil) {
+    final keluar = _posisiTerawal(kecil, _kataKeluar);
+    final masuk = _posisiTerawal(kecil, _kataMasuk);
+
+    // Kata yang menyebut arah secara langsung selalu menang. Posisi dipakai
+    // karena BRI bisa memuat "keluar" dan "masuk" di kalimat yang berbeda
+    // ("Dana Rp750 keluar … KET.: masuk"), dan yang lebih awal adalah
+    // arah transaksinya.
+    if (masuk != null && (keluar == null || masuk < keluar)) return true;
+    if (keluar != null) return false;
+
+    // Hanya ada kata "top up": arah harus dibaca dari kata depan.
+    if (!_kataTambahSaldo.any(kecil.contains)) return null;
+
+    final ke = kecil.contains(' ke ');
+    final dari = kecil.contains(' dari ');
+    // Tanpa kata depan, atau dua-duanya ("top up dari BCA ke Jago"), tidak ada
+    // dasar untuk memilih arah.
+    if (ke == dari) return null;
+    return dari;
   }
 
   static int? _posisiTerawal(String teks, List<String> kata) {

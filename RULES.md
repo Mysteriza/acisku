@@ -693,6 +693,23 @@ Acisku.
 9. **Nomor rekening bukan catatan.** Nama lawan yang berupa deret angka panjang
    atau berawalan "rekening/akun/nomor" dikosongkan, bukan ditulis ke kolom
    catatan.
+10. **Kata "top up" bukan penanda arah.** Menambah saldo e-wallet (ShopeePay,
+    GoPay) memakai uang dari rekening ini → **keluar**; top up rekening ini dari
+    bank lain → **masuk**. Karena itu "top up/topup/isi saldo/tambah saldo"
+    tidak boleh masuk daftar kata-masuk: arahnya dibaca dari **kata depan** —
+    ada " ke " tanpa " dari " → keluar; ada " dari " tanpa " ke " → masuk;
+    keduanya atau tidak keduanya → **ragu**, biar pengguna yang memilih.
+    Kasus yang mengunci aturan ini: "Kamu telah melakukan top up Rp27.500 ke
+    Rifqi Fachriza Sukmana." (Jago) — dulu tercatat sebagai pemasukan, padahal
+    uang keluar dari Jago. Dikunci `test/services/notifications/penafsir_bank_test.dart`.
+11. **Sisi Kotlin dan Dart wajib punya aturan arah yang sama.** Kotlin memutuskan
+    perlu-tidaknya tawaran muncul; Dart mengisi formulir. Bila keduanya berbeda,
+    yang dilihat pengguna di notifikasi dan yang terisi di formulir tidak cocok.
+    Ubah keduanya dalam satu commit.
+12. **Baris daftar berisi tombol titik tiga rata kanan**: `ListTile` diberi
+    `contentPadding` dengan sisi kanan `Spacing.xs`, bukan bawaan 16 dp. Kotak
+    sentuh tetap 48 dp (`Spacing.targetSentuh`) — yang dirapatkan hanya sisanya,
+    bukan target sentuhnya.
 
 ## 7c. Mode debugging
 

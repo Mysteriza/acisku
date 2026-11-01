@@ -1134,6 +1134,16 @@ class _SemuaCatatanState extends ConsumerState<_SemuaCatatan> {
                       final nama = widget.labelKategori(c.kategoriId);
                       return ListTile(
                         dense: true,
+                        // Bawaan ListTile menyisakan 16 dp lagi di luar kotak
+                        // sentuh 48 dp, sehingga titik tiga tampak menjorok ke
+                        // tengah dan tidak rata kanan dengan kolom lain. Sisi
+                        // kanan dirapatkan; kotak sentuhnya tetap 48 dp dan
+                        // tetap menempel di tepi, jadi tidak ada target sentuh
+                        // yang mengecil.
+                        contentPadding: const EdgeInsetsDirectional.only(
+                          start: Spacing.lg,
+                          end: Spacing.xs,
+                        ),
                         title: Text(
                           c.catatan,
                           maxLines: 1,
