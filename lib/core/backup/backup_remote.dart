@@ -142,14 +142,9 @@ class BackupRemote {
   /// Daftar cadangan di server, terbaru dulu.
   Future<List<CadanganInfo>> daftar() async {
     final token = await _token();
-    final balasan = await _minta(
-      () => _klien.get(
-        Uri.parse('$urlServerCadangan/backups'),
-        headers: _header(token),
-      ),
-    );
+    final teks = await _unduh(Uri.parse('$urlServerCadangan/backups'), token);
 
-    final isi = _json(balasan);
+    final isi = _json(teks);
     final baris = isi['backups'];
     if (baris is! List) return const [];
 
@@ -169,20 +164,71 @@ class BackupRemote {
   /// Isi satu cadangan, apa adanya.
   Future<Map<String, dynamic>> ambil(String id) async {
     final token = await _token();
-    final balasan = await _minta(
-      () => _klien.get(
-        Uri.parse('$urlServerCadangan/backup/${Uri.encodeComponent(id)}'),
-        headers: _header(token),
-      ),
+    final teks = await _unduh(
+      Uri.parse('$urlServerCadangan/backup/${Uri.encodeComponent(id)}'),
+      token,
     );
+    return _json(teks);
+  }
 
-    if (balasan.bodyBytes.length > batasUkuranCadangan) {
+  /// Mengunduh isi balasan dengan batas yang benar-benar menghentikan bacaan.
+  ///
+  /// Memeriksa panjang setelah seluruh badan masuk memori tidak membatasi apa
+  /// pun: server yang mengirim ratusan megabyte tetap menghabiskan memori lebih
+  /// dulu. Karena itu bacaan dilakukan potongan demi potongan dan berhenti
+  /// begitu melewati [batasUkuranCadangan].
+  Future<String> _unduh(Uri alamat, String token) async {
+    final http.StreamedResponse balasan;
+    try {
+      balasan = await _klien
+          .send(http.Request('GET', alamat)..headers.addAll(_header(token)))
+          .timeout(batasWaktuCadangan);
+    } on TimeoutException {
+      throw const RemoteBackupFailure(
+        'Server cadangan tidak merespons. Coba lagi nanti.',
+      );
+    } on http.ClientException {
+      throw const RemoteBackupFailure(
+        'Tidak bisa menghubungi server cadangan. Periksa koneksi internet.',
+      );
+    } on Object {
+      throw const RemoteBackupFailure(
+        'Tidak bisa menghubungi server cadangan. Periksa koneksi internet.',
+      );
+    }
+
+    if (balasan.statusCode < 200 || balasan.statusCode >= 300) {
+      throw _galatStatus(balasan.statusCode);
+    }
+
+    // Content-Length boleh dipakai lebih dulu supaya badan besar ditolak tanpa
+    // dibaca sama sekali; server boleh tidak mengirimnya.
+    final panjang = balasan.contentLength;
+    if (panjang != null && panjang > batasUkuranCadangan) {
       throw const RemoteBackupFailure(
         'Isi cadangan terlalu besar untuk dipulihkan di perangkat ini.',
       );
     }
 
-    return _json(balasan);
+    final potongan = <int>[];
+    var total = 0;
+    await for (final bagian in balasan.stream) {
+      total += bagian.length;
+      if (total > batasUkuranCadangan) {
+        throw const RemoteBackupFailure(
+          'Isi cadangan terlalu besar untuk dipulihkan di perangkat ini.',
+        );
+      }
+      potongan.addAll(bagian);
+    }
+
+    try {
+      return utf8.decode(potongan);
+    } on FormatException {
+      throw const RemoteBackupFailure(
+        'Balasan server cadangan tidak dikenali.',
+      );
+    }
   }
 
   Future<String> _token() async {
@@ -228,7 +274,11 @@ class BackupRemote {
 
     if (balasan.statusCode >= 200 && balasan.statusCode < 300) return balasan;
 
-    throw switch (balasan.statusCode) {
+    throw _galatStatus(balasan.statusCode);
+  }
+
+  RemoteBackupFailure _galatStatus(int status) {
+    return switch (status) {
       401 || 403 => const RemoteBackupFailure(
         'Token cadangan salah atau tidak berlaku.',
       ),
@@ -242,9 +292,9 @@ class BackupRemote {
     };
   }
 
-  Map<String, dynamic> _json(http.Response balasan) {
+  Map<String, dynamic> _json(String teks) {
     try {
-      final isi = jsonDecode(balasan.body);
+      final isi = jsonDecode(teks);
       if (isi is Map<String, dynamic>) return isi;
       if (isi is Map) return isi.cast<String, dynamic>();
     } on FormatException {

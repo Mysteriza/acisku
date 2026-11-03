@@ -12,6 +12,10 @@ import 'dialog_pin.dart';
 /// akses ke data pengguna bila bocor, dan aplikasi ini bisa dipinjam orang lain
 /// dalam keadaan sudah terbuka. Karena itu menampilkannya butuh PIN lagi.
 ///
+/// Verifikasi lewat [PinHasher.cobaPin], bukan [PinHasher.verify]: jalur ini
+/// harus ikut penguncian bertahap yang sama dengan layar kunci, supaya PIN tidak
+/// bisa ditebak tanpa batas hanya karena dialognya bisa dibuka berulang.
+///
 /// Bila PIN belum diatur (perangkat yang baru dipulihkan tanpa PIN), izin
 /// diberikan langsung: tidak ada yang bisa ditanyakan, dan pengguna tetap sudah
 /// membuka aplikasi ini.
@@ -27,13 +31,16 @@ Future<bool> mintaIzinRahasia(BuildContext context, WidgetRef ref) async {
   );
   if (pin == null || !context.mounted) return false;
 
-  final cocok = await hasher.verify(pin);
-  if (!cocok && context.mounted) {
+  final hasil = await hasher.cobaPin(pin);
+  if (!hasil.cocok && context.mounted) {
+    final pesan = hasil.jeda > Duration.zero
+        ? 'PIN salah. Tunggu ${hasil.jeda.inSeconds} detik sebelum mencoba lagi.'
+        : 'PIN salah.';
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('PIN salah.')));
+      ..showSnackBar(SnackBar(content: Text(pesan)));
   }
-  return cocok;
+  return hasil.cocok;
 }
 
 /// Baris rahasia: nilai tersamarkan, bisa ditampilkan dan disalin.

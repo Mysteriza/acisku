@@ -3,7 +3,6 @@ package com.acisku.acisku
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -147,13 +146,13 @@ class MainActivity : FlutterFragmentActivity() {
      * Mencatat aksi dari widget atau notifikasi ke penyimpanan data widget.
      *
      * Nilainya dibaca dan langsung dihapus oleh Dart, jadi satu ketukan hanya
-     * membuka satu formulir. Pengirimnya diperiksa lebih dulu supaya aplikasi
-     * lain tidak bisa memancing formulir ini lewat intent yang sama.
+     * membuka satu formulir. URI wajib membawa nonce milik instalasi ini:
+     * aktivitas ini diekspor, sehingga aplikasi lain bisa menjalankannya dengan
+     * URI buatan sendiri bila URI dianggap sebagai perintah.
      */
     private fun catatAksiWidget(intent: Intent?) {
-        if (!dariSumberTepercaya()) return
         val data = intent?.data ?: return
-        if (data.scheme != SKEMA_AKSI) return
+        if (!AksiWidget.sah(this, data)) return
         val aksi = when (data.host) {
             "add" -> AKSI_TAMBAH
             // Notifikasi tawaran pencatatan dari NotifikasiBankService.
@@ -163,22 +162,6 @@ class MainActivity : FlutterFragmentActivity() {
         HomeWidgetPlugin.getData(this).edit().putString(KUNCI_AKSI, aksi).apply()
     }
 
-    /**
-     * `true` bila intent datang dari aplikasi ini sendiri atau dari peluncur.
-     *
-     * `launchedFromPackage` baru tersedia mulai Android 14; di versi lama
-     * pemeriksaan ini dilewati dan filter intent di manifest yang menjadi
-     * pembatasnya.
-     */
-    private fun dariSumberTepercaya(): Boolean {
-        if (Build.VERSION.SDK_INT < 34) return true
-        val pengirim = launchedFromPackage ?: return true
-        return pengirim == packageName ||
-            pengirim == "com.android.systemui" ||
-            pengirim.startsWith("com.google.android.apps.nexuslauncher") ||
-            pengirim.contains("launcher")
-    }
-
     companion object {
         const val KANAL_IZIN = "acisku/izin"
 
@@ -186,7 +169,6 @@ class MainActivity : FlutterFragmentActivity() {
         const val KUNCI_AKSI = "w_aksi"
         const val AKSI_TAMBAH = "tambah"
         const val AKSI_CATAT_BANK = "catatBank"
-        private const val SKEMA_AKSI = "acisku"
 
         /** Paket aplikasi pengaturan yang boleh dibuka dari Acisku. */
         private val PAKET_PENGATURAN = listOf(

@@ -12,7 +12,7 @@ dengan AGENTS.md ditolak dengan penjelasan, bukan dikerjakan diam-diam.
 Yang wajib dijalankan dari AGENTS.md (jangan diulang di sini, ikuti sumbernya):
 skill primer `antislop`, `antislop-code`, `antislop-copywriting`,
 `antislop-human`, `antislop-layoutmobile`, `antislop-ui`, `i-have-adhd`,
-`code-cleanup`, `security-audit`, `security-hardener`; `humanizer` untuk semua
+`code-cleanup`, `security-audit`; `humanizer` untuk semua
 teks yang disimpan (berkas, dokumen, commit, pesan); `caveman` untuk balasan
 chat; `rtk` untuk perintah shell; codebase-memory sebagai jalur pertama mencari
 kode.
@@ -69,16 +69,23 @@ Bagian ini hanya yang khusus Acisku.
       sampai nol temuan), termasuk matriks bukti hapus (§1G2), satu perilaku satu
       implementasi (§1E), `directives_ordering` (§1F), dan pass komentar
       `antislop-code` (§1G3).
-   2. **Audit keamanan** — `security-hardener` lalu `security-audit` (mode
-      panduan): riset → model ancaman → audit input/auth/rahasia/dependensi
-      (OSV) → mitigasi → verifikasi, sampai **nol temuan `confirmed`**;
+   2. **Audit keamanan** — skill `security-audit`
+      (`%USERPROFILE%\.agents\skills\security-audit\SKILL.md`, mode panduan):
+      riset → model ancaman → audit input/auth/rahasia/dependensi (OSV) →
+      mitigasi → verifikasi, sampai **nol temuan `confirmed`**;
       `needs_validation` dilaporkan apa adanya.
-      **Berkas skill `security-audit` tidak terpasang di mesin ini** (hanya
-      `security-hardener` yang ada). Bila begitu, jalankan daftar periksa
-      `security-hardener` secara manual pada batas kepercayaan yang berubah, dan
-      sebutkan di laporan bahwa audit dijalankan manual — jangan mengaku
-      memakai skill yang tidak ada. Bila `osv-scanner` juga tidak terpasang,
-      audit dependensi dilaporkan sebagai `needs_validation`, bukan "aman".
+      Ini **satu-satunya** skill keamanan. `security-hardener` sudah dihapus
+      (2026-11-03) karena seluruh daftar periksanya tercakup lebih dalam oleh
+      berkas kelas-serangan `security-audit`
+      (`ATTACK-CLASSES`, `WEB-PROTOCOL-AND-AUTH`, `CLIENT-SIDE`,
+      `DESKTOP-MOBILE-AND-LOCAL-IPC`, `SUPPLY-CHAIN-AND-RELEASE`, dst.).
+      **Validator `security-audit` tidak bisa dipakai di mesin Windows ini:**
+      `validate-findings.cjs` dan `validate-coverage-ledger.cjs` menolak membaca
+      input ("OS no-follow and nonblocking input protection is unavailable"), dan
+      7 dari 34 tes `validate-findings.test.cjs` gagal juga dari klon bersih —
+      itu batas upstream, bukan kesalahan instalasi. Jangan mengaku gerbang
+      skema sudah dijalankan. Bila `osv-scanner` juga tidak terpasang, audit
+      dependensi dilaporkan sebagai `needs_validation`, bukan "aman".
       Tetap wajib: tidak ada rahasia di repo, tidak ada log berisi
       PIN/token/nominal, query terikat, manifest keras (`allowBackup=false`,
       `usesCleartextTraffic=false`, ekstraksi data dikecualikan), izin minimum.
@@ -312,6 +319,30 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     - Lembar suara menampilkan **contoh ucapan** keluar, masuk, dan transfer,
       karena polanya (kata kerja + objek + nominal + "pake/dari/ke" + dompet)
       tidak bisa ditebak pengguna baru.
+    - **Nominal dari ucapan wajib akurat sampai digit terakhir.** Pengenal suara
+      sering menyebut angka tidak baku, dan ketiga bentuk ini harus terbaca
+      benar (`TransaksiParser.nominal`, dikunci
+      `test/services/voice/transaksi_parser_test.dart`):
+      - **Digit disebut satu per satu** setelah skala: "dua puluh ribu lima
+      satu" = 20.051, bukan 20.006. Deret satuan yang tidak diikuti pengali
+      dibaca sebagai digit, bukan dijumlahkan. Sama untuk digit sebelum skala:
+      "lima satu ribu" = 51.000.
+      - **"nol" adalah penyebut tempat kosong**, bukan nilai yang ditambahkan:
+      "dua puluh ribu nol lima satu" = 20.051; "tujuh puluh ribu dua ratus nol
+      lima" = 70.205.
+      - **Pecahan pada skala**: "satu setengah juta" = 1.500.000 dan "dua koma
+      lima juta" = 2.500.000. Tetapi pecahan tanpa skala dibuang karena rupiah
+      tidak berdesimal ("dua puluh ribu koma lima" = 20.000).
+      - **Angka digit yang memakai satuan dijumlahkan**, bukan diambil yang
+      terbesar: "20 ribu 500" = 20.500, "2 juta 500 ribu" = 2.500.000. Angka
+      tanpa satuan tetap yang terbesar, supaya "beli 2 kopi 25000" tidak
+      menjadi 2, dan angka kecil sebelum nominal diabaikan ("beli 2 kopi 20
+      ribu" = 20.000).
+      - **Masukan kacau tidak boleh melempar galat.** Deret digit sangat panjang
+      atau skala yang diulang ("miliar miliar") menghasilkan `null`, bukan
+      `Infinity` lalu galat dari `round()`. Batas nominal `1e15`.
+      - Satuan singkat wajib berakhir di batas kata; tanpa itu "2 kopi" terbaca
+      sebagai "2k" dan nominalnya ikut terkali seribu.
 19. **Kunci otomatis** hanya punya pilihan: Segera, 15 detik, 30 detik,
     1 menit, 2 menit, 3 menit. Tidak ada 5 menit.
 20. Label durasi **selalu ber-spasi** ("1 menit", bukan "1menit").
@@ -663,9 +694,35 @@ Acisku.
      tidak tertutup serta tombol Simpan terkunci padahal datanya sudah masuk.
    - Aturan umumnya: pekerjaan "tampilan tambahan" (widget, notifikasi
      pengingat, haptik) tidak boleh menentukan berhasil/gagalnya alur utama.
+2b. **Temuan audit keamanan wajib diperbaiki sebelum lapor selesai.** Audit
+   hanya menulis temuan, tidak mengubah source; jadi setelah audit ada pekerjaan
+   terpisah. Yang sudah diputuskan:
+   - **Cadangan selalu terenkripsi, tanpa pengecualian.** Jalur "kirim apa
+     adanya bila kunci tidak ada" dihapus (`cadangkan` mewajibkan `KunciCadangan`)
+     dan pemulihan **menolak** dokumen tanpa amplop `acisku-cadangan-terenkripsi`.
+     Penanda `format` ada di dalam muatan sehingga bisa dihapus siapa pun yang
+     menjawab permintaan server; percaya-tidaknya tidak boleh bergantung padanya.
+     Konsekuensi: cadangan lama tanpa amplop tidak bisa lagi dipulihkan.
+   - **Unduhan cadangan dibatasi saat dibaca**, bukan sesudahnya: aliran dihentikan
+     begitu melewati `batasUkuranCadangan`, dan `daftar()` memakai batas yang sama.
+     Memeriksa `bodyBytes.length` setelah badan masuk memori tidak membatasi apa pun.
+   - **Satu pintu verifikasi PIN**: `PinHasher.cobaPin` membaca jeda, memverifikasi,
+     lalu mencatat kegagalan. Layar mana pun yang menerima PIN wajib memakainya;
+     `verify` tidak boleh dipanggil langsung dari UI. Catatan penguncian yang rusak
+     diperlakukan sebagai **terkunci**, bukan bebas.
+   - **Aksi widget/notifikasi diikat ke nonce instalasi** (`AksiWidget`). URI tanpa
+     `n=<nonce>` yang cocok diabaikan, dan pemeriksaan berbasis nama paket pengirim
+     dihapus karena bisa diakali (`launchedFromPackage` baru ada di Android 14 dan
+     nama paket ditentukan pemanggil).
+   - **Sisa risiko yang belum ditutup dan disadari:** kunci amplop cadangan tetap
+     diturunkan dari PIN 6 digit, dan amplop memuat salt serta parameter KDF, jadi
+     pemegang ciphertext bisa menebak offline (≤10^6 percobaan Argon2id). Menutupnya
+     butuh kunci pemulihan acak yang disimpan pengguna — keputusan produk, bukan
+     perubahan kode diam-diam. Jangan mengklaim server "tidak mungkin" membaca
+     cadangan; yang benar: cadangan terenkripsi dengan PIN sebagai satu-satunya
+     rahasia.
 
 ## 7b. Membaca notifikasi bank
-
 1. Sumber yang dibaca **hanya** paket bank yang didukung
    (`com.jago.digitalBanking`, `id.co.bri.brimo`). Paket diperiksa, bukan nama
    pengirim, dan notifikasi aplikasi lain tidak dibaca isinya.

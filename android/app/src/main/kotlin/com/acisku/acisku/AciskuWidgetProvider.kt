@@ -33,7 +33,7 @@ class AciskuWidgetProvider : AppWidgetProvider() {
         val bukaTambah = HomeWidgetLaunchIntent.getActivity(
             context,
             MainActivity::class.java,
-            Uri.parse("acisku://add"),
+            AksiWidget.uri(context, "add"),
         )
         val alfa = PreferensiWidget.alfa(context)
         // Angka masuk/keluar hanya berlaku untuk tanggal yang tertulis. Setelah

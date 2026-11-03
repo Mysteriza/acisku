@@ -185,13 +185,14 @@ class BackupService {
 
   /// Mengirim cadangan sekarang, atau melewatinya bila isinya tidak berubah.
   ///
-  /// [kunci] menurunkan kunci enkripsi muatan. Tanpa kunci, cadangan tetap
-  /// dikirim apa adanya (format lama) — hanya dipakai untuk pemanggilan yang
-  /// belum punya PIN, misalnya pengujian.
+  /// [kunci] wajib: cadangan **selalu** dikirim dalam amplop terenkripsi. Dulu
+  /// ada jalur "tanpa kunci, kirim apa adanya" untuk pemanggilan yang belum
+  /// punya PIN, dan jalur itu membuat data keuangan bisa keluar dalam bentuk
+  /// terbaca — melanggar aturan proyek sendiri. Sekarang kunci adalah syarat.
   ///
   /// Melempar [RemoteBackupFailure] bila token belum diatur, ditolak server,
   /// atau jaringan gagal; data lokal tidak pernah tersentuh di jalur ini.
-  Future<HasilCadangan> cadangkan({KunciCadangan? kunci}) async {
+  Future<HasilCadangan> cadangkan({required KunciCadangan kunci}) async {
     final isi = await muatan();
     final sidik = await _sidik(isi);
     final jumlah = (isi['transactions']! as List).length;
@@ -215,9 +216,7 @@ class BackupService {
       );
     }
 
-    await _remote.kirim(
-      kunci == null ? isi : await bungkusCadangan(isi, kunci),
-    );
+    await _remote.kirim(await bungkusCadangan(isi, kunci));
 
     final sekarang = DateTime.now();
     await _pengaturan.setBackupTerakhir(sekarang);
@@ -255,8 +254,8 @@ class BackupService {
   ///
   /// [bahan] adalah hash PIN perangkat ini (bila ada): kalau salt-nya sama
   /// dengan yang tercatat di amplop, pemulihan berjalan tanpa PIN. Selain itu
-  /// [pin] yang dipakai saat cadangan dibuat diperlukan. Cadangan lama (tanpa
-  /// amplop) tetap bisa dipulihkan tanpa keduanya.
+  /// [pin] yang dipakai saat cadangan dibuat diperlukan. Dokumen tanpa amplop
+  /// ditolak karena tidak ada cara membuktikan keasliannya.
   Future<HasilPemulihan> pulihkanCadangan(
     CadanganInfo cadangan, {
     String? pin,
@@ -287,7 +286,7 @@ class BackupService {
     ({List<int> hash, List<int> salt})? bahan,
   }) async {
     final mentah = await _remote.ambil(cadangan.id);
-    if (!cadanganTerenkripsi(mentah)) return false;
+    _pastikanTerenkripsi(mentah);
 
     final pinSalt = pinSaltAmplop(mentah);
     if (bahan != null && pinSalt != null && _sama(bahan.salt, pinSalt)) {
@@ -296,16 +295,34 @@ class BackupService {
     return true;
   }
 
-  /// Membuka amplop terenkripsi, atau mengembalikan isi apa adanya.
+  /// Menolak muatan yang bukan amplop terenkripsi.
+  ///
+  /// Pesannya menyebut sebabnya, bukan hanya "gagal": pemilik perlu tahu bahwa
+  /// berkas itu tidak bisa dipercaya, bukan bahwa aplikasinya rusak.
+  void _pastikanTerenkripsi(Map<String, dynamic> mentah) {
+    if (cadanganTerenkripsi(mentah)) return;
+    throw const RemoteBackupFailure(
+      'Cadangan ini tidak terenkripsi, jadi tidak bisa dipercaya dan tidak '
+      'dipulihkan. Buat cadangan baru dari aplikasi versi ini.',
+    );
+  }
+
+  /// Membuka amplop terenkripsi.
   ///
   /// Urutannya: kunci dari hash PIN perangkat (tanpa bertanya) → PIN yang
   /// diketik pengguna → gagal dengan pesan yang jelas.
+  ///
+  /// Dokumen tanpa amplop **ditolak**. Penanda `format` di dalam muatan bisa
+  /// ditulis siapa pun yang menjawab permintaan ke server, jadi kehadiran atau
+  /// ketiadaannya tidak boleh menentukan percaya-tidaknya. Menerima muatan tanpa
+  /// amplop dulu berarti pemilik bisa mendapat buku catatan palsu dan pengaturan
+  /// kunci yang dilemahkan tanpa tahu PIN-nya.
   Future<Map<String, dynamic>> _bukaBilaTerenkripsi(
     Map<String, dynamic> mentah,
     String? pin, {
     ({List<int> hash, List<int> salt})? bahan,
   }) async {
-    if (!cadanganTerenkripsi(mentah)) return mentah;
+    _pastikanTerenkripsi(mentah);
 
     final pinSalt = pinSaltAmplop(mentah);
     if (bahan != null && pinSalt != null && _sama(bahan.salt, pinSalt)) {

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:acisku/core/backup/backup_remote.dart';
 import 'package:acisku/core/backup/backup_service.dart';
+import 'package:acisku/core/backup/cadangan_kripto.dart';
 import 'package:acisku/core/db/app_database.dart';
 import 'package:acisku/core/db/tables.dart';
 import 'package:acisku/core/errors/failure.dart';
@@ -39,6 +40,26 @@ class _TokenBerubah implements PenyimpananToken {
   @override
   Future<void> hapus() async => nilai = null;
 }
+
+/// Kunci cadangan tetap untuk pengujian: cadangan selalu dikirim terenkripsi,
+/// jadi setiap pemanggilan `cadangkan` wajib membawa kunci.
+/// Bahan PIN perangkat yang dipakai menurunkan kunci cadangan di pengujian.
+///
+/// Salt-nya harus sama dengan `pinSalt` amplop, karena pemulihan hanya bisa
+/// membuka amplop dengan kunci yang berasal dari hash PIN yang sama.
+final _hashPinUji = List<int>.generate(32, (i) => i + 11);
+final _saltPinUji = List<int>.generate(16, (i) => i + 1);
+final _bahanUji = (hash: _hashPinUji, salt: _saltPinUji);
+
+Future<KunciCadangan> kunciUji() =>
+    KunciCadangan.dariHashPin(_hashPinUji, pinSalt: _saltPinUji);
+
+/// Muatan yang sudah dibungkus amplop terenkripsi.
+///
+/// Pemulihan menolak muatan tanpa amplop, jadi pengujian pemulihan harus
+/// menyajikan bentuk yang sama seperti yang dikirim aplikasi.
+Future<Map<String, dynamic>> dalamAmplop(Map<String, Object?> isi) async =>
+    bungkusCadangan(isi, await kunciUji());
 
 /// Database SQLite asli (mode memori) plus klien server tiruan.
 void main() {
@@ -232,6 +253,83 @@ void main() {
     );
   });
 
+  group('cadangan tanpa amplop ditolak', () {
+    // Penanda `format` ada di dalam muatan, jadi siapa pun yang menjawab
+    // permintaan ke server bisa menghapusnya. Kehadiran atau ketiadaannya tidak
+    // boleh dipakai untuk memutuskan percaya-tidaknya sebuah dokumen.
+    test('pulihkanCadangan menolak dokumen tanpa amplop', () async {
+      final walletId = await dompetBaru();
+      final kategori = await kategoriPertama(TipeTransaksi.pengeluaran);
+      await transaksi.simpan(
+        tipe: TipeTransaksi.pengeluaran,
+        nominal: 45000,
+        walletId: walletId,
+        categoryId: kategori,
+        terjadiPada: DateTime.now(),
+      );
+
+      final polos = <String, Object?>{
+        'schemaVersion': 2,
+        'wallets': [barisDompet('w-palsu', 'Palsu')],
+        'transactions': <Object?>[],
+        'settings': {MetaKey.autoLockDetik: '180'},
+      };
+
+      final service = layanan(
+        MockClient((permintaan) async {
+          if (permintaan.url.path == '/backups') {
+            return http.Response(
+              jsonEncode({
+                'backups': [
+                  {'id': 'palsu', 'time': '2026-10-25T10:00:00Z', 'bytes': 10},
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response(jsonEncode(polos), 200);
+        }),
+      );
+
+      final cadangan = (await service.cadanganTerbaru())!;
+      await expectLater(
+        service.pulihkanCadangan(cadangan, bahan: _bahanUji),
+        throwsA(
+          isA<RemoteBackupFailure>().having(
+            (e) => e.pesan,
+            'pesan',
+            contains('tidak terenkripsi'),
+          ),
+        ),
+      );
+
+      // Data lokal tidak boleh tersentuh oleh dokumen yang ditolak.
+      final semua = await db.select(db.transactions).get();
+      expect(semua, hasLength(1));
+      expect(semua.single.nominal, 45000);
+      expect(await SettingsRepository(db).autoLockDetik(), 0);
+    });
+
+    test('perluPin menolak dokumen tanpa amplop sebelum PIN ditanya', () async {
+      final service = layanan(
+        MockClient(
+          (_) async => http.Response(
+            jsonEncode({'schemaVersion': 2, 'transactions': <Object?>[]}),
+            200,
+          ),
+        ),
+      );
+
+      await expectLater(
+        service.perluPin(
+          const CadanganInfo(id: 'palsu', waktu: null, ukuran: 10),
+          bahan: _bahanUji,
+        ),
+        throwsA(isA<RemoteBackupFailure>()),
+      );
+    });
+  });
+
   test('muatan tanpa transactions ditolak dan data tetap', () async {
     final walletId = await dompetBaru();
     final kategori = await kategoriPertama(TipeTransaksi.pengeluaran);
@@ -284,14 +382,14 @@ void main() {
           200,
         );
       }
-      return http.Response(jsonEncode(isi), 200);
+      return http.Response(jsonEncode(await dalamAmplop(isi)), 200);
     });
 
     final service = layanan(klien);
     final terbaru = await service.cadanganTerbaru();
     expect(terbaru, isNotNull);
 
-    final hasil = await service.pulihkanCadangan(terbaru!);
+    final hasil = await service.pulihkanCadangan(terbaru!, bahan: _bahanUji);
 
     expect(hasil.cadangan.id, 'baru');
     expect(hasil.jumlahTransaksi, 1);
@@ -341,7 +439,7 @@ void main() {
               200,
             );
           }
-          return http.Response(jsonEncode(muatan), 200);
+          return http.Response(jsonEncode(await dalamAmplop(muatan)), 200);
         }),
       ).pulihkanCadangan(
         (await layanan(
@@ -356,6 +454,7 @@ void main() {
             ),
           ),
         ).cadanganTerbaru())!,
+        bahan: _bahanUji,
       );
 
       final daftar = await SettingsRepository(db).pengingatDaftar();
@@ -398,11 +497,14 @@ void main() {
               200,
             );
           }
-          return http.Response(jsonEncode(isi), 200);
+          return http.Response(jsonEncode(await dalamAmplop(isi)), 200);
         }),
       );
 
-      await service.pulihkanCadangan((await service.cadanganTerbaru())!);
+      await service.pulihkanCadangan(
+        (await service.cadanganTerbaru())!,
+        bahan: _bahanUji,
+      );
 
       final repo = SettingsRepository(db);
       expect(await repo.bacaBankAktif(), isTrue);
@@ -446,11 +548,14 @@ void main() {
                 200,
               );
             }
-            return http.Response(jsonEncode(isi), 200);
+            return http.Response(jsonEncode(await dalamAmplop(isi)), 200);
           }),
         );
 
-        await service.pulihkanCadangan((await service.cadanganTerbaru())!);
+        await service.pulihkanCadangan(
+          (await service.cadanganTerbaru())!,
+          bahan: _bahanUji,
+        );
 
         expect(await repo.tema(), 'terang');
         expect(await repo.bacaBankAktif(), isTrue);
@@ -532,7 +637,7 @@ void main() {
       }),
     );
 
-    final hasil = await service.cadangkan();
+    final hasil = await service.cadangkan(kunci: await kunciUji());
 
     expect(hasil.status, StatusCadangan.tidakBerubah);
     expect(hasil.jumlahTransaksi, 0);
@@ -558,13 +663,13 @@ void main() {
     });
     final service = layanan(klien);
 
-    final pertama = await service.cadangkan();
+    final pertama = await service.cadangkan(kunci: await kunciUji());
     expect(pertama.status, StatusCadangan.terkirim);
     expect(pertama.jumlahTransaksi, 1);
     expect(kiriman, 1);
     expect(await service.terakhirDibackup(), isNotNull);
 
-    final kedua = await service.cadangkan();
+    final kedua = await service.cadangkan(kunci: await kunciUji());
     expect(kedua.status, StatusCadangan.tidakBerubah);
     expect(kiriman, 1, reason: 'isi sama, tidak boleh dikirim ulang');
 
@@ -576,7 +681,7 @@ void main() {
       terjadiPada: DateTime.now(),
     );
 
-    final ketiga = await service.cadangkan();
+    final ketiga = await service.cadangkan(kunci: await kunciUji());
     expect(ketiga.status, StatusCadangan.terkirim);
     expect(ketiga.jumlahTransaksi, 2);
     expect(kiriman, 2);
@@ -601,9 +706,15 @@ void main() {
       }),
     );
 
-    expect((await service.cadangkan()).status, StatusCadangan.terkirim);
+    expect(
+      (await service.cadangkan(kunci: await kunciUji())).status,
+      StatusCadangan.terkirim,
+    );
     await transaksi.hapus(id);
-    expect((await service.cadangkan()).status, StatusCadangan.terkirim);
+    expect(
+      (await service.cadangkan(kunci: await kunciUji())).status,
+      StatusCadangan.terkirim,
+    );
     expect(kiriman, 2);
   });
 

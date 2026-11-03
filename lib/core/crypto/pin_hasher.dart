@@ -5,8 +5,18 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'key_manager.dart';
 
-/// PIN disimpan sebagai hash Argon2id. Salt acak per instalasi.
-///
+/// Hasil satu percobaan PIN.
+class HasilCobaPin {
+  const HasilCobaPin({required this.cocok, this.jeda = Duration.zero});
+
+  final bool cocok;
+
+  /// Jeda yang berlaku sesudah percobaan ini, baik karena PIN salah baru
+  /// dicatat maupun karena percobaan sebelumnya masih mengunci.
+  final Duration jeda;
+}
+
+/// PIN disimpan sebagai hash Argon2id. Salt acak per instalasi.///
 /// Parameter mengikuti rekomendasi OWASP untuk Argon2id: memori 19 MiB,
 /// 2 iterasi, paralelisme 1. Nilai lebih tinggi akan memperlambat pembukaan
 /// aplikasi di perangkat menengah tanpa manfaat nyata, karena kunci database
@@ -28,6 +38,9 @@ class PinHasher {
   static const int _memoriBawaan = 19456;
   static const int _iterasiBawaan = 2;
   static const int _paralelBawaan = 1;
+
+  /// Jeda yang dipakai bila catatan penguncian ada tetapi tidak terbaca.
+  static const Duration _jedaRusak = Duration(seconds: 30);
 
   Future<bool> sudahDiatur() async {
     final hash = await _penyimpanan.read(key: KunciAman.pinHash);
@@ -139,10 +152,33 @@ class PinHasher {
     final teks = await _penyimpanan.read(key: KunciAman.pinTerkunciSampai);
     if (teks == null) return Duration.zero;
     final sampai = int.tryParse(teks);
-    if (sampai == null) return Duration.zero;
+    // Nilai rusak diperlakukan sebagai masih terkunci, bukan sebagai bebas:
+    // keadaan yang tidak terbaca tidak boleh membuka jalan menebak PIN.
+    if (sampai == null) return _jedaRusak;
     final sisa = DateTime.fromMillisecondsSinceEpoch(sampai)
         .difference(DateTime.now());
     return sisa.isNegative ? Duration.zero : sisa;
+  }
+
+  /// Satu percobaan PIN lewat penguncian yang sama untuk semua layar.
+  ///
+  /// [verify] hanya memeriksa kebenaran PIN. Setiap pemanggil yang lupa membaca
+  /// [sisaTerkunci] dan mencatat kegagalan lewat [catatGagal] akan membuka
+  /// jalan menebak tanpa batas — itulah yang dulu terjadi pada dialog tampilkan
+  /// rahasia. Karena itu jalur yang dipakai UI adalah metode ini, bukan
+  /// [verify].
+  Future<HasilCobaPin> cobaPin(String pin) async {
+    final sisa = await sisaTerkunci();
+    if (sisa > Duration.zero) {
+      return HasilCobaPin(cocok: false, jeda: sisa);
+    }
+    final cocok = await verify(pin);
+    if (cocok) {
+      await resetGagal();
+      return const HasilCobaPin(cocok: true);
+    }
+    final detik = await catatGagal();
+    return HasilCobaPin(cocok: false, jeda: Duration(seconds: detik));
   }
 
   Future<void> resetGagal() async {

@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import es.antonborri.home_widget.HomeWidgetPlugin
@@ -64,8 +63,10 @@ class NotifikasiBankService : NotificationListenerService() {
             },
         )
 
+        // `this` di dalam apply{} adalah Intent, jadi konteksnya disimpan dulu.
+        val konteks = this
         val buka = Intent(this, MainActivity::class.java).apply {
-            data = Uri.parse("acisku://catat-bank")
+            data = AksiWidget.uri(konteks, "catat-bank")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         val bukaForm = PendingIntent.getActivity(

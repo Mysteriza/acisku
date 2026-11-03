@@ -208,4 +208,83 @@ void main() {
     expect(penyimpanan.tulisan, 0);
     expect(penyimpanan.nilai, isNull);
   });
+
+  group('batas ukuran unduhan', () {
+    // Batas hanya berguna kalau ia menghentikan bacaan. Memeriksa panjang
+    // sesudah seluruh badan masuk memori tidak membatasi apa pun.
+
+    test('badan yang mengaku terlalu besar ditolak sebelum dibaca', () async {
+      final remote = BackupRemote(
+        klien: _KlienBesar(batasUkuranCadangan + 1),
+        penyimpanan: _TokenPalsu('token-uji'),
+      );
+
+      await expectLater(
+        remote.ambil('b-1'),
+        throwsA(
+          isA<RemoteBackupFailure>().having(
+            (e) => e.pesan,
+            'pesan',
+            contains('terlalu besar'),
+          ),
+        ),
+      );
+    });
+
+    test('unduhan mengalir berhenti saat melewati batas', () async {
+      final potongan = List<int>.filled(1024 * 1024, 120);
+      final remote = BackupRemote(
+        klien: _KlienMengalir(
+          potongan,
+          (batasUkuranCadangan ~/ potongan.length) + 1,
+        ),
+        penyimpanan: _TokenPalsu('token-uji'),
+      );
+
+      await expectLater(
+        remote.ambil('b-2'),
+        throwsA(isA<RemoteBackupFailure>()),
+      );
+    });
+
+    test('daftar cadangan memakai batas yang sama', () async {
+      final remote = BackupRemote(
+        klien: _KlienBesar(batasUkuranCadangan + 1),
+        penyimpanan: _TokenPalsu('token-uji'),
+      );
+
+      await expectLater(remote.daftar(), throwsA(isA<RemoteBackupFailure>()));
+    });
+  });
+}
+
+/// Klien yang mengaku mengirim badan sebesar [panjang] tanpa mengalokasikannya,
+/// supaya batas unduhan bisa diuji tanpa memori 16 MiB.
+class _KlienBesar extends http.BaseClient {
+  _KlienBesar(this.panjang);
+
+  final int panjang;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      http.StreamedResponse(
+        const Stream<List<int>>.empty(),
+        200,
+        contentLength: panjang,
+      );
+}
+
+/// Klien yang mengirim potongan demi potongan tanpa Content-Length.
+class _KlienMengalir extends http.BaseClient {
+  _KlienMengalir(this.potongan, this.jumlah);
+
+  final List<int> potongan;
+  final int jumlah;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      http.StreamedResponse(
+        Stream<List<int>>.fromIterable(List.filled(jumlah, potongan)),
+        200,
+      );
 }

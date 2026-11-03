@@ -4,6 +4,7 @@ import 'package:acisku/core/widgets/medan_rahasia.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _kunci = 'AIzaSyContohKunciPanjang1234567890abcdef';
@@ -32,6 +33,11 @@ class _PinPalsu extends PinHasher {
 /// Yang dijaga: nilai penuh tidak pernah tampil sebelum PIN diminta, PIN salah
 /// tidak membuka apa pun, dan tombol salin memakai nilai penuh.
 void main() {
+  // Penguncian PIN membaca penyimpanan aman (jeda dan penghitung gagal), jadi
+  // penyimpanan tiruan harus dipasang walau hash PIN-nya sendiri dipalsukan.
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
   Future<void> pasang(
     WidgetTester tester, {
     required String? nilai,

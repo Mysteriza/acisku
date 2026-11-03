@@ -77,4 +77,52 @@ void main() {
       isNotNull,
     );
   });
+
+  group('penguncian PIN dipakai bersama', () {
+    test('PIN benar ditolak selama jeda masih berjalan', () async {
+      final hasher = PinHasher();
+      await hasher.setPinDenganSalt('123456', salt: acakByte(16));
+
+      // Jeda ditulis langsung supaya pengujian tidak perlu lima kali hashing.
+      await const FlutterSecureStorage().write(
+        key: KunciAman.pinTerkunciSampai,
+        value:
+            '${DateTime.now().add(const Duration(minutes: 1)).millisecondsSinceEpoch}',
+      );
+
+      final hasil = await hasher.cobaPin('123456');
+
+      expect(hasil.cocok, isFalse, reason: 'jeda harus menang atas PIN benar');
+      expect(hasil.jeda, greaterThan(Duration.zero));
+    });
+
+    test('PIN salah mencatat kegagalan dan mengembalikan jeda', () async {
+      final hasher = PinHasher();
+      await hasher.setPinDenganSalt('123456', salt: acakByte(16));
+
+      final hasil = await hasher.cobaPin('000000');
+
+      expect(hasil.cocok, isFalse);
+      expect(
+        await const FlutterSecureStorage().read(
+          key: KunciAman.pinGagalBerturut,
+        ),
+        '1',
+      );
+    });
+
+    test('catatan penguncian rusak diperlakukan sebagai terkunci', () async {
+      final hasher = PinHasher();
+      await hasher.setPinDenganSalt('123456', salt: acakByte(16));
+      await const FlutterSecureStorage().write(
+        key: KunciAman.pinTerkunciSampai,
+        value: 'bukan-angka',
+      );
+
+      final hasil = await hasher.cobaPin('123456');
+
+      expect(hasil.cocok, isFalse, reason: 'keadaan rusak tidak boleh membuka');
+      expect(hasil.jeda, greaterThan(Duration.zero));
+    });
+  });
 }
