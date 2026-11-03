@@ -28,28 +28,107 @@ class TransaksiParser {
     'milyar': 1000000000,
   };
 
+  /// Batas nominal yang masih masuk akal untuk satu transaksi.
+  ///
+  /// Teks ucapan berasal dari luar dan bisa berisi deret digit sangat panjang
+  /// atau skala yang diulang-ulang. Tanpa batas, hasilnya menjadi `Infinity`
+  /// dan `round()` melempar galat, bukan mengembalikan `null`.
+  static const double _batasNominal = 1e15;
+
   /// Mengembalikan nominal, atau `null` bila tidak ada angka yang dikenali.
   static int? nominal(String teks) {
     final angkaDigit = _dariDigit(teks);
     if (angkaDigit != null) return angkaDigit;
+    return _dariKata(teks);
+  }
 
+  /// Membaca nominal yang disebut dengan kata.
+  ///
+  /// Pengenal suara tidak selalu menyebut angka secara baku. Tiga kebiasaan yang
+  /// harus tetap terbaca benar:
+  /// - **Digit disebut satu per satu.** "dua puluh ribu lima satu" adalah
+  ///   20.051, bukan 20.006; deret satuan yang tidak diikuti pengali dibaca
+  ///   sebagai digit, bukan dijumlahkan.
+  /// - **"nol" sebagai penyebut tempat kosong.** "dua puluh ribu nol lima satu"
+  ///   juga 20.051 — nol itu menandai ratusan/puluhan yang kosong.
+  /// - **Pecahan pada skala.** "satu setengah juta" dan "dua koma lima juta"
+  ///   sama-sama 2.500.000/1.500.000, karena orang menyebut nilai jutaan sebagai
+  ///   pecahan, bukan sebagai "dua juta lima ratus ribu".
+  ///
+  /// Rupiah tidak berdesimal, jadi pecahan yang tidak diikuti skala dibuang:
+  /// "dua puluh ribu koma lima" tetap 20.000, bukan 20.005.
+  static int? _dariKata(String teks) {
     final kata = teks
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z\s]'), ' ')
         .split(RegExp(r'\s+'))
         .where((k) => k.isNotEmpty)
         .toList();
+    if (kata.isEmpty) return null;
 
-    var total = 0;
-    var grup = 0;
-    var terakhir = 0;
+    final run = <int>[];
+    final pecahan = <int>[];
+    var total = 0.0;
+    var grup = 0.0;
+    var setengah = false;
+    var modePecahan = false;
     var adaAngka = false;
 
+    /// Deret digit sebagai satu bilangan: `[0, 5, 1]` menjadi 51.
+    double nilaiRun() {
+      var nilai = 0;
+      for (final d in run) {
+        nilai = nilai * 10 + d;
+      }
+      return nilai.toDouble();
+    }
+
+    /// Pengali memakai seluruh deret digit di depannya: "lima satu ribu"
+    /// berarti 51 ribu, bukan 5 ribu lalu 1 ribu.
+    double ambilRun() {
+      final nilai = nilaiRun();
+      run.clear();
+      return nilai;
+    }
+
+    double nilaiPecahan() {
+      var nilai = 0.0;
+      var bagi = 1.0;
+      for (final d in pecahan) {
+        nilai = nilai * 10 + d;
+        bagi *= 10;
+      }
+      return nilai / bagi;
+    }
+
+    void bersihkanPecahan() {
+      pecahan.clear();
+      modePecahan = false;
+    }
+
     for (final k in kata) {
-      if (_satuan.containsKey(k)) {
-        final nilai = _satuan[k]!;
-        grup += nilai;
-        terakhir = nilai;
+      final angka = _satuan[k];
+      if (angka != null) {
+        if (angka >= 10) {
+          // "sepuluh" dan "sebelas" sudah bernilai utuh, bukan digit.
+          grup += angka;
+          run.clear();
+        } else if (modePecahan) {
+          pecahan.add(angka);
+        } else {
+          run.add(angka);
+        }
+        adaAngka = true;
+        continue;
+      }
+
+      if (k == 'koma' || k == 'desimal') {
+        modePecahan = true;
+        continue;
+      }
+
+      if (k == 'setengah') {
+        setengah = true;
         adaAngka = true;
         continue;
       }
@@ -57,55 +136,87 @@ class TransaksiParser {
       switch (k) {
         case 'seratus':
           grup += 100;
-          terakhir = 100;
+          run.clear();
           adaAngka = true;
         case 'ratus':
         case 'ratusan':
-          // "dua ratus" berarti 2 menjadi 200, bukan 100 + 2 menjadi 200.
-          grup = grup - terakhir + terakhir * 100;
-          terakhir *= 100;
+          grup += (run.isEmpty ? 1 : ambilRun()) * 100;
+          adaAngka = true;
         case 'puluh':
-          grup = grup - terakhir + terakhir * 10;
-          terakhir *= 10;
+          grup += (run.isEmpty ? 1 : ambilRun()) * 10;
+          adaAngka = true;
         case 'belas':
-          grup += 10;
-          terakhir += 10;
-        case 'setengah':
-          continue;
+          grup += 10 + (run.isEmpty ? 0 : ambilRun());
+          adaAngka = true;
         default:
-          if (_skala.containsKey(k)) {
-            final skala = _skala[k]!;
-            total += (grup == 0 ? 1 : grup) * skala;
-            grup = 0;
-            terakhir = 0;
-            adaAngka = true;
-          }
+          final skala = _skala[k];
+          if (skala == null) continue;
+          final dasar =
+              grup +
+              (run.isEmpty ? 0 : nilaiRun()) +
+              nilaiPecahan() +
+              (setengah ? 0.5 : 0);
+          // Skala tanpa angka di depannya hanya wajar sebagai kata pertama
+          // ("ribu" = seribu) atau bentuk utuh "seribu"/"sejuta". Selain itu
+          // berarti skalanya diulang, mis. "miliar miliar"; itu ucapan kacau dan
+          // lebih baik tidak ditebak daripada menghasilkan nominal palsu.
+          final mandiri = k == 'seribu' || k == 'sejuta';
+          if (dasar == 0 && total > 0 && !mandiri) return null;
+          total += (dasar == 0 ? 1 : dasar) * skala;
+          grup = 0;
+          run.clear();
+          bersihkanPecahan();
+          setengah = false;
+          adaAngka = true;
       }
     }
 
-    total += grup;
-    if (!adaAngka || total <= 0) return null;
-    return total;
+    total += grup + (run.isEmpty ? 0 : nilaiRun());
+    final nilai = total.round();
+    if (!adaAngka || !total.isFinite || total > _batasNominal) return null;
+    if (nilai <= 0) return null;
+    return nilai;
   }
 
   /// Angka yang ditulis dengan digit, misalnya "25000" atau "25.000".
+  ///
+  /// Angka yang memakai satuan menandakan nominal gabungan, jadi dijumlahkan:
+  /// "20 ribu 500" adalah 20.500. Tanpa satuan, yang terbesar yang dipakai
+  /// supaya "beli 2 kopi 25000" tidak menjadi 2, dan angka kecil yang disebut
+  /// sebelum nominal tidak ikut terhitung ("beli 2 kopi 20 ribu" tetap 20.000).
   static int? _dariDigit(String teks) {
     // Angka boleh diikuti satuan singkat: "25rb", "25 ribu", "1,5jt".
+    // Satuan wajib berakhir di batas kata: tanpa `\b`, "2 kopi" terbaca sebagai
+    // "2k" dan nominalnya ikut terkali seribu.
     final pola = RegExp(
-      r'(\d[\d.,]*)\s*(ribu|rb|juta|jt|miliar|milyar|k)?',
+      r'(\d[\d.,]*)\s*(?:(ribu|rb|juta|jt|miliar|milyar|k)\b)?',
       caseSensitive: false,
     );
 
-    int? terbaik;
+    var jumlah = 0.0;
+    var adaSatuan = false;
+    int? terbesar;
     for (final m in pola.allMatches(teks)) {
       final angka = _nilaiAngka(m.group(1)!);
-      if (angka == null) continue;
-      final nilai = (angka * _faktorSatuan(m.group(2))).round();
-      if (nilai <= 0) continue;
-      // Angka terbesar yang dipakai supaya "beli 2 kopi 25000" tidak menjadi 2.
-      if (terbaik == null || nilai > terbaik) terbaik = nilai;
+      if (angka == null || !angka.isFinite) continue;
+      final faktor = _faktorSatuan(m.group(2));
+      final nilai = angka * faktor;
+      if (!nilai.isFinite || nilai <= 0 || nilai > _batasNominal) continue;
+
+      if (faktor > 1) {
+        adaSatuan = true;
+        jumlah += nilai;
+      } else if (adaSatuan) {
+        // Bagian yang lebih kecil sesudah nominal utama ikut menempel.
+        jumlah += nilai;
+      }
+      if (terbesar == null || nilai > terbesar) terbesar = nilai.round();
     }
-    return terbaik;
+
+    if (terbesar == null) return null;
+    final hasil = adaSatuan ? jumlah : terbesar.toDouble();
+    if (!hasil.isFinite || hasil > _batasNominal || hasil <= 0) return null;
+    return hasil.round();
   }
 
   /// Nilai numerik dari potongan angka, termasuk titik/koma ribuan dan desimal.
