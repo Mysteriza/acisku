@@ -279,8 +279,9 @@ Sumber:
     baris rata dan tetap informatif.
 13. Halaman kategori dipisah dua tab: **Pengeluaran** dan **Pemasukan**.
 14. **Kelola Target** menampilkan maksimal **10 target per halaman**.
-15. Kolom catatan menampilkan maksimal **15 catatan terakhir** sebagai chip
-    untuk isian cepat.
+15. Kolom catatan menampilkan maksimal **10 catatan terakhir** sebagai chip
+    untuk isian cepat, menyempit mengikuti kata kunci yang sedang diketik
+    (lihat §31d).
 16. **Widget tidak menampilkan cap waktu sinkronisasi.** Widget selalu ikut
 data aplikasi, jadi teks seperti "Diperbarui 22:48" hanya derau yang memakan
 ruang baris kepala.
@@ -476,9 +477,12 @@ Kalau sebuah kata tidak menambah informasi, hapus.
        tanpa melempar galat. Karena hanya sepuluh, semua boleh dibangun sekaligus
        — `ListView` lazily di sini justru menyulitkan pengukuran dan pengujian.
        Jangan memakai `Wrap` bertingkat.
-    2. Sisanya lewat tombol **Semua catatan (N)** yang membuka lembar berisi
-       pencarian dan daftar bergulir. Lembar itu membaca provider yang sama,
-       jadi hasil ubah/hapus langsung terlihat tanpa menutup lembar.
+    2. Sisanya lewat tombol yang membuka lembar berisi pencarian dan daftar
+       bergulir. Lembar itu membaca provider yang sama, jadi hasil ubah/hapus
+       langsung terlihat tanpa menutup lembar. **Saat menyaring, tombolnya
+       membawa kata kunci yang sedang diketik** ("Cari \"…\" di semua catatan
+       (N)") dan kolom cari di lembar sudah terisi kata kunci itu, sehingga
+       pengguna melanjutkan pencariannya, bukan mengulang dari awal.
     3. Daftar maksimum **50** catatan terbaru.
     4. Bila kategori sudah dipilih, daftar **hanya** berisi catatan kategori
        itu. **Setiap pil selalu berikon** — dulu ikon disembunyikan saat kategori
@@ -488,8 +492,25 @@ Kalau sebuah kata tidak menambah informasi, hapus.
        tidak rata.
     5. Mengetuk catatan mengisi kolom catatan **dan** kategorinya (bila kategori
        masih kosong) — satu ketukan, tanpa AI.
-    6. Urutan: catatan yang cocok dengan isi kolom lebih dulu, sisanya terbaru
-       dulu.
+    6. **Kata kunci menyaring, bukan mengurutkan.** Selama kolom berisi
+       ketikan yang belum menjadi catatan utuh, panel judulnya berubah menjadi
+       "Saran catatan" dan **hanya** catatan yang memuat ketikan itu yang
+       tampil; catatan lain dibuang, bukan didorong ke belakang deret (saran
+       yang benar jadi harus digeser dulu kalau dibiarkan). Urutannya: cocok di
+       awal teks, lalu di awal kata, lalu di tengah kata; peringkat yang sama
+       memakai urutan terbaru.
+       - **Tidak ada yang cocok** → deret **tetap berisi catatan terbaru**
+         (10 pil) dengan satu baris keterangan "Tidak ada catatan yang cocok.
+         Berikut catatan terbaru.", dan judulnya kembali "Catatan terakhir".
+         Deret kosong membuat pengguna yang memutuskan memilih manual tidak
+         punya apa pun untuk diketuk — itu lebih menyulitkan daripada derau.
+         Tombolnya saat itu menjadi "Semua catatan (N)" biasa, bukan pencarian,
+         karena tidak ada yang bisa dicari dengan kata kunci itu.
+       - **Ketikan sudah persis sama dengan satu catatan** (keadaan sesudah
+         mengetuk saran) → panel kembali ke "Catatan terakhir" berisi daftar
+         terbaru. Tanpa pengecualian ini, mengetuk satu pil membuat deret
+         mengosongkan diri dan mengaku tidak ada yang cocok, padahal pengguna
+         baru memilih.
     7. **Jangan menampilkan berapa kali catatan dipakai.** Hitungan pemakaian
        tidak informatif di layar dan mengotori tampilan.
     8. Catatan baru langsung muncul setelah transaksi disimpan (query menonton

@@ -717,12 +717,45 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   }
 }
 
+/// Aturan satu kata kunci terhadap satu catatan.
+///
+/// Dipakai panel saran (untuk mengurutkan) dan lembar "Semua catatan" (untuk
+/// menyaring), supaya sebuah kata kunci tidak punya dua arti berbeda di dua
+/// tempat. Peringkatnya: cocok di awal teks, lalu di awal kata, lalu di tengah
+/// kata.
+class _PencocokCatatan {
+  _PencocokCatatan(String ketikan)
+    : kunci = ketikan.trim().toLowerCase(),
+      _awalanKata = RegExp(
+        '(^|\\s)${RegExp.escape(ketikan.trim().toLowerCase())}',
+      );
+
+  /// Kata kunci yang sudah dirapikan; kosong berarti tidak menyaring.
+  final String kunci;
+
+  final RegExp _awalanKata;
+
+  bool get kosong => kunci.isEmpty;
+
+  /// `0` awal teks, `1` awal kata, `2` tengah kata, `-1` tidak cocok.
+  ///
+  /// Kata kunci kosong dianggap cocok dengan semuanya supaya pemanggil tidak
+  /// perlu bercabang untuk keadaan itu.
+  int peringkat(String catatan) {
+    if (kunci.isEmpty) return 0;
+    final teks = catatan.toLowerCase();
+    if (teks.startsWith(kunci)) return 0;
+    if (_awalanKata.hasMatch(teks)) return 1;
+    if (teks.contains(kunci)) return 2;
+    return -1;
+  }
+}
+
 /// Isian cepat dari catatan yang pernah dipakai.
 ///
 /// Daftar diambil dari riwayat transaksi **jenis itu saja**, jadi catatan
 /// Pengeluaran, Pemasukan, dan Transfer tidak pernah bercampur. Bila kategori
-/// sudah dipilih, daftarnya menyempit ke kategori itu; bila belum, semuanya —
-/// dengan urutan yang mendahulukan catatan yang mirip isi kolom sekarang.
+/// sudah dipilih, daftarnya menyempit ke kategori itu; bila belum, semuanya.
 class _SaranCatatan extends ConsumerStatefulWidget {
   const _SaranCatatan({
     required this.catatan,
@@ -758,20 +791,49 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
     return null;
   }
 
-  /// Saran yang cocok dengan isi kolom lebih dulu, sisanya tetap urut terbaru.
-  List<CatatanRiwayat> _urut(List<CatatanRiwayat> daftar, String ketikan) {
-    final kunci = ketikan.trim().toLowerCase();
-    if (kunci.isEmpty) return daftar;
+  /// Saran yang cocok dengan isi kolom, paling relevan lebih dulu.
+  ///
+  /// Saat kolom kosong, daftar dikembalikan apa adanya (urut terbaru). Begitu
+  /// ada ketikan, **hanya** catatan yang memuat ketikan itu yang disarankan:
+  /// menampilkan catatan yang tidak berhubungan sambil pengguna mengetik
+  /// membuat saran yang benar justru harus dicari dengan menggeser deret.
+  ///
+  /// Urutan asli (terbaru) dipakai untuk kecocokan yang peringkatnya sama.
+  List<CatatanRiwayat> _saring(
+    List<CatatanRiwayat> daftar,
+    _PencocokCatatan cari,
+  ) {
+    if (cari.kosong) return daftar;
 
-    final cocok = <CatatanRiwayat>[];
-    final sisa = <CatatanRiwayat>[];
-    for (final c in daftar) {
-      (c.catatan.toLowerCase().contains(kunci) ? cocok : sisa).add(c);
+    final cocok = <({int peringkat, int urutan, CatatanRiwayat catatan})>[];
+    for (var i = 0; i < daftar.length; i++) {
+      final peringkat = cari.peringkat(daftar[i].catatan);
+      if (peringkat < 0) continue;
+      cocok.add((peringkat: peringkat, urutan: i, catatan: daftar[i]));
     }
-    return [...cocok, ...sisa];
+
+    // Urutan asli dipakai untuk catatan dengan peringkat sama, jadi saran tidak
+    // berubah-ubah antar ketukan.
+    cocok.sort(
+      (a, b) => a.peringkat != b.peringkat
+          ? a.peringkat.compareTo(b.peringkat)
+          : a.urutan.compareTo(b.urutan),
+    );
+    return [for (final c in cocok) c.catatan];
   }
 
-  Future<void> _bukaSemua() async {
+  /// `true` bila isi kolom sudah persis sama dengan satu catatan tersimpan.
+  ///
+  /// Keadaan itu terjadi setelah pengguna mengetuk saran. Menyarankan ulang
+  /// catatan yang baru dipakai tidak ada gunanya, dan menyaring dengan teks
+  /// yang sudah utuh membuat deret pil tiba-tiba kosong padahal pengguna tidak
+  /// sedang mencari apa pun.
+  bool _sudahUtuh(List<CatatanRiwayat> daftar, _PencocokCatatan cari) {
+    if (cari.kosong) return false;
+    return daftar.any((c) => c.catatan.toLowerCase() == cari.kunci);
+  }
+
+  Future<void> _bukaSemua(String ketikan) async {
     final pilihan = await showModalBottomSheet<CatatanRiwayat>(
       context: context,
       isScrollControlled: true,
@@ -781,6 +843,7 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
         kategoriId: widget.kategoriId,
         labelKategori: (id) => _kategori(id)?.nama,
         onKelola: _kelola,
+        awalCari: ketikan.trim(),
       ),
     );
     if (pilihan == null || !mounted) return;
@@ -898,7 +961,15 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: widget.catatan,
       builder: (context, nilai, _) {
-        final urut = _urut(saran, nilai.text);
+        final cari = _PencocokCatatan(nilai.text);
+        final menyaring = !cari.kosong && !_sudahUtuh(saran, cari);
+        final cocok = menyaring ? _saring(saran, cari) : saran;
+        // Tanpa hasil, deret tidak dikosongkan: pengguna yang memutuskan memilih
+        // manual tetap butuh pil untuk diketuk. Yang ditampilkan adalah catatan
+        // terbaru, dengan satu baris keterangan supaya jelas pil itu bukan hasil
+        // pencarian.
+        final tanpaHasil = menyaring && cocok.isEmpty;
+        final urut = tanpaHasil ? saran : cocok;
         final tampil = urut.take(_tampilAwal).toList();
 
         return Padding(
@@ -907,16 +978,26 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Catatan terakhir',
+                menyaring && !tanpaHasil ? 'Saran catatan' : 'Catatan terakhir',
                 style: tema.textTheme.labelSmall?.copyWith(
                   color: tema.colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (tanpaHasil) ...[
+                const SizedBox(height: Spacing.xs),
+                Text(
+                  'Tidak ada catatan yang cocok. Berikut catatan terbaru.',
+                  style: tema.textTheme.bodySmall?.copyWith(
+                    color: tema.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
               const SizedBox(height: Spacing.xs),
-              // Satu baris yang digeser menyamping. Tingginya mengikuti isi, bukan
-              // angka tetap: dengan huruf sistem diperbesar, pil yang lebih tinggi
-              // akan terpotong kalau barisnya dipatok. Karena hanya sepuluh pil
-              // yang tampil, semua bisa dibangun sekaligus tanpa biaya berarti.
+              // Satu baris yang digeser menyamping. Tingginya mengikuti isi,
+              // bukan angka tetap: dengan huruf sistem diperbesar, pil yang
+              // lebih tinggi akan terpotong kalau barisnya dipatok. Karena
+              // hanya sepuluh pil yang tampil, semua bisa dibangun sekaligus
+              // tanpa biaya berarti.
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -925,7 +1006,7 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
                       if (i > 0) const SizedBox(width: Spacing.sm),
                       GestureDetector(
                         // Tekan lama = kelola catatan. Ketukan biasa tetap
-                        // mengisi kolom, jadi tidak ada tombol tambahan di layar.
+                        // mengisi kolom, jadi tidak ada tombol tambahan.
                         onLongPress: () => _kelola(tampil[i]),
                         child: ActionChip(
                           avatar: _avatar(tampil[i]),
@@ -947,15 +1028,20 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
                   ],
                 ),
               ),
-              if (urut.length > _tampilAwal)
-                TextButton(
-                  onPressed: _bukaSemua,
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
-                  ),
-                  child: Text('Semua catatan (${urut.length})'),
+              TextButton(
+                onPressed: () => _bukaSemua(tanpaHasil ? '' : cari.kunci),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
                 ),
+                child: Text(
+                  menyaring && !tanpaHasil
+                      ? 'Cari "${cari.kunci}" di semua catatan (${saran.length})'
+                      : 'Semua catatan (${saran.length})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
         );
@@ -1059,6 +1145,7 @@ class _SemuaCatatan extends ConsumerStatefulWidget {
     required this.kategoriId,
     required this.labelKategori,
     required this.onKelola,
+    this.awalCari = '',
   });
 
   final String tipe;
@@ -1066,12 +1153,25 @@ class _SemuaCatatan extends ConsumerStatefulWidget {
   final String? Function(String? kategoriId) labelKategori;
   final Future<void> Function(CatatanRiwayat catatan) onKelola;
 
+  /// Kata kunci yang sudah diketik di kolom catatan, supaya membuka lembar ini
+  /// melanjutkan pencarian yang sama, bukan memulai dari nol.
+  final String awalCari;
+
   @override
   ConsumerState<_SemuaCatatan> createState() => _SemuaCatatanState();
 }
 
 class _SemuaCatatanState extends ConsumerState<_SemuaCatatan> {
-  String _cari = '';
+  late final TextEditingController _kolom = TextEditingController(
+    text: widget.awalCari,
+  );
+  late String _cari = widget.awalCari;
+
+  @override
+  void dispose() {
+    _kolom.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1086,14 +1186,13 @@ class _SemuaCatatanState extends ConsumerState<_SemuaCatatan> {
             )
             .value ??
         const <CatatanRiwayat>[];
-    final kunci = _cari.trim().toLowerCase();
-    final hasil = kunci.isEmpty
-        ? semua
-        : [
-            for (final c in semua)
-              if (c.catatan.toLowerCase().contains(kunci)) c,
-          ];
-
+    // Aturan pencocokan yang sama dengan panel saran, supaya satu kata kunci
+    // berarti sama di kedua tempat.
+    final cari = _PencocokCatatan(_cari);
+    final hasil = [
+      for (final c in semua)
+        if (cari.peringkat(c.catatan) >= 0) c,
+    ];
     return Padding(
       padding: EdgeInsets.fromLTRB(
         Spacing.lg,
@@ -1108,6 +1207,7 @@ class _SemuaCatatanState extends ConsumerState<_SemuaCatatan> {
           Text('Semua catatan', style: tema.textTheme.titleMedium),
           const SizedBox(height: Spacing.sm),
           TextField(
+            controller: _kolom,
             autofocus: false,
             decoration: const InputDecoration(
               labelText: 'Cari catatan',

@@ -99,6 +99,22 @@ void main() {
     };
   }
 
+  /// Label pil menurut urutan tampil, untuk menguji peringkat saran.
+  List<String> urutanPil(WidgetTester tester) {
+    return [
+      for (final teks in tester.widgetList<Text>(
+        find.descendant(of: deretPil, matching: find.byType(Text)),
+      ))
+        if (teks.data != null) teks.data!,
+    ];
+  }
+
+  /// Kolom catatan di formulir, dikenali dari labelnya.
+  final kolomCatatan = find.ancestor(
+    of: find.text('Catatan (opsional)'),
+    matching: find.byType(TextField),
+  );
+
   testWidgets('pil catatan hanya satu baris, tidak menumpuk ke bawah', (
     tester,
   ) async {
@@ -262,6 +278,133 @@ void main() {
 
     // Kotak sentuhnya tidak boleh ikut mengecil.
     expect(tester.getSize(titikTiga).width, greaterThanOrEqualTo(24));
+
+    await lepas(tester);
+  });
+
+  testWidgets('mengetik menyaring saran ke catatan yang cocok saja', (
+    tester,
+  ) async {
+    await pasang(tester);
+
+    // "akanan 1" bukan catatan utuh, jadi ini keadaan menyaring.
+    await tester.enterText(kolomCatatan, 'akanan 1');
+    await tester.pumpAndSettle();
+
+    // Hanya yang memuat ketikan yang disarankan; sisanya dibuang, bukan
+    // didorong ke belakang deret.
+    final label = labelPil(tester);
+    expect(label, isNotEmpty);
+    expect(
+      label.every((s) => s.toLowerCase().contains('akanan 1')),
+      isTrue,
+      reason: 'pil di luar ketikan tidak boleh tampil: $label',
+    );
+    expect(label.contains('Makanan 2'), isFalse);
+    expect(find.text('Saran catatan'), findsOneWidget);
+
+    await lepas(tester);
+  });
+
+  testWidgets('catatan yang sudah utuh diketik mengembalikan daftar terbaru', (
+    tester,
+  ) async {
+    await pasang(tester);
+
+    await tester.enterText(kolomCatatan, 'Makanan 1');
+    await tester.pumpAndSettle();
+
+    // Sama dengan sesudah mengetuk saran: deret tidak boleh mengosongkan diri
+    // dan memberi tahu "tidak ada yang cocok" padahal pengguna baru memilih.
+    expect(find.text('Catatan terakhir'), findsOneWidget);
+    expect(labelPil(tester), hasLength(10));
+    expect(labelPil(tester).contains('Makanan 13'), isTrue);
+    expect(find.text('Tidak ada catatan yang cocok.'), findsNothing);
+
+    await lepas(tester);
+  });
+
+  testWidgets('cocok di awal teks didahulukan, cocok di tengah kata terakhir', (
+    tester,
+  ) async {
+    // Urutan penyimpanan sengaja dibalik dari urutan yang diharapkan, supaya
+    // yang diuji benar-benar peringkat pencocokan, bukan urutan terbaru.
+    await tester.runAsync(() async {
+      final transaksi = TransactionRepository(db);
+      Future<void> catat(String catatan, int menit) => transaksi.simpan(
+        tipe: TipeTransaksi.pengeluaran,
+        nominal: 1000,
+        walletId: walletId,
+        categoryId: kategoriMakan,
+        catatan: catatan,
+        terjadiPada: DateTime(2026, 10, 25, 9).add(Duration(minutes: menit)),
+      );
+
+      await catat('Bukopi', 0);
+      await catat('Es Kopi Susu', 1);
+      await catat('Kopi Kenangan', 2);
+    });
+    await pasang(tester);
+
+    await tester.enterText(kolomCatatan, 'kopi');
+    await tester.pumpAndSettle();
+
+    expect(urutanPil(tester), [
+      'Kopi Kenangan',
+      'Es Kopi Susu',
+      'Bukopi',
+    ], reason: 'awal teks, lalu awal kata, lalu tengah kata');
+
+    await lepas(tester);
+  });
+
+  testWidgets('tanpa hasil, catatan terbaru tetap bisa dipilih manual', (
+    tester,
+  ) async {
+    await pasang(tester);
+
+    await tester.enterText(kolomCatatan, 'zzz');
+    await tester.pumpAndSettle();
+
+    // Deret tidak boleh kosong: pengguna yang memutuskan memilih manual tetap
+    // butuh pil untuk diketuk. Keterangan di atasnya menjelaskan bahwa pil itu
+    // catatan terbaru, bukan hasil pencarian.
+    expect(
+      find.text('Tidak ada catatan yang cocok. Berikut catatan terbaru.'),
+      findsOneWidget,
+    );
+    expect(find.text('Catatan terakhir'), findsOneWidget);
+    expect(labelPil(tester), hasLength(10));
+
+    await tester.tap(find.widgetWithText(ActionChip, 'Makanan 13'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.widgetWithText(TextField, 'Makanan 13'),
+      findsOneWidget,
+      reason: 'pil cadangan harus benar-benar mengisi kolom',
+    );
+
+    await lepas(tester);
+  });
+
+  testWidgets('tombol semua catatan membawa kata kunci yang sedang diketik', (
+    tester,
+  ) async {
+    await pasang(tester);
+
+    await tester.enterText(kolomCatatan, 'akanan 1');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('di semua catatan'));
+    await tester.pumpAndSettle();
+
+    // Kolom cari di lembar sudah terisi kata kunci yang sama, jadi pengguna
+    // melanjutkan pencariannya, bukan mengulang dari awal.
+    final cari = tester.widget<TextField>(find.byType(TextField).last);
+    expect(cari.controller?.text, 'akanan 1');
+    expect(find.widgetWithText(ListTile, 'Makanan 10'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Makanan 2'), findsNothing);
 
     await lepas(tester);
   });
