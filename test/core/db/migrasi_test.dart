@@ -1,11 +1,15 @@
 import 'package:acisku/core/db/app_database.dart';
+import 'package:acisku/core/db/seed.dart';
+import 'package:acisku/core/db/tables.dart';
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// Migrasi dari skema versi 1 (wallet_id wajib) ke versi 2 (wallet_id boleh
-/// kosong) harus mempertahankan seluruh setoran yang sudah ada.
+/// kosong) harus mempertahankan seluruh setoran yang sudah ada, dan migrasi ke
+/// versi 3 harus menambahkan kategori "Update Saldo" tanpa menyentuh kategori
+/// pengguna.
 void main() {
   test('migrasi v1 ke v2 mempertahankan setoran lama', () async {
     final mentah = sqlite3.openInMemory();
@@ -52,6 +56,25 @@ void main() {
         dihapus_pada INTEGER NULL
       )
     ''');
+    mentah.execute('''
+      CREATE TABLE categories (
+        id TEXT NOT NULL PRIMARY KEY,
+        nama TEXT NOT NULL,
+        tipe TEXT NOT NULL,
+        ikon TEXT NOT NULL,
+        warna INTEGER NOT NULL,
+        urutan INTEGER NOT NULL DEFAULT 0,
+        bawaan INTEGER NOT NULL DEFAULT 0,
+        dibuat_pada INTEGER NOT NULL,
+        diubah_pada INTEGER NOT NULL,
+        dihapus_pada INTEGER NULL
+      )
+    ''');
+    // Kategori buatan pengguna: migrasi tidak boleh mengubahnya.
+    mentah.execute(
+      "INSERT INTO categories (id, nama, tipe, ikon, warna, dibuat_pada, "
+      "diubah_pada) VALUES ('k1', 'Kopi', 'pengeluaran', 'coffee', 1, 1, 1)",
+    );
     mentah.execute(
       "INSERT INTO wallets (id, nama, dibuat_pada, diubah_pada) "
       "VALUES ('w1', 'Tunai', 1, 1)",
@@ -106,5 +129,16 @@ void main() {
         )
         .get();
     expect(indeks, hasLength(1));
+
+    // Migrasi v3: kategori "Update Saldo" tersedia untuk kedua arah, dan
+    // kategori pengguna tidak tersentuh.
+    final kategori = await db.select(db.categories).get();
+    final updateSaldo = kategori.where((k) => k.nama == kategoriUpdateSaldo);
+    expect(updateSaldo, hasLength(2));
+    expect(updateSaldo.map((k) => k.tipe).toSet(), {
+      TipeTransaksi.pengeluaran,
+      TipeTransaksi.pemasukan,
+    });
+    expect(kategori.where((k) => k.nama == 'Kopi'), hasLength(1));
   });
 }

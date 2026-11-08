@@ -71,6 +71,17 @@ final progresTargetProvider = StreamProvider<List<ProgresTarget>>((ref) async* {
   yield* repo.watchProgres();
 });
 
+/// Penanda revisi data laporan.
+///
+/// Halaman Laporan menghitung angkanya lewat beberapa kueri agregat sekali
+/// jalan, jadi tanpa penanda ini angka yang sudah tampil tidak ikut berubah
+/// saat ada transaksi baru. Nilainya sendiri tidak bermakna; yang dipakai
+/// hanya kenyataan bahwa nilainya berubah.
+final revisiLaporanProvider = StreamProvider<int>((ref) async* {
+  final db = await ref.watch(appDatabaseProvider.future);
+  yield* db.watchRevisiLaporan();
+});
+
 /// Riwayat setoran satu target, terbaru dulu, sebanyak [batas] baris pertama.
 ///
 /// `batas` ikut jadi bagian kunci provider supaya setiap penambahan batas

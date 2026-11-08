@@ -75,9 +75,18 @@ class AddTransactionPage extends ConsumerStatefulWidget {
   ConsumerState<AddTransactionPage> createState() => _AddTransactionPageState();
 }
 
-class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
+class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
+    with WidgetsBindingObserver {
   final _catatan = TextEditingController();
   final _nominal = TextEditingController();
+
+  /// Blok catatan + saran; acuan pengguliran saat kolom catatan difokuskan.
+  final _kunciCatatan = GlobalKey();
+
+  /// Kolom catatan ada di bawah rantai isian. Begitu ia difokuskan, papan ketik
+  /// muncul dan menutupi bagian bawah layar; tanpa digulirkan, kolom yang baru
+  /// diketuk justru tidak terlihat.
+  final _fokusCatatan = FocusNode();
 
   ModeCatat _mode = ModeCatat.pengeluaran;
   int _nilai = 0;
@@ -121,6 +130,8 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _fokusCatatan.addListener(_saatFokusCatatan);
     if (widget.transaksiId != null) _muat();
     _pakaiAwalan();
     if (widget.mulaiDenganSuara) {
@@ -128,6 +139,52 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
         if (mounted) _bukaSuara();
       });
     }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _fokusCatatan.removeListener(_saatFokusCatatan);
+    _fokusCatatan.dispose();
+    _catatan.dispose();
+    _nominal.dispose();
+    super.dispose();
+  }
+
+  void _saatFokusCatatan() {
+    if (!_fokusCatatan.hasFocus) return;
+    _gulirKeCatatan();
+  }
+
+  @override
+  void didChangeMetrics() {
+    // Papan ketik mengubah tinggi viewport. Selama kolom catatan diisi, susul
+    // lagi supaya blok catatan tetap di atas papan ketik — penggulungan pertama
+    // terjadi sebelum papan ketik selesai muncul dan tingginya berubah.
+    if (_fokusCatatan.hasFocus) _gulirKeCatatan();
+  }
+
+  /// Menggulir seperlunya sampai blok catatan terlihat utuh.
+  ///
+  /// Dulu halaman digulir ke ujung bawah (`maxScrollExtent`). Cara itu selalu
+  /// melewati batas: sisa padding bawah ikut tampil sebagai ruang kosong di
+  /// atas papan ketik. `keepVisibleAtEnd` hanya menggeser kalau bloknya memang
+  /// terpotong, dan berhenti begitu tepi bawahnya menyentuh tepi viewport.
+  ///
+  /// Dijalankan sesudah frame berikutnya: saat fokus berpindah, tinggi viewport
+  /// belum memperhitungkan papan ketik.
+  void _gulirKeCatatan() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final blok = _kunciCatatan.currentContext;
+      if (blok == null) return;
+      Scrollable.ensureVisible(
+        blok,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
   }
 
   /// Mengisi formulir dari notifikasi bank: nominal, jenis, dompet, dan
@@ -178,13 +235,6 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     final repo = await ref.read(transactionRepositoryProvider.future);
     await repo.hapus(widget.transaksiId!);
     if (mounted) Navigator.of(context).pop();
-  }
-
-  @override
-  void dispose() {
-    _catatan.dispose();
-    _nominal.dispose();
-    super.dispose();
   }
 
   /// Memberi tahu bahwa satu pilihan belum bisa dipakai.
@@ -443,11 +493,14 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
         ),
       ),
       body: ListView(
+        // Tanpa `+ 96`: halaman ini tidak punya FAB, jadi sisa 96 dp di bawah
+        // hanya menjadi ruang kosong yang muncul penuh saat halaman digulir
+        // ke ujung — terlihat seperti ekor kosong di atas papan ketik.
         padding: const EdgeInsets.fromLTRB(
           Spacing.lg,
           Spacing.lg,
           Spacing.lg,
-          Spacing.xxl + 96,
+          Spacing.xl,
         ),
         children: [
           SegmentedButton<ModeCatat>(
@@ -676,31 +729,42 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
             ),
           ],
           const SizedBox(height: Spacing.xl),
-          TextField(
-            controller: _catatan,
-            maxLength: 200,
-            decoration: const InputDecoration(
-              labelText: 'Catatan (opsional)',
-              hintText: 'Misal: makan siang',
-            ),
-            // Catatan tidak ikut rantai isian: boleh diketik kapan saja,
-            // termasuk saat input suara mengisinya sebelum kategori dipilih.
-          ),
-          _SaranCatatan(
-            catatan: _catatan,
-            tipe: _mode == ModeCatat.transfer
-                ? TransactionRepository.tipeTransfer
-                : _tipe,
-            kategoriId: _mode == ModeCatat.transfer ? null : _categoryId,
-            daftarKategori: kategori.value ?? const [],
-            onPilih: (teks, kategoriId) => setState(() {
-              _catatan.text = teks;
-              // Kategori hanya diisi bila belum ada: saat kategori sudah dipilih,
-              // daftar memang sudah tersaring, jadi tidak perlu diubah.
-              if (_categoryId == null && kategoriId != null) {
-                _categoryId = kategoriId;
-              }
-            }),
+          // Blok catatan + saran digulir sebagai satu kesatuan: pengguliran
+          // berhenti saat tepi bawah blok ini menyentuh tepi viewport, jadi
+          // saran tetap terlihat tanpa menyisakan ruang kosong di bawahnya.
+          Column(
+            key: _kunciCatatan,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: _catatan,
+                focusNode: _fokusCatatan,
+                maxLength: 200,
+                decoration: const InputDecoration(
+                  labelText: 'Catatan (opsional)',
+                  hintText: 'Misal: makan siang',
+                ),
+                // Catatan tidak ikut rantai isian: boleh diketik kapan saja,
+                // termasuk saat input suara mengisinya sebelum kategori dipilih.
+              ),
+              _SaranCatatan(
+                catatan: _catatan,
+                tipe: _mode == ModeCatat.transfer
+                    ? TransactionRepository.tipeTransfer
+                    : _tipe,
+                kategoriId: _mode == ModeCatat.transfer ? null : _categoryId,
+                daftarKategori: kategori.value ?? const [],
+                onPilih: (teks, kategoriId) => setState(() {
+                  _catatan.text = teks;
+                  // Kategori hanya diisi bila belum ada: saat kategori sudah
+                  // dipilih, daftar memang sudah tersaring, jadi tidak perlu
+                  // diubah.
+                  if (_categoryId == null && kategoriId != null) {
+                    _categoryId = kategoriId;
+                  }
+                }),
+              ),
+            ],
           ),
           const SizedBox(height: Spacing.sm),
           OutlinedButton.icon(

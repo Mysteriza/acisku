@@ -11,6 +11,7 @@ import '../../../core/providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/komponen.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
+import '../data/penyesuaian_saldo.dart';
 
 /// Membuka formulir dompet dalam lembar bawah.
 ///
@@ -128,20 +129,21 @@ class _FormDompetState extends ConsumerState<FormDompet> {
     setState(() => _sibuk = true);
 
     final saldoIsian = parseRupiah(_saldo.text) ?? 0;
-    // Menyetel saldo berarti menggeser saldo awal sebesar selisihnya. Riwayat
-    // transaksi tidak diubah, jadi laporan tetap jujur.
-    final saldoAwal = _baru
-        ? saldoIsian
-        : _saldoAwalMula + (saldoIsian - widget.saldoSaatIni);
+    // Menyetel saldo tidak lagi menggeser saldo awal secara diam-diam: selisihnya
+    // dicatat sebagai transaksi penyesuaian, jadi uang yang muncul atau hilang
+    // punya jejak yang bisa dibaca di Riwayat.
+    final selisih = _baru ? 0 : saldoIsian - widget.saldoSaatIni;
 
-    final repo = await ref.read(walletRepositoryProvider.future);
-    final id = await repo.simpan(
+    final penyimpan = await ref.read(penyesuaianSaldoProvider.future);
+    final id = await penyimpan.simpan(
       id: widget.awal?.id,
       nama: nama,
       tipe: _tipe,
-      saldoAwal: saldoAwal,
+      saldoAwal: _baru ? saldoIsian : _saldoAwalMula,
       ikon: _ikon,
       warna: _warna,
+      selisih: selisih,
+      saldoSebelum: widget.saldoSaatIni,
     );
     await sinkronkanWidget(ref);
 
@@ -219,11 +221,22 @@ class _FormDompetState extends ConsumerState<FormDompet> {
             if (!_baru)
               Padding(
                 padding: const EdgeInsets.only(top: Spacing.xs),
-                child: Text(
-                  'Riwayat transaksi tidak berubah.',
-                  style: tema.textTheme.bodySmall?.copyWith(
-                    color: tema.colorScheme.onSurfaceVariant,
-                  ),
+                child: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _saldo,
+                  builder: (context, nilai, _) {
+                    final selisih =
+                        (parseRupiah(nilai.text) ?? 0) - widget.saldoSaatIni;
+                    return Text(
+                      selisih == 0
+                          ? 'Saldo tidak berubah, jadi tidak ada yang dicatat.'
+                          : 'Selisih ${formatRupiahBertanda(selisih.abs(), pemasukan: selisih > 0)} '
+                                'dicatat sebagai transaksi '
+                                '${PenyesuaianSaldo.label}.',
+                      style: tema.textTheme.bodySmall?.copyWith(
+                        color: tema.colorScheme.onSurfaceVariant,
+                      ),
+                    );
+                  },
                 ),
               ),
             const SizedBox(height: Spacing.lg),

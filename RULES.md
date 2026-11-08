@@ -599,6 +599,31 @@ Kalau sebuah kata tidak menambah informasi, hapus.
    (`saving_contributions`, `transactions`, `transfers`, `saving_goals`,
    `wallets`), supaya tidak ada setoran yang tertinggal dan membuat saldo
    dompet baru salah.
+3e. **Menyetel saldo dompet wajib meninggalkan jejak transaksi.** Sebelumnya
+   selisih saldo hanya digeser ke `saldo_awal`, jadi uang bisa bertambah atau
+   berkurang tanpa alasan yang bisa dibaca di Riwayat — melanggar §5.1.
+   Sekarang `PenyesuaianSaldo.simpan` mencatat selisih itu sebagai satu
+   transaksi, dalam satu transaksi database bersama penyimpanan dompetnya:
+   - **Selisih positif** → transaksi **pemasukan**; **negatif** →
+     **pengeluaran**; **nol** → tidak ada transaksi sama sekali.
+   - Catatan transaksi **menyebut saldo sebelum digeser**: `dari Rp1.000.000`.
+     Arah dan besar pergeseran tidak ditulis di catatan karena baris transaksi
+     sudah menampilkannya sendiri (nominal bertanda di kanan). Yang belum ada di
+     baris itu justru titik awalnya, jadi catatan mengisi bagian itu — dan nama
+     kategori tidak diulang karena judul barisnya sudah kategori itu. Dulu
+     catatan menulis `Update Saldo -Rp75.000`, hasilnya subjudul terpotong
+     ("Jago · Update Saldo -Rp75.0…") tanpa menambah keterangan.
+   - **`saldo_awal` tidak ikut digeser.** Kalau digeser sambil transaksi
+     dicatat, selisih yang sama terhitung dua kali.
+   - Kategori memakai **"Update Saldo"** pada jenis yang sesuai (kedua jenis
+     punya kategori bernama sama, seperti "Lainnya"). Bila pengguna menghapus
+     kategori itu, urutan cadangannya: "Lainnya" → kategori apa pun sejenis →
+     geser `saldo_awal` seperti perilaku lama. Dua langkah terakhir menjaga
+     angka saldo tetap benar walau tanpa jejak transaksi; keadaan itu hanya
+     mungkin bila pengguna menghapus kategorinya sendiri.
+   - Teks di formulir dompet **wajib menyebut selisihnya lebih dulu** sebelum
+     disimpan ("Selisih +Rp25.000 dicatat sebagai transaksi Penyesuaian
+     Saldo."), supaya pengguna tahu akibatnya sebelum menekan Simpan.
 4. **Cadangan memuat pengaturan** (tema, kunci otomatis, biometrik, pengingat,
    model AI, sembunyikan saldo, **baca notifikasi bank**, **mode debugging**),
    **tetapi tidak pernah** token cadangan,
@@ -742,6 +767,47 @@ Acisku.
      perubahan kode diam-diam. Jangan mengklaim server "tidak mungkin" membaca
      cadangan; yang benar: cadangan terenkripsi dengan PIN sebagai satu-satunya
      rahasia.
+2c. **Kolom catatan di halaman tambah transaksi disusul penggulirannya.**
+   Kolom itu berada di bawah rantai isian, jadi papan ketik yang muncul
+   menutupinya. `_AddTransactionPageState` memakai `WidgetsBindingObserver`:
+   saat kolom catatan mendapat fokus **dan** setiap kali `didChangeMetrics`
+   (papan ketik muncul atau berubah tinggi), halaman digulir **sesudah frame
+   berikutnya** — pengguliran sebelum itu memakai tinggi viewport lama sehingga
+   targetnya meleset.
+   - **Gulir seperlunya, bukan ke ujung bawah.** Dulu `maxScrollExtent` dipakai,
+     dan hasilnya selalu kelebihan: sisa padding bawah ikut terlihat sebagai
+     ruang kosong di atas papan ketik. Sekarang blok catatan + saran dibungkus
+     `Column` ber-`GlobalKey` dan disusulkan dengan
+     `Scrollable.ensureVisible(alignmentPolicy: keepVisibleAtEnd)`, jadi
+     pengguliran berhenti begitu tepi bawah blok menyentuh tepi viewport.
+   - **Padding bawah `Spacing.xl`, tanpa `+ 96`.** `+ 96` itu peninggalan saat
+     halaman punya FAB; sekarang hanya menjadi ekor kosong.
+   - Hanya kolom catatan yang memicu; memfokuskan kolom lain tidak menggulir.
+   - Di pengujian, **jangan `pumpAndSettle` sesudah kolom teks difokuskan**:
+     kursor berkedip menjadwalkan frame terus-menerus sehingga uji menggantung.
+     Pakai `pump(Duration)` dengan durasi tetap.
+   - Uji yang memakai database wajib membuang pohon widget lebih dulu
+     (`pumpWidget(SizedBox.shrink())`) sebelum `db.close()`. Provider masih
+     menonton kueri, dan menutup database dengan langganan aktif menggantungkan
+     seluruh berkas uji.
+2d. **Tampilan yang dihitung sekali jalan wajib punya pemicu hitung ulang.**
+   Laporan tidak memakai stream: `ReportRepository.hitung` menjalankan lima
+   kueri agregat lalu selesai. Selama ini `_laporanProvider` hanya menonton
+   periode dan filter, sedangkan tab Laporan hidup terus di dalam `IndexedStack`
+   sehingga tidak pernah dilepas dan tidak pernah dihitung ulang. Akibatnya
+   transaksi yang baru dicatat tidak muncul di Laporan sampai pengguna mengganti
+   pil periode — angka keuangan yang basi.
+   - Pemicunya `AppDatabase.watchRevisiLaporan()`: kueri `SELECT 1` dengan
+     `readsFrom: {transactions, categories}` yang **nilainya dinaikkan sendiri**
+     setiap kali tabelnya berubah. Nilai yang naik dipakai supaya pemakai tetap
+     dihitung ulang walau hasil agregatnya kebetulan sama.
+   - `_laporanProvider` menunggu `revisiLaporanProvider.future` sebelum
+     menghitung, jadi setiap perubahan data memicu hitung ulang. Saat hitung
+     ulang, `AsyncValue.when` menampilkan angka lama (bukan spinner), jadi
+     halaman tidak berkedip.
+   - Aturan umumnya: **setiap halaman yang angkanya datang dari `Future`/kueri
+     sekali jalan harus menonton tabel sumbernya**, bukan hanya parameter
+     tampilan. `StreamProvider` + `readsFrom` adalah pola baku proyek ini.
 
 ## 7b. Membaca notifikasi bank
 1. Sumber yang dibaca **hanya** paket bank yang didukung

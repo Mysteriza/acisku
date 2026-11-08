@@ -32,6 +32,11 @@ final _laporanProvider = FutureProvider.autoDispose<Laporan>((ref) async {
   final periode = ref.watch(_periodeProvider);
   final filter = ref.watch(_filterProvider);
   final khusus = ref.watch(_khususProvider);
+  // Angka laporan dihitung sekali jalan, jadi tanpa penanda revisi ini laporan
+  // yang sudah tampil tetap memakai data saat pertama dibuka. Tab Laporan tidak
+  // pernah dilepas selama aplikasi hidup (IndexedStack), sehingga tanpa pemicu
+  // ini angka basi bertahan sampai pengguna mengganti periode.
+  await ref.watch(revisiLaporanProvider.future);
   final repo = await ref.watch(reportRepositoryProvider.future);
 
   return repo.hitung(

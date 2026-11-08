@@ -18,6 +18,7 @@ const Map<String, IconData> _peta = {
   'trending_up': Icons.trending_up,
   'redeem': Icons.redeem_outlined,
   'more_horiz': Icons.more_horiz,
+  'sync': Icons.sync,
   // Dompet
   'wallet': Icons.account_balance_wallet_outlined,
   'bank': Icons.account_balance_outlined,
@@ -212,6 +213,7 @@ const List<String> ikonTersedia = [
   'heart_pulse',
   'stroller',
   'sports',
+  'sync',
   'more_horiz',
 ];
 

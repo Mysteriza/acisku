@@ -4,6 +4,13 @@ import 'package:uuid/uuid.dart';
 import '../db/app_database.dart';
 import 'tables.dart';
 
+/// Nama kategori yang dipakai saat saldo dompet disesuaikan.
+///
+/// Satu nama untuk dua jenis: kategori menyimpan satu `tipe`, sedangkan
+/// penyesuaian bisa menambah **atau** mengurangi saldo. Pola yang sama sudah
+/// dipakai "Lainnya", yang juga ada di kedua jenis.
+const String kategoriUpdateSaldo = 'Update Saldo';
+
 /// Kategori bawaan, di-seed sekali saat database dibuat.
 ///
 /// Warna dipilih dari palet `DESIGN.md` supaya donut laporan tetap harmonis.
@@ -99,6 +106,19 @@ Future<void> seedKategoriBawaan(AppDatabase db) async {
       ikon: 'more_horiz',
       warna: 0xFF5C6A62,
     ),
+    // Penyesuaian saldo dompet, dua arah.
+    (
+      nama: kategoriUpdateSaldo,
+      tipe: TipeTransaksi.pengeluaran,
+      ikon: 'sync',
+      warna: 0xFF3F6B7D,
+    ),
+    (
+      nama: kategoriUpdateSaldo,
+      tipe: TipeTransaksi.pemasukan,
+      ikon: 'sync',
+      warna: 0xFF3F6B7D,
+    ),
   ];
 
   await db.batch((batch) {
@@ -117,4 +137,38 @@ Future<void> seedKategoriBawaan(AppDatabase db) async {
         ),
     ]);
   });
+}
+
+/// Menambahkan kategori [kategoriUpdateSaldo] pada database yang sudah ada.
+///
+/// Dipanggil saat migrasi: instalasi lama sudah terisi kategori bawaan versi
+/// sebelumnya, jadi kategori baru tidak akan pernah muncul tanpa langkah ini.
+/// Kategori yang sudah ada dilewati, supaya migrasi aman dijalankan berulang.
+Future<void> tambahKategoriUpdateSaldo(AppDatabase db) async {
+  const uuid = Uuid();
+  final sekarang = DateTime.now().millisecondsSinceEpoch;
+  final ada = await db.select(db.categories).get();
+
+  for (final tipe in [TipeTransaksi.pengeluaran, TipeTransaksi.pemasukan]) {
+    final sudahAda = ada.any(
+      (k) => k.tipe == tipe && k.nama == kategoriUpdateSaldo,
+    );
+    if (sudahAda) continue;
+
+    await db
+        .into(db.categories)
+        .insert(
+          CategoriesCompanion.insert(
+            id: uuid.v4(),
+            nama: kategoriUpdateSaldo,
+            tipe: tipe,
+            ikon: 'sync',
+            warna: 0xFF3F6B7D,
+            urutan: Value(ada.where((k) => k.tipe == tipe).length),
+            bawaan: const Value(true),
+            dibuatPada: sekarang,
+            diubahPada: sekarang,
+          ),
+        );
+  }
 }

@@ -6,6 +6,7 @@ import '../features/categories/data/category_repository.dart';
 import '../features/goals/data/goal_repository.dart';
 import '../features/reports/data/report_repository.dart';
 import '../features/transactions/data/transaction_repository.dart';
+import '../features/wallets/data/penyesuaian_saldo.dart';
 import '../features/wallets/data/wallet_repository.dart';
 import '../services/ai/pengirim_ai.dart';
 import '../services/ai/rotasi_ai.dart';
@@ -107,6 +108,11 @@ final settingsRepositoryProvider = FutureProvider<SettingsRepository>((
 /// Repository per fitur. Semua berbagi satu koneksi database.
 final walletRepositoryProvider = FutureProvider<WalletRepository>((ref) async {
   return WalletRepository(await ref.watch(appDatabaseProvider.future));
+});
+
+/// Penyimpan dompet yang mencatat selisih saldo sebagai transaksi.
+final penyesuaianSaldoProvider = FutureProvider<PenyesuaianSaldo>((ref) async {
+  return PenyesuaianSaldo(await ref.watch(appDatabaseProvider.future));
 });
 
 final categoryRepositoryProvider = FutureProvider<CategoryRepository>((

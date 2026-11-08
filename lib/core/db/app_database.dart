@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memori() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -47,6 +47,12 @@ class AppDatabase extends _$AppDatabase {
         // bisa ditambahkan tanpa memotong saldo dompet. Drift membuat ulang
         // tabel lalu menyalin seluruh baris lama apa adanya.
         await m.alterTable(TableMigration(savingContributions));
+      }
+      if (dari < 3) {
+        // Versi 3: kategori "Update Saldo" untuk penyesuaian saldo dompet.
+        // Instalasi lama sudah terisi kategori bawaan versi sebelumnya, jadi
+        // tanpa langkah ini kategori itu tidak akan pernah muncul.
+        await tambahKategoriUpdateSaldo(this);
       }
     },
     beforeOpen: (details) async {
@@ -159,6 +165,21 @@ WHERE dihapus_pada IS NULL AND terjadi_pada BETWEEN ? AND ?
     ).watchSingle().map(
       (r) => (masuk: r.read<int>('masuk'), keluar: r.read<int>('keluar')),
     );
+  }
+
+  /// Penanda bahwa angka laporan perlu dihitung ulang.
+  ///
+  /// Laporan dihitung lewat beberapa kueri agregat sekali jalan, jadi angkanya
+  /// tidak ikut berubah saat ada transaksi baru. Stream ini hanya memberi tahu
+  /// bahwa tabel sumber laporan berubah; nilainya sengaja naik terus supaya
+  /// pemakai tetap dihitung ulang meskipun hasil agregatnya kebetulan sama
+  /// (mis. nominal diubah pada hari yang sama).
+  Stream<int> watchRevisiLaporan() {
+    var revisi = 0;
+    return customSelect(
+      'SELECT 1 AS x',
+      readsFrom: {transactions, categories},
+    ).watch().map((_) => revisi++);
   }
 }
 
