@@ -4,6 +4,7 @@ import '../core/db/app_database.dart';
 import '../core/providers.dart';
 import '../features/goals/data/goal_repository.dart';
 import '../features/transactions/data/transaction_repository.dart';
+import 'stream/penunda_perubahan.dart';
 
 /// Stream yang dipakai lintas layar. Didefinisikan sekali supaya semua layar
 /// melihat data yang sama dan tidak membuat query duplikat.
@@ -77,9 +78,15 @@ final progresTargetProvider = StreamProvider<List<ProgresTarget>>((ref) async* {
 /// jalan, jadi tanpa penanda ini angka yang sudah tampil tidak ikut berubah
 /// saat ada transaksi baru. Nilainya sendiri tidak bermakna; yang dipakai
 /// hanya kenyataan bahwa nilainya berubah.
+///
+/// Perubahannya ditunda sebentar: satu penyimpanan menyentuh beberapa tabel,
+/// dan tanpa penundaan laporan dihitung ulang berkali-kali untuk satu aksi.
 final revisiLaporanProvider = StreamProvider<int>((ref) async* {
   final db = await ref.watch(appDatabaseProvider.future);
-  yield* db.watchRevisiLaporan();
+  yield* tundaPerubahan(
+    db.watchRevisiLaporan(),
+    const Duration(milliseconds: 250),
+  );
 });
 
 /// Riwayat setoran satu target, terbaru dulu, sebanyak [batas] baris pertama.

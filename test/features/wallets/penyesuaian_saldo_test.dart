@@ -1,6 +1,7 @@
 import 'package:acisku/core/db/app_database.dart';
 import 'package:acisku/core/db/seed.dart';
 import 'package:acisku/core/db/tables.dart';
+import 'package:acisku/features/transactions/data/transaction_repository.dart';
 import 'package:acisku/features/wallets/data/penyesuaian_saldo.dart';
 import 'package:acisku/features/wallets/data/wallet_repository.dart';
 import 'package:drift/drift.dart';
@@ -37,16 +38,13 @@ void main() {
   )..where((t) => t.walletId.equals(walletId) & t.dihapusPada.isNull())).get();
 
   Future<void> setel(int saldoBaru) async {
-    final lama = await saldo();
     await penyimpan.simpan(
       id: walletId,
       nama: 'Jago',
       tipe: TipeDompet.bank,
-      saldoAwal: (await dompet.cari(walletId))!.saldoAwal,
+      saldoTujuan: saldoBaru,
       ikon: 'wallet',
       warna: 0xFF1E6B4E,
-      selisih: saldoBaru - lama,
-      saldoSebelum: lama,
     );
   }
 
@@ -135,6 +133,36 @@ void main() {
     expect(kategori.nama, 'Lainnya');
   });
 
+  test('saldo tetap tepat walau ada transaksi lain sebelum disimpan', () async {
+    // Skenario nyata: lembar dompet dibuka saat saldo 100.000, pengguna mengetik
+    // 120.000, lalu notifikasi bank mencatat pengeluaran 5.000 sebelum Simpan.
+    // Selisih harus dihitung dari saldo 95.000, bukan dari 100.000 yang sudah
+    // basi — kalau tidak, saldo berhenti di 115.000.
+    await TransactionRepository(db).simpan(
+      tipe: TipeTransaksi.pengeluaran,
+      nominal: 5000,
+      walletId: walletId,
+      categoryId: (await (db.select(db.categories)
+                ..where((c) => c.tipe.equals(TipeTransaksi.pengeluaran))
+                ..limit(1))
+              .get())
+          .single
+          .id,
+      terjadiPada: DateTime(2026, 3, 10),
+    );
+    expect(await saldo(), 95000);
+
+    await setel(120000);
+
+    expect(await saldo(), 120000, reason: 'harus tepat seperti yang diketik');
+    final penyesuaian = (await semuaTransaksi())
+        .where((t) => t.catatan?.startsWith('dari ') ?? false)
+        .toList();
+    expect(penyesuaian, hasLength(1));
+    expect(penyesuaian.single.nominal, 25000);
+    expect(penyesuaian.single.catatan, 'dari Rp95.000');
+  });
+
   test('gagal di tengah tidak meninggalkan transaksi setengah jadi', () async {
     // Id dompet yang tidak ada membuat insert transaksi penyesuaian melanggar
     // kunci asing. Karena dompet dan transaksi ditulis dalam satu transaksi
@@ -144,10 +172,9 @@ void main() {
         id: 'dompet-tidak-ada',
         nama: 'Hantu',
         tipe: TipeDompet.bank,
-        saldoAwal: 0,
+        saldoTujuan: 25000,
         ikon: 'wallet',
         warna: 0xFF1E6B4E,
-        selisih: 25000,
       ),
       throwsA(anything),
     );

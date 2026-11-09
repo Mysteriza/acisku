@@ -8,6 +8,7 @@ import '../../../core/format/rupiah.dart';
 import '../../../core/format/rupiah_input_formatter.dart';
 import '../../../core/format/warna.dart';
 import '../../../core/providers.dart';
+import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/komponen.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
@@ -90,19 +91,33 @@ class _FormDompetState extends ConsumerState<FormDompet> {
   late String _tipe;
   late String _ikon;
   late int _warna;
-  late final int _saldoAwalMula;
   bool _sibuk = false;
   bool _ikonTerbuka = false;
   bool _warnaTerbuka = false;
 
   bool get _baru => widget.awal == null;
 
+  /// Saldo dompet saat ini menurut database.
+  ///
+  /// Dibaca dari stream, bukan dari nilai yang ditangkap saat lembar dibuka:
+  /// penulisan lain bisa masuk di antaranya (notifikasi bank, pemulihan
+  /// cadangan), dan petunjuk selisih harus menyebut selisih yang **akan**
+  /// dicatat, bukan yang sudah tidak berlaku.
+  int get _saldoSekarang {
+    if (_baru) return 0;
+    final daftar = ref.watch(saldoDompetProvider).value;
+    if (daftar == null) return widget.saldoSaatIni;
+    final id = widget.awal!.id;
+    for (final s in daftar) {
+      if (s.walletId == id) return s.saldo;
+    }
+    return widget.saldoSaatIni;
+  }
   @override
   void initState() {
     super.initState();
     final awal = widget.awal;
     _nama = TextEditingController(text: awal?.nama ?? '');
-    _saldoAwalMula = awal?.saldoAwal ?? 0;
     // Dompet yang sudah ada dimulai dari saldo terkini, bukan saldo awalnya,
     // supaya angka yang terlihat sama dengan yang tampil di kartu Beranda.
     final saldoAwalIsian = _baru ? 0 : widget.saldoSaatIni;
@@ -129,21 +144,18 @@ class _FormDompetState extends ConsumerState<FormDompet> {
     setState(() => _sibuk = true);
 
     final saldoIsian = parseRupiah(_saldo.text) ?? 0;
-    // Menyetel saldo tidak lagi menggeser saldo awal secara diam-diam: selisihnya
-    // dicatat sebagai transaksi penyesuaian, jadi uang yang muncul atau hilang
-    // punya jejak yang bisa dibaca di Riwayat.
-    final selisih = _baru ? 0 : saldoIsian - widget.saldoSaatIni;
-
+    // Yang dikirim adalah saldo **tujuan**. Selisihnya dihitung di dalam
+    // transaksi database dari saldo sebenarnya, supaya angka yang diketik
+    // pengguna benar-benar menjadi saldo akhir — bukan hasil penjumlahan dari
+    // angka lama yang mungkin sudah basi.
     final penyimpan = await ref.read(penyesuaianSaldoProvider.future);
     final id = await penyimpan.simpan(
       id: widget.awal?.id,
       nama: nama,
       tipe: _tipe,
-      saldoAwal: _baru ? saldoIsian : _saldoAwalMula,
+      saldoTujuan: saldoIsian,
       ikon: _ikon,
       warna: _warna,
-      selisih: selisih,
-      saldoSebelum: widget.saldoSaatIni,
     );
     await sinkronkanWidget(ref);
 
@@ -159,7 +171,7 @@ class _FormDompetState extends ConsumerState<FormDompet> {
     final yakin = await konfirmasiHapusDompet(
       context,
       jumlah,
-      saldo: widget.saldoSaatIni,
+      saldo: _saldoSekarang,
     );
     if (!yakin) return;
     await repo.hapus(widget.awal!.id);
@@ -225,7 +237,7 @@ class _FormDompetState extends ConsumerState<FormDompet> {
                   valueListenable: _saldo,
                   builder: (context, nilai, _) {
                     final selisih =
-                        (parseRupiah(nilai.text) ?? 0) - widget.saldoSaatIni;
+                        (parseRupiah(nilai.text) ?? 0) - _saldoSekarang;
                     return Text(
                       selisih == 0
                           ? 'Saldo tidak berubah, jadi tidak ada yang dicatat.'

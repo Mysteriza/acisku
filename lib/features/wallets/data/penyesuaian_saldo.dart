@@ -62,23 +62,25 @@ class PenyesuaianSaldo {
     return lain?.id;
   }
 
-  /// Menyimpan dompet dan, bila [selisih] bukan nol, mencatatnya sebagai satu
-  /// transaksi — keduanya dalam satu transaksi database.
+  /// Menyimpan dompet dan, bila saldonya bergeser, mencatat selisihnya sebagai
+  /// satu transaksi — keduanya dalam satu transaksi database.
   ///
-  /// [saldoAwal] adalah saldo awal yang tersimpan; ia **tidak** digeser oleh
-  /// penyesuaian, karena pergeserannya sudah diwakili transaksi. Bila jenis
-  /// yang dituju tidak punya kategori sama sekali, [saldoAwal] digeser seperti
-  /// perilaku lama: angka saldo tetap benar, walau tanpa jejak transaksi.
-  /// Keadaan itu hanya mungkin bila pengguna menghapus semua kategori sejenis.
+  /// [saldoTujuan] adalah saldo yang **diinginkan** pengguna, bukan selisihnya.
+  /// Selisih dihitung di dalam transaksi dari saldo sebenarnya, karena angka
+  /// yang dibaca UI saat lembar dibuka bisa sudah basi: notifikasi bank yang
+  /// masuk di antaranya membuat `tujuan − saldo_lama` tidak lagi sama dengan
+  /// perubahan yang harus dicatat. Dulu selisihnya datang dari UI, dan hasilnya
+  /// saldo berhenti tepat di angka yang diketik pengguna — tanpa pesan apa pun.
+  ///
+  /// Dompet baru tidak mencatat transaksi: saldo awalnya memang saldo pembukaan,
+  /// bukan pergeseran.
   Future<String> simpan({
     String? id,
     required String nama,
     required String tipe,
-    required int saldoAwal,
+    required int saldoTujuan,
     required String ikon,
     required int warna,
-    int selisih = 0,
-    int saldoSebelum = 0,
     DateTime? waktu,
   }) async {
     final dompet = WalletRepository(_db);
@@ -86,16 +88,34 @@ class PenyesuaianSaldo {
 
     late String idDompet;
     await _db.transaction(() async {
-      final tipeTransaksi = selisih > 0
+      final baru = id == null;
+      final saldoSekarang = baru ? 0 : await _db.saldoWallet(id);
+      final selisih = baru ? 0 : saldoTujuan - saldoSekarang;
+
+      final tipeTransaksi = selisih >= 0
           ? TipeTransaksi.pemasukan
           : TipeTransaksi.pengeluaran;
       final kategori = selisih == 0 ? null : await kategoriUntuk(tipeTransaksi);
+
+      // `saldo_awal` hanya digeser bila tidak ada kategori tempat mencatat
+      // selisihnya. Kalau digeser sambil transaksi dicatat, selisih yang sama
+      // terhitung dua kali.
+      final int saldoAwal;
+      if (baru) {
+        saldoAwal = saldoTujuan;
+      } else {
+        final tersimpan = await (_db.select(
+          _db.wallets,
+        )..where((t) => t.id.equals(id))).getSingleOrNull();
+        final awalLama = tersimpan?.saldoAwal ?? 0;
+        saldoAwal = kategori == null ? awalLama + selisih : awalLama;
+      }
 
       idDompet = await dompet.simpan(
         id: id,
         nama: nama,
         tipe: tipe,
-        saldoAwal: kategori == null ? saldoAwal + selisih : saldoAwal,
+        saldoAwal: saldoAwal,
         ikon: ikon,
         warna: warna,
       );
@@ -106,7 +126,7 @@ class PenyesuaianSaldo {
         nominal: selisih.abs(),
         walletId: idDompet,
         categoryId: kategori,
-        catatan: catatanUntuk(saldoSebelum),
+        catatan: catatanUntuk(saldoSekarang),
         terjadiPada: waktu ?? DateTime.now(),
       );
     });

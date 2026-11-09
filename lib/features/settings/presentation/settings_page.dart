@@ -45,6 +45,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   bool _debug = false;
   DateTime? _terakhirBackup;
 
+  /// Pesan kegagalan cadangan yang tidak akan pulih sendiri (mis. token
+  /// dicabut). `null` berarti tidak ada masalah yang perlu ditampilkan.
+  String? _backupGagal;
+
   /// Pengguna sedang diantar ke Pengaturan Android untuk memberi akses
   /// notifikasi; setelah kembali, sakelar disobek lagi sekali.
   bool _menungguAkses = false;
@@ -163,6 +167,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     // sama dengan salah satu pilihan yang ditampilkan.
     if (lock != tersimpan) await repo.setAutoLockDetik(lock);
     final terakhirBackup = await repo.backupTerakhir();
+    final gagalBackup = await repo.backupGagal();
     final pinAktif = await ref.read(pinHasherProvider).sudahDiatur();
 
     // Nilai dari database disalin ke sisi Android dulu, lalu dibaca kembali:
@@ -175,6 +180,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       _biometrik = bio;
       _autoLock = lock;
       _terakhirBackup = terakhirBackup;
+      _backupGagal = gagalBackup?.pesan;
       _pinAktif = pinAktif;
       _bacaBank = bacaBank;
       _debug = debug;
@@ -220,13 +226,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   /// mencatat transaksi.
   Future<void> _bersihkan({required bool denganKunci}) async {
     final db = await ref.read(appDatabaseProvider.future);
-    await db.delete(db.savingContributions).go();
-    await db.delete(db.transactions).go();
-    await db.delete(db.transfers).go();
-    await db.delete(db.savingGoals).go();
-    await db.delete(db.categories).go();
-    await db.delete(db.wallets).go();
-    await db.delete(db.appMeta).go();
+    // Satu transaksi untuk seluruh tabel. Sebelumnya tujuh `delete` terpisah:
+    // proses yang mati di antaranya meninggalkan setoran terhapus sementara
+    // transaksinya masih ada, dan saldo dompet menjadi salah permanen.
+    await db.hapusSeluruhData();
 
     await ref.read(pinHasherProvider).hapus();
     await ref
@@ -395,7 +398,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           _Tautan(
             ikon: Icons.backup_outlined,
             judul: 'Cadangan dan pemulihan',
-            keterangan: _terakhirBackup == null
+            // Kegagalan permanen didahulukan: "terakhir backup 3 hari lalu"
+            // terdengar normal, padahal sejak itu setiap cadangan ditolak.
+            keterangan: _backupGagal != null
+                ? 'Cadangan gagal: $_backupGagal'
+                : _terakhirBackup == null
                 ? 'Belum pernah backup ke cloud'
                 : 'Terakhir backup: '
                       '${formatTanggalLengkap(_terakhirBackup!)} · '

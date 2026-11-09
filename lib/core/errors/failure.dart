@@ -17,6 +17,17 @@ class DatabaseException extends AciskuFailure {
   const DatabaseException() : super('Data tidak dapat dibuka.');
 }
 
+/// Berkas database terbuka, tetapi isinya rusak.
+///
+/// Dipisah dari [DatabaseException] karena sebab dan jalan keluarnya berbeda:
+/// kunci yang hilang tidak bisa dipulihkan, sedangkan data yang rusak bisa
+/// diganti dari cadangan. Menampilkan pesan "kunci hilang" untuk berkas rusak
+/// membuat pengguna menyerah padahal datanya masih ada di server.
+class DatabaseRusakFailure extends AciskuFailure {
+  const DatabaseRusakFailure()
+    : super('Berkas data di perangkat ini rusak.');
+}
+
 /// Kegagalan layanan AI. Pesannya sudah berbahasa Indonesia dan tidak
 /// membocorkan detail teknis.
 class AiFailure extends AciskuFailure {
@@ -26,7 +37,14 @@ class AiFailure extends AciskuFailure {
 /// Kegagalan operasi cadangan di server: token ditolak, cadangan tidak ada,
 /// atau server tidak bisa dihubungi.
 class RemoteBackupFailure extends AciskuFailure {
-  const RemoteBackupFailure(super.pesan);
+  const RemoteBackupFailure(super.pesan, {this.permanen = false});
+
+  /// `true` bila mencoba lagi tidak akan berhasil tanpa tindakan pengguna.
+  ///
+  /// Token yang ditolak tidak akan menjadi benar dengan sendirinya, sedangkan
+  /// jaringan mati akan pulih. Pembedaan ini menentukan apakah kegagalan
+  /// dicatat untuk ditampilkan (permanen) atau dilewati diam-diam (sesaat).
+  final bool permanen;
 }
 
 /// PIN yang diketik tidak cocok dengan amplop cadangan.

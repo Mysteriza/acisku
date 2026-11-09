@@ -13,4 +13,7 @@
     <string name="widget_atribut_batal">Batal</string>
     <string name="widget_atribut_nilai">%1$d%%</string>
     <string name="widget_nominal_nol">Rp0</string>
+    <string name="widget_nominal_samar">••••••</string>
+    <string name="widget_samar_judul">Samarkan nominal</string>
+    <string name="widget_samar_ket">Angka pada widget diganti tanda samar. Cocok saat perangkat dipinjam atau dipakai di tempat umum.</string>
 </resources>

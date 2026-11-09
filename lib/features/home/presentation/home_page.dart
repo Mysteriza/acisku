@@ -240,6 +240,15 @@ class _HomePageState extends ConsumerState<HomePage> {
             final mendatar =
                 batas.maxWidth > batas.maxHeight && batas.maxHeight < 560;
 
+            // Tinggi kartu dipatok karena animasi tumpukan menghitung posisi
+            // tiap lapis dari angka itu, sedangkan isi kartu berupa teks yang
+            // ikut membesar mengikuti skala huruf perangkat. Tanpa penyesuaian
+            // ini, isi kartu meluber pada skala 1,5× dan 2× (10 dan 48 dp).
+            // Batas atasnya 1,35 supaya kartu tidak memakan seluruh layar.
+            final faktorTeks = MediaQuery.textScalerOf(
+              context,
+            ).scale(1.0).clamp(1.0, 1.35);
+
             if (mendatar) {
               final lebarKiri = (batas.maxWidth * 0.46).clamp(280.0, 460.0);
               return Row(
@@ -248,7 +257,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                   SizedBox(
                     width: lebarKiri,
                     child: Column(
-                      children: [_kepala(tema), _kartu(context, 132)],
+                      children: [
+                        _kepala(tema),
+                        _kartu(context, 132 * faktorTeks),
+                      ],
                     ),
                   ),
                   const VerticalDivider(width: 1),
@@ -259,7 +271,8 @@ class _HomePageState extends ConsumerState<HomePage> {
 
             // Di layar pendek kartu ikut mengecil supaya daftar tetap dapat
             // ruang untuk digulir.
-            final tinggiKartu = (batas.maxHeight * 0.30).clamp(128.0, 178.0);
+            final tinggiKartu =
+                (batas.maxHeight * 0.30).clamp(128.0, 178.0) * faktorTeks;
             return Column(
               children: [
                 _kepala(tema),

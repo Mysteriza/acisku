@@ -42,25 +42,32 @@ class AciskuWidgetProvider : AppWidgetProvider() {
             it == LocalDate.now().toString()
         } ?: false
         val nol = context.getString(R.string.widget_nominal_nol)
+        val samar = PreferensiWidget.samarkanNominal(context)
+        val tandaSamar = context.getString(R.string.widget_nominal_samar)
 
         for (id in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.acisku_widget)
             views.setTextViewText(
                 R.id.widget_total,
-                data.getString("w_total_saldo", nol),
+                when (samar) {
+                    true -> tandaSamar
+                    false -> data.getString("w_total_saldo", nol)
+                },
             )
             views.setTextViewText(
                 R.id.widget_keluar,
-                when (angkaHariIni) {
-                    true -> data.getString("w_pengeluaran_hari_ini", nol)
-                    false -> nol
+                when {
+                    samar -> tandaSamar
+                    angkaHariIni -> data.getString("w_pengeluaran_hari_ini", nol)
+                    else -> nol
                 },
             )
             views.setTextViewText(
                 R.id.widget_masuk,
-                when (angkaHariIni) {
-                    true -> data.getString("w_pemasukan_hari_ini", nol)
-                    false -> nol
+                when {
+                    samar -> tandaSamar
+                    angkaHariIni -> data.getString("w_pemasukan_hari_ini", nol)
+                    else -> nol
                 },
             )
             // Hanya lapisan latar yang dipudarkan; teks dan tombol tetap pekat.

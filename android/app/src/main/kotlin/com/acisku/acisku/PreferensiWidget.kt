@@ -11,6 +11,7 @@ import android.content.Context
 object PreferensiWidget {
     private const val NAMA = "acisku_widget"
     private const val KUNCI_TRANSPARANSI = "transparansi"
+    private const val KUNCI_SAMAR = "samarkan_nominal"
 
     const val MINIMAL = 10
     const val MAKSIMAL = 100
@@ -26,6 +27,23 @@ object PreferensiWidget {
         context.getSharedPreferences(NAMA, Context.MODE_PRIVATE)
             .edit()
             .putInt(KUNCI_TRANSPARANSI, persen.coerceIn(MINIMAL, MAKSIMAL))
+            .apply()
+    }
+
+    /**
+     * `true` bila angka pada widget diganti tanda samar.
+     *
+     * Dipakai saat perangkat dipinjam atau dipakai di tempat umum: angkanya
+     * tetap tersimpan, hanya tidak ditampilkan.
+     */
+    fun samarkanNominal(context: Context): Boolean =
+        context.getSharedPreferences(NAMA, Context.MODE_PRIVATE)
+            .getBoolean(KUNCI_SAMAR, false)
+
+    fun simpanSamarkanNominal(context: Context, samar: Boolean) {
+        context.getSharedPreferences(NAMA, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KUNCI_SAMAR, samar)
             .apply()
     }
 

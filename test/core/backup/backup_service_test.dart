@@ -572,7 +572,7 @@ void main() {
     expect(kosong, isNull);
   });
 
-  test('isi cadangan bertipe salah ditolak dengan pesan format', () async {
+  test('isi cadangan bertipe salah ditolak dengan pesan yang jelas', () async {
     final walletId = await dompetBaru();
     final kategori = await kategoriPertama(TipeTransaksi.pengeluaran);
     await transaksi.simpan(
@@ -583,8 +583,9 @@ void main() {
       terjadiPada: DateTime.now(),
     );
 
-    // `id` bukan String: cast di dalam transaksi gagal, seluruh penggantian
-    // harus dibatalkan dengan pesan yang mudah dimengerti.
+    // `id` bukan String. Dulu ini baru ketahuan dari kegagalan cast di tengah
+    // penggantian isi; sekarang diperiksa lebih dulu sehingga pesannya
+    // menyebut sebabnya dan data lokal tidak tersentuh sama sekali.
     await expectLater(
       layanan(MockClient((_) async => http.Response('{}', 200))).pulihkan({
         'schemaVersion': 1,
@@ -605,7 +606,7 @@ void main() {
         isA<RemoteBackupFailure>().having(
           (e) => e.pesan,
           'pesan',
-          contains('format'),
+          allOf(contains('tidak sah'), contains('id')),
         ),
       ),
     );
@@ -811,5 +812,390 @@ void main() {
 
     // Tidak ada bagian settings: preferensi lokal dibiarkan apa adanya.
     expect(await pengaturan.tema(), 'terang');
+  });
+
+  group('kegagalan permanen', () {
+    /// Server yang menolak setiap permintaan dengan kode tertentu.
+    MockClient tolak(int status) =>
+        MockClient((_) async => http.Response('{}', status));
+
+    /// Satu transaksi supaya isi database dianggap layak dicadangkan.
+    /// Tanpa ini `cadangkan` melewati pengiriman (database kosong).
+    Future<void> adaTransaksi() async {
+      final walletId = await dompetBaru();
+      await transaksi.simpan(
+        tipe: TipeTransaksi.pengeluaran,
+        nominal: 1000,
+        walletId: walletId,
+        categoryId: await kategoriPertama(TipeTransaksi.pengeluaran),
+        terjadiPada: DateTime(2026, 3, 10),
+      );
+    }
+
+    test('token ditolak dicatat supaya terlihat di Pengaturan', () async {
+      final pengaturan = SettingsRepository(db);
+      await adaTransaksi();
+
+      await expectLater(
+        layanan(tolak(401)).cadangkan(kunci: await kunciUji()),
+        throwsA(
+          isA<RemoteBackupFailure>().having((e) => e.permanen, 'permanen', true),
+        ),
+      );
+
+      final gagal = await pengaturan.backupGagal();
+      expect(gagal, isNotNull);
+      expect(gagal!.pesan, contains('Token'));
+    });
+
+    test('jaringan sesaat tidak dicatat', () async {
+      final pengaturan = SettingsRepository(db);
+      await adaTransaksi();
+
+      await expectLater(
+        layanan(tolak(500)).cadangkan(kunci: await kunciUji()),
+        throwsA(isA<RemoteBackupFailure>()),
+      );
+
+      expect(
+        await pengaturan.backupGagal(),
+        isNull,
+        reason: 'server bermasalah sesaat bukan urusan pengguna',
+      );
+    });
+
+    test('cadangan yang berhasil menghapus catatan lama', () async {
+      final pengaturan = SettingsRepository(db);
+      await adaTransaksi();
+      await pengaturan.setBackupGagal('Token cadangan salah atau tidak berlaku.');
+
+      await layanan(
+        MockClient((_) async => http.Response('{}', 200)),
+      ).cadangkan(kunci: await kunciUji());
+
+      expect(await pengaturan.backupGagal(), isNull);
+    });
+  });
+
+  group('pratinjau pemulihan', () {
+    test('menghitung isi tanpa menyentuh data lokal', () async {
+      await dompetBaru('Tunai');
+      await dompetBaru('Jago');
+      await transaksi.simpan(
+        tipe: TipeTransaksi.pengeluaran,
+        nominal: 25000,
+        walletId: (await db.select(db.wallets).get()).first.id,
+        categoryId: await kategoriPertama(TipeTransaksi.pengeluaran),
+        terjadiPada: DateTime(2026, 3, 10),
+      );
+      final sebelum = (await db.select(db.transactions).get()).length;
+
+      final isi = {
+        'schemaVersion': versiSkemaCadangan,
+        'transactions': <Object?>[
+          {'id': 'x1'},
+          {'id': 'x2'},
+        ],
+        'wallets': <Object?>[
+          {'id': 'w1'},
+        ],
+        'categories': <Object?>[
+          {'id': 'k1'},
+        ],
+        'savingGoals': <Object?>[],
+      };
+      final amplop = await dalamAmplop(isi);
+
+      final layananUji = layanan(
+        MockClient((_) async => http.Response(jsonEncode(amplop), 200)),
+      );
+      final pratinjau = await layananUji.bukaPratinjau(
+        const CadanganInfo(id: 'c1'),
+        pin: '123456',
+        bahan: _bahanUji,
+      );
+
+      expect(pratinjau.jumlahTransaksi, 2);
+      expect(pratinjau.jumlahDompet, 1);
+      expect(pratinjau.jumlahKategori, 1);
+      expect(pratinjau.jumlahTarget, 0);
+      expect(
+        (await db.select(db.transactions).get()).length,
+        sebelum,
+        reason: 'pratinjau tidak boleh menulis apa pun',
+      );
+    });
+
+    test('menerapkan pratinjau mengganti isi database', () async {
+      await dompetBaru('Tunai');
+      final isi = {
+        'schemaVersion': versiSkemaCadangan,
+        'transactions': <Object?>[],
+        'wallets': <Object?>[],
+        'categories': <Object?>[],
+        'savingGoals': <Object?>[],
+        'savingContributions': <Object?>[],
+        'transfers': <Object?>[],
+      };
+      final amplop = await dalamAmplop(isi);
+      final layananUji = layanan(
+        MockClient((_) async => http.Response(jsonEncode(amplop), 200)),
+      );
+
+      final pratinjau = await layananUji.bukaPratinjau(
+        const CadanganInfo(id: 'c1'),
+        pin: '123456',
+        bahan: _bahanUji,
+      );
+      await layananUji.terapkanPratinjau(pratinjau);
+
+      expect(await db.select(db.wallets).get(), isEmpty);
+    });
+    test('muatan lokal bisa dipakai untuk membatalkan pemulihan', () async {
+      await dompetBaru('Tunai');
+      final layananUji = layanan(
+        MockClient((_) async => http.Response('{}', 200)),
+      );
+      final sebelum = await layananUji.muatan();
+
+      // Pemulihan mengosongkan dompet...
+      await layananUji.pulihkan({
+        'schemaVersion': versiSkemaCadangan,
+        'transactions': <Object?>[],
+        'wallets': <Object?>[],
+        'categories': <Object?>[],
+        'savingGoals': <Object?>[],
+        'savingContributions': <Object?>[],
+        'transfers': <Object?>[],
+      });
+      expect(await db.select(db.wallets).get(), isEmpty);
+
+      // ...lalu salinan di memori mengembalikannya.
+      await layananUji.pulihkan(sebelum);
+      expect(await db.select(db.wallets).get(), hasLength(1));
+    });
+  });
+
+
+  group('validasi isi cadangan', () {
+    MockClient biasa() => MockClient((_) async => http.Response('{}', 200));
+
+    /// Muatan lengkap minimal: satu dompet, dua kategori, transaksi sah.
+    Map<String, Object?> muatan({
+      Map<String, Object?>? transaksi,
+      Map<String, Object?>? transfer,
+      Map<String, Object?>? target,
+      List<Object?>? dompet,
+    }) => {
+      'schemaVersion': versiSkemaCadangan,
+      'wallets': dompet ?? [
+        {
+          'id': 'w1',
+          'nama': 'Tunai',
+          'tipe': TipeDompet.tunai,
+          'saldo_awal': 0,
+          'ikon': 'wallet',
+          'warna': 1,
+          'urutan': 0,
+          'diarsipkan': false,
+          'dibuat_pada': 1,
+          'diubah_pada': 1,
+          'dihapus_pada': null,
+        },
+      ],
+      'categories': [
+        {
+          'id': 'k1',
+          'nama': 'Makan',
+          'tipe': TipeTransaksi.pengeluaran,
+          'ikon': 'label',
+          'warna': 1,
+          'urutan': 0,
+          'bawaan': false,
+          'dibuat_pada': 1,
+          'diubah_pada': 1,
+          'dihapus_pada': null,
+        },
+      ],
+      'transactions': [
+        transaksi ??
+            {
+              'id': 't1',
+              'tipe': TipeTransaksi.pengeluaran,
+              'nominal': 1000,
+              'wallet_id': 'w1',
+              'category_id': 'k1',
+              'catatan': null,
+              'terjadi_pada': 1,
+              'sumber': SumberTransaksi.manual,
+              'dibuat_pada': 1,
+              'diubah_pada': 1,
+              'dihapus_pada': null,
+            },
+      ],
+      'transfers': [?transfer],
+      'savingGoals': [?target],
+      'savingContributions': <Object?>[],
+      'settings': <String, String>{},
+    };
+
+    Future<void> tolak(Map<String, Object?> isi, String sebab) async {
+      // Data lokal disiapkan lebih dulu, lalu dipastikan tidak berubah.
+      await dompetBaru('Tunai');
+      final sebelum = (await db.select(db.wallets).get()).length;
+
+      await expectLater(
+        layanan(biasa()).pulihkan(isi as Map<String, dynamic>),
+        throwsA(
+          isA<RemoteBackupFailure>().having(
+            (e) => e.pesan,
+            'pesan',
+            allOf(contains('tidak sah'), contains(sebab)),
+          ),
+        ),
+      );
+
+      expect(
+        (await db.select(db.wallets).get()).length,
+        sebelum,
+        reason: 'penolakan tidak boleh menyentuh data lokal',
+      );
+    }
+
+    test('nominal nol ditolak', () async {
+      await tolak(
+        muatan(
+          transaksi: {
+            'id': 't1',
+            'tipe': TipeTransaksi.pengeluaran,
+            'nominal': 0,
+            'wallet_id': 'w1',
+            'category_id': 'k1',
+            'terjadi_pada': 1,
+            'dibuat_pada': 1,
+            'diubah_pada': 1,
+          },
+        ),
+        'nominal',
+      );
+    });
+
+    test('nominal negatif ditolak', () async {
+      await tolak(
+        muatan(
+          transaksi: {
+            'id': 't1',
+            'tipe': TipeTransaksi.pengeluaran,
+            'nominal': -500,
+            'wallet_id': 'w1',
+            'category_id': 'k1',
+            'terjadi_pada': 1,
+            'dibuat_pada': 1,
+            'diubah_pada': 1,
+          },
+        ),
+        'nominal',
+      );
+    });
+
+    test('jenis transaksi asing ditolak', () async {
+      await tolak(
+        muatan(
+          transaksi: {
+            'id': 't1',
+            'tipe': 'transfer',
+            'nominal': 1000,
+            'wallet_id': 'w1',
+            'category_id': 'k1',
+            'terjadi_pada': 1,
+            'dibuat_pada': 1,
+            'diubah_pada': 1,
+          },
+        ),
+        'jenis',
+      );
+    });
+
+    test('transaksi menunjuk dompet yang tidak ada ditolak', () async {
+      await tolak(
+        muatan(
+          transaksi: {
+            'id': 't1',
+            'tipe': TipeTransaksi.pengeluaran,
+            'nominal': 1000,
+            'wallet_id': 'tidak-ada',
+            'category_id': 'k1',
+            'terjadi_pada': 1,
+            'dibuat_pada': 1,
+            'diubah_pada': 1,
+          },
+        ),
+        'dompet',
+      );
+    });
+
+    test('jenis kategori yang tidak cocok ditolak', () async {
+      // Kategori pemasukan dipakai untuk transaksi pengeluaran: laporan
+      // kategori akan memasukkan nominal ke kolom yang salah.
+      final isi = muatan(
+        transaksi: {
+          'id': 't1',
+          'tipe': TipeTransaksi.pemasukan,
+          'nominal': 1000,
+          'wallet_id': 'w1',
+          'category_id': 'k1',
+          'terjadi_pada': 1,
+          'dibuat_pada': 1,
+          'diubah_pada': 1,
+        },
+      );
+      await tolak(isi, 'kategori');
+    });
+
+    test('transfer ke dompet yang sama ditolak', () async {
+      await tolak(
+        muatan(
+          transfer: {
+            'id': 'tr1',
+            'dari_wallet_id': 'w1',
+            'ke_wallet_id': 'w1',
+            'nominal': 1000,
+            'catatan': null,
+            'terjadi_pada': 1,
+            'dibuat_pada': 1,
+            'diubah_pada': 1,
+            'dihapus_pada': null,
+          },
+        ),
+        'dompet yang sama',
+      );
+    });
+
+    test('target tabungan bernilai nol ditolak', () async {
+      await tolak(
+        muatan(
+          target: {
+            'id': 'g1',
+            'nama': 'Liburan',
+            'target_nominal': 0,
+            'tenggat': null,
+            'ikon': 'savings',
+            'warna': 1,
+            'tercapai_pada': null,
+            'dibuat_pada': 1,
+            'diubah_pada': 1,
+            'dihapus_pada': null,
+          },
+        ),
+        'target',
+      );
+    });
+
+    test('muatan yang sah tetap bisa dipulihkan', () async {
+      await layanan(biasa()).pulihkan(muatan() as Map<String, dynamic>);
+
+      expect(await db.select(db.wallets).get(), hasLength(1));
+      expect(await db.select(db.transactions).get(), hasLength(1));
+    });
   });
 }

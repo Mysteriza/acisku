@@ -567,6 +567,25 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     yang **wajib** disertai pendaftaran `HomeWidgetScheduledUpdateReceiver` di
     manifest — plugin tidak mendaftarkannya sendiri. `updatePeriodMillis` 30
     menit tetap menjadi jaring pengaman.
+34a. **Widget punya pilihan "Samarkan nominal".** Sakelar di layar konfigurasi
+    widget (`PreferensiWidget.samarkanNominal`) mengganti **ketiga** angka
+    menjadi `••••••` saat digambar; angkanya tetap tersimpan. Aturannya:
+    - Penyamaran dilakukan **di sisi Kotlin saat menyusun `RemoteViews`**, bukan
+      dengan berhenti mengirim angka. Widget tetap harus benar bila sakelar
+      dimatikan tanpa membuka aplikasi.
+    - Yang disamarkan hanya nominal. Label "Masuk", "Keluar", tombol Catat, dan
+      ⚙ tetap terlihat supaya widget masih bisa dipakai.
+    - Ini **bukan** pengganti PIN dan tidak menyembunyikan data dari sistem:
+      nilainya masih ada di penyimpanan widget. Jangan menjanjikan lebih.
+35. **Tinggi kartu saldo mengikuti skala huruf perangkat.** Tinggi kartu dipatok
+    karena animasi tumpukan menghitung posisi tiap lapis, sedangkan isinya teks
+    yang membesar mengikuti aksesibilitas. `HomePage` mengalikan tinggi dasar
+    dengan `textScaler` yang dibatasi **1,0–1,35**; tanpa itu isi kartu meluber
+    10 dp pada skala 1,5× dan 48 dp pada 2×.
+    - Batas 1,35 dipilih supaya kartu tidak memakan seluruh layar; sisa ruang
+      tetap milik daftar yang bisa digulir.
+    - Dikunci `test/features/skala_huruf_test.dart`, yang menjalankan Beranda,
+      Tambah Transaksi, Riwayat, dan Laporan pada skala 1,0 / 1,5 / 2,0.
 
 ## 5. Aturan data & perhitungan
 1. **Uang tidak boleh hilang atau muncul tanpa jejak.** Setiap operasi harus
@@ -657,6 +676,47 @@ Kalau sebuah kata tidak menambah informasi, hapus.
    membuat aplikasi gagal dijalankan. Setelah dihapus, aplikasi kembali ke
    onboarding. Kalau database tidak terbuka karena kunci hilang, tampilkan
    layar pemulihan — bukan halaman kosong.
+8. **Saldo dompet dihitung satu kali jalan, bukan per dompet.** Versi lama
+   memakai lima subkueri berkorelasi, sehingga biayanya sebanding jumlah dompet
+   kali jumlah transaksi, dan kueri itu diulang setiap stream saldo berubah.
+   Sekarang tiap sumber (transaksi, transfer masuk, transfer keluar, setoran
+   tabungan) diagregasi lewat `GROUP BY` di subkueri lalu digabung `LEFT JOIN`.
+   - Invarian yang wajib tetap benar dan dikunci
+     `test/core/db/saldo_dompet_test.dart`: saldo awal + pemasukan − pengeluaran
+     + transfer masuk − transfer keluar − setoran aktif.
+   - Setoran **tanpa dompet asal** tidak mengurangi saldo mana pun (join-nya
+     tidak menemukan dompet), dan data terhapus lunak tidak ikut dihitung.
+   - Dompet yang diarsipkan tidak muncul di daftar saldo, jadi angkanya tidak
+     bocor ke Total Saldo.
+9. **Setiap operasi yang menyentuh lebih dari satu tabel wajib satu transaksi.**
+   Ini bukan saran gaya, melainkan syarat angka uang tetap benar setelah
+   kegagalan apa pun. Yang sudah dikunci uji:
+   - **Reset seluruh catatan** (`AppDatabase.hapusSeluruhData`) dulu tujuh
+     `delete` terpisah; proses mati di antaranya meninggalkan setoran terhapus
+     sementara transaksinya masih ada — saldo salah permanen.
+     `test/core/db/reset_atomik_test.dart` memaksa penghapusan gagal di tengah
+     (trigger `RAISE`) dan memastikan tidak ada satu baris pun yang hilang.
+   - **Setel saldo** menerima **saldo tujuan**, bukan selisih. Selisih dihitung
+     di dalam transaksi dari `saldoWallet` saat itu, karena angka yang dibaca UI
+     bisa basi: notifikasi bank yang masuk di antara lembar dibuka dan tombol
+     Simpan ditekan membuat `tujuan − saldo_lama` salah. Petunjuk selisih di
+     formulir membaca `saldoDompetProvider` (stream), bukan nilai yang
+     ditangkap saat lembar dibuka.
+   - **Cadangan** (`BackupService.muatan`) membaca enam tabel di dalam satu
+     transaksi; pembacaan terpisah bisa menghasilkan cadangan yang menunjuk
+     dompet yang tidak ikut tersimpan.
+10. **Data yang mustahil ditolak di dua lapis.** `CHECK` di SQLite menolak
+   `nominal <= 0`, `tipe` di luar `pemasukan`/`pengeluaran`, `nominal` transfer
+   nol, dan transfer ke dompet yang sama — apa pun jalur tulisnya. Repository
+   menolak lebih awal dengan `ArgumentError` supaya pesannya jelas. Pemulihan
+   cadangan memvalidasi seluruh isi **sebelum** satu baris pun dihapus, jadi
+   cadangan rusak tidak pernah masuk setengah jalan.
+    - Migrasi v4 membangun ulang kedua tabel itu agar `CHECK` bisa dipasang.
+      Baris lama yang melanggar **dipindahkan ke tabel arsip**
+      (`transactions_tidak_sah`, `transfers_tidak_sah`) — tidak dihapus dan
+      nominalnya tidak dikarang, karena penyalinan tabel akan gagal total bila
+      ada satu pelanggar. Tabel arsip hanya muncul di perangkat yang memang
+      punya baris rusak, tidak pernah dibaca aplikasi, dan tidak ikut cadangan.
 
 ## 6. Aturan keamanan
 
@@ -808,6 +868,56 @@ Acisku.
    - Aturan umumnya: **setiap halaman yang angkanya datang dari `Future`/kueri
      sekali jalan harus menonton tabel sumbernya**, bukan hanya parameter
      tampilan. `StreamProvider` + `readsFrom` adalah pola baku proyek ini.
+   - **Perubahannya ditunda 250 ms** (`tundaPerubahan` di
+     `lib/core/stream/penunda_perubahan.dart`): satu penyimpanan menyentuh
+     beberapa tabel, dan tanpa penundaan lima kueri agregat dijalankan berkali-
+     kali untuk satu aksi. Nilai **pertama** tetap lewat seketika supaya
+     membuka Laporan tidak menunggu jeda.
+2e. **SQLite berjalan dengan WAL, dan keutuhan diperiksa hanya setelah sesi
+   yang tidak ditutup rapi.**
+   - `setup:` database menyalakan `PRAGMA journal_mode = WAL` dan
+     `synchronous = NORMAL`. Drift **tidak** menyalakannya sendiri (kata "WAL"
+     di paketnya hanya komentar dokumentasi), jadi tanpa baris ini setiap commit
+     membayar dua fsync dan pembaca menunggu penulis.
+   - `bukaDatabaseTerenkripsi` menulis penanda `sesi.berjalan`; `tutupDatabase`
+     (dipanggil `ref.onDispose`) menghapusnya. Penanda yang masih ada berarti
+     proses dibunuh atau perangkat mati saat aplikasi berjalan — **hanya saat
+     itu** `PRAGMA integrity_check` dijalankan. Memeriksa setiap pembukaan berarti
+     membaca seluruh berkas tanpa alasan.
+   - Berkas rusak → `DatabaseRusakFailure` → layar `_LayarDataRusak`, yang
+     **berbeda** dari layar kunci hilang. Pesannya menyebut PIN masih berlaku dan
+     mengarahkan ke Pengaturan → Cadangan. `_hapusDataRusak` hanya membuang
+     berkasnya, **tidak** menghapus kunci Keystore.
+2f. **Pemulihan cadangan menampilkan isinya lebih dulu dan bisa dibatalkan.**
+   - `BackupService.bukaPratinjau` mengunduh + membuka amplop **tanpa menulis**;
+     `terapkanPratinjau` yang mengganti isi. Pemisahan ini disengaja: dialog
+     konfirmasi menyebut jumlah transaksi, dompet, kategori, dan target, bukan
+     hanya tanggal cadangan. Pengambilan ulang setelah konfirmasi juga bisa
+     mendapat cadangan yang berbeda dari yang disetujui.
+   - Sebelum menimpa, `muatan()` sekarang disimpan **di memori** sebagai jalan
+     batal. SnackBar hasil pemulihan memberi aksi **Batalkan** (10 detik) yang
+     memanggil `pulihkan(salinan)`. Salinan tidak ditulis ke disk: berkas data
+     keuangan di luar database terenkripsi dilarang.
+   - Batalkan hanya berlaku selama aplikasi hidup. Jangan menjanjikan lebih.
+2g. **Kegagalan cadangan yang menetap wajib terlihat.**
+   - `RemoteBackupFailure.permanen` membedakan token ditolak (401/403) dari
+     jaringan mati. Hanya yang permanen dicatat ke `MetaKey.backupGagal` dan
+     ditampilkan di Pengaturan ("Cadangan gagal: …") serta sebagai kartu di
+     halaman Cadangan. Cadangan yang berhasil menghapus catatan itu.
+   - Alasannya: dulu token yang dicabut membuat **setiap** cadangan berikutnya
+     gagal tanpa satu pun pemberitahuan, sementara aplikasi tetap menampilkan
+     "terakhir backup: 3 hari lalu" yang terdengar normal.
+   - Kegagalan sesaat **tidak** dicatat. Jaringan pulih sendiri, dan peringatan
+     yang muncul lalu hilang hanya mengganggu.
+2h. **Menutup koneksi selalu mendahului menghapus berkasnya.**
+   - `_mulaiDariKosong` dan `_hapusDataRusak` di `onboarding_gate.dart`
+     memanggil `_tutupDanHapusBerkas`: baca instance → `close()` → hapus berkas
+     → `invalidate`. Urutan lama menghapus berkas **selagi** koneksi hidup;
+     di Android `unlink` tetap "berhasil", dan koneksi itu masih bisa membuat
+     ulang `-wal`/`-shm` di jalur yang kini milik database baru.
+   - `tutupDatabase` menelan galat `close()`: reset data menutup koneksi lebih
+     dulu, lalu `onDispose` menutupnya lagi. Penutupan kedua yang melempar akan
+     menggantungkan pembuangan provider yang memicunya.
 
 ## 7b. Membaca notifikasi bank
 1. Sumber yang dibaca **hanya** paket bank yang didukung

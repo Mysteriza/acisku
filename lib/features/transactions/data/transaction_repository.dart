@@ -365,6 +365,24 @@ LIMIT ?
     String? catatan,
     required DateTime terjadiPada,
   }) async {
+    // Transfer ke dompet yang sama tidak mengubah saldo apa pun, tetapi
+    // meninggalkan dua baris riwayat yang membingungkan. UI sudah menolaknya;
+    // pemeriksaan di sini menutup jalur lain (impor, kode masa depan).
+    if (dariWalletId == keWalletId) {
+      throw ArgumentError.value(
+        keWalletId,
+        'keWalletId',
+        'Dompet asal dan tujuan tidak boleh sama.',
+      );
+    }
+    if (nominal <= 0) {
+      throw ArgumentError.value(
+        nominal,
+        'nominal',
+        'Nominal transfer harus lebih besar dari nol.',
+      );
+    }
+
     final sekarang = DateTime.now().millisecondsSinceEpoch;
     final waktu = terjadiPada.millisecondsSinceEpoch;
 

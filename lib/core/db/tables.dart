@@ -73,6 +73,20 @@ class Transactions extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {id};
+
+  /// Penjaga terakhir di tingkat database.
+  ///
+  /// Selama ini hanya UI yang mencegah nominal nol/negatif dan jenis yang
+  /// tidak dikenal. Satu jalur baru yang lupa memeriksa — pemulihan cadangan,
+  /// impor, atau kode masa depan — akan menulis angka uang yang mustahil tanpa
+  /// ada yang menahannya. `CHECK` menolak baris itu **apa pun** jalur
+  /// masuknya, dan penolakannya menggagalkan seluruh transaksi database, jadi
+  /// tidak ada data setengah jadi.
+  @override
+  List<String> get customConstraints => const [
+    'CHECK (nominal > 0)',
+    "CHECK (tipe IN ('pemasukan', 'pengeluaran'))",
+  ];
 }
 
 @DataClassName('Transfer')
@@ -95,6 +109,16 @@ class Transfers extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {id};
+
+  /// Transfer ke dompet yang sama tidak mengubah saldo mana pun, tetapi
+  /// meninggalkan dua baris riwayat yang membingungkan. Ditolek di database
+  /// supaya jalur mana pun — termasuk pemulihan cadangan — tidak bisa
+  /// memasukkannya.
+  @override
+  List<String> get customConstraints => const [
+    'CHECK (nominal > 0)',
+    'CHECK (dari_wallet_id <> ke_wallet_id)',
+  ];
 }
 
 @DataClassName('TargetTabungan')

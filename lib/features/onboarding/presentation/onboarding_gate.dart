@@ -17,7 +17,7 @@ import 'pin_setup_page.dart';
 import 'pulihkan_awal_page.dart';
 import 'token_page.dart';
 
-enum _Tahap { memuat, galat, terkunci, buatPin, pulihkan, izin, cadangan, siap }
+enum _Tahap { memuat, galat, rusak, terkunci, buatPin, pulihkan, izin, cadangan, siap }
 
 /// Gerbang utama aplikasi.
 ///
@@ -159,6 +159,13 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
       if (!mounted) return;
       setState(() => _tahap = _Tahap.galat);
       return;
+    } on DatabaseRusakFailure {
+      // Kunci cocok, tetapi isi berkasnya tidak konsisten. Sebabnya berbeda dari
+      // kasus di atas, jadi pesannya juga berbeda: datanya masih ada di cloud
+      // dan bisa dipulihkan, bukan hilang bersama kuncinya.
+      if (!mounted) return;
+      setState(() => _tahap = _Tahap.rusak);
+      return;
     }
 
     // Tema tersimpan diterapkan sedini mungkin supaya layar pertama yang
@@ -198,9 +205,37 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
   Future<void> _mulaiDariKosong() async {
     setState(() => _tahap = _Tahap.memuat);
     await ref.read(keyManagerProvider).hapusKunciDatabase();
+    await _tutupDanHapusBerkas();
+    await _periksa();
+  }
+
+  /// Membuang berkas yang rusak tanpa menyentuh kunci di Keystore.
+  ///
+  /// Kunci masih cocok dengan berkas **baru**, jadi tidak perlu dibuat ulang.
+  /// Data lama tetap tidak terselamatkan, dan pemulihan dari cadangan berjalan
+  /// seperti biasa sesudah pengguna membuka aplikasi dengan PIN-nya.
+  Future<void> _hapusDataRusak() async {
+    setState(() => _tahap = _Tahap.memuat);
+    await _tutupDanHapusBerkas();
+    await _periksa();
+  }
+
+  /// Menutup koneksi lebih dulu, baru menghapus berkasnya.
+  ///
+  /// Urutannya penting: menghapus berkas yang masih dipakai koneksi hidup
+  /// hanya melepas namanya, sementara koneksi itu tetap bisa membuat ulang
+  /// `-wal`/`-shm` di jalur yang kini milik database baru. Menutup lebih dulu
+  /// memastikan tidak ada penulis tersisa saat berkasnya dibuang.
+  Future<void> _tutupDanHapusBerkas() async {
+    try {
+      final db = await ref.read(appDatabaseProvider.future);
+      await db.close();
+    } on Object {
+      // Database memang tidak bisa dibuka (itu alasan layar ini tampil), jadi
+      // tidak ada koneksi yang perlu ditutup.
+    }
     await hapusBerkasDatabase();
     ref.invalidate(appDatabaseProvider);
-    await _periksa();
   }
 
   void _setelahTerbuka() {
@@ -269,6 +304,7 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
       // tidak ada kilatan layar kunci sebelum tujuan sebenarnya diketahui.
       _Tahap.memuat => const _TahapMemuat(),
       _Tahap.galat => _LayarGalatDatabase(onMulaiUlang: _mulaiDariKosong),
+      _Tahap.rusak => _LayarDataRusak(onMulaiUlang: _hapusDataRusak),
       _Tahap.terkunci => LockPage(onTerbuka: _setelahTerbuka),
       _Tahap.buatPin => PinSetupPage(
         onSelesai: _setelahPin,
@@ -338,6 +374,73 @@ class _LayarGalatDatabase extends StatelessWidget {
                   'berkasnya, jadi catatan di perangkat tidak bisa dibaca lagi. '
                   'Mulai dari kosong akan menghapus berkas itu; cadangan di '
                   'cloud tetap bisa dipulihkan pada langkah berikutnya.',
+                  textAlign: TextAlign.center,
+                  style: tema.textTheme.bodySmall,
+                ),
+                const SizedBox(height: Spacing.xl),
+                FilledButton(
+                  onPressed: onMulaiUlang,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(Spacing.targetSentuh),
+                  ),
+                  child: const Text('Mulai dari kosong'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Layar saat kunci cocok tetapi isi berkasnya rusak.
+///
+/// Berkas rusak tidak bisa diperbaiki dari dalam aplikasi, dan menyimpannya
+/// hanya membuat aplikasi gagal dibuka setiap kali dijalankan. Karena itu satu-
+/// satunya jalan adalah memulai dari kosong, lalu memulihkan dari cadangan.
+/// Yang penting: pengguna diberi tahu bahwa datanya **tidak hilang** selama
+/// cadangan ada, dan PIN-nya tetap berlaku karena kunci Keystore tidak dihapus.
+class _LayarDataRusak extends StatelessWidget {
+  const _LayarDataRusak({required this.onMulaiUlang});
+
+  final VoidCallback onMulaiUlang;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(Spacing.lg),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.healing_outlined,
+                  size: 48,
+                  color: tema.colorScheme.error,
+                ),
+                const SizedBox(height: Spacing.lg),
+                Text(
+                  'Berkas data rusak',
+                  textAlign: TextAlign.center,
+                  style: tema.textTheme.headlineSmall,
+                ),
+                const SizedBox(height: Spacing.sm),
+                Text(
+                  'Catatan di perangkat ini tidak bisa dibaca lagi — biasanya '
+                  'karena perangkat mati saat aplikasi sedang menyimpan. '
+                  'PIN Anda tetap berlaku.',
+                  textAlign: TextAlign.center,
+                  style: tema.textTheme.bodySmall,
+                ),
+                const SizedBox(height: Spacing.sm),
+                Text(
+                  'Setelah dimulai dari kosong, buka Pengaturan → Cadangan dan '
+                  'pulihkan dari backup terakhir.',
                   textAlign: TextAlign.center,
                   style: tema.textTheme.bodySmall,
                 ),

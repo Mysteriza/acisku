@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 
 /**
@@ -24,6 +25,7 @@ class WidgetKonfigurasiActivity : Activity() {
 
     private lateinit var label: TextView
     private lateinit var slider: SeekBar
+    private lateinit var samar: Switch
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,10 +52,12 @@ class WidgetKonfigurasiActivity : Activity() {
 
         label = findViewById(R.id.konfigurasi_nilai)
         slider = findViewById(R.id.konfigurasi_slider)
+        samar = findViewById(R.id.konfigurasi_samar)
 
         val awal = PreferensiWidget.transparansi(this)
         tampilkanNilai(awal)
         slider.progress = awal - PreferensiWidget.MINIMAL
+        samar.isChecked = PreferensiWidget.samarkanNominal(this)
 
         slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -67,6 +71,7 @@ class WidgetKonfigurasiActivity : Activity() {
         findViewById<Button>(R.id.konfigurasi_simpan).setOnClickListener {
             val nilai = slider.progress + PreferensiWidget.MINIMAL
             PreferensiWidget.simpanTransparansi(this, nilai)
+            PreferensiWidget.simpanSamarkanNominal(this, samar.isChecked)
             AciskuWidgetProvider.perbaruiSemua(this)
 
             if (idWidget != AppWidgetManager.INVALID_APPWIDGET_ID) {

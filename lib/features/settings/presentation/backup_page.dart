@@ -38,6 +38,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   String? _galatToken;
   DateTime? _terakhir;
 
+  /// Kegagalan cadangan yang tidak akan pulih sendiri, atau `null`.
+  String? _gagalPermanen;
+
   @override
   void initState() {
     super.initState();
@@ -57,12 +60,14 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     final tokenAda = await layanan.punyaToken();
     final token = tokenAda ? await layanan.tokenTersimpan() : null;
     final terakhir = await layanan.terakhirDibackup();
+    final gagal = await layanan.gagalPermanen();
     if (!mounted) return;
 
     setState(() {
       _tokenAda = tokenAda;
       _tokenNilai = token;
       _terakhir = terakhir;
+      _gagalPermanen = gagal?.pesan;
       _memuat = false;
     });
   }
@@ -160,14 +165,30 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         return;
       }
 
+      // Isi cadangan dibuka lebih dulu supaya yang disetujui pengguna bukan
+      // sekadar tanggal: jumlah transaksi, dompet, dan target disebut apa
+      // adanya. Membuka amplop butuh PIN, jadi permintaan PIN terjadi di sini.
+      final pratinjau = await pratinjauDenganPin(
+        context,
+        ref,
+        layanan: layanan,
+        cadangan: terbaru,
+      );
+      if (!mounted) return;
+
       final setuju = await showDialog<bool>(
         context: context,
         builder: (konteks) => AlertDialog(
           title: const Text('Pulihkan data?'),
           content: Text(
-            'Data lokal akan diganti dengan cadangan terbaru dari server.\n\n'
-            'Cadangan: ${_waktu(terbaru)}\n\n'
-            'Tindakan ini tidak bisa dibatalkan.',
+            'Data lokal akan diganti dengan cadangan ini:\n\n'
+            'Cadangan: ${_waktu(pratinjau.cadangan)}\n'
+            '${pratinjau.jumlahTransaksi} transaksi · '
+            '${pratinjau.jumlahDompet} dompet · '
+            '${pratinjau.jumlahKategori} kategori · '
+            '${pratinjau.jumlahTarget} target\n\n'
+            'Sesudah dipulihkan Anda masih bisa membatalkannya dari pesan di '
+            'bawah, selama aplikasi belum ditutup.',
           ),
           actions: [
             TextButton(
@@ -183,12 +204,11 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       );
       if (setuju != true || !mounted) return;
 
-      final hasil = await pulihkanDenganPin(
-        context,
-        ref,
-        layanan: layanan,
-        cadangan: terbaru,
-      );
+      // Salinan keadaan sekarang disimpan di memori saja: cukup untuk
+      // membatalkan satu langkah, dan tidak meninggalkan berkas berisi data
+      // keuangan di luar database terenkripsi.
+      final sebelum = await layanan.muatan();
+      final hasil = await layanan.terapkanPratinjau(pratinjau);
       if (!mounted) return;
 
       // Preferensi (tema, kunci otomatis, pengingat) ikut dipulihkan, jadi
@@ -197,13 +217,50 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       if (!mounted) return;
 
       unawaited(sinkronkanWidget(ref));
-      _pesan('Cadangan dipulihkan: ${hasil.jumlahTransaksi} transaksi.');
+      _tampilkanHasilPemulihan(hasil, sebelum);
     } on AciskuFailure catch (e) {
       if (mounted) _pesan(e.pesan);
     } on Object {
       if (mounted) _pesan('Pemulihan gagal. Data lokal tidak diubah.');
     } finally {
       if (mounted) setState(() => _sibuk = false);
+    }
+  }
+
+  /// Pesan hasil pemulihan, lengkap dengan jalan membatalkannya.
+  void _tampilkanHasilPemulihan(
+    HasilPemulihan hasil,
+    Map<String, Object?> sebelum,
+  ) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Cadangan dipulihkan: ${hasil.jumlahTransaksi} transaksi.',
+          ),
+          duration: const Duration(seconds: 10),
+          action: SnackBarAction(
+            label: 'Batalkan',
+            onPressed: () => unawaited(_batalkanPemulihan(sebelum)),
+          ),
+        ),
+      );
+  }
+
+  /// Mengembalikan data lokal ke keadaan sebelum pemulihan terakhir.
+  Future<void> _batalkanPemulihan(Map<String, Object?> sebelum) async {
+    try {
+      final layanan = await _layanan();
+      await layanan.pulihkan(sebelum);
+      if (!mounted) return;
+      await terapkanPreferensiTersimpan(ref);
+      if (!mounted) return;
+      unawaited(sinkronkanWidget(ref));
+      await _muat();
+      _pesan('Pemulihan dibatalkan. Data sebelumnya kembali.');
+    } on Object {
+      if (mounted) _pesan('Pembatalan gagal. Data cadangan tetap terpakai.');
     }
   }
 
@@ -245,6 +302,14 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                       : '${formatTanggalLengkap(_terakhir!)} · '
                             '${formatJam(_terakhir!)}',
                 ),
+                if (_gagalPermanen != null) ...[
+                  const SizedBox(height: Spacing.md),
+                  _KartuPeringatan(
+                    pesan:
+                        'Cadangan terakhir gagal: $_gagalPermanen. '
+                        'Ganti token di bawah, lalu kirim ulang.',
+                  ),
+                ],
                 MedanRahasia(
                   label: 'Token tersimpan',
                   nilai: _tokenNilai,
@@ -374,9 +439,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 }
 
 class _Baris extends StatelessWidget {
-  const _Baris({required this.ikon, required this.judul, required this.nilai});
-
-  final IconData ikon;
+  const _Baris({required this.ikon, required this.judul, required this.nilai});  final IconData ikon;
   final String judul;
   final String nilai;
 
@@ -407,6 +470,48 @@ class _Baris extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Peringatan kegagalan cadangan yang tidak akan pulih sendiri.
+///
+/// Ditampilkan sebagai kartu, bukan SnackBar: masalahnya menetap sampai token
+/// diganti, sedangkan SnackBar hilang setelah beberapa detik.
+class _KartuPeringatan extends StatelessWidget {
+  const _KartuPeringatan({required this.pesan});
+
+  final String pesan;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsets.all(Spacing.md),
+      decoration: BoxDecoration(
+        color: tema.colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(Radii.kontrol),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.cloud_off_outlined,
+            size: 20,
+            color: tema.colorScheme.onErrorContainer,
+          ),
+          const SizedBox(width: Spacing.sm),
+          Expanded(
+            child: Text(
+              pesan,
+              style: tema.textTheme.bodySmall?.copyWith(
+                color: tema.colorScheme.onErrorContainer,
+              ),
             ),
           ),
         ],

@@ -4,6 +4,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart';
 
 import '../db/app_database.dart';
+import '../db/tables.dart';
 import '../errors/failure.dart';
 import '../settings/settings_repository.dart';
 import 'backup_remote.dart';
@@ -73,6 +74,35 @@ class HasilCadangan {
   /// Waktu cadangan yang berlaku di cloud. `null` bila belum pernah ada
   /// cadangan yang berhasil dikirim.
   final DateTime? waktu;
+}
+
+/// Cadangan yang sudah dibuka dan siap diterapkan.
+///
+/// Memisahkan "membuka" dari "menimpa" adalah intinya: pengguna bisa melihat
+/// apa yang akan masuk (berapa transaksi, dompet, kategori, target) sebelum
+/// datanya diganti, dan isi yang sudah diunduh tidak perlu diambil ulang —
+/// pengambilan ulang bisa saja mendapat cadangan yang berbeda.
+class PratinjauPemulihan {
+  const PratinjauPemulihan({
+    required this.cadangan,
+    required this.isi,
+    required this.jumlahTransaksi,
+    required this.jumlahDompet,
+    required this.jumlahKategori,
+    required this.jumlahTarget,
+    this.parameterPin,
+  });
+
+  final CadanganInfo cadangan;
+
+  /// Muatan yang sudah didekripsi, siap diterapkan.
+  final Map<String, dynamic> isi;
+
+  final int jumlahTransaksi;
+  final int jumlahDompet;
+  final int jumlahKategori;
+  final int jumlahTarget;
+  final ParameterPin? parameterPin;
 }
 
 /// Hasil satu pemulihan.
@@ -151,26 +181,39 @@ class BackupService {
   /// Waktu cadangan terakhir yang berhasil dikirim ke cloud.
   Future<DateTime?> terakhirDibackup() => _pengaturan.backupTerakhir();
 
-  /// Menyusun muatan cadangan dari isi database saat ini.
-  Future<Map<String, Object?>> muatan() async {
-    final dompet = await _db.select(_db.wallets).get();
-    final kategori = await _db.select(_db.categories).get();
-    final transaksi = await _db.select(_db.transactions).get();
-    final transfer = await _db.select(_db.transfers).get();
-    final target = await _db.select(_db.savingGoals).get();
-    final kontribusi = await _db.select(_db.savingContributions).get();
+  /// Kegagalan cadangan terakhir yang tidak akan pulih tanpa tindakan
+  /// pengguna, atau `null` bila tidak ada.
+  Future<({String pesan, DateTime waktu})?> gagalPermanen() =>
+      _pengaturan.backupGagal();
 
-    return {
-      'schemaVersion': versiSkemaCadangan,
-      'dibuat_pada': DateTime.now().toIso8601String(),
-      'transactions': [for (final t in transaksi) _transaksi(t)],
-      'wallets': [for (final d in dompet) _dompet(d)],
-      'categories': [for (final k in kategori) _kategori(k)],
-      'transfers': [for (final t in transfer) _transfer(t)],
-      'savingGoals': [for (final t in target) _target(t)],
-      'savingContributions': [for (final k in kontribusi) _kontribusi(k)],
-      'settings': await _pengaturanBukanRahasia(),
-    };
+  /// Menyusun muatan cadangan dari isi database saat ini.
+  ///
+  /// Enam tabel dibaca di dalam **satu** transaksi. Sebelumnya pembacaannya
+  /// terpisah, sehingga penulisan yang mendarat di antaranya menghasilkan
+  /// cadangan yang tidak koheren — mis. transaksi yang menunjuk dompet yang
+  /// tidak ikut tersimpan. Cadangan seperti itu gagal dipulihkan di perangkat
+  /// lain, dan baru ketahuan ketika datanya sudah dibutuhkan.
+  Future<Map<String, Object?>> muatan() {
+    return _db.transaction(() async {
+      final dompet = await _db.select(_db.wallets).get();
+      final kategori = await _db.select(_db.categories).get();
+      final transaksi = await _db.select(_db.transactions).get();
+      final transfer = await _db.select(_db.transfers).get();
+      final target = await _db.select(_db.savingGoals).get();
+      final kontribusi = await _db.select(_db.savingContributions).get();
+
+      return {
+        'schemaVersion': versiSkemaCadangan,
+        'dibuat_pada': DateTime.now().toIso8601String(),
+        'transactions': [for (final t in transaksi) _transaksi(t)],
+        'wallets': [for (final d in dompet) _dompet(d)],
+        'categories': [for (final k in kategori) _kategori(k)],
+        'transfers': [for (final t in transfer) _transfer(t)],
+        'savingGoals': [for (final t in target) _target(t)],
+        'savingContributions': [for (final k in kontribusi) _kontribusi(k)],
+        'settings': await _pengaturanBukanRahasia(),
+      };
+    });
   }
 
   /// Preferensi aplikasi yang layak ikut ke perangkat lain.
@@ -216,11 +259,21 @@ class BackupService {
       );
     }
 
-    await _remote.kirim(await bungkusCadangan(isi, kunci));
+    try {
+      await _remote.kirim(await bungkusCadangan(isi, kunci));
+    } on RemoteBackupFailure catch (e) {
+      // Hanya kegagalan yang tidak akan pulih sendiri yang dicatat. Jaringan
+      // mati akan pulih saat pengguna pindah sinyal, dan menyimpannya hanya
+      // membuat peringatan yang muncul lalu hilang tanpa arti.
+      if (e.permanen) await _pengaturan.setBackupGagal(e.pesan);
+      rethrow;
+    }
 
     final sekarang = DateTime.now();
     await _pengaturan.setBackupTerakhir(sekarang);
     await _pengaturan.setSidikCadangan(sidik);
+    // Berhasil berarti masalah token yang lama sudah tidak berlaku.
+    await _pengaturan.hapusBackupGagal();
 
     return HasilCadangan(
       status: StatusCadangan.terkirim,
@@ -261,9 +314,40 @@ class BackupService {
     String? pin,
     ({List<int> hash, List<int> salt})? bahan,
   }) async {
+    final pratinjau = await bukaPratinjau(cadangan, pin: pin, bahan: bahan);
+    return terapkanPratinjau(pratinjau);
+  }
+
+  /// Mengunduh dan membuka satu cadangan tanpa menyentuh data lokal.
+  ///
+  /// Dipakai layar pemulihan untuk menampilkan isi cadangan lebih dulu.
+  Future<PratinjauPemulihan> bukaPratinjau(
+    CadanganInfo cadangan, {
+    String? pin,
+    ({List<int> hash, List<int> salt})? bahan,
+  }) async {
     final mentah = await _remote.ambil(cadangan.id);
     final isi = await _bukaBilaTerenkripsi(mentah, pin, bahan: bahan);
-    final jumlah = await pulihkan(isi);
+
+    int jumlah(String kunci) {
+      final baris = isi[kunci];
+      return baris is List ? baris.length : 0;
+    }
+
+    return PratinjauPemulihan(
+      cadangan: cadangan,
+      isi: isi,
+      jumlahTransaksi: jumlah('transactions'),
+      jumlahDompet: jumlah('wallets'),
+      jumlahKategori: jumlah('categories'),
+      jumlahTarget: jumlah('savingGoals'),
+      parameterPin: parameterPinAmplop(mentah),
+    );
+  }
+
+  /// Mengganti isi database dengan pratinjau yang sudah dibuka.
+  Future<HasilPemulihan> terapkanPratinjau(PratinjauPemulihan pratinjau) async {
+    final jumlah = await pulihkan(pratinjau.isi);
 
     // Data lokal sekarang sama dengan cadangan di server, jadi sidik lokal
     // disamakan: tarik Beranda sesudah pulih tidak mengirim ulang data yang
@@ -272,8 +356,8 @@ class BackupService {
 
     return HasilPemulihan(
       jumlahTransaksi: jumlah,
-      cadangan: cadangan,
-      parameterPin: parameterPinAmplop(mentah),
+      cadangan: pratinjau.cadangan,
+      parameterPin: pratinjau.parameterPin,
     );
   }
 
@@ -357,6 +441,109 @@ class BackupService {
     return true;
   }
 
+  /// Menolak isi cadangan yang tidak masuk akal **sebelum** data lokal disentuh.
+  ///
+  /// Amplop cadangan sudah terautentikasi AES-GCM, jadi ini bukan pertahanan
+  /// terhadap penyusup: yang dijaga adalah cadangan **rusak** — berkas dari
+  /// versi lama yang salah, atau muatan yang terpotong. Tanpa pemeriksaan ini,
+  /// nominal nol/negatif dan jenis transaksi asing masuk langsung ke tabel uang.
+  ///
+  /// Untuk cadangan lengkap, setiap transaksi juga harus menunjuk dompet dan
+  /// kategori yang ikut tersimpan. Tanpa itu pemulihan gagal di tengah dengan
+  /// pesan umum, padahal sebabnya bisa disebutkan.
+  void _validasiIsi({
+    required List<Map<String, dynamic>> transaksi,
+    required List<Map<String, dynamic>> dompet,
+    required List<Map<String, dynamic>> kategori,
+    required List<Map<String, dynamic>> transfer,
+    required List<Map<String, dynamic>> target,
+    required bool lengkap,
+  }) {
+    RemoteBackupFailure rusak(String sebab) =>
+        RemoteBackupFailure('Isi cadangan tidak sah: $sebab Data lokal tidak '
+            'diubah.');
+
+    bool sahNominal(Object? nilai, {bool bolehNol = false}) =>
+        nilai is int && (bolehNol ? nilai >= 0 : nilai > 0);
+
+    final idDompet = {
+      for (final d in dompet)
+        if (d['id'] is String) d['id'] as String,
+    };
+    final tipeKategori = <String, String>{
+      for (final k in kategori)
+        if (k['id'] is String && k['tipe'] is String)
+          k['id'] as String: k['tipe'] as String,
+    };
+
+    for (final d in dompet) {
+      if (d['id'] is! String || (d['id'] as String).isEmpty) {
+        throw rusak('dompet tanpa id.');
+      }
+      if (d['saldo_awal'] is! int) throw rusak('saldo awal dompet bukan angka.');
+    }
+
+    for (final k in kategori) {
+      if (k['id'] is! String || (k['id'] as String).isEmpty) {
+        throw rusak('kategori tanpa id.');
+      }
+      final tipe = k['tipe'];
+      if (tipe != TipeTransaksi.pemasukan && tipe != TipeTransaksi.pengeluaran) {
+        throw rusak('jenis kategori tidak dikenal.');
+      }
+    }
+
+    for (final t in transaksi) {
+      if (t['id'] is! String || (t['id'] as String).isEmpty) {
+        throw rusak('transaksi tanpa id.');
+      }
+      if (!sahNominal(t['nominal'])) {
+        throw rusak('nominal transaksi harus lebih besar dari nol.');
+      }
+      final tipe = t['tipe'];
+      if (tipe != TipeTransaksi.pemasukan && tipe != TipeTransaksi.pengeluaran) {
+        throw rusak('jenis transaksi tidak dikenal.');
+      }
+      if (lengkap) {
+        final walletId = t['wallet_id'];
+        final categoryId = t['category_id'];
+        if (walletId is! String || !idDompet.contains(walletId)) {
+          throw rusak('transaksi menunjuk dompet yang tidak ada.');
+        }
+        if (categoryId is! String ||
+            !tipeKategori.containsKey(categoryId)) {
+          throw rusak('transaksi menunjuk kategori yang tidak ada.');
+        }
+        if (tipeKategori[categoryId] != tipe) {
+          throw rusak('jenis kategori tidak cocok dengan jenis transaksi.');
+        }
+      }
+    }
+
+    for (final t in transfer) {
+      if (!sahNominal(t['nominal'])) {
+        throw rusak('nominal transfer harus lebih besar dari nol.');
+      }
+      final dari = t['dari_wallet_id'];
+      final ke = t['ke_wallet_id'];
+      if (dari is! String || ke is! String) {
+        throw rusak('transfer tanpa dompet asal atau tujuan.');
+      }
+      if (dari == ke) {
+        throw rusak('transfer menuju dompet yang sama.');
+      }
+      if (lengkap && (!idDompet.contains(dari) || !idDompet.contains(ke))) {
+        throw rusak('transfer menunjuk dompet yang tidak ada.');
+      }
+    }
+
+    for (final t in target) {
+      if (!sahNominal(t['target_nominal'])) {
+        throw rusak('target tabungan harus lebih besar dari nol.');
+      }
+    }
+  }
+
   /// Mengganti isi database dengan isi cadangan dalam satu transaksi.
   ///
   /// Gagal di tengah berarti tidak ada yang berubah. Bila muatan hanya memuat
@@ -382,6 +569,18 @@ class BackupService {
     final target = _daftar(data['savingGoals']);
     final kontribusi = _daftar(data['savingContributions']);
     final pengaturan = _pengaturanDariCadangan(data['settings']);
+
+    // Diperiksa sebelum satu baris pun dihapus. Cadangan yang rusak tidak boleh
+    // membawa angka uang yang mustahil masuk ke database; penolakan di sini
+    // membuat data lokal tetap utuh dan pesannya menyebut sebabnya.
+    _validasiIsi(
+      transaksi: transaksi,
+      dompet: dompet,
+      kategori: kategori,
+      transfer: transfer,
+      target: target,
+      lengkap: lengkap,
+    );
 
     try {
       await _gantiIsi(

@@ -63,6 +63,26 @@ Future<HasilPemulihan> pulihkanDenganPin(
   required BackupService layanan,
   required CadanganInfo cadangan,
 }) async {
+  final pratinjau = await pratinjauDenganPin(
+    context,
+    ref,
+    layanan: layanan,
+    cadangan: cadangan,
+  );
+  return layanan.terapkanPratinjau(pratinjau);
+}
+
+/// Mengunduh dan membuka satu cadangan tanpa mengganti data lokal.
+///
+/// Dipisah dari pemulihan supaya pengguna bisa melihat isinya lebih dulu.
+/// PIN diminta di sini karena membuka amplop memang butuh PIN — setelah tahap
+/// ini isinya sudah ada di memori, jadi konfirmasi tidak perlu meminta lagi.
+Future<PratinjauPemulihan> pratinjauDenganPin(
+  BuildContext context,
+  WidgetRef ref, {
+  required BackupService layanan,
+  required CadanganInfo cadangan,
+}) async {
   final bahan = await ref.read(pinHasherProvider).bahanCadangan();
 
   String? pin;
@@ -82,18 +102,18 @@ Future<HasilPemulihan> pulihkanDenganPin(
   }
 
   try {
-    final hasil = await layanan.pulihkanCadangan(
+    final pratinjau = await layanan.bukaPratinjau(
       cadangan,
       pin: pin,
       bahan: bahan,
     );
     LogDebug.instance.info(
-      'Pemulihan: ${hasil.jumlahTransaksi} transaksi, '
+      'Pratinjau pemulihan: ${pratinjau.jumlahTransaksi} transaksi, '
       'PIN ${pin == null ? 'dari perangkat' : 'diketik'}.',
     );
-    return hasil;
+    return pratinjau;
   } on Object catch (e, jejak) {
-    LogDebug.instance.galat('Pemulihan gagal', e, jejak);
+    LogDebug.instance.galat('Pratinjau pemulihan gagal', e, jejak);
     rethrow;
   }
 }

@@ -169,6 +169,15 @@ LIMIT 5
     ];
   }
 
+  /// Titik tren per hari (atau per bulan untuk rentang panjang).
+  ///
+  /// Pengelompokan dikerjakan SQL, bukan Dart. Versi sebelumnya memindahkan
+  /// setiap baris transaksi pada rentang itu ke memori hanya untuk dijumlahkan
+  /// per hari — satu tahun berisi ribuan baris untuk hasil maksimal 366 titik.
+  ///
+  /// Batas hari memakai `'localtime'` milik SQLite, yang membaca zona waktu
+  /// perangkat: transaksi pukul 23.59 harus masuk hari itu, bukan hari
+  /// berikutnya menurut UTC.
   Future<List<TitikTren>> _tren(
     RentangPeriode rentang,
     FilterLaporan filter,
@@ -178,10 +187,15 @@ LIMIT 5
     final baris = await _db
         .customSelect(
           '''
-SELECT t.terjadi_pada AS waktu, t.nominal AS nominal, t.tipe AS tipe
+SELECT
+  strftime('%Y-%m-%d', t.terjadi_pada / 1000, 'unixepoch', 'localtime') AS hari,
+  strftime('%Y-%m', t.terjadi_pada / 1000, 'unixepoch', 'localtime') AS bulan,
+  COALESCE(SUM(CASE WHEN t.tipe = 'pemasukan' THEN t.nominal ELSE 0 END), 0) AS masuk,
+  COALESCE(SUM(CASE WHEN t.tipe = 'pengeluaran' THEN t.nominal ELSE 0 END), 0) AS keluar
 FROM transactions t
 WHERE ${saring.klausa}
-ORDER BY t.terjadi_pada ASC
+GROUP BY hari, bulan
+ORDER BY hari ASC
 ''',
           variables: saring.nilai,
           readsFrom: {_db.transactions},
@@ -193,13 +207,13 @@ ORDER BY t.terjadi_pada ASC
     final keluar = <DateTime, int>{};
 
     for (final b in baris) {
-      final waktu = DateTime.fromMillisecondsSinceEpoch(b.read<int>('waktu'));
-      final kunci = bulanan
-          ? DateTime(waktu.year, waktu.month)
-          : DateTime(waktu.year, waktu.month, waktu.day);
-      final nominal = b.read<int>('nominal');
-      final target = b.read<String>('tipe') == 'pemasukan' ? masuk : keluar;
-      target[kunci] = (target[kunci] ?? 0) + nominal;
+      final kunci = _kunciTren(
+        b.read<String>(bulanan ? 'bulan' : 'hari'),
+        bulanan: bulanan,
+      );
+      if (kunci == null) continue;
+      masuk[kunci] = (masuk[kunci] ?? 0) + b.read<int>('masuk');
+      keluar[kunci] = (keluar[kunci] ?? 0) + b.read<int>('keluar');
     }
 
     final kunci = {...masuk.keys, ...keluar.keys}.toList()..sort();
@@ -213,5 +227,22 @@ ORDER BY t.terjadi_pada ASC
           bulanan: bulanan,
         ),
     ];
+  }
+
+  /// `2026-11-08` atau `2026-11` menjadi `DateTime` lokal.
+  ///
+  /// `null` bila bentuknya tidak dikenali: baris yang tidak bisa dibaca tidak
+  /// boleh menggagalkan seluruh laporan.
+  static DateTime? _kunciTren(String teks, {required bool bulanan}) {
+    final bagian = teks.split('-');
+    if (bagian.length < 2) return null;
+    final tahun = int.tryParse(bagian[0]);
+    final bulan = int.tryParse(bagian[1]);
+    if (tahun == null || bulan == null) return null;
+    if (bulanan) return DateTime(tahun, bulan);
+    if (bagian.length != 3) return null;
+    final hari = int.tryParse(bagian[2]);
+    if (hari == null) return null;
+    return DateTime(tahun, bulan, hari);
   }
 }

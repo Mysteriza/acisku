@@ -279,8 +279,11 @@ class BackupRemote {
 
   RemoteBackupFailure _galatStatus(int status) {
     return switch (status) {
+      // Token salah tidak akan menjadi benar dengan dicoba ulang, jadi
+      // kegagalannya dicatat dan ditampilkan sampai pengguna menggantinya.
       401 || 403 => const RemoteBackupFailure(
         'Token cadangan salah atau tidak berlaku.',
+        permanen: true,
       ),
       404 => const RemoteBackupFailure('Cadangan tidak ditemukan di server.'),
       429 => const RemoteBackupFailure(

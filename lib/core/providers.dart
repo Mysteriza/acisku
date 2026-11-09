@@ -60,7 +60,9 @@ final backupServiceProvider = FutureProvider<BackupService>((ref) async {
 final appDatabaseProvider = FutureProvider<AppDatabase>((ref) async {
   final kunci = await ref.watch(keyManagerProvider).pragmaKey();
   final db = await bukaDatabaseTerenkripsi(pragmaKey: kunci);
-  ref.onDispose(() => db.close());
+  // Penanda sesi dihapus di sini: sesudah ini pembukaan berikutnya tahu bahwa
+  // sesi sebelumnya berakhir rapi, sehingga pemeriksaan keutuhan dilewati.
+  ref.onDispose(() => tutupDatabase(db));
   return db;
 });
 

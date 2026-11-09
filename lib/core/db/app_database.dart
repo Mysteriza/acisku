@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memori() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -54,6 +54,29 @@ class AppDatabase extends _$AppDatabase {
         // tanpa langkah ini kategori itu tidak akan pernah muncul.
         await tambahKategoriUpdateSaldo(this);
       }
+      if (dari < 4) {
+        // Versi 4: `CHECK` pada transactions dan transfers. SQLite tidak bisa
+        // menambah constraint tanpa membangun ulang tabel, dan penyalinan tabel
+        // akan gagal bila ada satu baris lama yang melanggarnya — aplikasi
+        // tidak bisa dibuka sama sekali.
+        //
+        // Baris seperti itu tidak mungkin dibuat UI versi mana pun; kalau ada
+        // (mis. dari cadangan lama yang rusak), barisnya **dipindahkan ke tabel
+        // arsip** lebih dulu. Bukan dihapus, dan nominalnya tidak "diperbaiki",
+        // karena mengarang angka uang lebih buruk daripada menyimpannya apa
+        // adanya di tempat yang tidak ikut dihitung.
+        await _arsipkanBarisTidakSah();
+        final punyaTransaksi = await _punyaTabel('transactions');
+        final punyaTransfer = await _punyaTabel('transfers');
+        if (punyaTransaksi) {
+          await m.alterTable(TableMigration(transactions));
+        }
+        if (punyaTransfer) {
+          await m.alterTable(TableMigration(transfers));
+        }
+        // Tabel dibuat ulang; indeksnya dipastikan ada lagi.
+        if (punyaTransaksi && punyaTransfer) await _buatIndex();
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -74,24 +97,125 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
+  /// Apakah tabel ini ada di berkas yang sedang dimigrasi.
+  ///
+  /// Dipakai migrasi v4: berkas lama yang tidak lengkap (mis. dibuat versi awal
+  /// lalu terputus) tidak boleh membuat aplikasi gagal dibuka hanya karena
+  /// `UPDATE` menyasar tabel yang tidak ada.
+  Future<bool> _punyaTabel(String nama) async {
+    final hasil = await customSelect(
+      "SELECT 1 AS ada FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [Variable<String>(nama)],
+    ).getSingleOrNull();
+    return hasil != null;
+  }
+
+  /// Memindahkan baris yang mustahil ke tabel arsip sebelum tabel dibangun
+  /// ulang untuk versi 4.
+  ///
+  /// Tabel arsip sengaja tidak ikut skema drift: hanya muncul di perangkat yang
+  /// benar-benar punya baris rusak, tidak pernah dibaca aplikasi, dan tidak
+  /// ikut cadangan. Isinya cukup untuk memeriksa apa yang dibuang (id, alasan,
+  /// dan nilai pentingnya sebagai teks).
+  Future<void> _arsipkanBarisTidakSah() async {
+    final sekarang = DateTime.now().millisecondsSinceEpoch;
+    const arsip = 'CREATE TABLE IF NOT EXISTS %s_tidak_sah (\n'
+        '  id TEXT NOT NULL PRIMARY KEY,\n'
+        '  alasan TEXT NOT NULL,\n'
+        '  muatan TEXT NOT NULL,\n'
+        '  dipindahkan_pada INTEGER NOT NULL\n'
+        ')';
+
+    if (await _punyaTabel('transactions')) {
+      await customStatement(arsip.replaceFirst('%s', 'transactions'));
+      await customStatement('''
+INSERT OR REPLACE INTO transactions_tidak_sah
+  (id, alasan, muatan, dipindahkan_pada)
+SELECT id,
+       CASE WHEN nominal <= 0 THEN 'nominal tidak sah'
+            ELSE 'jenis tidak dikenal' END,
+       'tipe=' || tipe || ';nominal=' || CAST(nominal AS TEXT) ||
+       ';wallet=' || wallet_id || ';kategori=' || category_id ||
+       ';waktu=' || CAST(terjadi_pada AS TEXT),
+       $sekarang
+FROM transactions
+WHERE nominal <= 0 OR tipe NOT IN ('pemasukan', 'pengeluaran')
+''');
+      await customStatement(
+        'DELETE FROM transactions WHERE nominal <= 0 OR tipe NOT IN '
+        "('pemasukan', 'pengeluaran')",
+      );
+    }
+
+    if (await _punyaTabel('transfers')) {
+      await customStatement(arsip.replaceFirst('%s', 'transfers'));
+      await customStatement('''
+INSERT OR REPLACE INTO transfers_tidak_sah
+  (id, alasan, muatan, dipindahkan_pada)
+SELECT id,
+       CASE WHEN nominal <= 0 THEN 'nominal tidak sah'
+            ELSE 'dompet asal sama dengan tujuan' END,
+       'dari=' || dari_wallet_id || ';ke=' || ke_wallet_id ||
+       ';nominal=' || CAST(nominal AS TEXT) ||
+       ';waktu=' || CAST(terjadi_pada AS TEXT),
+       $sekarang
+FROM transfers
+WHERE nominal <= 0 OR dari_wallet_id = ke_wallet_id
+''');
+      await customStatement(
+        'DELETE FROM transfers WHERE nominal <= 0 OR '
+        'dari_wallet_id = ke_wallet_id',
+      );
+    }
+  }
+
   /// Saldo tiap dompet yang belum dihapus dan belum diarsipkan.
+  ///
+  /// Tiap sumber diagregasi sekali per dompet lewat `GROUP BY` di subkueri,
+  /// lalu digabung dengan `LEFT JOIN`. Versi sebelumnya memakai lima subkueri
+  /// berkorelasi, sehingga setiap dompet memicu lima pemindaian penuh: biayanya
+  /// tumbuh sebanding jumlah dompet kali jumlah transaksi, dan kueri ini
+  /// dijalankan ulang setiap kali stream saldo berubah.
   static const String _sqlSaldoDompet = '''
 SELECT
   w.id AS wallet_id,
   w.nama AS nama,
   w.saldo_awal
-  + COALESCE((SELECT SUM(t.nominal) FROM transactions t
-      WHERE t.wallet_id = w.id AND t.tipe = 'pemasukan' AND t.dihapus_pada IS NULL), 0)
-  - COALESCE((SELECT SUM(t.nominal) FROM transactions t
-      WHERE t.wallet_id = w.id AND t.tipe = 'pengeluaran' AND t.dihapus_pada IS NULL), 0)
-  + COALESCE((SELECT SUM(tr.nominal) FROM transfers tr
-      WHERE tr.ke_wallet_id = w.id AND tr.dihapus_pada IS NULL), 0)
-  - COALESCE((SELECT SUM(tr.nominal) FROM transfers tr
-      WHERE tr.dari_wallet_id = w.id AND tr.dihapus_pada IS NULL), 0)
-  - COALESCE((SELECT SUM(sc.nominal) FROM saving_contributions sc
-      WHERE sc.wallet_id = w.id AND sc.dihapus_pada IS NULL), 0)
+  + COALESCE(tx.total, 0)
+  + COALESCE(tm.total, 0)
+  - COALESCE(tk.total, 0)
+  - COALESCE(sc.total, 0)
   AS saldo
 FROM wallets w
+LEFT JOIN (
+  SELECT wallet_id,
+         SUM(CASE tipe
+               WHEN 'pemasukan' THEN nominal
+               WHEN 'pengeluaran' THEN -nominal
+               ELSE 0
+             END) AS total
+  FROM transactions
+  WHERE dihapus_pada IS NULL
+  GROUP BY wallet_id
+) tx ON tx.wallet_id = w.id
+LEFT JOIN (
+  SELECT ke_wallet_id AS wallet_id, SUM(nominal) AS total
+  FROM transfers
+  WHERE dihapus_pada IS NULL
+  GROUP BY ke_wallet_id
+) tm ON tm.wallet_id = w.id
+LEFT JOIN (
+  SELECT dari_wallet_id AS wallet_id, SUM(nominal) AS total
+  FROM transfers
+  WHERE dihapus_pada IS NULL
+  GROUP BY dari_wallet_id
+) tk ON tk.wallet_id = w.id
+LEFT JOIN (
+  SELECT wallet_id, SUM(nominal) AS total
+  FROM saving_contributions
+  WHERE dihapus_pada IS NULL AND wallet_id IS NOT NULL
+  GROUP BY wallet_id
+) sc ON sc.wallet_id = w.id
 WHERE w.dihapus_pada IS NULL AND w.diarsipkan = 0
 ''';
 
@@ -181,10 +305,47 @@ WHERE dihapus_pada IS NULL AND terjadi_pada BETWEEN ? AND ?
       readsFrom: {transactions, categories},
     ).watch().map((_) => revisi++);
   }
+
+  /// Mengosongkan seluruh tabel data dalam **satu** transaksi.
+  ///
+  /// Urutannya mengikuti kunci asing: anak dulu, induk belakangan. Dipakai
+  /// "Reset seluruh catatan" (PIN tetap). Sebelumnya layar Pengaturan menjalankan
+  /// tujuh `delete` terpisah, sehingga proses yang mati di antara langkahnya
+  /// meninggalkan setoran terhapus sementara transaksinya masih ada — saldo
+  /// dompet jadi salah permanen tanpa jalan pulih selain memulihkan cadangan.
+  Future<void> hapusSeluruhData() {
+    return transaction(() async {
+      await delete(savingContributions).go();
+      await delete(transactions).go();
+      await delete(transfers).go();
+      await delete(savingGoals).go();
+      await delete(categories).go();
+      await delete(wallets).go();
+      await delete(appMeta).go();
+    });
+  }
 }
 
-/// Membuka database terenkripsi SQLCipher.
+/// PRAGMA yang dipasang pada setiap koneksi baru, dalam urutan ini.
 ///
+/// Dipisah dari pembukaan database supaya susunannya bisa diuji dengan database
+/// biasa: `PRAGMA key` diabaikan SQLite tanpa SQLCipher, sedangkan pengaruh
+/// `journal_mode` dan `synchronous` bisa diperiksa sungguhan.
+///
+/// WAL memisahkan pembaca dari penulis: stream yang menonton tabel tidak lagi
+/// menunggu commit selesai, dan satu commit tidak perlu dua fsync. `NORMAL`
+/// aman bersama WAL — transaksi tetap atomik; yang dikorbankan hanya ketahanan
+/// terhadap mati listrik tepat setelah commit, bukan terhadap kerusakan
+/// database. `cipher_memory_security` mencegah kunci dan halaman sisa tertinggal
+/// di memori setelah dipakai.
+List<String> pragmaAwal(String pragmaKey) => [
+  'PRAGMA key = $pragmaKey;',
+  'PRAGMA cipher_memory_security = ON;',
+  'PRAGMA journal_mode = WAL;',
+  'PRAGMA synchronous = NORMAL;',
+];
+
+/// Membuka database terenkripsi SQLCipher.
 /// [pragmaKey] harus berbentuk `x'<hex 32 byte>'` dari `KeyManager`.
 ///
 /// Kunci yang salah tidak ditolak oleh `PRAGMA key`; SQLCipher baru gagal saat
@@ -194,14 +355,21 @@ WHERE dihapus_pada IS NULL AND terjadi_pada BETWEEN ? AND ?
 Future<AppDatabase> bukaDatabaseTerenkripsi({required String pragmaKey}) async {
   final dir = await getApplicationSupportDirectory();
   final berkas = File(p.join(dir.path, 'acisku.db'));
+  final penanda = File(p.join(dir.path, _namaPenandaSesi));
   final sudahAda = berkas.existsSync();
+  // Penanda yang masih tertinggal berarti sesi sebelumnya tidak ditutup
+  // dengan rapi: proses dibunuh, aplikasi crash, atau perangkat mati. Hanya
+  // dalam keadaan itu pemeriksaan keutuhan dijalankan, karena pemeriksaan itu
+  // membaca seluruh berkas dan tidak perlu dibayar setiap kali aplikasi dibuka.
+  final perluDiperiksa = sudahAda && penanda.existsSync();
 
   final db = AppDatabase(
     NativeDatabase.createInBackground(
       berkas,
       setup: (db) {
-        db.execute('PRAGMA key = $pragmaKey;');
-        db.execute('PRAGMA cipher_memory_security = ON;');
+        for (final sql in pragmaAwal(pragmaKey)) {
+          db.execute(sql);
+        }
         db.select('SELECT count(*) FROM sqlite_master;');
       },
     ),
@@ -217,14 +385,92 @@ Future<AppDatabase> bukaDatabaseTerenkripsi({required String pragmaKey}) async {
     rethrow;
   }
 
+  if (perluDiperiksa) {
+    try {
+      await pastikanDatabaseUtuh(db);
+    } on DatabaseRusakFailure {
+      await db.close();
+      rethrow;
+    }
+  }
+
+  // Penanda ditulis setelah pemeriksaan lolos, dan dihapus saat database
+  // ditutup dengan rapi. Berkas ini murah: satu penulisan kecil per pembukaan.
+  try {
+    await penanda.writeAsString(
+      DateTime.now().toIso8601String(),
+      flush: true,
+    );
+  } on FileSystemException {
+    // Tanpa penanda, pemeriksaan keutuhan hanya terlewat — bukan kegagalan
+    // yang layak menghalangi aplikasi dibuka.
+  }
+
   return db;
 }
 
-/// Nama berkas database beserta jurnal yang menyertainya.
+/// Nama berkas penanda sesi yang sedang berjalan.
+const String _namaPenandaSesi = 'sesi.berjalan';
+
+/// Menutup database sekaligus menghapus penanda sesi.
+///
+/// Wajib dipakai sebagai ganti `db.close()` langsung: penanda yang tertinggal
+/// membuat pembukaan berikutnya menjalankan pemeriksaan keutuhan.
+Future<void> tutupDatabase(AppDatabase db) async {
+  try {
+    await db.close();
+  } on Object {
+    // Koneksi yang sudah ditutup (mis. reset data menutupnya lebih dulu) tidak
+    // boleh melempar dari `onDispose`: galat di sana menggantungkan pembuangan
+    // provider yang memicunya.
+  }
+  try {
+    final dir = await getApplicationSupportDirectory();
+    final penanda = File(p.join(dir.path, _namaPenandaSesi));
+    if (penanda.existsSync()) await penanda.delete();
+  } on Object {
+    // Gagal menghapus penanda hanya berarti pemeriksaan keutuhan ikut jalan
+    // pada pembukaan berikutnya. Tidak ada data yang terancam.
+  }
+}
+
+/// Melempar [DatabaseRusakFailure] bila halaman database tidak konsisten.
+///
+/// Hanya dipanggil setelah sesi yang tidak ditutup rapi, jadi biayanya tidak
+/// dibayar pada pembukaan normal. Tanpa pemeriksaan ini, berkas yang rusak
+/// baru ketahuan jauh di dalam layar fitur — sebagai galat tanpa penjelasan dan
+/// tanpa saran pemulihan.
+Future<void> pastikanDatabaseUtuh(AppDatabase db) async {
+  final List<String> hasil;
+  try {
+    final baris = await db.customSelect('PRAGMA integrity_check').get();
+    hasil = [
+      for (final b in baris) b.read<String>(b.data.keys.first),
+    ];
+  } on Object {
+    // Kueri pemeriksaan sendiri gagal: berkas tidak bisa dibaca sebagai
+    // database SQLite yang sah.
+    throw const DatabaseRusakFailure();
+  }
+
+  if (integritasUtuh(hasil)) return;
+  throw const DatabaseRusakFailure();
+}
+
+/// `true` bila keluaran `PRAGMA integrity_check` menyatakan database sehat.
+///
+/// SQLite menjawab dengan satu baris `ok` untuk database yang sehat, dan satu
+/// baris per masalah bila tidak. Dipisah dari [pastikanDatabaseUtuh] supaya
+/// pembacaan hasilnya bisa diuji tanpa membuat database rusak.
+bool integritasUtuh(List<String> hasil) =>
+    hasil.length == 1 && hasil.single.trim() == 'ok';
+
+/// Nama berkas database beserta jurnal dan penanda sesinya.
 const List<String> _berkasDatabase = [
   'acisku.db',
   'acisku.db-wal',
   'acisku.db-shm',
+  _namaPenandaSesi,
 ];
 
 /// Menghapus database lokal dari penyimpanan.

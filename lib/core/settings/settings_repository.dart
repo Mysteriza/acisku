@@ -20,6 +20,15 @@ abstract final class MetaKey {
   static const backupTerakhir = 'backup_terakhir';
   static const sidikCadangan = 'backup_sidik_v1';
 
+  /// Kegagalan cadangan yang tidak akan pulih sendiri, sebagai JSON
+  /// (`pesan`, `waktu`).
+  ///
+  /// Hanya kegagalan permanen yang dicatat: jaringan mati adalah keadaan biasa
+  /// dan tidak perlu dikejar pengguna. Token yang dicabut, sebaliknya, membuat
+  /// setiap cadangan berikutnya ikut gagal — dan dulu itu terjadi tanpa satu
+  /// pun pemberitahuan.
+  static const backupGagal = 'backup_gagal_v1';
+
   /// Daftar sumber AI (penyedia, nama, model, urutan) sebagai JSON.
   ///
   /// **Sengaja tidak ikut cadangan**: kuncinya ada di Android Keystore, jadi
@@ -184,9 +193,34 @@ class SettingsRepository {
   /// Dipakai untuk melewati pengiriman saat isi database tidak berubah sejak
   /// cadangan terakhir.
   Future<String?> sidikCadangan() => _baca(MetaKey.sidikCadangan);
-
   Future<void> setSidikCadangan(String nilai) =>
       _tulis(MetaKey.sidikCadangan, nilai);
+
+  /// Kegagalan cadangan terakhir yang tidak akan pulih sendiri, atau `null`.
+  Future<({String pesan, DateTime waktu})?> backupGagal() async {
+    final mentah = await _baca(MetaKey.backupGagal);
+    if (mentah == null || mentah.isEmpty) return null;
+    try {
+      final isi = jsonDecode(mentah);
+      if (isi is! Map) return null;
+      final pesan = isi['pesan'];
+      final cap = isi['waktu'];
+      if (pesan is! String || cap is! int) return null;
+      return (pesan: pesan, waktu: DateTime.fromMillisecondsSinceEpoch(cap));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<void> setBackupGagal(String pesan) => _tulis(
+    MetaKey.backupGagal,
+    jsonEncode({
+      'pesan': pesan,
+      'waktu': DateTime.now().millisecondsSinceEpoch,
+    }),
+  );
+
+  Future<void> hapusBackupGagal() => _tulis(MetaKey.backupGagal, '');
 
   // Sumber AI
   Future<String?> sumberAi() => _baca(MetaKey.sumberAi);
