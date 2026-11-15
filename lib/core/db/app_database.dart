@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memori() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -54,22 +54,30 @@ class AppDatabase extends _$AppDatabase {
         // tanpa langkah ini kategori itu tidak akan pernah muncul.
         await tambahKategoriUpdateSaldo(this);
       }
-      if (dari < 4) {
-        // Versi 4: `CHECK` pada transactions dan transfers. SQLite tidak bisa
-        // menambah constraint tanpa membangun ulang tabel, dan penyalinan tabel
-        // akan gagal bila ada satu baris lama yang melanggarnya — aplikasi
-        // tidak bisa dibuka sama sekali.
+      if (dari < 5) {
+        // Versi 4 + 5 dibangun ulang bersama, karena keduanya menyentuh tabel
+        // yang sama: v4 memasang `CHECK` nominal/jenis, v5 mengizinkan sumber
+        // dana berupa tabungan (`goal_id`) sekaligus mewajibkan tepat satu
+        // sumber. Dua langkah `alterTable` berurutan akan menyalin kolom
+        // `goal_id` yang belum ada di tabel lama dan menggagalkan migrasi.
         //
-        // Baris seperti itu tidak mungkin dibuat UI versi mana pun; kalau ada
-        // (mis. dari cadangan lama yang rusak), barisnya **dipindahkan ke tabel
-        // arsip** lebih dulu. Bukan dihapus, dan nominalnya tidak "diperbaiki",
+        // `newColumns` memberi tahu drift bahwa `goal_id` belum ada, jadi
+        // kolom itu tidak ikut di-SELECT dari tabel lama.
+        //
+        // Penyalinan tabel akan gagal total bila satu baris lama melanggar
+        // `CHECK` — aplikasi tidak bisa dibuka sama sekali. Baris seperti itu
+        // (nominal nol/negatif, jenis asing, transfer ke dompet sendiri) tidak
+        // mungkin dibuat UI versi mana pun; kalau ada, ia **dipindahkan ke tabel
+        // arsip** lebih dulu: tidak dihapus, dan nominalnya tidak "diperbaiki",
         // karena mengarang angka uang lebih buruk daripada menyimpannya apa
         // adanya di tempat yang tidak ikut dihitung.
         await _arsipkanBarisTidakSah();
         final punyaTransaksi = await _punyaTabel('transactions');
         final punyaTransfer = await _punyaTabel('transfers');
         if (punyaTransaksi) {
-          await m.alterTable(TableMigration(transactions));
+          await m.alterTable(
+            TableMigration(transactions, newColumns: [transactions.goalId]),
+          );
         }
         if (punyaTransfer) {
           await m.alterTable(TableMigration(transfers));

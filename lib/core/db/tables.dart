@@ -61,7 +61,20 @@ class Transactions extends Table {
   TextColumn get id => text()();
   TextColumn get tipe => text()();
   IntColumn get nominal => integer()();
-  TextColumn get walletId => text().references(Wallets, #id)();
+
+  /// Sumber dana dompet. Kosong bila pengeluaran dibayar dari tabungan.
+  ///
+  /// Saldo dompet dihitung dari kolom ini, jadi pengeluaran dari tabungan
+  /// **tidak** memotong dompet mana pun — uangnya sudah keluar dari dompet
+  /// saat disetorkan ke target, dan memotongnya lagi berarti menghitung satu
+  /// rupiah dua kali.
+  TextColumn get walletId => text().nullable().references(Wallets, #id)();
+
+  /// Sumber dana tabungan, dipakai bila pengeluaran dibayar dari target
+  /// tabungan (mis. uang Liburan dipakai membeli tiket).
+  TextColumn get goalId =>
+      text().nullable().references(SavingGoals, #id)();
+
   TextColumn get categoryId => text().references(Categories, #id)();
   TextColumn get catatan => text().withLength(min: 0, max: 200).nullable()();
   IntColumn get terjadiPada => integer()();
@@ -82,10 +95,18 @@ class Transactions extends Table {
   /// ada yang menahannya. `CHECK` menolak baris itu **apa pun** jalur
   /// masuknya, dan penolakannya menggagalkan seluruh transaksi database, jadi
   /// tidak ada data setengah jadi.
+  ///
+  /// Aturan sumber dana: **tepat satu** dari dompet atau tabungan. Nol sumber
+  /// berarti uang muncul dari ketiadaan; dua sumber berarti satu pengeluaran
+  /// memotong dua tempat sekaligus. Pemasukan wajib dari dompet — menambah uang
+  /// ke tabungan adalah setoran, dan jalurnya sudah ada di halaman target.
   @override
   List<String> get customConstraints => const [
     'CHECK (nominal > 0)',
     "CHECK (tipe IN ('pemasukan', 'pengeluaran'))",
+    'CHECK ((wallet_id IS NOT NULL AND goal_id IS NULL) OR '
+        '(wallet_id IS NULL AND goal_id IS NOT NULL))',
+    "CHECK (tipe <> 'pemasukan' OR wallet_id IS NOT NULL)",
   ];
 }
 

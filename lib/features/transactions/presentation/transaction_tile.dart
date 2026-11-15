@@ -61,7 +61,12 @@ class TransactionTile extends StatelessWidget {
                       Expanded(
                         child: Text(
                           [
-                            baris.dompet.nama,
+                            // Sumber dana bisa dompet atau tabungan. Nama target
+                            // disebut apa adanya supaya jelas uangnya diambil
+                            // dari mana.
+                            baris.dompet?.nama ??
+                                baris.tabungan?.nama ??
+                                'Sumber dihapus',
                             if (baris.transaksi.catatan?.isNotEmpty ?? false)
                               baris.transaksi.catatan!,
                           ].join(' · '),

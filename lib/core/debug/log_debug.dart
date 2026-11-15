@@ -81,21 +81,44 @@ class LogDebug {
   void peringatan(String pesan) => catat(TingkatLog.peringatan, pesan);
 
   void galat(String pesan, [Object? kesalahan, StackTrace? jejak]) {
-    final tambahan = kesalahan == null ? '' : ' · $kesalahan';
+    // Hanya **jenis** galat yang dicatat, tidak pesannya.
+    //
+    // Pesan galat bisa memuat nominal uang: `DanaTidakCukupFailure` menyebut
+    // sisa dana, dan `SqliteException` dari pelanggaran `CHECK`/kunci asing
+    // menyertakan seluruh parameter `INSERT` — termasuk nominal dan id.
+    // `debug.log` adalah berkas biasa di penyimpanan aplikasi, bukan database
+    // terenkripsi, dan isinya bisa disalin lewat layar Log debug. Aturan proyek
+    // melarang nominal masuk ke sana, jadi detail teknis yang berharga tetap
+    // diambil dari jenis galat dan jejak tumpukan, bukan dari pesannya.
+    final tambahan = kesalahan == null ? '' : ' · ${kesalahan.runtimeType}';
     catat(TingkatLog.galat, '$pesan$tambahan');
     if (jejak != null) catat(TingkatLog.galat, jejak.toString().trimRight());
+  }
+
+  /// Baris log yang siap ditulis.
+  ///
+  /// Dipisah dari [catat] supaya aturan "tanpa nominal" bisa diuji tanpa
+  /// menyentuh berkas: uji tidak perlu menyalakan mode debugging atau menulis
+  /// apa pun ke penyimpanan perangkat.
+  static String susunBaris({
+    required TingkatLog tingkat,
+    required String pesan,
+    Object? kesalahan,
+    DateTime? waktu,
+  }) {
+    final isi = kesalahan == null
+        ? pesan
+        : '$pesan · ${kesalahan.runtimeType}';
+    return '${(waktu ?? DateTime.now()).toIso8601String()} '
+        '[${tingkat.name.toUpperCase()}] '
+        '${isi.replaceAll('\n', ' ⏎ ')}';
   }
 
   /// Menulis satu baris. Penulisan diantrekan supaya baris tidak bertumpuk
   /// saat beberapa kejadian terjadi pada waktu yang sama.
   void catat(TingkatLog tingkat, String pesan) {
     if (!_aktif) return;
-
-    final baris =
-        '${DateTime.now().toIso8601String()} '
-        '[${tingkat.name.toUpperCase()}] '
-        '${pesan.replaceAll('\n', ' ⏎ ')}';
-
+    final baris = susunBaris(tingkat: tingkat, pesan: pesan);
     _antre = _antre.then((_) => _tulis(baris)).catchError((Object _) {});
   }
 

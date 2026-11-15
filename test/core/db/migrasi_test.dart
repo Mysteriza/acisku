@@ -467,7 +467,7 @@ void main() {
               id: 'baru',
               tipe: TipeTransaksi.pengeluaran,
               nominal: 0,
-              walletId: 'w1',
+              walletId: Value('w1'),
               categoryId: 'k1',
               terjadiPada: 1,
               dibuatPada: 1,
@@ -485,5 +485,41 @@ void main() {
         )
         .get();
     expect(indeks, hasLength(2));
+
+    // Versi 5: sumber dana boleh tabungan. Kolom `goal_id` baru ada setelah
+    // migrasi, dan `wallet_id` kini boleh kosong.
+    await db
+        .into(db.savingGoals)
+        .insert(
+          SavingGoalsCompanion.insert(
+            id: 'g1',
+            nama: 'Liburan',
+            targetNominal: 500000,
+            dibuatPada: 1,
+            diubahPada: 1,
+          ),
+        );
+    await db
+        .into(db.transactions)
+        .insert(
+          TransactionsCompanion.insert(
+            id: 't-tabungan',
+            tipe: TipeTransaksi.pengeluaran,
+            nominal: 25000,
+            goalId: const Value('g1'),
+            categoryId: 'k1',
+            terjadiPada: 1,
+            dibuatPada: 1,
+            diubahPada: 1,
+          ),
+        );
+    final dariTabungan = await db
+        .select(db.transactions)
+        .get()
+        .then(
+          (baris) => baris.firstWhere((t) => t.id == 't-tabungan'),
+        );
+    expect(dariTabungan.walletId, isNull);
+    expect(dariTabungan.goalId, 'g1');
   });
 }

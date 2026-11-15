@@ -26,15 +26,28 @@ class GoalRepository {
         .customSelect(
           '''
 SELECT g.id AS goal_id,
-       COALESCE(SUM(c.nominal), 0) AS terkumpul,
+       COALESCE(c.total, 0) - COALESCE(p.total, 0) AS terkumpul,
        g.target_nominal AS target
 FROM saving_goals g
-LEFT JOIN saving_contributions c
-       ON c.goal_id = g.id AND c.dihapus_pada IS NULL
+LEFT JOIN (
+  SELECT goal_id, SUM(nominal) AS total
+  FROM saving_contributions
+  WHERE dihapus_pada IS NULL
+  GROUP BY goal_id
+) c ON c.goal_id = g.id
+LEFT JOIN (
+  SELECT goal_id, SUM(nominal) AS total
+  FROM transactions
+  WHERE dihapus_pada IS NULL AND tipe = 'pengeluaran' AND goal_id IS NOT NULL
+  GROUP BY goal_id
+) p ON p.goal_id = g.id
 WHERE g.dihapus_pada IS NULL
-GROUP BY g.id
 ''',
-          readsFrom: {_db.savingGoals, _db.savingContributions},
+          readsFrom: {
+            _db.savingGoals,
+            _db.savingContributions,
+            _db.transactions,
+          },
         )
         .watch()
         .map(
@@ -184,7 +197,7 @@ GROUP BY g.id
     required int saldoBaru,
   }) async {
     final sekarang = DateTime.now().millisecondsSinceEpoch;
-    final selisih = saldoBaru - await _totalKontribusi(goalId);
+    final selisih = saldoBaru - await _saldoTerkumpul(goalId);
     if (selisih == 0) return;
 
     await _catatSetoran(
@@ -252,7 +265,7 @@ GROUP BY g.id
     final target = await (_db.select(
       _db.savingGoals,
     )..where((t) => t.id.equals(goalId))).getSingle();
-    final terkumpul = await _totalKontribusi(goalId);
+    final terkumpul = await _saldoTerkumpul(goalId);
     final tercapai = terkumpul >= target.targetNominal;
 
     // Penarikan dana bisa membuat target kembali belum tercapai, jadi penanda
@@ -271,13 +284,28 @@ GROUP BY g.id
     }
   }
 
-  Future<int> _totalKontribusi(String goalId) async {
+  /// Saldo tabungan saat ini: setoran aktif dikurangi pengeluaran yang dibayar
+  /// dari target ini.
+  ///
+  /// Nama lama `_totalKontribusi` tidak lagi tepat: sejak pengeluaran bisa
+  /// bersumber dari tabungan, angka setoran saja tidak mewakili dana yang masih
+  /// ada.
+  Future<int> _saldoTerkumpul(String goalId) async {
     final hasil = await _db
         .customSelect(
-          'SELECT COALESCE(SUM(nominal), 0) AS total FROM saving_contributions '
-          'WHERE goal_id = ? AND dihapus_pada IS NULL',
-          variables: [Variable<String>(goalId)],
-          readsFrom: {_db.savingContributions},
+          '''
+SELECT
+  COALESCE((SELECT SUM(nominal) FROM saving_contributions
+      WHERE goal_id = ? AND dihapus_pada IS NULL), 0)
+  - COALESCE((SELECT SUM(nominal) FROM transactions
+      WHERE goal_id = ? AND tipe = 'pengeluaran' AND dihapus_pada IS NULL), 0)
+  AS total
+''',
+          variables: [
+            Variable<String>(goalId),
+            Variable<String>(goalId),
+          ],
+          readsFrom: {_db.savingContributions, _db.transactions},
         )
         .getSingle();
     return hasil.read<int>('total');

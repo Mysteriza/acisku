@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart';
+import 'package:drift/native.dart' show SqliteException;
 
 import '../db/app_database.dart';
 import '../db/tables.dart';
@@ -15,8 +16,10 @@ import 'cadangan_kripto.dart';
 ///
 /// Versi 1: transaksi, dompet, kategori, transfer, target, kontribusi.
 /// Versi 2: ditambah `settings` (preferensi aplikasi yang bukan rahasia).
-/// Cadangan versi 1 tetap bisa dipulihkan: bagian yang tidak ada dilewati.
-const int versiSkemaCadangan = 2;
+/// Versi 3: transaksi boleh bersumber dari tabungan (`goal_id`), dan
+///          `wallet_id` boleh kosong.
+/// Cadangan versi lama tetap bisa dipulihkan: bagian yang tidak ada dilewati.
+const int versiSkemaCadangan = 3;
 
 /// Kunci tabel yang ikut menentukan sidik isi cadangan. Urutannya tetap supaya
 /// sidik selalu bisa dibandingkan.
@@ -475,6 +478,12 @@ class BackupService {
         if (k['id'] is String && k['tipe'] is String)
           k['id'] as String: k['tipe'] as String,
     };
+    // Target tabungan yang ikut tersimpan, untuk memeriksa sumber dana berupa
+    // tabungan. Cadangan versi lama tidak punya `goal_id` sama sekali.
+    final idTarget = {
+      for (final t in target)
+        if (t['id'] is String) t['id'] as String,
+    };
 
     for (final d in dompet) {
       if (d['id'] is! String || (d['id'] as String).isEmpty) {
@@ -507,8 +516,25 @@ class BackupService {
       if (lengkap) {
         final walletId = t['wallet_id'];
         final categoryId = t['category_id'];
-        if (walletId is! String || !idDompet.contains(walletId)) {
+        final goalId = t['goal_id'];
+
+        // Tepat satu sumber dana: dompet atau tabungan. Nol sumber berarti uang
+        // muncul dari ketiadaan; dua sumber memotong dua tempat sekaligus.
+        final adaDompet = walletId is String;
+        final adaTabungan = goalId is String;
+        if (adaDompet == adaTabungan) {
+          throw rusak('transaksi harus punya tepat satu sumber dana.');
+        }
+        if (adaDompet && !idDompet.contains(walletId)) {
           throw rusak('transaksi menunjuk dompet yang tidak ada.');
+        }
+        if (adaTabungan && !idTarget.contains(goalId)) {
+          throw rusak('transaksi menunjuk tabungan yang tidak ada.');
+        }
+        if (tipe == TipeTransaksi.pemasukan && !adaDompet) {
+          // Pemasukan wajib masuk ke dompet; menambah dana tabungan adalah
+          // setoran, dan barisnya ada di tabel kontribusi.
+          throw rusak('pemasukan harus bersumber dari dompet.');
         }
         if (categoryId is! String ||
             !tipeKategori.containsKey(categoryId)) {
@@ -599,6 +625,16 @@ class BackupService {
       throw const RemoteBackupFailure(
         'Isi cadangan tidak sesuai format. Data lokal tidak diubah.',
       );
+    } on SqliteException {
+      // Penjaga database menolak isinya: kunci asing tidak ditemukan, `CHECK`
+      // dilanggar, atau id ganda. Pesan SQLite menyebut nama tabel dan nilai
+      // parameternya, jadi tidak boleh diteruskan ke layar — diganti kalimat
+      // yang menyebut akibatnya. Transaksinya sudah dibatalkan, jadi data lokal
+      // utuh.
+      throw const RemoteBackupFailure(
+        'Isi cadangan tidak cocok dengan data di perangkat ini. '
+        'Data lokal tidak diubah.',
+      );
     }
 
     return transaksi.length;
@@ -667,6 +703,29 @@ class BackupService {
             );
       }
 
+      // Target tabungan disisipkan **sebelum** transaksi: sejak pengeluaran
+      // boleh bersumber dari tabungan, kolom `goal_id` menunjuk tabel ini dan
+      // kunci asingnya akan gagal bila urutannya dibalik. Dulu target ditulis
+      // paling akhir karena tidak ada yang menunjuknya.
+      for (final g in target) {
+        await _db
+            .into(_db.savingGoals)
+            .insert(
+              SavingGoalsCompanion.insert(
+                id: g['id'] as String,
+                nama: g['nama'] as String,
+                targetNominal: g['target_nominal'] as int,
+                tenggat: Value(g['tenggat'] as int?),
+                ikon: Value(g['ikon'] as String),
+                warna: Value(g['warna'] as int),
+                tercapaiPada: Value(g['tercapai_pada'] as int?),
+                dibuatPada: g['dibuat_pada'] as int,
+                diubahPada: g['diubah_pada'] as int,
+                dihapusPada: Value(g['dihapus_pada'] as int?),
+              ),
+            );
+      }
+
       for (final t in transaksi) {
         await _db
             .into(_db.transactions)
@@ -675,7 +734,8 @@ class BackupService {
                 id: t['id'] as String,
                 tipe: t['tipe'] as String,
                 nominal: t['nominal'] as int,
-                walletId: t['wallet_id'] as String,
+                walletId: Value(t['wallet_id'] as String?),
+                goalId: Value(t['goal_id'] as String?),
                 categoryId: t['category_id'] as String,
                 catatan: Value(t['catatan'] as String?),
                 terjadiPada: t['terjadi_pada'] as int,
@@ -701,25 +761,6 @@ class BackupService {
                 dibuatPada: t['dibuat_pada'] as int,
                 diubahPada: t['diubah_pada'] as int,
                 dihapusPada: Value(t['dihapus_pada'] as int?),
-              ),
-            );
-      }
-
-      for (final g in target) {
-        await _db
-            .into(_db.savingGoals)
-            .insert(
-              SavingGoalsCompanion.insert(
-                id: g['id'] as String,
-                nama: g['nama'] as String,
-                targetNominal: g['target_nominal'] as int,
-                tenggat: Value(g['tenggat'] as int?),
-                ikon: Value(g['ikon'] as String),
-                warna: Value(g['warna'] as int),
-                tercapaiPada: Value(g['tercapai_pada'] as int?),
-                dibuatPada: g['dibuat_pada'] as int,
-                diubahPada: g['diubah_pada'] as int,
-                dihapusPada: Value(g['dihapus_pada'] as int?),
               ),
             );
       }
@@ -806,6 +847,7 @@ class BackupService {
     'tipe': t.tipe,
     'nominal': t.nominal,
     'wallet_id': t.walletId,
+    'goal_id': t.goalId,
     'category_id': t.categoryId,
     'catatan': t.catatan,
     'terjadi_pada': t.terjadiPada,

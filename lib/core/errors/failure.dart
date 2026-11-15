@@ -47,8 +47,16 @@ class RemoteBackupFailure extends AciskuFailure {
   final bool permanen;
 }
 
-/// PIN yang diketik tidak cocok dengan amplop cadangan.
+/// Dana tabungan tidak cukup untuk pengeluaran yang diminta.
 ///
+/// Dipisah dari galat umum supaya formulir bisa menampilkan sisa dana yang
+/// sebenarnya, bukan "gagal disimpan, coba lagi" yang tidak menjelaskan apa
+/// pun. Nominalnya disebut karena pengguna perlu tahu batasnya.
+class DanaTidakCukupFailure extends AciskuFailure {
+  const DanaTidakCukupFailure(super.pesan);
+}
+
+/// PIN yang diketik tidak cocok dengan amplop cadangan.
 /// Dipisah dari [RemoteBackupFailure] supaya layar pemulihan bisa menawarkan
 /// jalan keluar yang jujur — PIN lama tidak bisa diganti atau direset — alih-alih
 /// hanya menampilkan pesan galat seperti kegagalan jaringan.

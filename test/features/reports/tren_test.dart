@@ -58,7 +58,7 @@ void main() {
             id: 't${waktu.microsecondsSinceEpoch}$nominal',
             tipe: masuk ? TipeTransaksi.pemasukan : TipeTransaksi.pengeluaran,
             nominal: nominal,
-            walletId: 'w1',
+            walletId: Value('w1'),
             categoryId: masuk ? 'k2' : 'k1',
             terjadiPada: waktu.millisecondsSinceEpoch,
             dibuatPada: cap,

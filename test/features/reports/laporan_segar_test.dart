@@ -80,7 +80,7 @@ void main() {
             id: 't$cap',
             tipe: TipeTransaksi.pengeluaran,
             nominal: nominal,
-            walletId: 'w1',
+            walletId: Value('w1'),
             categoryId: 'k1',
             terjadiPada: cap,
             dibuatPada: cap,

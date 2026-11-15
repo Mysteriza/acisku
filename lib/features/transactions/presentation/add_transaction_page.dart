@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/db/tables.dart';
 import '../../../core/debug/log_debug.dart';
+import '../../../core/errors/failure.dart';
 import '../../../core/format/ikon.dart';
 import '../../../core/format/rupiah.dart';
 import '../../../core/format/rupiah_input_formatter.dart';
@@ -20,6 +21,7 @@ import '../../../services/permissions/izin_service.dart';
 import '../../../services/voice/penafsir_transaksi.dart';
 import '../../../services/voice/speech_service.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
+import '../../goals/data/goal_repository.dart';
 import '../../wallets/presentation/dompet_sheet.dart';
 import '../data/transaction_repository.dart';
 
@@ -91,6 +93,10 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
   ModeCatat _mode = ModeCatat.pengeluaran;
   int _nilai = 0;
   String? _walletId;
+
+  /// Sumber dana tabungan, dipakai bila pengeluaran dibayar dari dana target.
+  /// Saling meniadakan dengan [_walletId].
+  String? _goalId;
   String? _categoryId;
 
   /// Dompet asal dan tujuan untuk mode transfer.
@@ -113,9 +119,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
       ? TipeTransaksi.pemasukan
       : TipeTransaksi.pengeluaran;
 
-  /// Rantai isian: jumlah → dompet → kategori → catatan.
+  /// Rantai isian: jumlah → sumber dana → kategori → catatan.
   bool get _jumlahTerisi => _nilai > 0;
-  bool get _dompetTerpilih => _walletId != null;
+  bool get _sumberTerpilih => _walletId != null || _goalId != null;
   bool get _kategoriTerpilih => _categoryId != null;
 
   /// Transfer hanya butuh jumlah dan dua dompet berbeda.
@@ -125,7 +131,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
             _keId != null &&
             _dariId != _keId &&
             !_sibuk
-      : _jumlahTerisi && _dompetTerpilih && _kategoriTerpilih && !_sibuk;
+      : _jumlahTerisi && _sumberTerpilih && _kategoriTerpilih && !_sibuk;
 
   @override
   void initState() {
@@ -217,6 +223,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
       _nilai = t.nominal;
       _nominal.text = formatRupiah(t.nominal, denganSimbol: false);
       _walletId = t.walletId;
+      _goalId = t.goalId;
       _categoryId = t.categoryId;
       _catatan.text = t.catatan ?? '';
       _waktu = DateTime.fromMillisecondsSinceEpoch(t.terjadiPada);
@@ -250,6 +257,13 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
         SnackBar(content: Text(pesan), duration: const Duration(seconds: 2)),
       );
   }
+
+  /// Label chip tabungan.
+  ///
+  /// Nama saja: nominal sisa dicetak di bawah deret supaya semua chip tetap
+  /// selebar teks namanya dan angkanya tidak terpotong.
+  String _labelTabungan(TargetTabungan t) =>
+      t.nama.isNotEmpty ? t.nama : 'Tabungan';
 
   Future<void> _pilihWaktu() async {
     final tanggal = await showDatePicker(
@@ -301,7 +315,8 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
           id: widget.transaksiId,
           tipe: _tipe,
           nominal: _nilai,
-          walletId: _walletId!,
+          walletId: _walletId,
+          goalId: _goalId,
           categoryId: _categoryId!,
           catatan: catatan,
           terjadiPada: _waktu,
@@ -323,6 +338,20 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
         pesan.showSnackBar(
           const SnackBar(content: Text('Transfer tersimpan.')),
         );
+      }
+    } on AciskuFailure catch (e) {
+      // Pesan dari lapisan data sudah berbahasa Indonesia dan menyebut sebabnya
+      // (mis. sisa dana tabungan), jadi tidak perlu diganti pesan umum.
+      // Log hanya mencatat jenisnya: pesan itu memuat nominal uang, sedangkan
+      // debug.log berkas biasa (lihat LogDebug.galat).
+      LogDebug.instance.galat(
+        'Transaksi gagal disimpan: ${e.runtimeType}',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.pesan)));
+        setState(() => _sibuk = false);
       }
     } on Object catch (e, jejak) {
       LogDebug.instance.galat('Transaksi gagal disimpan', e, jejak);
@@ -432,6 +461,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
             ? ModeCatat.pemasukan
             : ModeCatat.pengeluaran;
         _walletId = tafsir.walletId;
+        // Ucapan hanya mengenal nama dompet; memilihnya mengembalikan sumber
+        // dari tabungan ke dompet supaya tidak ada dua sumber sekaligus.
+        _goalId = null;
         _categoryId = tafsir.categoryId;
       }
 
@@ -449,6 +481,15 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
     // Satu daftar kategori untuk seluruh halaman, disaring per jenis di bawah.
     final kategori = ref.watch(kategoriSemuaProvider);
     final dompet = ref.watch(dompetAktifProvider);
+    // Tabungan hanya ditawarkan sebagai sumber pengeluaran; pada mode Pemasukan
+    // dan Transfer daftarnya tidak dipakai.
+    final tabungan = _mode == ModeCatat.pengeluaran
+        ? (ref.watch(targetProvider).value ?? const <TargetTabungan>[])
+        : const <TargetTabungan>[];
+    final sisaTabungan = {
+      for (final p in ref.watch(progresTargetProvider).value ?? const <ProgresTarget>[])
+        p.goalId: p.terkumpul,
+    };
 
     return Scaffold(
       appBar: AppBar(
@@ -646,11 +687,11 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
               onBuatDompet: _buatDompet,
             )
           else ...[
-            Text('Dompet', style: tema.textTheme.labelMedium),
+            Text('Sumber dana', style: tema.textTheme.labelMedium),
             const SizedBox(height: Spacing.sm),
             dompet.when(
               loading: () => const LinearProgressIndicator(),
-              error: (_, _) => const Text('Dompet tidak dapat dimuat.'),
+              error: (_, _) => const Text('Sumber dana tidak dapat dimuat.'),
               data: (daftar) {
                 if (daftar.isEmpty) {
                   return _BelumAdaDompet(onBuat: _buatDompet);
@@ -678,19 +719,76 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                         onSelected: (_) {
                           if (!_jumlahTerisi) {
                             _ingatkan(
-                              'Isi nominal dulu sebelum memilih dompet.',
+                              'Isi nominal dulu sebelum memilih sumber dana.',
                             );
                             return;
                           }
-                          // Kategori tidak bergantung pada dompet, jadi
-                          // memilih dompet lain tidak perlu menghapusnya.
-                          setState(() => _walletId = d.id);
+                          // Sumber hanya satu: memilih dompet melepas tabungan.
+                          // Kategori tidak bergantung pada sumber, jadi tidak
+                          // perlu dihapus.
+                          setState(() {
+                            _walletId = d.id;
+                            _goalId = null;
+                          });
                         },
                       ),
+                    // Tabungan hanya muncul sebagai sumber pengeluaran: menambah
+                    // dana target adalah setoran, dan jalurnya sudah ada di
+                    // halaman target.
+                    if (_mode == ModeCatat.pengeluaran)
+                      for (final t in tabungan)
+                        ChoiceChip(
+                          avatar: CircleAvatar(
+                            backgroundColor: Color(t.warna).withValues(
+                              alpha: 0.16,
+                            ),
+                            child: Icon(
+                              ikonDari(t.ikon),
+                              size: 14,
+                              color: Color(t.warna),
+                            ),
+                          ),
+                          label: Text(_labelTabungan(t)),
+                          selected: _goalId == t.id,
+                          onSelected: (_) {
+                            if (!_jumlahTerisi) {
+                              _ingatkan(
+                                'Isi nominal dulu sebelum memilih sumber dana.',
+                              );
+                              return;
+                            }
+                            setState(() {
+                              _goalId = t.id;
+                              _walletId = null;
+                            });
+                          },
+                        ),
                   ],
                 );
               },
             ),
+            // Sisa dana tabungan disebut di bawah deret chip, bukan di dalam
+            // chip: label chip yang memuat nominal membuat deretan tidak rata
+            // dan angkanya terpotong pada nama target yang panjang.
+            //
+            // Target yang sudah dihapus tidak muncul di deret chip, jadi
+            // sisa dananya tidak diketahui. Dalam keadaan itu pengguna diminta
+            // memilih sumber lain, bukan ditunjukkan angka nol yang menyesatkan.
+            if (_goalId != null)
+              Padding(
+                padding: const EdgeInsets.only(top: Spacing.xs),
+                child: Text(
+                  tabungan.any((t) => t.id == _goalId)
+                      ? 'Dana tabungan tersisa '
+                            '${formatRupiah(sisaTabungan[_goalId] ?? 0)}.'
+                      : 'Tabungan sumber sudah dihapus. Pilih sumber dana lain.',
+                  style: tema.textTheme.bodySmall?.copyWith(
+                    color: tabungan.any((t) => t.id == _goalId)
+                        ? tema.colorScheme.onSurfaceVariant
+                        : tema.colorScheme.error,
+                  ),
+                ),
+              ),
             const SizedBox(height: Spacing.xl),
             Text('Kategori', style: tema.textTheme.labelMedium),
             const SizedBox(height: Spacing.sm),
@@ -717,8 +815,10 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                             );
                             return;
                           }
-                          if (!_dompetTerpilih) {
-                            _ingatkan('Pilih dompet dulu, lalu kategori.');
+                          if (!_sumberTerpilih) {
+                            _ingatkan(
+                              'Pilih sumber dana dulu, lalu kategori.',
+                            );
                             return;
                           }
                           setState(() => _categoryId = k.id);

@@ -61,7 +61,7 @@ void main() {
             id: 'tx$nominal$tipe',
             tipe: tipe,
             nominal: nominal,
-            walletId: walletId,
+            walletId: Value(walletId),
             categoryId: kategoriKeluar,
             terjadiPada: 1,
             dibuatPada: 1,

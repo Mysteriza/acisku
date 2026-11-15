@@ -3,13 +3,19 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/db/tables.dart';
+import '../../../core/errors/failure.dart';
+import '../../../core/format/rupiah.dart';
 
-/// Baris transaksi lengkap dengan kategori dan dompetnya, supaya UI tidak
+/// Baris transaksi lengkap dengan kategori dan sumber dananya, supaya UI tidak
 /// perlu query tambahan per baris.
+///
+/// Tepat satu dari [dompet] atau [tabungan] terisi: pengeluaran bisa dibayar
+/// dari saldo dompet atau dari dana target tabungan.
 typedef BarisTransaksi = ({
   Transaksi transaksi,
   Kategori kategori,
-  Dompet dompet,
+  Dompet? dompet,
+  TargetTabungan? tabungan,
 });
 
 /// Satu catatan yang pernah dipakai, beserta kategori terakhir untuk catatan
@@ -30,15 +36,22 @@ class TransactionRepository {
   final AppDatabase _db;
   static const Uuid _uuid = Uuid();
 
+  /// Dasar semua kueri baris transaksi: kategori wajib ada, sedangkan sumber
+  /// dana bisa dompet **atau** tabungan — karena itu kedua join-nya outer.
+  /// Inner join akan menghilangkan seluruh pengeluaran dari tabungan.
   JoinedSelectStatement<HasResultSet, dynamic> _dasar() {
     return _db.select(_db.transactions).join([
       innerJoin(
         _db.categories,
         _db.categories.id.equalsExp(_db.transactions.categoryId),
       ),
-      innerJoin(
+      leftOuterJoin(
         _db.wallets,
         _db.wallets.id.equalsExp(_db.transactions.walletId),
+      ),
+      leftOuterJoin(
+        _db.savingGoals,
+        _db.savingGoals.id.equalsExp(_db.transactions.goalId),
       ),
     ]);
   }
@@ -49,7 +62,8 @@ class TransactionRepository {
           (r) => (
             transaksi: r.readTable(_db.transactions),
             kategori: r.readTable(_db.categories),
-            dompet: r.readTable(_db.wallets),
+            dompet: r.readTableOrNull(_db.wallets),
+            tabungan: r.readTableOrNull(_db.savingGoals),
           ),
         )
         .toList();
@@ -299,52 +313,130 @@ LIMIT ?
         );
   }
 
+  /// Menyimpan transaksi baru atau memperbarui yang sudah ada.
+  ///
+  /// [walletId] dan [goalId] saling meniadakan: tepat satu harus diisi.
+  /// Pengeluaran boleh dibayar dari tabungan, dengan syarat dananya cukup —
+  /// diperiksa **di dalam** transaksi database supaya dua penyimpanan yang
+  /// berjalan berdekatan tidak sama-sama lolos.
+  ///
+  /// [id] pada baris yang sedang diubah tidak dihitung sebagai pemakaian saat
+  /// memeriksa sisa dana tabungan: mengubah nominal 30.000 menjadi 60.000 pada
+  /// tabungan 100.000 harus boleh, karena 30.000 milik baris itu sendiri.
   Future<String> simpan({
     String? id,
     required String tipe,
     required int nominal,
-    required String walletId,
+    String? walletId,
+    String? goalId,
     required String categoryId,
     String? catatan,
     required DateTime terjadiPada,
     String sumber = SumberTransaksi.manual,
   }) async {
+    if (nominal <= 0) {
+      throw ArgumentError.value(
+        nominal,
+        'nominal',
+        'Nominal transaksi harus lebih besar dari nol.',
+      );
+    }
+    if ((walletId == null) == (goalId == null)) {
+      throw ArgumentError(
+        'Transaksi harus punya tepat satu sumber dana: dompet atau tabungan.',
+      );
+    }
+    if (goalId != null && tipe != TipeTransaksi.pengeluaran) {
+      throw ArgumentError.value(
+        tipe,
+        'tipe',
+        'Pemasukan hanya bisa masuk ke dompet. Menambah dana tabungan '
+            'dilakukan dari halaman target.',
+      );
+    }
+
     final sekarang = DateTime.now().millisecondsSinceEpoch;
     final waktu = terjadiPada.millisecondsSinceEpoch;
 
-    if (id == null) {
-      final baru = _uuid.v4();
-      await _db
-          .into(_db.transactions)
-          .insert(
-            TransactionsCompanion.insert(
-              id: baru,
-              tipe: tipe,
-              nominal: nominal,
-              walletId: walletId,
-              categoryId: categoryId,
-              catatan: Value(catatan),
-              terjadiPada: waktu,
-              sumber: Value(sumber),
-              dibuatPada: sekarang,
-              diubahPada: sekarang,
-            ),
+    return _db.transaction(() async {
+      if (goalId != null) {
+        final tersedia = await danaTabungan(goalId, kecualiTransaksi: id);
+        if (nominal > tersedia) {
+          throw DanaTidakCukupFailure(
+            'Dana tabungan tidak cukup. Tersisa '
+            '${formatRupiah(tersedia)}.',
           );
-      return baru;
-    }
+        }
+      }
 
-    await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
-      TransactionsCompanion(
-        tipe: Value(tipe),
-        nominal: Value(nominal),
-        walletId: Value(walletId),
-        categoryId: Value(categoryId),
-        catatan: Value(catatan),
-        terjadiPada: Value(waktu),
-        diubahPada: Value(sekarang),
-      ),
-    );
-    return id;
+      if (id == null) {
+        final baru = _uuid.v4();
+        await _db
+            .into(_db.transactions)
+            .insert(
+              TransactionsCompanion.insert(
+                id: baru,
+                tipe: tipe,
+                nominal: nominal,
+                walletId: Value(walletId),
+                goalId: Value(goalId),
+                categoryId: categoryId,
+                catatan: Value(catatan),
+                terjadiPada: waktu,
+                sumber: Value(sumber),
+                dibuatPada: sekarang,
+                diubahPada: sekarang,
+              ),
+            );
+        return baru;
+      }
+
+      await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
+        TransactionsCompanion(
+          tipe: Value(tipe),
+          nominal: Value(nominal),
+          walletId: Value(walletId),
+          goalId: Value(goalId),
+          categoryId: Value(categoryId),
+          catatan: Value(catatan),
+          terjadiPada: Value(waktu),
+          diubahPada: Value(sekarang),
+        ),
+      );
+      return id;
+    });
+  }
+
+  /// Dana tabungan yang masih bisa dipakai.
+  ///
+  /// Saldo target = jumlah setoran aktif − pengeluaran yang dibayar dari target
+  /// itu. [kecualiTransaksi] dipakai saat mengubah baris: nominal baris itu
+  /// dianggap belum terpakai sehingga perubahan naik tetap bisa disimpan.
+  Future<int> danaTabungan(
+    String goalId, {
+    String? kecualiTransaksi,
+  }) async {
+    final hasil = await _db
+        .customSelect(
+          '''
+SELECT
+  COALESCE((SELECT SUM(nominal) FROM saving_contributions
+      WHERE goal_id = ? AND dihapus_pada IS NULL), 0)
+  - COALESCE((SELECT SUM(nominal) FROM transactions
+      WHERE goal_id = ? AND tipe = 'pengeluaran' AND dihapus_pada IS NULL
+        AND (? IS NULL OR id <> ?)), 0)
+  AS tersedia
+''',
+          variables: [
+            Variable<String>(goalId),
+            Variable<String>(goalId),
+            Variable<String>(kecualiTransaksi),
+            Variable<String>(kecualiTransaksi),
+          ],
+          readsFrom: {_db.savingContributions, _db.transactions},
+        )
+        .getSingle();
+    return hasil.read<int>('tersedia');
   }
 
   Future<void> hapus(String id) async {

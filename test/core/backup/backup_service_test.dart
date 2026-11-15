@@ -8,6 +8,7 @@ import 'package:acisku/core/db/tables.dart';
 import 'package:acisku/core/errors/failure.dart';
 import 'package:acisku/core/settings/pengingat.dart';
 import 'package:acisku/core/settings/settings_repository.dart';
+import 'package:acisku/features/goals/data/goal_repository.dart';
 import 'package:acisku/features/transactions/data/transaction_repository.dart';
 import 'package:acisku/features/wallets/data/wallet_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1196,6 +1197,61 @@ void main() {
 
       expect(await db.select(db.wallets).get(), hasLength(1));
       expect(await db.select(db.transactions).get(), hasLength(1));
+    });
+
+    test('transaksi bersumber tabungan ikut tersimpan dan pulih', () async {
+      // Sumber dana tabungan harus bertahan melewati cadangan: kalau `goal_id`
+      // hilang, pengeluaran itu berubah menjadi tanpa sumber dan ditolak saat
+      // dipulihkan (atau lebih buruk, memotong dompet yang salah).
+      final goalId = await GoalRepository(db).simpan(
+        nama: 'Liburan',
+        targetNominal: 500000,
+        ikon: 'savings',
+        warna: 1,
+      );
+      // Dana harus ada lebih dulu: pengeluaran dari tabungan tidak boleh
+      // melebihi dana yang terkumpul.
+      await GoalRepository(
+        db,
+      ).tambahDana(goalId: goalId, nominal: 100000);
+      await TransactionRepository(db).simpan(
+        tipe: TipeTransaksi.pengeluaran,
+        nominal: 25000,
+        goalId: goalId,
+        categoryId: await kategoriPertama(TipeTransaksi.pengeluaran),
+        terjadiPada: DateTime(2026, 3, 10),
+      );
+
+      final service = layanan(biasa());
+      final isi = await service.muatan();
+      final baris = (isi['transactions']! as List).single as Map;
+      expect(baris['goal_id'], goalId);
+      expect(baris['wallet_id'], isNull);
+
+      // Pulihkan ke database yang sudah dikosongkan: sumber tabungan tetap ada.
+      await db.hapusSeluruhData();
+      await service.pulihkan(isi);
+
+      final pulih = (await db.select(db.transactions).get()).single;
+      expect(pulih.goalId, goalId);
+      expect(pulih.walletId, isNull);
+    });
+
+    test('cadangan dengan dua sumber dana ditolak', () async {
+      final isi = muatan(
+        transaksi: {
+          'id': 't1',
+          'tipe': TipeTransaksi.pengeluaran,
+          'nominal': 1000,
+          'wallet_id': 'w1',
+          'goal_id': 'g1',
+          'category_id': 'k1',
+          'terjadi_pada': 1,
+          'dibuat_pada': 1,
+          'diubah_pada': 1,
+        },
+      );
+      await tolak(isi, 'sumber dana');
     });
   });
 }

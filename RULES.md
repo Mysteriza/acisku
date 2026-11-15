@@ -717,6 +717,29 @@ Kalau sebuah kata tidak menambah informasi, hapus.
       nominalnya tidak dikarang, karena penyalinan tabel akan gagal total bila
       ada satu pelanggar. Tabel arsip hanya muncul di perangkat yang memang
       punya baris rusak, tidak pernah dibaca aplikasi, dan tidak ikut cadangan.
+11. **Sumber dana transaksi: tepat satu — dompet atau tabungan.**
+   `transactions.wallet_id` dan `transactions.goal_id` saling meniadakan, dan
+   itu dijaga `CHECK` di database, bukan hanya oleh formulir.
+   - **Pengeluaran boleh dibayar dari dana target tabungan.** Saldo dompet
+     **tidak** berkurang: uangnya sudah keluar dari dompet saat disetorkan ke
+     target. Memotong dompet lagi berarti menghitung satu rupiah dua kali.
+   - **Saldo tabungan = setoran aktif − pengeluaran bersumber tabungan itu**
+     (`GoalRepository.watchProgres`, `TransactionRepository.danaTabungan`).
+     Keduanya memakai rumus yang sama, jadi angka di Beranda dan batas di
+     formulir tidak bisa berbeda.
+   - **Dana tidak boleh minus.** Diperiksa **di dalam** transaksi database, dan
+     baris yang sedang diubah tidak dihitung sebagai pemakaian — menaikkan
+     nominal 30.000 menjadi 60.000 pada tabungan 100.000 harus boleh. Pelanggaran
+     melempar `DanaTidakCukupFailure` yang menyebut sisa dana sebenarnya.
+   - **Pemasukan wajib bersumber dompet.** Menambah dana tabungan adalah
+     setoran, dan jalurnya sudah ada di halaman target. `CHECK`
+     `tipe <> 'pemasukan' OR wallet_id IS NOT NULL` menutup jalan itu.
+   - Pemindahan tabungan → dompet tetap lewat **Tarik dana** di halaman target;
+     tidak ada jalan kedua di tab Transfer.
+   - **Cadangan versi 3** membawa `goal_id`. Saat memulihkan, target tabungan
+     disisipkan **sebelum** transaksi — kunci asing `goal_id` menunjuk tabel itu.
+   - Baris riwayat menampilkan nama tabungan, bukan nama dompet, supaya sumber
+     uangnya jelas. Target yang sudah dihapus tampil sebagai "Sumber dihapus".
 
 ## 6. Aturan keamanan
 
