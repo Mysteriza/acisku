@@ -18,9 +18,10 @@ class TransactionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final pemasukan = baris.transaksi.tipe == TipeTransaksi.pemasukan;
-    final warna = pemasukan
-        ? tema.colorScheme.secondary
-        : tema.colorScheme.error;
+    final penyesuaian = baris.transaksi.sumber == SumberTransaksi.penyesuaian;
+    final warna = penyesuaian
+        ? tema.colorScheme.onSurfaceVariant
+        : (pemasukan ? tema.colorScheme.secondary : tema.colorScheme.error);
 
     return InkWell(
       onTap: onTap,
@@ -96,10 +97,14 @@ class TransactionTile extends StatelessWidget {
             ),
             const SizedBox(width: Spacing.sm),
             Text(
-              formatRupiahBertanda(
-                baris.transaksi.nominal,
-                pemasukan: pemasukan,
-              ),
+              // Penyesuaian bukan pemasukan/pengeluaran: tandanya "±" dan
+              // warnanya netral supaya tidak terbaca sebagai belanja.
+              penyesuaian
+                  ? '±${formatRupiah(baris.transaksi.nominal)}'
+                  : formatRupiahBertanda(
+                      baris.transaksi.nominal,
+                      pemasukan: pemasukan,
+                    ),
               style: tema.textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: warna,
