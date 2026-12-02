@@ -223,7 +223,7 @@ class NotificationService {
     }
   }
 
-  /// Menjadwalkan ringkasan saldo tiap malam pada jam yang dipilih.
+  /// Menjadwalkan ringkasan saldo pada jam yang dipilih pengguna.
   ///
   /// Isi notifikasi disusun saat penjadwalan, bukan saat berbunyi. Karena itu
   /// pemanggil wajib menjadwalkan ulang setiap kali saldo berubah atau halaman
@@ -261,14 +261,14 @@ class NotificationService {
 
     await _plugin.zonedSchedule(
       id: idRingkasanMalam,
-      title: 'Ringkasan malam',
+      title: 'Ringkasan saldo',
       body: 'Sisa saldo semua dompet: ${formatRupiah(totalSaldo)}',
       scheduledDate: jadwal,
       notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           _kanalRingkasan,
           'Ringkasan saldo malam',
-          channelDescription: 'Sisa saldo semua dompet setiap malam',
+          channelDescription: 'Sisa saldo semua dompet pada jam pilihan',
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
         ),

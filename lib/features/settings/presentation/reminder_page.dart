@@ -246,9 +246,10 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                         value: _ringkasanAktif,
                         onChanged: _setRingkasanAktif,
                         secondary: const Icon(Icons.nights_stay_outlined),
-                        title: const Text('Ringkasan malam'),
+                        title: const Text('Ringkasan saldo'),
                         subtitle: const Text(
-                          'Sisa saldo semua dompet, dikirim tiap malam.',
+                          'Sisa saldo semua dompet, dikirim pada jam yang '
+                          'dipilih.',
                         ),
                       ),
                       if (_ringkasanAktif) ...[

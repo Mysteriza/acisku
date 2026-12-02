@@ -34,7 +34,7 @@ Future<void> susunUlangPengingat(WidgetRef ref) async {
   final layanan = NotificationService();
   await layanan.jadwalkanDaftar(daftar);
 
-  // Ringkasan malam ikut disusun ulang: jadwalnya hidup di sistem, bukan di
+  // Ringkasan saldo ikut disusun ulang: jadwalnya hidup di sistem, bukan di
   // database yang baru saja diganti.
   if (await repo.ringkasanMalamAktif()) {
     final db = await ref.read(appDatabaseProvider.future);

@@ -54,7 +54,7 @@ Future<void> _segarkan(WidgetRef ref) async {
   );
 }
 
-/// Menjaga isi ringkasan malam mengikuti saldo terakhir.
+/// Menjaga isi ringkasan saldo mengikuti saldo terakhir.
 ///
 /// Fungsi ini ikut berjalan setiap kali angka widget disegarkan — setelah
 /// transaksi disimpan, dompet diubah, atau aplikasi dibuka — sehingga notifikasi

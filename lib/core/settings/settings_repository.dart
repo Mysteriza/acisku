@@ -127,7 +127,7 @@ class SettingsRepository {
     await _tulis(MetaKey.pengingatMenit, '$menit');
   }
 
-  // Ringkasan saldo tiap malam. Terpisah dari daftar pengingat karena isinya
+  // Ringkasan saldo harian. Terpisah dari daftar pengingat karena isinya
   // dihitung dari data, bukan pesan tetap yang ditulis pengguna.
   Future<bool> ringkasanMalamAktif() =>
       _bacaBool(MetaKey.ringkasanMalamAktif, bawaan: false);
