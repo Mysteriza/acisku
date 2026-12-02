@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/debug/log_debug.dart';
 
 /// Akses kategori. Kategori bawaan tidak boleh dihapus.
 class CategoryRepository {
@@ -26,6 +27,9 @@ class CategoryRepository {
     required String ikon,
     required int warna,
   }) async {
+    LogDebug.instance.info(
+      '[aksi] simpan kategori $tipe (${id == null ? 'baru' : 'ubah'}).',
+    );
     final sekarang = DateTime.now().millisecondsSinceEpoch;
 
     if (id == null) {
@@ -89,6 +93,7 @@ class CategoryRepository {
   /// sehingga riwayat dan laporan tidak berubah, sementara kategori hilang dari
   /// pilihan baru.
   Future<void> hapus(String id) async {
+    LogDebug.instance.info('[aksi] hapus kategori.');
     final sekarang = DateTime.now().millisecondsSinceEpoch;
     await (_db.update(_db.categories)..where((t) => t.id.equals(id))).write(
       CategoriesCompanion(

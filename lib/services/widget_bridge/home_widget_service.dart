@@ -30,6 +30,16 @@ class HomeWidgetService {
   /// Nonce instalasi pada URI aksi widget, ditulis sisi Android (`AksiWidget`).
   static const String kunciNonceAksi = 'w_nonce_aksi';
 
+  /// Cermin sakelar mode debugging untuk sisi Android.
+  ///
+  /// `LogDebug` menandai mode lewat berkas di penyimpanan aplikasi, sedangkan
+  /// `NotifikasiBankService` berjalan tanpa mesin Flutter. Nilai ini yang
+  /// dibacanya sebelum menulis catatan aktivitas.
+  static const String kunciDebugAktif = 'w_debug';
+
+  /// Catatan aktivitas latar belakang dari sisi Android, satu baris per event.
+  static const String kunciLogBank = 'w_log_bank';
+
   /// Dibaca `NotifikasiBankService` (Kotlin) sebelum memproses notifikasi.
   /// Disimpan di penyimpanan yang sama supaya satu sakelar cukup.
   static const String kunciBacaBank = 'w_baca_bank';
@@ -146,6 +156,27 @@ class HomeWidgetService {
 
   /// Ketukan pada widget saat aplikasi sudah berjalan.
   static Stream<Uri?> get ketukan => HomeWidget.widgetClicked;
+
+  /// Mengikuti sakelar mode debugging supaya sisi Android tahu harus mencatat.
+  static Future<void> setDebugAktif(bool nilai) =>
+      HomeWidget.saveWidgetData<String>(kunciDebugAktif, nilai ? '1' : '0');
+
+  /// Mengambil catatan aktivitas Android lalu mengosongkannya.
+  ///
+  /// Hanya berisi label bank dan hasil tafsir, tanpa nominal atau isi pesan.
+  static Future<List<String>> ambilLogBank() async {
+    try {
+      final mentah = await HomeWidget.getWidgetData<String>(kunciLogBank);
+      if (mentah == null || mentah.isEmpty) return const [];
+      await HomeWidget.saveWidgetData<String>(kunciLogBank, null);
+      return mentah
+          .split('\n')
+          .where((baris) => baris.trim().isNotEmpty)
+          .toList();
+    } on Object {
+      return const [];
+    }
+  }
 
   /// Nonce instalasi, atau `null` bila widget belum pernah digambar.
   static Future<String?> nonceAksi() async {

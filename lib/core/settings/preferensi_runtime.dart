@@ -59,6 +59,7 @@ Future<void> terapkanSakelarAndroid(WidgetRef ref) async {
   if (debug != LogDebug.instance.aktif) {
     await LogDebug.instance.setAktif(debug);
   }
+  await HomeWidgetService.setDebugAktif(debug);
 }
 
 /// Menerapkan semua preferensi yang bisa berubah saat aplikasi berjalan.

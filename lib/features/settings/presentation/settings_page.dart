@@ -142,6 +142,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
 
   Future<void> _setDebug(bool nilai) async {
     await LogDebug.instance.setAktif(nilai);
+    await HomeWidgetService.setDebugAktif(LogDebug.instance.aktif);
     final repo = await ref.read(settingsRepositoryProvider.future);
     await repo.setDebugAktif(LogDebug.instance.aktif);
     if (!mounted) return;
@@ -189,6 +190,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   }
 
   Future<void> _setTema(ThemeMode mode) async {
+    LogDebug.instance.info('[setelan] tema ${mode.name}.');
     ref.read(temaProvider.notifier).state = mode;
     final repo = await ref.read(settingsRepositoryProvider.future);
     await repo.setTema(switch (mode) {
@@ -208,12 +210,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       );
       return;
     }
+    LogDebug.instance.info('[setelan] biometrik ${nilai ? 'nyala' : 'mati'}.');
     setState(() => _biometrik = nilai);
     final repo = await ref.read(settingsRepositoryProvider.future);
     await repo.setBiometrikAktif(nilai);
   }
 
   Future<void> _setAutoLock(int detik) async {
+    LogDebug.instance.info('[setelan] kunci otomatis $detik detik.');
     setState(() => _autoLock = detik);
     final repo = await ref.read(settingsRepositoryProvider.future);
     await repo.setAutoLockDetik(detik);
@@ -335,7 +339,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             onTap: () async {
               await Navigator.of(
                 context,
-              ).push(MaterialPageRoute<void>(builder: (_) => const PinPage()));
+              ).push(MaterialPageRoute<void>(settings: const RouteSettings(name: 'PIN aplikasi'), builder: (_) => const PinPage()));
               if (mounted) await _muatPreferensi();
             },
           ),
@@ -378,21 +382,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             ikon: Icons.account_balance_wallet_outlined,
             judul: 'Dompet',
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const WalletFormPage()),
+              MaterialPageRoute<void>(settings: const RouteSettings(name: 'Form dompet'), builder: (_) => const WalletFormPage()),
             ),
           ),
           _Tautan(
             ikon: Icons.category_outlined,
             judul: 'Kategori',
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const CategoryPage()),
+              MaterialPageRoute<void>(settings: const RouteSettings(name: 'Kategori'), builder: (_) => const CategoryPage()),
             ),
           ),
           _Tautan(
             ikon: Icons.savings_outlined,
             judul: 'Target tabungan',
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const GoalFormPage()),
+              MaterialPageRoute<void>(settings: const RouteSettings(name: 'Target tabungan'), builder: (_) => const GoalFormPage()),
             ),
           ),
           _Tautan(
@@ -409,7 +413,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                       '${formatJam(_terakhirBackup!)}',
             onTap: () async {
               await Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const BackupPage()),
+                MaterialPageRoute<void>(settings: const RouteSettings(name: 'Cadangan'), builder: (_) => const BackupPage()),
               );
               // Waktu cadangan bisa berubah dari halaman itu.
               if (mounted) await _muatPreferensi();
@@ -419,7 +423,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             ikon: Icons.notifications_outlined,
             judul: 'Pengingat harian',
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const ReminderPage()),
+              MaterialPageRoute<void>(settings: const RouteSettings(name: 'Pengingat'), builder: (_) => const ReminderPage()),
             ),
           ),
           SwitchListTile(
@@ -453,7 +457,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                 ? 'Terbuka untuk dibaca dan disalin'
                 : 'Nyalakan Mode debugging untuk mulai mencatat',
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const DebugLogPage()),
+              MaterialPageRoute<void>(settings: const RouteSettings(name: 'Log debug'), builder: (_) => const DebugLogPage()),
             ),
           ),
           const SizedBox(height: Spacing.lg),
@@ -464,7 +468,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             judul: 'Sumber AI',
             keterangan: 'Google AI, Groq, OpenRouter, DeepSeek',
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const AiSettingsPage()),
+              MaterialPageRoute<void>(settings: const RouteSettings(name: 'Sumber AI'), builder: (_) => const AiSettingsPage()),
             ),
           ),
           const SizedBox(height: Spacing.xl),

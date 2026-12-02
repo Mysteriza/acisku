@@ -63,6 +63,7 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
       if (mounted) {
         unawaited(_periksaAksiWidget());
         _periksaAksiNotifikasi();
+        unawaited(_catatLogBank());
       }
     });
   }
@@ -84,6 +85,7 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
       // penanda aksi: aktivitas menerima intent baru, bukan alur Dart.
       unawaited(_periksaAksiWidget());
       _periksaAksiNotifikasi();
+      unawaited(_catatLogBank());
       return;
     }
 
@@ -93,6 +95,15 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       unawaited(ref.read(backupOtomatisProvider).jalankan());
+    }
+  }
+
+  /// Menyalin catatan aktivitas yang dibuat sisi Android saat aplikasi tidak
+  /// berjalan (pembaca notifikasi bank) ke `debug.log`.
+  Future<void> _catatLogBank() async {
+    final baris = await HomeWidgetService.ambilLogBank();
+    for (final isi in baris) {
+      LogDebug.instance.info('[bank] $isi');
     }
   }
 
@@ -212,6 +223,9 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     _formTerbuka = true;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: RouteSettings(
+          name: awalan == null ? 'Tambah Transaksi' : 'Catat dari bank',
+        ),
         builder: (_) => AddTransactionPage(awalan: awalan),
         fullscreenDialog: true,
       ),

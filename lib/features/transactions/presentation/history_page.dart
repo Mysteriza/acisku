@@ -576,6 +576,7 @@ class _DaftarHari extends ConsumerWidget {
               baris: b,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
+                  settings: const RouteSettings(name: 'Ubah transaksi'),
                   builder: (_) =>
                       AddTransactionPage(transaksiId: b.transaksi.id),
                 ),
@@ -652,6 +653,7 @@ class _HasilPencarian extends ConsumerWidget {
                     baris: transaksi,
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
+                        settings: const RouteSettings(name: 'Ubah transaksi'),
                         builder: (_) => AddTransactionPage(
                           transaksiId: transaksi.transaksi.id,
                         ),

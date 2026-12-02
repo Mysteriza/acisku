@@ -40,9 +40,13 @@ class _HomePageState extends ConsumerState<HomePage> {
     setState(() => _hari = baru);
   }
 
-  Future<void> _buka(Widget halaman) =>
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => halaman));
+  Future<void> _buka(Widget halaman, String nama) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          settings: RouteSettings(name: nama),
+          builder: (_) => halaman,
+        ),
+      );
 
   /// Kartu pertama selalu total saldo, diikuti tiap dompet sesuai urutan.
   ///
@@ -183,7 +187,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           KepalaSeksi(
             judul: 'Target Tabungan',
             aksi: 'Kelola',
-            onAksi: () => _buka(const GoalFormPage()),
+            onAksi: () => _buka(const GoalFormPage(), 'Target tabungan'),
           ),
           const _DaftarTarget(),
           const SizedBox(height: Spacing.lg),
@@ -192,7 +196,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ? 'Transaksi Hari Ini'
                 : labelHari(_hari),
             aksi: 'Lihat semua',
-            onAksi: () => _buka(const HistoryPage()),
+            onAksi: () => _buka(const HistoryPage(), 'Riwayat'),
           ),
           Row(
             children: [

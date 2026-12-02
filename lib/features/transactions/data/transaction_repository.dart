@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/debug/log_debug.dart';
 import '../../../core/db/tables.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/format/rupiah.dart';
@@ -212,6 +213,7 @@ class TransactionRepository {
   ///
   /// Barisnya tetap ada; hanya catatannya yang dikosongkan.
   Future<int> hapusCatatan(String catatan, {required String tipe}) async {
+    LogDebug.instance.info('[aksi] hapus catatan ($tipe).');
     final sekarang = DateTime.now().millisecondsSinceEpoch;
 
     if (_pindahDana(tipe)) {
@@ -334,6 +336,9 @@ LIMIT ?
     required DateTime terjadiPada,
     String sumber = SumberTransaksi.manual,
   }) async {
+    LogDebug.instance.info(
+      '[aksi] simpan transaksi $tipe${id == null ? ' baru' : ' (ubah)'}.',
+    );
     if (nominal <= 0) {
       throw ArgumentError.value(
         nominal,
@@ -440,6 +445,7 @@ SELECT
   }
 
   Future<void> hapus(String id) async {
+    LogDebug.instance.info('[aksi] hapus transaksi.');
     final sekarang = DateTime.now().millisecondsSinceEpoch;
     await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
       TransactionsCompanion(
@@ -457,6 +463,9 @@ SELECT
     String? catatan,
     required DateTime terjadiPada,
   }) async {
+    LogDebug.instance.info(
+      '[aksi] simpan transfer${id == null ? ' baru' : ' (ubah)'}.',
+    );
     // Transfer ke dompet yang sama tidak mengubah saldo apa pun, tetapi
     // meninggalkan dua baris riwayat yang membingungkan. UI sudah menolaknya;
     // pemeriksaan di sini menutup jalur lain (impor, kode masa depan).
@@ -525,6 +534,7 @@ SELECT
 
   /// Hapus permanen semua transaksi (reset, bukan soft delete).
   Future<void> hapusSemua() async {
+    LogDebug.instance.info('[aksi] hapus semua transaksi.');
     await _db.delete(_db.transactions).go();
     await _db.delete(_db.transfers).go();
   }

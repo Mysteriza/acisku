@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/format/tanggal.dart';
 import '../../../core/providers.dart';
@@ -114,6 +115,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
     _gulirKeBawah();
 
     try {
+      LogDebug.instance.info('[ai] kirim pertanyaan.');
       final rotasi = await ref.read(rotasiAiProvider.future);
 
       // Sumber AI berputar: kunci yang bermasalah dilewati, sumber berikutnya
@@ -131,6 +133,9 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
 
       if (!mounted) return;
       final sumber = jawaban.sumber;
+      LogDebug.instance.info(
+        '[ai] jawaban dari ${sumber?.penyedia.nama ?? 'sumber lama'}.',
+      );
       setState(() {
         _pesan.add(
           ChatMessage.asisten(
@@ -143,6 +148,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
         _sibuk = false;
       });
     } on AciskuFailure catch (e) {
+      LogDebug.instance.galat('[ai] gagal', e);
       if (!mounted) return;
       setState(() {
         _pesan.add(ChatMessage.galat(e.pesan));
@@ -261,6 +267,9 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                           FilledButton.tonalIcon(
                             onPressed: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
+                                settings: const RouteSettings(
+                                  name: 'Sumber AI',
+                                ),
                                 builder: (_) => const AiSettingsPage(),
                               ),
                             ),

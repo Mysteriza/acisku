@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/backup/backup_remote.dart';
 import '../../../core/backup/backup_service.dart';
+import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/format/tanggal.dart';
 import '../../../core/providers.dart';
@@ -89,6 +90,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     try {
       final layanan = await _layanan();
       await layanan.simpanTokenTerverifikasi(isi);
+      LogDebug.instance.info('[cadangan] token disimpan.');
       if (!mounted) return;
 
       setState(() {
@@ -132,6 +134,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     if (yakin != true || !mounted) return;
 
     await (await _layanan()).hapusToken();
+    LogDebug.instance.info('[cadangan] token dihapus.');
     if (!mounted) return;
 
     setState(() {

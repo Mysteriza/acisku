@@ -550,6 +550,7 @@ class _IsiLaporan extends StatelessWidget {
             trailing: Text(formatRupiah(t.nominal)),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
+                settings: const RouteSettings(name: 'Ubah transaksi'),
                 builder: (_) => AddTransactionPage(transaksiId: t.transaksiId),
               ),
             ),

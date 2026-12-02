@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/debug/log_debug.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/pin_pad.dart';
@@ -159,6 +160,9 @@ class _PinPageState extends ConsumerState<PinPage> {
     final hasher = ref.read(pinHasherProvider);
     await hasher.setPin(_pinBaru);
     await hasher.resetGagal();
+    LogDebug.instance.info(
+      '[keamanan] PIN ${_adaPin ? 'diperbarui' : 'diaktifkan'}.',
+    );
     ref.read(pembaruanKeamananProvider.notifier).state++;
 
     if (!mounted) return;
@@ -198,6 +202,7 @@ class _PinPageState extends ConsumerState<PinPage> {
 
     setState(() => _sibuk = true);
     await ref.read(pinHasherProvider).hapus();
+    LogDebug.instance.info('[keamanan] PIN dimatikan.');
     final repo = await ref.read(settingsRepositoryProvider.future);
     await repo.setBiometrikAktif(false);
     ref.read(pembaruanKeamananProvider.notifier).state++;

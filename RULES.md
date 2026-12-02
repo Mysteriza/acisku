@@ -1021,10 +1021,14 @@ menjalankan apa pun; jangan berasumsi mesin besar.
    tidak menghabiskan penyimpanan bila dibiarkan menyala berhari-hari.
 3. Halaman **Log debug** menampilkan isinya dan bisa menyalin seluruh log — itu
    jalur yang dipakai saat meminta bantuan atau menyerahkan log ke agen AI.
-4. Yang dicatat: pembukaan aplikasi, galat kerangka dan galat tak tertangani,
-   hasil backup/pemulihan, transaksi tersimpan/gagal, kandidat notifikasi bank,
-   dan perubahan sakelar. **Jangan** mencatat PIN, token, atau isi catatan
-   keuangan.
+4. Yang dicatat: pembukaan aplikasi, **perpindahan halaman** lewat
+   `PencatatNavigasi`, **siklus aplikasi** (ke depan, tidak aktif, ke latar,
+   tersembunyi, dilepas), kunci otomatis, aksi simpan/ubah/hapus transaksi,
+   dompet, kategori, dan target, hasil backup/pemulihan, Asisten AI, pengingat,
+   galat kerangka dan galat tak tertangani, serta **aktivitas latar belakang**
+   pembaca notifikasi bank (lewat `w_log_bank` di penyimpanan widget, lalu
+   disalin ke `debug.log` saat aplikasi dibuka). **Jangan** mencatat PIN, token,
+   nominal, atau isi catatan keuangan.
 5. Mode ini untuk diagnosis, bukan pemakaian sehari-hari: default mati, dan
    fitur baru wajib memakai `LogDebug` alih-alih `print`.
 

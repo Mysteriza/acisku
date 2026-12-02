@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/debug/log_debug.dart';
 
 /// Progres satu target tabungan, dirujuk lewat id targetnya.
 typedef ProgresTarget = ({String goalId, int terkumpul, int target});
@@ -110,6 +111,9 @@ WHERE g.dihapus_pada IS NULL
     required String ikon,
     required int warna,
   }) async {
+    LogDebug.instance.info(
+      '[aksi] simpan target (${id == null ? 'baru' : 'ubah'}).',
+    );
     final sekarang = DateTime.now().millisecondsSinceEpoch;
 
     if (id == null) {
@@ -157,6 +161,7 @@ WHERE g.dihapus_pada IS NULL
     String? catatan,
     DateTime? terjadiPada,
   }) async {
+    LogDebug.instance.info('[aksi] tambah dana target.');
     await _catatSetoran(
       goalId: goalId,
       walletId: walletId,
@@ -178,6 +183,7 @@ WHERE g.dihapus_pada IS NULL
     String? catatan,
     DateTime? terjadiPada,
   }) async {
+    LogDebug.instance.info('[aksi] tarik dana target.');
     if (nominal <= 0) return;
     await _catatSetoran(
       goalId: goalId,
@@ -241,6 +247,7 @@ WHERE g.dihapus_pada IS NULL
   /// Menghapus satu setoran. Uangnya otomatis kembali ke dompet asal karena
   /// saldo dompet hanya menjumlahkan setoran yang belum dihapus.
   Future<void> hapusSetoran(String id) async {
+    LogDebug.instance.info('[aksi] hapus setoran target.');
     final sekarang = DateTime.now().millisecondsSinceEpoch;
     final setoran = await (_db.select(
       _db.savingContributions,
@@ -325,6 +332,7 @@ SELECT
   /// Keduanya dikerjakan dalam satu transaksi: gagal di tengah berarti tidak
   /// ada yang berubah.
   Future<void> hapus(String id) async {
+    LogDebug.instance.info('[aksi] hapus target.');
     final sekarang = DateTime.now().millisecondsSinceEpoch;
 
     await _db.transaction(() async {

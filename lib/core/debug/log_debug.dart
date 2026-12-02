@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Tingkat catatan debug. Hanya tiga tingkat: cukup untuk memisahkan arus
@@ -182,4 +183,39 @@ class LogDebug {
 
   Future<File> _berkasPenanda() async =>
       File('${(await _direktori()).path}/$namaPenanda');
+}
+
+/// Mencatat perpindahan halaman saat mode debugging menyala.
+///
+/// Nama diambil dari [RouteSettings.name]; halaman yang tidak diberi nama tetap
+/// tercatat sebagai jenis route-nya supaya urutan kejadian tidak bolong.
+class PencatatNavigasi extends NavigatorObserver {
+  PencatatNavigasi();
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? sebelumnya) {
+    LogDebug.instance.info('[layar] buka ${_nama(route)}');
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? sebelumnya) {
+    LogDebug.instance.info('[layar] tutup ${_nama(route)}');
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (newRoute == null) return;
+    LogDebug.instance.info('[layar] ganti ${_nama(newRoute)}');
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? sebelumnya) {
+    LogDebug.instance.info('[layar] lepas ${_nama(route)}');
+  }
+
+  String _nama(Route<dynamic> route) {
+    final nama = route.settings.name;
+    if (nama != null && nama.isNotEmpty) return nama;
+    return route.runtimeType.toString();
+  }
 }

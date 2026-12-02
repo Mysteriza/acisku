@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/debug/log_debug.dart';
 import '../../../core/providers.dart';
 import '../../../core/settings/pengingat.dart';
 import '../../../core/theme/metrics.dart';
@@ -91,6 +92,10 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
     }
 
     await repo.setPengingatDaftar(baru);
+    LogDebug.instance.info(
+      '[pengingat] disimpan: ${baru.length} jadwal, '
+      '${baru.where((p) => p.aktif).length} aktif.',
+    );
     await _layanan.jadwalkanDaftar(baru);
 
     final boleh = await _layanan.canScheduleExact();

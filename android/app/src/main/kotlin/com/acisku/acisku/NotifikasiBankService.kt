@@ -11,6 +11,8 @@ import android.service.notification.StatusBarNotification
 import es.antonborri.home_widget.HomeWidgetPlugin
 import org.json.JSONObject
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 /**
@@ -32,7 +34,10 @@ class NotifikasiBankService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val paket = sbn?.packageName ?: return
         val bank = Bank.dariPaket(paket) ?: return
-        if (!PreferensiBank.aktif(this)) return
+        if (!PreferensiBank.aktif(this)) {
+            PreferensiBank.catatLog(this, "${bank.label}: diabaikan, sakelar mati")
+            return
+        }
 
         val ekstra = sbn.notification?.extras ?: return
         val judul = ekstra.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
@@ -44,7 +49,15 @@ class NotifikasiBankService : NotificationListenerService() {
             )?.toString().orEmpty()
         if (teks.isBlank()) return
 
-        val hasil = PenafsirBank.tafsir(judul, teks) ?: return
+        val hasil = PenafsirBank.tafsir(judul, teks)
+        if (hasil == null) {
+            PreferensiBank.catatLog(this, "${bank.label}: teks tidak dikenali")
+            return
+        }
+        PreferensiBank.catatLog(
+            this,
+            "${bank.label}: transaksi terdeteksi (${hasil.tipe})",
+        )
         PreferensiBank.simpanKandidat(this, bank, hasil)
         tampilkanPermintaan(bank, hasil)
     }
@@ -259,9 +272,30 @@ internal object PenafsirBank {
 internal object PreferensiBank {
     const val KUNCI_AKTIF = "w_baca_bank"
     const val KUNCI_KANDIDAT = "w_kandidat_bank"
+    const val KUNCI_DEBUG = "w_debug"
+    const val KUNCI_LOG = "w_log_bank"
+    private const val BATAS_BARIS_LOG = 20
 
     fun aktif(context: Context): Boolean =
         HomeWidgetPlugin.getData(context).getString(KUNCI_AKTIF, "0") == "1"
+
+    /**
+     * Catatan aktivitas untuk `debug.log`, ditulis saat aplikasi tidak berjalan.
+     *
+     * Layanan ini hidup tanpa mesin Flutter, jadi barisnya dititipkan ke
+     * penyimpanan widget lalu dibaca Dart saat aplikasi dibuka. Hanya nama bank
+     * dan hasil tafsir yang dicatat — nominal dan isi pesan tidak pernah masuk.
+     */
+    fun catatLog(context: Context, pesan: String) {
+        val data = HomeWidgetPlugin.getData(context)
+        if (data.getString(KUNCI_DEBUG, "0") != "1") return
+        val jam = SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(Date())
+        val lama = data.getString(KUNCI_LOG, "").orEmpty()
+        val baris = (
+            lama.split('\n').filter { it.isNotBlank() } + "$jam $pesan"
+            ).takeLast(BATAS_BARIS_LOG)
+        data.edit().putString(KUNCI_LOG, baris.joinToString("\n")).apply()
+    }
 
     /**
      * Menyimpan kandidat transaksi untuk dibaca Dart.

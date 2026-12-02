@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/auto_lock.dart';
@@ -69,6 +70,10 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Dicatat sebelum gerbang: aktivitas latar belakang tetap perlu terlihat
+    // walau aplikasi sedang terkunci atau PIN belum aktif.
+    LogDebug.instance.info('[siklus] ${_namaStatus(state)}');
+
     // Hanya berlaku selama aplikasi terbuka. Kalau tahapnya sudah `terkunci`,
     // jangan menyentuh apa pun: menetapkan ulang tahap yang sama akan membangun
     // LockPage baru, dan itu me-reset hitungan percobaan sidik jari sehingga
@@ -88,6 +93,14 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     }
   }
 
+  static String _namaStatus(AppLifecycleState state) => switch (state) {
+    AppLifecycleState.resumed => 'aplikasi ke depan',
+    AppLifecycleState.inactive => 'aplikasi tidak aktif',
+    AppLifecycleState.paused => 'aplikasi ke latar',
+    AppLifecycleState.hidden => 'aplikasi tersembunyi',
+    AppLifecycleState.detached => 'aplikasi dilepas',
+  };
+
   /// Setelan "Kunci otomatis" dibaca saat dibutuhkan, jadi perubahan di
   /// Pengaturan langsung berlaku tanpa perlu membuka ulang aplikasi.
   Future<Duration> _bacaJeda() async {
@@ -104,9 +117,13 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     if (!mounted || keluar == null || keluar != _keluarPada) return;
 
     if (jeda <= Duration.zero) {
+      LogDebug.instance.info('[kunci] jeda nol, terkunci saat ditinggalkan.');
       _kunciSekarang();
       return;
     }
+    LogDebug.instance.info(
+      '[kunci] dijadwalkan dalam ${jeda.inSeconds} detik.',
+    );
     _timerKunci = Timer(jeda, () {
       if (_keluarPada != keluar) return;
       _kunciSekarang();
@@ -121,17 +138,21 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     final jeda = _jedaKunci > Duration.zero ? _jedaKunci : await _bacaJeda();
     if (!mounted || _tahap != _Tahap.siap) return;
 
-    if (perluKunciUlang(
+    final kunciUlang = perluKunciUlang(
       jeda: jeda,
       keluarPada: keluar,
       kembaliPada: DateTime.now(),
-    )) {
-      _kunciSekarang();
-    }
+    );
+    LogDebug.instance.info(
+      '[kunci] kembali setelah ${DateTime.now().difference(keluar).inSeconds} '
+      'detik, ${kunciUlang ? 'terkunci' : 'tetap terbuka'}.',
+    );
+    if (kunciUlang) _kunciSekarang();
   }
 
   void _kunciSekarang() {
     if (!mounted || _tahap != _Tahap.siap) return;
+    LogDebug.instance.info('[kunci] terkunci, halaman di atas Beranda ditutup.');
     // Kunci cadangan hanya hidup selama sesi terbuka; begitu aplikasi terkunci,
     // kuncinya dibuang dan PIN akan diminta lagi saat mencadangkan.
     ref.read(kunciCadanganProvider.notifier).lupakan();
@@ -239,6 +260,7 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
   }
 
   void _setelahTerbuka() {
+    LogDebug.instance.info('[kunci] terbuka.');
     // Kunci yang tertunda (timer) dibatalkan: aplikasi sudah terbuka, jadi
     // tidak boleh mengunci lagi hanya karena sisa waktu dari sesi sebelumnya.
     _timerKunci?.cancel();
