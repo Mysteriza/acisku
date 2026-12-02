@@ -266,10 +266,10 @@ Sumber:
    Nuansanya dipilih menurut kecerahan kartu (hijau muda di kartu gelap, hijau
    pekat di kartu terang) supaya tetap kontras.
 10. **Widget layar utama (diganti)**: isinya **angka total saldo tanpa
-    label** (`widget_total`), lencana **Masuk hari ini**, lencana
-    **Keluar hari ini**, dan
-    tombol **Catat Transaksi** yang menyerap sisa tinggi. Tanpa baris total,
-    salah satu elemen harus menyerap seluruh ruang dan terlihat kebesaran.
+    label** (`widget_total`, 30sp), lencana **Masuk hari ini**, lencana
+    **Keluar hari ini**, dan tombol **Catat Transaksi** dengan perbandingan
+    tinggi **3:2** (lencana lebih besar dari tombol). Tanpa baris total, salah
+    satu elemen harus menyerap seluruh ruang dan terlihat kebesaran.
     Tombol ⚙/transparansi tetap tidak ada. Ketukan tombol catat **langsung
     membuka form Tambah Transaksi**, termasuk saat aplikasi terkunci (lewat
     layar kunci lebih dulu).

@@ -5,7 +5,7 @@
 
     Angka total saldo tanpa label mengisi bagian atas supaya proporsinya
     seimbang: angka besar, dua lencana ringkasan, lalu tombol yang menyerap
-    sisa tinggi.
+    sisa tinggi dengan perbandingan 3:2 terhadap lencana.
     Tanpa baris total, salah satu elemen harus menyerap seluruh ruang dan
     terlihat kebesaran.
 
@@ -38,25 +38,26 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/widget_teks"
-            android:textSize="26sp"
+            android:textSize="30sp"
             android:textStyle="bold" />
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="0dp"
             android:layout_marginTop="10dp"
+            android:layout_weight="3"
             android:baselineAligned="false"
             android:orientation="horizontal">
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_marginEnd="5dp"
                 android:layout_weight="1"
                 android:background="@drawable/widget_lencana"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingVertical="7dp">
+                android:paddingVertical="8dp">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -73,19 +74,19 @@
                     android:gravity="center"
                     android:maxLines="1"
                     android:textColor="@color/widget_masuk"
-                    android:textSize="16sp"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_marginStart="5dp"
                 android:layout_weight="1"
                 android:background="@drawable/widget_lencana"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingVertical="7dp">
+                android:paddingVertical="8dp">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -102,7 +103,7 @@
                     android:gravity="center"
                     android:maxLines="1"
                     android:textColor="@color/widget_keluar"
-                    android:textSize="16sp"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
@@ -112,7 +113,7 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_marginTop="8dp"
-            android:layout_weight="1"
+            android:layout_weight="2"
             android:background="@drawable/widget_tombol"
             android:gravity="center"
             android:paddingHorizontal="0dp"
