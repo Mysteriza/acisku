@@ -265,8 +265,9 @@ Sumber:
    Warna wajib berbeda: lencana **Masuk hijau**, lencana **Keluar merah**.
    Nuansanya dipilih menurut kecerahan kartu (hijau muda di kartu gelap, hijau
    pekat di kartu terang) supaya tetap kontras.
-10. **Widget layar utama (diganti)**: isinya **Total saldo** (label kecil +
-    angka besar), lencana **Masuk hari ini**, lencana **Keluar hari ini**, dan
+10. **Widget layar utama (diganti)**: isinya **angka total saldo tanpa
+    label** (`widget_total`), lencana **Masuk hari ini**, lencana
+    **Keluar hari ini**, dan
     tombol **Catat Transaksi** yang menyerap sisa tinggi. Tanpa baris total,
     salah satu elemen harus menyerap seluruh ruang dan terlihat kebesaran.
     Tombol ⚙/transparansi tetap tidak ada. Ketukan tombol catat **langsung

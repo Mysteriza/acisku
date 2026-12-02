@@ -3,8 +3,9 @@
     Widget 4x2: total saldo, Masuk hari ini, Keluar hari ini, dan tombol Catat
     Transaksi.
 
-    Total saldo mengisi bagian atas supaya proporsinya seimbang: label kecil,
-    angka besar, dua lencana ringkasan, lalu tombol yang menyerap sisa tinggi.
+    Angka total saldo tanpa label mengisi bagian atas supaya proporsinya
+    seimbang: angka besar, dua lencana ringkasan, lalu tombol yang menyerap
+    sisa tinggi.
     Tanpa baris total, salah satu elemen harus menyerap seluruh ruang dan
     terlihat kebesaran.
 
@@ -31,17 +32,9 @@
         android:paddingVertical="10dp">
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/widget_total_judul"
-            android:textColor="@color/widget_teks_redup"
-            android:textSize="11sp" />
-
-        <TextView
             android:id="@+id/widget_total"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/widget_teks"
