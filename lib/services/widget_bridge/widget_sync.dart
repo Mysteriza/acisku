@@ -44,7 +44,10 @@ Future<void> _segarkan(WidgetRef ref) async {
   final ringkasan = await db.watchRingkasanHari(DateTime.now()).first;
   final saldo = await db.watchSaldoSemua().first;
 
-  final totalSaldo = saldo.fold<int>(0, (jumlah, baris) => jumlah + baris.saldo);
+  final totalSaldo = saldo.fold<int>(
+    0,
+    (jumlah, baris) => jumlah + baris.saldo,
+  );
   await HomeWidgetService.sinkronkan(
     totalSaldo: totalSaldo,
     pengeluaranHariIni: ringkasan.keluar,

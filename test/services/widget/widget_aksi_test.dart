@@ -15,9 +15,6 @@ void main() {
 
   test('URI null dan skema lain diabaikan', () {
     expect(aksiWidgetSah(null, 'abc123'), isFalse);
-    expect(
-      aksiWidgetSah(Uri.parse('https://add?n=abc123'), 'abc123'),
-      isFalse,
-    );
+    expect(aksiWidgetSah(Uri.parse('https://add?n=abc123'), 'abc123'), isFalse);
   });
 }

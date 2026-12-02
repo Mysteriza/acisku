@@ -338,13 +338,10 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
       // (mis. sisa dana tabungan), jadi tidak perlu diganti pesan umum.
       // Log hanya mencatat jenisnya: pesan itu memuat nominal uang, sedangkan
       // debug.log berkas biasa (lihat LogDebug.galat).
-      LogDebug.instance.galat(
-        'Transaksi gagal disimpan: ${e.runtimeType}',
-      );
+      LogDebug.instance.galat('Transaksi gagal disimpan: ${e.runtimeType}');
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.pesan)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.pesan)));
         setState(() => _sibuk = false);
       }
     } on Object catch (e, jejak) {
@@ -492,13 +489,15 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
         ? (ref.watch(targetProvider).value ?? const <TargetTabungan>[])
         : const <TargetTabungan>[];
     final sisaTabungan = {
-      for (final p in ref.watch(progresTargetProvider).value ?? const <ProgresTarget>[])
+      for (final p
+          in ref.watch(progresTargetProvider).value ?? const <ProgresTarget>[])
         p.goalId: p.terkumpul,
     };
     // Saldo tiap dompet dipakai daftar sumber dana supaya pengguna melihat
     // isi dompet sebelum memilihnya. Satu query yang sama dengan Beranda.
     final saldoDompet = {
-      for (final s in ref.watch(saldoDompetProvider).value ?? const <SaldoDompet>[])
+      for (final s
+          in ref.watch(saldoDompetProvider).value ?? const <SaldoDompet>[])
         s.walletId: s.saldo,
     };
 
@@ -784,9 +783,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                             return;
                           }
                           if (!_sumberTerpilih) {
-                            _ingatkan(
-                              'Pilih sumber dana dulu, lalu kategori.',
-                            );
+                            _ingatkan('Pilih sumber dana dulu, lalu kategori.');
                             return;
                           }
                           setState(() => _categoryId = k.id);
@@ -1581,9 +1578,8 @@ class _SumberDanaState extends State<_SumberDana> {
                     judul: 'Target tabungan',
                     ringkasan: _ringkasanTabungan(_tabunganTerbuka),
                     terbuka: _tabunganTerbuka,
-                    onToggle: () => setState(
-                      () => _tabunganTerbuka = !_tabunganTerbuka,
-                    ),
+                    onToggle: () =>
+                        setState(() => _tabunganTerbuka = !_tabunganTerbuka),
                     kartu: _KartuPilihan(
                       baris: [
                         for (final t in widget.tabungan)
