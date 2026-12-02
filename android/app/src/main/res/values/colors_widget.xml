@@ -10,7 +10,7 @@
     <color name="widget_teks_redup">#5C7368</color>
     <color name="widget_masuk">#1E6B4E</color>
     <color name="widget_keluar">#B3261E</color>
-    <color name="widget_lencana_latar">#EDF2EF</color>
+    <color name="widget_lencana_latar">#EAF0EC</color>
     <color name="widget_tombol">#1E6B4E</color>
     <color name="widget_tombol_teks">#FFFFFF</color>
 </resources>
