@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Widget 4x2 ringkas: Masuk hari ini, Keluar hari ini, dan tombol Catat
-    Transaksi. Tidak ada total saldo dan tidak ada tombol pengaturan; angka
-    besar di widget membuat isi dompet terbaca dari layar utama tanpa membuka
-    aplikasi.
+    Widget 4x2: total saldo, Masuk hari ini, Keluar hari ini, dan tombol Catat
+    Transaksi.
 
-    Struktur dua lapis (latar terpisah dari konten) tetap dipakai supaya warna
-    latar bisa mengikuti tema sistem lewat @color/widget_* tanpa kode.
+    Total saldo mengisi bagian atas supaya proporsinya seimbang: label kecil,
+    angka besar, dua lencana ringkasan, lalu tombol yang menyerap sisa tinggi.
+    Tanpa baris total, salah satu elemen harus menyerap seluruh ruang dan
+    terlihat kebesaran.
+
+    Tidak ada tombol pengaturan dan tidak ada pengaturan transparansi. Warna
+    memakai @color/widget_* yang punya pasangan values-night, jadi widget
+    mengikuti tema sistem tanpa kode.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_akar"
@@ -26,30 +30,47 @@
         android:paddingHorizontal="14dp"
         android:paddingVertical="10dp">
 
-        <!-- Dua lencana selebar sama: Masuk dan Keluar hari ini. -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/widget_total_judul"
+            android:textColor="@color/widget_teks_redup"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/widget_total"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/widget_teks"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="5"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:baselineAligned="false"
             android:orientation="horizontal">
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_marginEnd="5dp"
                 android:layout_weight="1"
                 android:background="@drawable/widget_lencana"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingVertical="6dp">
+                android:paddingVertical="7dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/widget_masuk"
                     android:textColor="@color/widget_teks_redup"
-                    android:textSize="11sp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/widget_masuk"
@@ -59,26 +80,26 @@
                     android:gravity="center"
                     android:maxLines="1"
                     android:textColor="@color/widget_masuk"
-                    android:textSize="22sp"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="5dp"
                 android:layout_weight="1"
                 android:background="@drawable/widget_lencana"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingVertical="6dp">
+                android:paddingVertical="7dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/widget_keluar"
                     android:textColor="@color/widget_teks_redup"
-                    android:textSize="11sp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/widget_keluar"
@@ -88,23 +109,19 @@
                     android:gravity="center"
                     android:maxLines="1"
                     android:textColor="@color/widget_keluar"
-                    android:textSize="22sp"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Tinggi dibagi 5:2 antara lencana dan tombol. Lencana mengisi sisa
-             ruang supaya tidak ada area kosong, sedangkan tombol tetap
-             proporsional (bukan menyerap seluruh tinggi seperti sebelumnya). -->
         <Button
             android:id="@+id/widget_tambah"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_marginTop="8dp"
-            android:layout_weight="2"
+            android:layout_weight="1"
             android:background="@drawable/widget_tombol"
             android:gravity="center"
-            android:minHeight="48dp"
             android:paddingHorizontal="0dp"
             android:text="@string/widget_tambah"
             android:textAllCaps="false"

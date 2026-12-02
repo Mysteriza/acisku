@@ -265,12 +265,13 @@ Sumber:
    Warna wajib berbeda: lencana **Masuk hijau**, lencana **Keluar merah**.
    Nuansanya dipilih menurut kecerahan kartu (hijau muda di kartu gelap, hijau
    pekat di kartu terang) supaya tetap kontras.
-10. **Widget layar utama (diganti)**: isinya hanya lencana **Masuk hari
-    ini**, **Keluar hari ini**, dan tombol **Catat Transaksi**. Angka total
-    saldo dan tombol ⚙ transparansi **dihapus** — total gabungan tidak boleh
-    terbaca dari layar utama. Ketukan tombol catat **langsung membuka form
-    Tambah Transaksi**, termasuk saat aplikasi masih terkunci (lewat layar
-    kunci lebih dulu).
+10. **Widget layar utama (diganti)**: isinya **Total saldo** (label kecil +
+    angka besar), lencana **Masuk hari ini**, lencana **Keluar hari ini**, dan
+    tombol **Catat Transaksi** yang menyerap sisa tinggi. Tanpa baris total,
+    salah satu elemen harus menyerap seluruh ruang dan terlihat kebesaran.
+    Tombol ⚙/transparansi tetap tidak ada. Ketukan tombol catat **langsung
+    membuka form Tambah Transaksi**, termasuk saat aplikasi terkunci (lewat
+    layar kunci lebih dulu).
 11. **Widget wajib mengikuti tema sistem**: sistem gelap → widget gelap,
     sistem terang → widget terang, dan berganti **tanpa perlu membuka
     aplikasi**. Warna widget tidak boleh di-hardcode di layout; pakai
@@ -556,10 +557,11 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     ⚙ maupun pengaturan transparansi; `WidgetKonfigurasiActivity`,
     `PreferensiWidget`, `widget_konfigurasi.xml`, dan `TemaKonfigurasiWidget`
     dihapus. Aturan lama soal mode gelap layar itu tidak berlaku lagi.
-33. **Widget tidak menampilkan total saldo (diganti).** Layout hanya memuat
-    lencana Masuk, lencana Keluar, dan tombol Catat Transaksi. `widget_total`
-    dan `w_total_saldo` dihapus; `widget_sync` tidak lagi membaca saldo. Yang
-    diperiksa cukup id widget milik provider Acisku bila sistem sudah
+33. **Widget menampilkan total saldo (diganti).** Layout memuat
+    `widget_total` berisi `w_total_saldo`; angka ini memang terlihat dari layar
+    utama dan itu disengaja demi proporsi yang seimbang. `widget_sync` menulis
+    saldo setiap kali angka widget disegarkan. Yang diperiksa cukup id widget
+    milik provider Acisku bila sistem sudah
     mengenalnya (§6.9).
 34. **Widget harus benar tanpa aplikasi dibuka.** Angka masuk/keluar hanya
     berlaku untuk tanggal yang tertulis di `w_tanggal` (`yyyy-MM-dd`);

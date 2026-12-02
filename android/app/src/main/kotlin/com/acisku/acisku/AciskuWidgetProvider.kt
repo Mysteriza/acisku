@@ -47,6 +47,10 @@ class AciskuWidgetProvider : AppWidgetProvider() {
         for (id in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.acisku_widget)
             views.setTextViewText(
+                R.id.widget_total,
+                data.getString("w_total_saldo", nol),
+            )
+            views.setTextViewText(
                 R.id.widget_keluar,
                 if (angkaHariIni) data.getString("w_pengeluaran_hari_ini", nol) else nol,
             )

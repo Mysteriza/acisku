@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="widget_total_judul">Total saldo</string>
     <string name="widget_masuk">Masuk</string>
     <string name="widget_keluar">Keluar</string>
     <string name="widget_tambah">Catat Transaksi</string>
