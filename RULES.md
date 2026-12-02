@@ -265,10 +265,12 @@ Sumber:
    Warna wajib berbeda: lencana **Masuk hijau**, lencana **Keluar merah**.
    Nuansanya dipilih menurut kecerahan kartu (hijau muda di kartu gelap, hijau
    pekat di kartu terang) supaya tetap kontras.
-10. **Widget layar utama**: teks dan tombol besar, latar bisa diatur
-    transparansinya 10–100% langsung dari layar utama (tombol ⚙ di widget);
-    ketukan pada tombol catat **langsung membuka form Tambah Transaksi**,
-    termasuk saat aplikasi masih terkunci.
+10. **Widget layar utama (diganti)**: isinya hanya lencana **Masuk hari
+    ini**, **Keluar hari ini**, dan tombol **Catat Transaksi**. Angka total
+    saldo dan tombol ⚙ transparansi **dihapus** — total gabungan tidak boleh
+    terbaca dari layar utama. Ketukan tombol catat **langsung membuka form
+    Tambah Transaksi**, termasuk saat aplikasi masih terkunci (lewat layar
+    kunci lebih dulu).
 11. **Widget wajib mengikuti tema sistem**: sistem gelap → widget gelap,
     sistem terang → widget terang, dan berganti **tanpa perlu membuka
     aplikasi**. Warna widget tidak boleh di-hardcode di layout; pakai
@@ -550,14 +552,14 @@ Kalau sebuah kata tidak menambah informasi, hapus.
       (`_DialogUbahCatatan`). Jangan membuat lalu membuang controller di
       pemanggil: field masih membangun ulang selama animasi tutup dan Flutter
       melempar "controller used after being disposed".
-32. **Layar transparansi widget harus ikut mode gelap perangkat.** Warnanya dari
-    `@color/widget_*` yang punya pasangan `values-night`; jangan menulis warna
-    tetap di layout. Tema layar `TemaKonfigurasiWidget` memakai warna yang sama
-    untuk latar jendela.
-33. **Layar konfigurasi widget tidak menyaring aksi atau paket pengirim.**
-    Peluncur tiap merek memanggilnya dengan cara berbeda; penyaringan itulah
-    yang membuat tombol "Pengaturan" pada tekan-lama widget tidak berbuat apa
-    pun. Yang diperiksa cukup id widget milik provider Acisku bila sistem sudah
+32. **Layar konfigurasi widget dihapus (diganti).** Widget tidak punya tombol
+    ⚙ maupun pengaturan transparansi; `WidgetKonfigurasiActivity`,
+    `PreferensiWidget`, `widget_konfigurasi.xml`, dan `TemaKonfigurasiWidget`
+    dihapus. Aturan lama soal mode gelap layar itu tidak berlaku lagi.
+33. **Widget tidak menampilkan total saldo (diganti).** Layout hanya memuat
+    lencana Masuk, lencana Keluar, dan tombol Catat Transaksi. `widget_total`
+    dan `w_total_saldo` dihapus; `widget_sync` tidak lagi membaca saldo. Yang
+    diperiksa cukup id widget milik provider Acisku bila sistem sudah
     mengenalnya (§6.9).
 34. **Widget harus benar tanpa aplikasi dibuka.** Angka masuk/keluar hanya
     berlaku untuk tanggal yang tertulis di `w_tanggal` (`yyyy-MM-dd`);

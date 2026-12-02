@@ -1,19 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_label">Acisku · saldo</string>
     <string name="widget_masuk">Masuk</string>
     <string name="widget_keluar">Keluar</string>
     <string name="widget_tambah">Catat Transaksi</string>
-    <string name="widget_gear">⚙</string>
-    <string name="widget_atribut">Transparansi widget</string>
-    <string name="widget_atribut_judul">Transparansi widget</string>
-    <string name="widget_atribut_ket">Atur seberapa pekat latar widget. Teks tetap tajam karena hanya latarnya yang dipudarkan.</string>
-    <string name="widget_atribut_skala">10% (paling bening) sampai 100% (pekat)</string>
-    <string name="widget_atribut_simpan">Simpan</string>
-    <string name="widget_atribut_batal">Batal</string>
-    <string name="widget_atribut_nilai">%1$d%%</string>
     <string name="widget_nominal_nol">Rp0</string>
-    <string name="widget_nominal_samar">••••••</string>
-    <string name="widget_samar_judul">Samarkan nominal</string>
-    <string name="widget_samar_ket">Angka pada widget diganti tanda samar. Cocok saat perangkat dipinjam atau dipakai di tempat umum.</string>
 </resources>

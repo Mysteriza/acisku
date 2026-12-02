@@ -15,11 +15,4 @@
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@color/latar_aplikasi</item>
     </style>
-    <!-- Layar transparansi widget. Warnanya dari @color/widget_*, yang punya
-         pasangan values-night, jadi layar ini ikut mode gelap perangkat walau
-         induknya tema terang. -->
-    <style name="TemaKonfigurasiWidget" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
-        <item name="android:windowBackground">@color/widget_latar_solid</item>
-        <item name="android:colorAccent">@color/widget_masuk</item>
-    </style>
 </resources>

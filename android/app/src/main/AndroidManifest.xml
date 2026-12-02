@@ -109,17 +109,6 @@
             </intent-filter>
         </receiver>
 
-        <!-- Pengaturan transparansi widget, dibuka dari layar utama. -->
-        <activity
-            android:name=".WidgetKonfigurasiActivity"
-            android:exported="true"
-            android:label="@string/widget_atribut_judul"
-            android:theme="@style/TemaKonfigurasiWidget">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
-
         <!-- Membaca notifikasi transaksi bank. Hanya paket bank yang didukung
              yang dibaca, dan hanya bila sakelar "Baca notifikasi bank" di
              Pengaturan menyala. Izin sistem tetap harus diberikan pengguna

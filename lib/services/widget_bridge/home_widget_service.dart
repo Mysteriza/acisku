@@ -9,7 +9,6 @@ import '../notifications/penafsir_bank.dart';
 class HomeWidgetService {
   static const String namaWidgetAndroid = 'AciskuWidgetProvider';
 
-  static const String kunciTotalSaldo = 'w_total_saldo';
   static const String kunciPengeluaran = 'w_pengeluaran_hari_ini';
   static const String kunciPemasukan = 'w_pemasukan_hari_ini';
 
@@ -50,14 +49,9 @@ class HomeWidgetService {
   }
 
   static Future<void> sinkronkan({
-    required int totalSaldo,
     required int pengeluaranHariIni,
     required int pemasukanHariIni,
   }) async {
-    await HomeWidget.saveWidgetData<String>(
-      kunciTotalSaldo,
-      formatRupiah(totalSaldo),
-    );
     await HomeWidget.saveWidgetData<String>(
       kunciPengeluaran,
       formatRupiah(pengeluaranHariIni),
