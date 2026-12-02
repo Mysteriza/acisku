@@ -271,6 +271,9 @@ class NotificationService {
           channelDescription: 'Sisa saldo semua dompet pada jam pilihan',
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
+          // Saldo tidak ditampilkan di layar kunci: notifikasi ini memuat
+          // data keuangan dan bisa dibaca orang lain yang memegang perangkat.
+          visibility: NotificationVisibility.private,
         ),
       ),
       androidScheduleMode: mode,
