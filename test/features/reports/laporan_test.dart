@@ -24,6 +24,23 @@ Laporan _laporan({
 }
 
 void main() {
+  group('tingkat tabungan', () {
+    test('bagian pemasukan yang tidak terpakai dalam persen', () {
+      final laporan = _laporan(pemasukan: 1500000, pengeluaran: 1000000);
+      expect(laporan.tingkatTabungan, 33);
+    });
+
+    test('null bila tidak ada pemasukan', () {
+      final laporan = _laporan(pemasukan: 0, pengeluaran: 50000);
+      expect(laporan.tingkatTabungan, isNull);
+    });
+
+    test('negatif bila pengeluaran melebihi pemasukan', () {
+      final laporan = _laporan(pemasukan: 100000, pengeluaran: 150000);
+      expect(laporan.tingkatTabungan, -50);
+    });
+  });
+
   group('rata-rata per transaksi', () {
     test('dibagi jumlah transaksi pengeluaran, bukan semua transaksi', () {
       final laporan = _laporan(

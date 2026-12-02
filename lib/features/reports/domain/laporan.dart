@@ -74,6 +74,15 @@ class Laporan {
   int get rataHarian =>
       jumlahHari <= 0 ? 0 : (pengeluaran / jumlahHari).round();
 
+  /// Bagian pemasukan yang tidak terpakai, dalam persen.
+  ///
+  /// `null` bila tidak ada pemasukan; angka negatif berarti pengeluaran
+  /// melebihi pemasukan dan tetap ditampilkan apa adanya.
+  int? get tingkatTabungan {
+    if (pemasukan <= 0) return null;
+    return ((pemasukan - pengeluaran) / pemasukan * 100).round();
+  }
+
   /// Rata-rata nominal satu transaksi pengeluaran.
   ///
   /// `null` bila tidak ada pengeluaran, supaya UI tidak menampilkan Rp0 yang

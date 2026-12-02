@@ -42,6 +42,8 @@ TextTheme buildTextTheme({required Color tinta, required Color tintaRedup}) {
     titleMedium: dasar(ukuran: 15, berat: FontWeight.w600),
     // Isi.
     bodyMedium: dasar(ukuran: 15, berat: FontWeight.w400, tinggiBaris: 1.45),
+    // Nominal pada daftar (pengeluaran terbesar, baris transaksi).
+    bodyLarge: dasar(ukuran: 16, berat: FontWeight.w400, tinggiBaris: 1.4),
     bodySmall: dasar(ukuran: 12, berat: FontWeight.w400, warna: tintaRedup),
     // Label dan keterangan.
     labelMedium: dasar(ukuran: 13, berat: FontWeight.w500, warna: tintaRedup),

@@ -105,7 +105,7 @@ class TransactionTile extends StatelessWidget {
                       baris.transaksi.nominal,
                       pemasukan: pemasukan,
                     ),
-              style: tema.textTheme.bodyMedium?.copyWith(
+              style: tema.textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: warna,
               ),

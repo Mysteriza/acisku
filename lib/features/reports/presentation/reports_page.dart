@@ -455,6 +455,8 @@ class _IsiLaporan extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final persen = laporan.perubahanPersen;
+    final tabungan = laporan.tingkatTabungan;
+    final satuHari = laporan.jumlahHari <= 1;
     final kategoriLain = laporan.perKategori.length > 5
         ? laporan.perKategori
               .skip(5)
@@ -484,74 +486,106 @@ class _IsiLaporan extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Spacing.md),
-        _Angka(
-          label: 'Sisa uang',
-          nilai: laporan.selisih,
-          warna: laporan.selisih < 0
-              ? tema.colorScheme.error
-              : tema.colorScheme.primary,
-          keterangan: 'Pemasukan dikurangi pengeluaran',
+        // Dua baris berisi dua kartu, bukan satu kartu lebar yang memutus
+        // irama. Sisa uang tidak diulang: total saldo sudah ada di Beranda,
+        // dan yang lebih informatif adalah porsinya terhadap pemasukan.
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _Metrik(
+                  label: 'Tingkat tabungan',
+                  nilai: tabungan == null ? '—' : '$tabungan%',
+                  warna: tabungan == null
+                      ? tema.colorScheme.onSurfaceVariant
+                      : (tabungan < 0
+                            ? tema.colorScheme.error
+                            : tema.colorScheme.primary),
+                  keterangan: tabungan == null
+                      ? 'Tanpa pemasukan'
+                      : (tabungan < 0
+                            ? 'Melebihi pemasukan'
+                            : 'Dari pemasukan'),
+                ),
+              ),
+              const SizedBox(width: Spacing.md),
+              Expanded(
+                child: _Angka(
+                  label: 'Rata-rata/transaksi',
+                  nilai: laporan.rataPerTransaksi ?? 0,
+                  warna: tema.colorScheme.onSurfaceVariant,
+                  keterangan: laporan.jumlahPengeluaran == 0
+                      ? 'Belum ada pengeluaran'
+                      : '${laporan.jumlahPengeluaran} transaksi',
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: Spacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: _Angka(
-                // Untuk satu hari, rata-rata harian sama dengan total dan
-                // tidak menambah informasi. Yang berguna justru rata-rata per
-                // transaksi pengeluaran pada hari itu.
-                label: laporan.jumlahHari <= 1
-                    ? 'Rata-rata per transaksi'
-                    : 'Rata-rata pengeluaran/hari',
-                nilai: laporan.jumlahHari <= 1
-                    ? (laporan.rataPerTransaksi ?? 0)
-                    : laporan.rataHarian,
-                warna: tema.colorScheme.onSurfaceVariant,
-                keterangan: laporan.jumlahHari <= 1
-                    ? (laporan.jumlahPengeluaran == 0
-                          ? 'Belum ada pengeluaran'
-                          : '${laporan.jumlahPengeluaran} transaksi pengeluaran')
-                    : '${laporan.jumlahHari} hari kalender',
-              ),
-            ),
-            const SizedBox(width: Spacing.md),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(Spacing.md),
-                decoration: BoxDecoration(
-                  color: tema.colorScheme.surfaceContainer,
-                  borderRadius: BorderRadius.circular(Radii.kontrol),
-                  border: Border.all(color: tema.colorScheme.outline),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _Angka(
+                  // Satu hari tidak punya rata-rata harian yang berguna:
+                  // angkanya sama dengan total. Pengeluaran terbesar lebih
+                  // memberi tahu ke mana uang pergi.
+                  label: satuHari ? 'Pengeluaran terbesar' : 'Rata-rata/hari',
+                  nilai: satuHari
+                      ? (laporan.terbesar.isEmpty
+                            ? 0
+                            : laporan.terbesar.first.nominal)
+                      : laporan.rataHarian,
+                  warna: tema.colorScheme.onSurfaceVariant,
+                  keterangan: satuHari
+                      ? (laporan.terbesar.isEmpty
+                            ? 'Belum ada pengeluaran'
+                            : laporan.terbesar.first.kategori)
+                      : '${laporan.jumlahHari} hari kalender',
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Transaksi', style: tema.textTheme.labelMedium),
-                    const SizedBox(height: Spacing.xs),
-                    Text(
-                      '${laporan.jumlahTransaksi}',
-                      style: tema.textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: Spacing.xs),
-                    Text(
-                      persen == null
-                          ? 'Belum ada pembanding'
-                          : '${persen > 0 ? '+' : ''}$persen% pengeluaran '
-                                'vs periode sebelumnya',
-                      style: tema.textTheme.bodySmall?.copyWith(
-                        // Pengeluaran naik = peringatan; turun = kabar baik.
-                        color: persen == null
-                            ? tema.colorScheme.onSurfaceVariant
-                            : (persen > 0
-                                  ? tema.colorScheme.error
-                                  : tema.colorScheme.secondary),
+              ),
+              const SizedBox(width: Spacing.md),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(Spacing.md),
+                  decoration: BoxDecoration(
+                    color: tema.colorScheme.surfaceContainer,
+                    borderRadius: BorderRadius.circular(Radii.kontrol),
+                    border: Border.all(color: tema.colorScheme.outline),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Transaksi', style: tema.textTheme.labelMedium),
+                      const SizedBox(height: Spacing.xs),
+                      Text(
+                        '${laporan.jumlahTransaksi}',
+                        style: tema.textTheme.titleLarge,
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: Spacing.xs),
+                      Text(
+                        persen == null
+                            ? 'Belum ada pembanding'
+                            : '${persen > 0 ? '+' : ''}$persen% '
+                                  'vs periode lalu',
+                        style: tema.textTheme.labelMedium?.copyWith(
+                          // Pengeluaran naik = peringatan; turun = kabar baik.
+                          color: persen == null
+                              ? tema.colorScheme.onSurfaceVariant
+                              : (persen > 0
+                                    ? tema.colorScheme.error
+                                    : tema.colorScheme.secondary),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: Spacing.xl),
         if (laporan.perKategori.isNotEmpty) ...[
@@ -604,7 +638,7 @@ class _IsiLaporan extends StatelessWidget {
                   Text(
                     '${formatRupiah(k.total)}  '
                     '(${_persenBagian(k.total, laporan.pengeluaran)})',
-                    style: tema.textTheme.bodySmall,
+                    style: tema.textTheme.bodyMedium,
                   ),
                 ],
               ),
@@ -627,7 +661,7 @@ class _IsiLaporan extends StatelessWidget {
                   Text(
                     '${formatRupiah(kategoriLain)}  '
                     '(${_persenBagian(kategoriLain, laporan.pengeluaran)})',
-                    style: tema.textTheme.bodySmall,
+                    style: tema.textTheme.bodyMedium,
                   ),
                 ],
               ),
@@ -654,10 +688,15 @@ class _IsiLaporan extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(formatRupiah(t.nominal)),
+                Text(
+                  formatRupiah(t.nominal),
+                  style: tema.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 Text(
                   _persenBagian(t.nominal, laporan.pengeluaran),
-                  style: tema.textTheme.bodySmall,
+                  style: tema.textTheme.labelMedium,
                 ),
               ],
             ),
@@ -819,6 +858,32 @@ class _Angka extends StatelessWidget {
   final String? keterangan;
 
   @override
+  Widget build(BuildContext context) => _Metrik(
+    label: label,
+    nilai: formatRupiah(nilai),
+    warna: warna,
+    keterangan: keterangan,
+  );
+}
+
+/// Satu kartu metrik: label kecil, nilai besar, keterangan pendek.
+///
+/// Dipakai semua angka di ringkasan supaya padding, ukuran label, ukuran
+/// nilai, dan tinggi kartu selalu sama; perbedaan hanya pada isinya.
+class _Metrik extends StatelessWidget {
+  const _Metrik({
+    required this.label,
+    required this.nilai,
+    required this.warna,
+    this.keterangan,
+  });
+
+  final String label;
+  final String nilai;
+  final Color warna;
+  final String? keterangan;
+
+  @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     return Container(
@@ -837,7 +902,7 @@ class _Angka extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              formatRupiah(nilai),
+              nilai,
               style: tema.textTheme.titleLarge?.copyWith(color: warna),
             ),
           ),
