@@ -98,8 +98,9 @@ void main() {
     await catatPengeluaran(25000);
     await maju(tester);
 
+    expect(find.text('Transaksi'), findsOneWidget);
     expect(
-      find.text('1 transaksi'),
+      find.text('1'),
       findsOneWidget,
       reason: 'laporan harus ikut berubah tanpa menunggu ganti periode',
     );
@@ -111,7 +112,8 @@ void main() {
   testWidgets('perubahan kategori juga memicu hitung ulang', (tester) async {
     await catatPengeluaran(10000);
     await pasang(tester);
-    expect(find.text('1 transaksi'), findsOneWidget);
+    expect(find.text('Transaksi'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
 
     // Nama kategori ikut tampil di donut; mengganti namanya harus terlihat.
     await (db.update(db.categories)..where((c) => c.id.equals('k1'))).write(

@@ -40,6 +40,7 @@ class ReportRepository {
       pemasukan: total.masuk,
       pengeluaran: total.keluar,
       jumlahTransaksi: total.jumlah,
+      jumlahPengeluaran: total.jumlahKeluar,
       jumlahHari: rentang.jumlahHari,
       pengeluaranSebelumnya: sebelumnya.keluar,
       perKategori: perKategori,
@@ -84,7 +85,7 @@ class ReportRepository {
     return (klausa: bagian.join(' AND '), nilai: nilai);
   }
 
-  Future<({int masuk, int keluar, int jumlah})> _total(
+  Future<({int masuk, int keluar, int jumlah, int jumlahKeluar})> _total(
     RentangPeriode rentang,
     FilterLaporan filter,
   ) async {
@@ -95,7 +96,8 @@ class ReportRepository {
 SELECT
   COALESCE(SUM(CASE WHEN t.tipe = 'pemasukan' THEN t.nominal ELSE 0 END), 0) AS masuk,
   COALESCE(SUM(CASE WHEN t.tipe = 'pengeluaran' THEN t.nominal ELSE 0 END), 0) AS keluar,
-  COUNT(*) AS jumlah
+  COUNT(*) AS jumlah,
+  COALESCE(SUM(CASE WHEN t.tipe = 'pengeluaran' THEN 1 ELSE 0 END), 0) AS jumlahKeluar
 FROM transactions t
 WHERE ${saring.klausa}
 ''',
@@ -108,6 +110,7 @@ WHERE ${saring.klausa}
       masuk: baris.read<int>('masuk'),
       keluar: baris.read<int>('keluar'),
       jumlah: baris.read<int>('jumlah'),
+      jumlahKeluar: baris.read<int>('jumlahKeluar'),
     );
   }
 

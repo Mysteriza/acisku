@@ -370,8 +370,9 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     dihitung dari ukuran teks sebenarnya (`TextPainter`), bukan angka kira-kira,
     supaya tidak ada dua angka yang tampak berebut tempat.
 26. **Satu pintu untuk semua pencatatan: FAB Tambah di navbar.** FAB hanya
-    tampil di **Beranda** dan **Laporan**; di Asisten dan Pengaturan tombol itu
-    disembunyikan karena tidak punya tujuan dan menutupi isi daftar. Halaman Tambah
+    tampil di **Beranda**; di Asisten, Laporan, dan Pengaturan tombol itu
+    disembunyikan karena menutupi isi (legenda donut dan daftar) atau tidak
+    punya tujuan. Halaman Tambah
     Transaksi punya tiga tab — **Pengeluaran**, **Pemasukan**, **Transfer**.
     Tombol Transfer yang dulu menempel di kartu saldo **dihapus**; jangan
     mengembalikannya, dan jangan membuat jalan masuk kedua untuk transfer.

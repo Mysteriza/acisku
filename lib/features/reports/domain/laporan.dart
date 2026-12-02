@@ -48,6 +48,7 @@ class Laporan {
     required this.pemasukan,
     required this.pengeluaran,
     required this.jumlahTransaksi,
+    required this.jumlahPengeluaran,
     required this.jumlahHari,
     required this.pengeluaranSebelumnya,
     required this.perKategori,
@@ -58,6 +59,7 @@ class Laporan {
   final int pemasukan;
   final int pengeluaran;
   final int jumlahTransaksi;
+  final int jumlahPengeluaran;
   final int jumlahHari;
   final int pengeluaranSebelumnya;
   final List<BarisKategori> perKategori;
@@ -71,6 +73,13 @@ class Laporan {
   /// Rata-rata pengeluaran per hari kalender dalam periode.
   int get rataHarian =>
       jumlahHari <= 0 ? 0 : (pengeluaran / jumlahHari).round();
+
+  /// Rata-rata nominal satu transaksi pengeluaran.
+  ///
+  /// `null` bila tidak ada pengeluaran, supaya UI tidak menampilkan Rp0 yang
+  /// terlihat seperti pembagian nol.
+  int? get rataPerTransaksi =>
+      jumlahPengeluaran == 0 ? null : (pengeluaran / jumlahPengeluaran).round();
 
   /// Perubahan pengeluaran dibanding periode sebelumnya.
   ///

@@ -6,6 +6,7 @@ Laporan _laporan({
   int pemasukan = 0,
   int pengeluaran = 0,
   int jumlahTransaksi = 1,
+  int jumlahPengeluaran = 1,
   int jumlahHari = 30,
   int pengeluaranSebelumnya = 0,
 }) {
@@ -13,6 +14,7 @@ Laporan _laporan({
     pemasukan: pemasukan,
     pengeluaran: pengeluaran,
     jumlahTransaksi: jumlahTransaksi,
+    jumlahPengeluaran: jumlahPengeluaran,
     jumlahHari: jumlahHari,
     pengeluaranSebelumnya: pengeluaranSebelumnya,
     perKategori: const [],
@@ -22,6 +24,22 @@ Laporan _laporan({
 }
 
 void main() {
+  group('rata-rata per transaksi', () {
+    test('dibagi jumlah transaksi pengeluaran, bukan semua transaksi', () {
+      final laporan = _laporan(
+        pengeluaran: 90000,
+        jumlahTransaksi: 9,
+        jumlahPengeluaran: 3,
+      );
+      expect(laporan.rataPerTransaksi, 30000);
+    });
+
+    test('null bila tidak ada pengeluaran', () {
+      final laporan = _laporan(pengeluaran: 0, jumlahPengeluaran: 0);
+      expect(laporan.rataPerTransaksi, isNull);
+    });
+  });
+
   group('rata-rata harian', () {
     test('memakai jumlah hari kalender, bukan hari yang ada transaksi', () {
       final laporan = _laporan(pengeluaran: 600000, jumlahHari: 30);

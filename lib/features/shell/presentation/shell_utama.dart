@@ -267,7 +267,9 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     // Papan ketik terbuka mengubah tinggi layar; nilainya dibaca di sini supaya
     // Scaffold dibangun ulang saat status itu berubah.
     final papanKetikTerbuka = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final tombolTampil = !papanKetikTerbuka && (_indeks == 0 || _indeks == 2);
+    // Hanya Beranda. Di Laporan tombol ini menutupi legenda donut dan daftar
+    // pengeluaran terbesar saat digulir.
+    final tombolTampil = !papanKetikTerbuka && _indeks == 0;
 
     return PopScope(
       // Rute ini tidak pernah ditutup sistem secara langsung; setiap tekanan
