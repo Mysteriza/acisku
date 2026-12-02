@@ -1,7 +1,9 @@
 import 'package:acisku/core/db/app_database.dart';
 import 'package:acisku/core/format/tanggal.dart';
 import 'package:acisku/core/providers.dart';
+import 'package:acisku/features/goals/data/goal_repository.dart';
 import 'package:acisku/features/transactions/presentation/add_transaction_page.dart';
+import 'package:acisku/features/wallets/data/wallet_repository.dart';
 import 'package:acisku/features/wallets/presentation/dompet_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -163,6 +165,41 @@ void main() {
       isTrue,
       reason: 'dompet baru harus langsung terpilih',
     );
+
+    await lepas(tester);
+  });
+
+  testWidgets('target tabungan terlipat sampai kepalanya dibuka', (
+    tester,
+  ) async {
+    await WalletRepository(db).simpan(
+      nama: 'Tunai',
+      tipe: 'tunai',
+      saldoAwal: 100000,
+      ikon: 'wallet',
+      warna: 0xFF1E6B4E,
+    );
+    await GoalRepository(db).simpan(
+      nama: 'Motor Baru',
+      targetNominal: 20000000,
+      ikon: 'savings',
+      warna: 0xFF1E6B4E,
+    );
+
+    await pasang(tester);
+
+    // Dompet terbuka secara bawaan; target tabungan terlipat karena jarang
+    // dipakai sebagai sumber pengeluaran.
+    expect(find.text('Dompet'), findsOneWidget);
+    expect(find.text('Tunai'), findsOneWidget);
+    expect(find.text('Target tabungan'), findsOneWidget);
+    expect(find.text('Motor Baru'), findsNothing);
+    expect(find.text('1 target'), findsOneWidget);
+
+    await tester.tap(find.text('Target tabungan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Motor Baru'), findsOneWidget);
 
     await lepas(tester);
   });

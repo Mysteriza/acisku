@@ -1451,7 +1451,12 @@ class _BelumAdaDompet extends StatelessWidget {
 /// Bentuknya baris berlabel, bukan deret chip. Nama panjang tidak memotong
 /// baris, saldo tiap sumber terlihat, dan dompet tidak lagi tercampur target
 /// tabungan tanpa penjelasan.
-class _SumberDana extends StatelessWidget {
+///
+/// Kelompoknya bisa dilipat. Dompet terbuka karena hampir semua transaksi
+/// dibayar dari sana; target tabungan terlipat karena hanya sesekali dipakai
+/// sebagai sumber pengeluaran. Dengan begitu daftar tidak memaksa menggulir
+/// panjang sebelum sampai ke kategori.
+class _SumberDana extends StatefulWidget {
   const _SumberDana({
     required this.dompet,
     required this.saldoDompet,
@@ -1475,6 +1480,49 @@ class _SumberDana extends StatelessWidget {
   final ValueChanged<TargetTabungan> onPilihTabungan;
 
   @override
+  State<_SumberDana> createState() => _SumberDanaState();
+}
+
+class _SumberDanaState extends State<_SumberDana> {
+  bool _dompetTerbuka = true;
+  late bool _tabunganTerbuka = widget.goalId != null;
+
+  @override
+  void didUpdateWidget(covariant _SumberDana lama) {
+    super.didUpdateWidget(lama);
+    // Sumber tabungan bisa terpilih dari isian suara atau transaksi lama;
+    // kelompoknya harus terbuka supaya pilihannya terlihat.
+    if (widget.goalId != null && widget.goalId != lama.goalId) {
+      _tabunganTerbuka = true;
+    }
+  }
+
+  // Saat terbuka cukup jumlahnya: nama pilihan sudah ada di barisnya, dan
+  // mengulanginya di kepala kelompok membuat nama muncul dua kali. Saat
+  // terlipat, nama pilihan itulah satu-satunya petunjuk yang tersisa.
+  String _ringkasanDompet(List<Dompet> daftar, bool terbuka) {
+    final jumlah = daftar.length == 1 ? '1 dompet' : '${daftar.length} dompet';
+    if (terbuka) return jumlah;
+    for (final d in daftar) {
+      if (d.id == widget.walletId) return d.nama;
+    }
+    return jumlah;
+  }
+
+  String _ringkasanTabungan(bool terbuka) {
+    final jumlah = widget.tabungan.length == 1
+        ? '1 target'
+        : '${widget.tabungan.length} target';
+    if (terbuka) return jumlah;
+    for (final t in widget.tabungan) {
+      if (t.id == widget.goalId) {
+        return t.nama.isNotEmpty ? t.nama : 'Tabungan';
+      }
+    }
+    return jumlah;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     return Column(
@@ -1482,18 +1530,22 @@ class _SumberDana extends StatelessWidget {
       children: [
         Text('Sumber dana', style: tema.textTheme.labelMedium),
         const SizedBox(height: Spacing.sm),
-        dompet.when(
+        widget.dompet.when(
           loading: () => const LinearProgressIndicator(),
           error: (_, _) => const Text('Sumber dana tidak dapat dimuat.'),
           data: (daftar) {
             if (daftar.isEmpty) {
-              return _BelumAdaDompet(onBuat: onBuatDompet);
+              return _BelumAdaDompet(onBuat: widget.onBuatDompet);
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _GrupSumber(
                   judul: 'Dompet',
+                  ringkasan: _ringkasanDompet(daftar, _dompetTerbuka),
+                  terbuka: _dompetTerbuka,
+                  onToggle: () =>
+                      setState(() => _dompetTerbuka = !_dompetTerbuka),
                   kartu: _KartuPilihan(
                     baris: [
                       for (final d in daftar)
@@ -1501,29 +1553,36 @@ class _SumberDana extends StatelessWidget {
                           nama: d.nama,
                           ikon: ikonDari(d.ikon),
                           warna: Color(d.warna),
-                          keterangan: saldoDompet[d.id] == null
+                          keterangan: widget.saldoDompet[d.id] == null
                               ? null
-                              : formatRupiah(saldoDompet[d.id]!),
-                          aktif: walletId == d.id,
-                          onTap: () => onPilihDompet(d),
+                              : formatRupiah(widget.saldoDompet[d.id]!),
+                          aktif: widget.walletId == d.id,
+                          onTap: () => widget.onPilihDompet(d),
                         ),
                     ],
                   ),
                 ),
-                if (tabungan.isNotEmpty) ...[
-                  const SizedBox(height: Spacing.md),
+                if (widget.tabungan.isNotEmpty) ...[
+                  const SizedBox(height: Spacing.sm),
                   _GrupSumber(
                     judul: 'Target tabungan',
+                    ringkasan: _ringkasanTabungan(_tabunganTerbuka),
+                    terbuka: _tabunganTerbuka,
+                    onToggle: () => setState(
+                      () => _tabunganTerbuka = !_tabunganTerbuka,
+                    ),
                     kartu: _KartuPilihan(
                       baris: [
-                        for (final t in tabungan)
+                        for (final t in widget.tabungan)
                           _BarisSumber(
                             nama: t.nama.isNotEmpty ? t.nama : 'Tabungan',
                             ikon: ikonDari(t.ikon),
                             warna: Color(t.warna),
-                            keterangan: formatRupiah(sisaTabungan[t.id] ?? 0),
-                            aktif: goalId == t.id,
-                            onTap: () => onPilihTabungan(t),
+                            keterangan: formatRupiah(
+                              widget.sisaTabungan[t.id] ?? 0,
+                            ),
+                            aktif: widget.goalId == t.id,
+                            onTap: () => widget.onPilihTabungan(t),
                           ),
                       ],
                     ),
@@ -1538,11 +1597,22 @@ class _SumberDana extends StatelessWidget {
   }
 }
 
-/// Satu kelompok pilihan dengan judul kecil di atas kartunya.
+/// Satu kelompok pilihan yang bisa dilipat, dengan ringkasan di kepala.
 class _GrupSumber extends StatelessWidget {
-  const _GrupSumber({required this.judul, required this.kartu});
+  const _GrupSumber({
+    required this.judul,
+    required this.ringkasan,
+    required this.terbuka,
+    required this.onToggle,
+    required this.kartu,
+  });
 
   final String judul;
+
+  /// Isi singkat saat terlipat: nama pilihan aktif, atau jumlah sumber.
+  final String ringkasan;
+  final bool terbuka;
+  final VoidCallback onToggle;
   final Widget kartu;
 
   @override
@@ -1551,11 +1621,46 @@ class _GrupSumber extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: Spacing.xs, bottom: Spacing.xs),
-          child: Text(judul, style: tema.textTheme.bodySmall),
+        Semantics(
+          button: true,
+          expanded: terbuka,
+          child: InkWell(
+            onTap: onToggle,
+            borderRadius: BorderRadius.circular(Radii.kontrol),
+            child: Container(
+              constraints: const BoxConstraints(
+                minHeight: Spacing.targetSentuh,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
+              child: Row(
+                children: [
+                  Text(judul, style: tema.textTheme.labelMedium),
+                  const SizedBox(width: Spacing.sm),
+                  Expanded(
+                    child: Text(
+                      ringkasan,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: tema.textTheme.bodySmall,
+                    ),
+                  ),
+                  const SizedBox(width: Spacing.xs),
+                  Icon(
+                    terbuka ? Icons.expand_less : Icons.expand_more,
+                    size: 20,
+                    color: tema.colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-        kartu,
+        if (terbuka)
+          Padding(
+            padding: const EdgeInsets.only(top: Spacing.xs),
+            child: kartu,
+          ),
       ],
     );
   }
