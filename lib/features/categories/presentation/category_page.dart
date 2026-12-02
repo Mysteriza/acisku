@@ -75,6 +75,18 @@ class _CategoryPageState extends ConsumerState<CategoryPage>
   }
 }
 
+/// Membuka lembar "Kategori baru" untuk [tipe] dan mengembalikan id kategori.
+///
+/// Dipakai halaman Tambah Transaksi: pengguna yang belum punya kategori bisa
+/// membuatnya di tempat, lalu kategori itu langsung terpilih.
+Future<String?> tambahKategori(BuildContext context, {required String tipe}) {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => _SheetKategori(tipe: tipe),
+  );
+}
+
 /// Daftar kategori untuk satu jenis, lengkap dengan geser-untuk-hapus.
 class _DaftarKategori extends ConsumerWidget {
   const _DaftarKategori({required this.tipe});
@@ -248,14 +260,16 @@ class _SheetKategoriState extends ConsumerState<_SheetKategori> {
       return;
     }
 
-    await repo.simpan(
+    final id = await repo.simpan(
       id: widget.awal?.id,
       nama: nama,
       tipe: widget.tipe,
       ikon: _ikon,
       warna: _warna,
     );
-    if (mounted) Navigator.of(context).pop();
+    // Id dikembalikan supaya formulir transaksi bisa langsung memilih kategori
+    // yang baru dibuat tanpa membuka ulang daftar.
+    if (mounted) Navigator.of(context).pop(id);
   }
 
   @override

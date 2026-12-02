@@ -159,7 +159,17 @@ class MainActivity : FlutterFragmentActivity() {
             "catat-bank" -> AKSI_CATAT_BANK
             else -> return
         }
-        HomeWidgetPlugin.getData(this).edit().putString(KUNCI_AKSI, aksi).apply()
+        val editor = HomeWidgetPlugin.getData(this).edit().putString(KUNCI_AKSI, aksi)
+        val kandidat = if (aksi == AKSI_CATAT_BANK) data.getQueryParameter("k") else null
+        if (kandidat.isNullOrEmpty()) {
+            // Jangan biarkan id lama menempel pada aksi berikutnya.
+            editor.remove(KUNCI_AKSI_KANDIDAT)
+        } else {
+            // Notifikasi membawa id kandidatnya sendiri, jadi ketukan pada
+            // notifikasi lama tidak mengambil transaksi yang lebih baru.
+            editor.putString(KUNCI_AKSI_KANDIDAT, kandidat)
+        }
+        editor.apply()
     }
 
     companion object {
@@ -167,6 +177,7 @@ class MainActivity : FlutterFragmentActivity() {
 
         /** Kunci yang sama dibaca Dart lewat `HomeWidget.getWidgetData`. */
         const val KUNCI_AKSI = "w_aksi"
+        const val KUNCI_AKSI_KANDIDAT = "w_aksi_kandidat"
         const val AKSI_TAMBAH = "tambah"
         const val AKSI_CATAT_BANK = "catatBank"
 

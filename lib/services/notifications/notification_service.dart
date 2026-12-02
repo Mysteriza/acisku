@@ -5,6 +5,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../core/format/rupiah.dart';
 import '../../core/settings/pengingat.dart';
 
 /// Pengingat harian. Jumlahnya mengikuti daftar yang dibuat pengguna.
@@ -19,6 +20,10 @@ class NotificationService {
   static const int _idAwal = 1001;
   static const int _idAkhir = 1100;
   static const String _kanal = 'acisku_pengingat';
+
+  /// Id tetap untuk ringkasan saldo malam; di luar rentang pengingat.
+  static const int idRingkasanMalam = 900;
+  static const String _kanalRingkasan = 'acisku_ringkasan';
 
   /// Payload notifikasi pengingat: ketukannya membuka formulir catat.
   static const String aksiTambah = 'tambah';
@@ -218,11 +223,72 @@ class NotificationService {
     }
   }
 
+  /// Menjadwalkan ringkasan saldo tiap malam pada jam yang dipilih.
+  ///
+  /// Isi notifikasi disusun saat penjadwalan, bukan saat berbunyi. Karena itu
+  /// pemanggil wajib menjadwalkan ulang setiap kali saldo berubah atau halaman
+  /// pengaturan dibuka; `widget_sync` melakukannya setelah setiap perubahan
+  /// yang memengaruhi saldo.
+  Future<void> jadwalkanRingkasanMalam({
+    required int jam,
+    required int menit,
+    required int totalSaldo,
+  }) async {
+    await siapkan();
+    await _siapkanZona();
+    await _plugin.cancel(id: idRingkasanMalam);
+
+    final sekarang = tz.TZDateTime.now(tz.local);
+    var jadwal = tz.TZDateTime(
+      tz.local,
+      sekarang.year,
+      sekarang.month,
+      sekarang.day,
+      jam,
+      menit,
+    );
+    if (!jadwal.isAfter(sekarang)) {
+      jadwal = jadwal.add(const Duration(days: 1));
+    }
+
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    final mode = await android?.canScheduleExactNotifications() == true
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
+
+    await _plugin.zonedSchedule(
+      id: idRingkasanMalam,
+      title: 'Ringkasan malam',
+      body: 'Sisa saldo semua dompet: ${formatRupiah(totalSaldo)}',
+      scheduledDate: jadwal,
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          _kanalRingkasan,
+          'Ringkasan saldo malam',
+          channelDescription: 'Sisa saldo semua dompet setiap malam',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+        ),
+      ),
+      androidScheduleMode: mode,
+      matchDateTimeComponents: DateTimeComponents.time,
+    );
+  }
+
+  Future<void> batalkanRingkasanMalam() async {
+    await siapkan();
+    await _plugin.cancel(id: idRingkasanMalam);
+  }
+
   Future<void> batalkan() async {
     await siapkan();
     for (var id = _idAwal; id <= _idAkhir; id++) {
       await _plugin.cancel(id: id);
     }
+    await _plugin.cancel(id: idRingkasanMalam);
   }
 
   Future<int> jumlahTerjadwal() async {

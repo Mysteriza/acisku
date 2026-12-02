@@ -31,7 +31,23 @@ Future<void> muatTemaTersimpan(WidgetRef ref) async {
 Future<void> susunUlangPengingat(WidgetRef ref) async {
   final repo = await ref.read(settingsRepositoryProvider.future);
   final daftar = await repo.pengingatDaftar();
-  await NotificationService().jadwalkanDaftar(daftar);
+  final layanan = NotificationService();
+  await layanan.jadwalkanDaftar(daftar);
+
+  // Ringkasan malam ikut disusun ulang: jadwalnya hidup di sistem, bukan di
+  // database yang baru saja diganti.
+  if (await repo.ringkasanMalamAktif()) {
+    final db = await ref.read(appDatabaseProvider.future);
+    final saldo = await db.watchSaldoSemua().first;
+    final waktu = await repo.ringkasanMalamWaktu();
+    await layanan.jadwalkanRingkasanMalam(
+      jam: waktu.jam,
+      menit: waktu.menit,
+      totalSaldo: saldo.fold<int>(0, (jumlah, baris) => jumlah + baris.saldo),
+    );
+  } else {
+    await layanan.batalkanRingkasanMalam();
+  }
 }
 
 /// Menyalin sakelar yang dibaca sisi Android ke tempat yang benar.

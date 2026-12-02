@@ -50,6 +50,9 @@ const Set<String> kunciPengaturanDicadangkan = {
   MetaKey.biometrikAktif,
   MetaKey.saldoTersembunyi,
   MetaKey.pengingatDaftar,
+  MetaKey.ringkasanMalamAktif,
+  MetaKey.ringkasanMalamJam,
+  MetaKey.ringkasanMalamMenit,
   MetaKey.bacaBankAktif,
   MetaKey.debugAktif,
 };

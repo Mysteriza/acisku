@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:home_widget/home_widget.dart';
 
 import '../../core/format/rupiah.dart';
@@ -28,6 +30,9 @@ class HomeWidgetService {
 
   /// Nonce instalasi pada URI aksi widget, ditulis sisi Android (`AksiWidget`).
   static const String kunciNonceAksi = 'w_nonce_aksi';
+
+  /// Id kandidat bank yang dibawa ketukan notifikasi, ditulis `MainActivity`.
+  static const String kunciAksiKandidat = 'w_aksi_kandidat';
 
   /// Cermin sakelar mode debugging untuk sisi Android.
   ///
@@ -113,32 +118,25 @@ class HomeWidgetService {
   static Future<bool> bacaBankAktif() async =>
       await HomeWidget.getWidgetData<String>(kunciBacaBank) == '1';
 
-  /// Disimpan di memori supaya tawaran tidak hilang saat aplikasi sempat
-  /// terkunci di tengah jalan: kerangka aplikasi dibuang saat kunci, lalu
-  /// dibentuk ulang setelah PIN benar.
-  static String? _kandidatTertunda;
-
   /// Kandidat transaksi yang menunggu dicatat, atau `null` bila tidak ada.
   ///
-  /// Nilainya dihapus dari penyimpanan saat pertama kali dibaca, jadi satu
-  /// notifikasi hanya menghasilkan satu tawaran.
-  static Future<KandidatBank?> kandidatBankMenunggu() async {
-    _kandidatTertunda ??= await _bacaKandidatDariPenyimpanan();
-    final mentah = _kandidatTertunda;
-    if (mentah == null) return null;
-    return KandidatBank.dariJson(mentah);
-  }
-
-  /// Menandai kandidat sudah dipakai sehingga tidak ditawarkan lagi.
-  static void selesaikanKandidatBank() => _kandidatTertunda = null;
-
-  static Future<String?> _bacaKandidatDariPenyimpanan() async {
+  /// [id] adalah penanda yang dibawa ketukan notifikasi; tanpa itu dipakai
+  /// kandidat paling lama. Kandidat yang diambil dihapus dari antrean, jadi
+  /// satu notifikasi hanya menghasilkan satu tawaran, sementara tawaran lain
+  /// tetap tersedia.
+  static Future<KandidatBank?> kandidatBankMenunggu({String? id}) async {
     try {
       final mentah = await HomeWidget.getWidgetData<String>(kunciKandidatBank);
       if (mentah == null || mentah.isEmpty) return null;
-      // Teks notifikasi bank tidak dibiarkan menetap di penyimpanan.
-      await HomeWidget.saveWidgetData<String>(kunciKandidatBank, null);
-      return mentah;
+
+      final pilihan = ambilKandidatBank(mentah, id: id);
+      if (pilihan == null) return null;
+
+      await HomeWidget.saveWidgetData<String>(
+        kunciKandidatBank,
+        pilihan.sisa.isEmpty ? null : pilihan.sisa,
+      );
+      return KandidatBank.dariJson(pilihan.isi);
     } on Object {
       return null;
     }
@@ -190,6 +188,18 @@ class HomeWidgetService {
   /// lalu dibentuk ulang setelah PIN benar dan membaca aksi yang sama.
   static String? _aksiTertunda;
 
+  /// Id kandidat bank yang ikut pada aksi terakhir, lalu dikosongkan.
+  static Future<String?> kandidatMenungguId() async {
+    try {
+      final id = await HomeWidget.getWidgetData<String>(kunciAksiKandidat);
+      if (id == null || id.isEmpty) return null;
+      await HomeWidget.saveWidgetData<String>(kunciAksiKandidat, null);
+      return id;
+    } on Object {
+      return null;
+    }
+  }
+
   /// Aksi yang menunggu dikerjakan, atau `null` bila tidak ada.
   ///
   /// Penanda di penyimpanan dihapus saat pertama kali dibaca, jadi satu
@@ -224,4 +234,36 @@ bool aksiWidgetSah(Uri? uri, String? nonce) {
   if (uri == null || nonce == null || nonce.isEmpty) return false;
   if (uri.scheme != 'acisku') return false;
   return uri.queryParameters['n'] == nonce;
+}
+
+/// Memilih satu kandidat bank dari [mentah] dan mengembalikan sisanya.
+///
+/// [mentah] adalah JSON array yang ditulis `NotifikasiBankService`; format lama
+/// (satu objek tanpa id) tetap diterima. Mengembalikan `null` bila tidak ada
+/// kandidat yang cocok. Dipisah dari plugin supaya antrean bisa diuji.
+({String isi, String sisa})? ambilKandidatBank(String mentah, {String? id}) {
+  try {
+    final data = jsonDecode(mentah);
+    if (data is Map) {
+      return id == null ? (isi: jsonEncode(data), sisa: '') : null;
+    }
+    if (data is! List) return null;
+
+    final daftar = [
+      for (final entri in data)
+        if (entri is Map) Map<String, dynamic>.from(entri),
+    ];
+    if (daftar.isEmpty) return null;
+
+    var indeks = 0;
+    if (id != null) {
+      indeks = daftar.indexWhere((entri) => entri['id'] == id);
+      if (indeks < 0) return null;
+    }
+
+    final dipilih = daftar.removeAt(indeks);
+    return (isi: jsonEncode(dipilih), sisa: jsonEncode(daftar));
+  } on FormatException {
+    return null;
+  }
 }

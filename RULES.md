@@ -978,13 +978,19 @@ menjalankan apa pun; jangan berasumsi mesin besar.
 3. Alurnya: notifikasi bank masuk → Acisku menawarkan "Rp39.000 · Jago / Ketuk
    untuk mencatat transaksi" → formulir terbuka dengan **nominal, jenis,
    dompet, dan catatan sudah terisi**. Pengguna hanya memilih kategori.
+   **Tiap transaksi punya tawarannya sendiri** (diganti): dua pembelian
+   beruntun menghasilkan dua notifikasi dengan id berbeda, jadi tawaran lama
+   tidak tertimpa dan tetap bisa dicatat.
 4. Jenis transaksi yang **ditebak** (teks notifikasi tidak menyebut arah) wajib
    ditandai di formulir, bukan disimpan diam-diam.
 5. Dompet dicocokkan dari nama dompet pengguna. Bila lebih dari satu dompet
    cocok, pilihan **dikosongkan** — menebak dompet salah lebih buruk daripada
    meminta pengguna memilih.
-6. Teks notifikasi bank **tidak menetap** di penyimpanan: kandidat dihapus
-   begitu dibaca, dan satu notifikasi hanya menghasilkan satu tawaran.
+6. Kandidat disimpan sebagai **antrean** (maksimal 10) dan **teks notifikasi
+   asli tetap tidak menetap** — yang disimpan hanya hasil tafsir. Ketukan
+   notifikasi membawa `k=<id kandidat>`, dan Dart menghapus hanya kandidat itu;
+   kandidat lain tetap tersedia sampai batas antrean tercapai, lalu yang tertua
+   dibuang beserta notifikasinya.
 7. **Kedua arah wajib dikenali**, untuk Jago maupun BRI:
    - Jago keluar: "Kamu telah membayar Rp 39.000 ke TIANLALA PAHLAWAN."
    - Jago masuk: "Kamu menerima Rp20.000 dari GoPay."

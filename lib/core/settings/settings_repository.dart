@@ -17,6 +17,9 @@ abstract final class MetaKey {
   static const pengingatMenit = 'pengingat_menit';
   static const pengingatPesan = 'pengingat_pesan';
   static const pengingatDaftar = 'pengingat_daftar_v1';
+  static const ringkasanMalamAktif = 'ringkasan_malam_aktif';
+  static const ringkasanMalamJam = 'ringkasan_malam_jam';
+  static const ringkasanMalamMenit = 'ringkasan_malam_menit';
   static const backupTerakhir = 'backup_terakhir';
   static const sidikCadangan = 'backup_sidik_v1';
 
@@ -122,6 +125,24 @@ class SettingsRepository {
   Future<void> setPengingatWaktu(int jam, int menit) async {
     await _tulis(MetaKey.pengingatJam, '$jam');
     await _tulis(MetaKey.pengingatMenit, '$menit');
+  }
+
+  // Ringkasan saldo tiap malam. Terpisah dari daftar pengingat karena isinya
+  // dihitung dari data, bukan pesan tetap yang ditulis pengguna.
+  Future<bool> ringkasanMalamAktif() =>
+      _bacaBool(MetaKey.ringkasanMalamAktif, bawaan: false);
+
+  Future<void> setRingkasanMalamAktif(bool nilai) =>
+      _tulisBool(MetaKey.ringkasanMalamAktif, nilai);
+
+  Future<({int jam, int menit})> ringkasanMalamWaktu() async => (
+    jam: await _bacaInt(MetaKey.ringkasanMalamJam, bawaan: 21),
+    menit: await _bacaInt(MetaKey.ringkasanMalamMenit, bawaan: 0),
+  );
+
+  Future<void> setRingkasanMalamWaktu(int jam, int menit) async {
+    await _tulis(MetaKey.ringkasanMalamJam, '$jam');
+    await _tulis(MetaKey.ringkasanMalamMenit, '$menit');
   }
 
   Future<String> pengingatPesan() async =>

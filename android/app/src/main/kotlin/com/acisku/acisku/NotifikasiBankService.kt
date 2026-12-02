@@ -6,9 +6,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationManagerCompat
 import es.antonborri.home_widget.HomeWidgetPlugin
+import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -58,12 +62,22 @@ class NotifikasiBankService : NotificationListenerService() {
             this,
             "${bank.label}: transaksi terdeteksi (${hasil.tipe})",
         )
-        PreferensiBank.simpanKandidat(this, bank, hasil)
-        tampilkanPermintaan(bank, hasil)
+        val entri = PreferensiBank.simpanKandidat(this, bank, hasil)
+        tampilkanPermintaan(bank, hasil, entri)
     }
 
-    /** Notifikasi Acisku yang menawarkan pencatatan. */
-    private fun tampilkanPermintaan(bank: Bank, hasil: PenafsirBank.Hasil) {
+    /**
+     * Notifikasi Acisku yang menawarkan pencatatan.
+     *
+     * Tiap kandidat memakai id notifikasi dan data URI sendiri, sehingga dua
+     * transaksi beruntun tidak saling menimpa: notifikasi lama tetap bisa
+     * diketuk dan membuka transaksinya sendiri.
+     */
+    private fun tampilkanPermintaan(
+        bank: Bank,
+        hasil: PenafsirBank.Hasil,
+        entri: PreferensiBank.KandidatBaru,
+    ) {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(
             NotificationChannel(
@@ -80,11 +94,14 @@ class NotifikasiBankService : NotificationListenerService() {
         val konteks = this
         val buka = Intent(this, MainActivity::class.java).apply {
             data = AksiWidget.uri(konteks, "catat-bank")
+                .buildUpon()
+                .appendQueryParameter("k", entri.id)
+                .build()
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         val bukaForm = PendingIntent.getActivity(
             this,
-            bank.idNotifikasi,
+            entri.notifId,
             buka,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -96,9 +113,12 @@ class NotifikasiBankService : NotificationListenerService() {
             .setContentIntent(bukaForm)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
+            // Nominal tidak ditampilkan di layar kunci: notifikasi ini memuat
+            // data keuangan dan bisa dibaca orang lain yang memegang perangkat.
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
             .build()
 
-        manager.notify(bank.idNotifikasi, notifikasi)
+        manager.notify(entri.notifId, notifikasi)
     }
 
     private fun rupiah(nilai: Long): String =
@@ -115,9 +135,9 @@ class NotifikasiBankService : NotificationListenerService() {
      * perbarui di sini, lalu pastikan nama paket aslinya lewat
      * `adb shell dumpsys notification` saat notifikasi bank itu muncul.
      */
-    enum class Bank(val paket: String, val label: String, val idNotifikasi: Int) {
-        JAGO("com.jago.digitalBanking", "Jago", 7401),
-        BRI("id.co.bri.brimo", "BRI", 7402),
+    enum class Bank(val paket: String, val label: String) {
+        JAGO("com.jago.digitalBanking", "Jago"),
+        BRI("id.co.bri.brimo", "BRI"),
         ;
 
         companion object {
@@ -272,9 +292,15 @@ internal object PenafsirBank {
 internal object PreferensiBank {
     const val KUNCI_AKTIF = "w_baca_bank"
     const val KUNCI_KANDIDAT = "w_kandidat_bank"
+    const val KUNCI_URUT = "w_urut_bank"
     const val KUNCI_DEBUG = "w_debug"
     const val KUNCI_LOG = "w_log_bank"
     private const val BATAS_BARIS_LOG = 20
+    private const val BATAS_KANDIDAT = 10
+    private const val ID_NOTIF_AWAL = 8000
+
+    /** Kandidat yang baru disimpan, lengkap dengan id notifikasinya. */
+    data class KandidatBaru(val id: String, val notifId: Int)
 
     fun aktif(context: Context): Boolean =
         HomeWidgetPlugin.getData(context).getString(KUNCI_AKTIF, "0") == "1"
@@ -309,19 +335,58 @@ internal object PreferensiBank {
         context: Context,
         bank: NotifikasiBankService.Bank,
         hasil: PenafsirBank.Hasil,
-    ) {
-        val data = JSONObject().apply {
-            put("aplikasi", bank.label)
-            put("nominal", hasil.nominal)
-            put("tipe", hasil.tipe)
-            put("ragu", hasil.ragu)
-            put("lawan", hasil.lawan.orEmpty())
-            put("waktu", System.currentTimeMillis())
+    ): KandidatBaru {
+        val data = HomeWidgetPlugin.getData(context)
+        val daftar = bacaDaftar(data)
+        val urut = data.getInt(KUNCI_URUT, 0) + 1
+        val id = "${System.currentTimeMillis()}-$urut"
+        val notifId = ID_NOTIF_AWAL + (urut % 1000)
+
+        daftar.put(
+            JSONObject().apply {
+                put("id", id)
+                put("notif", notifId)
+                put("aplikasi", bank.label)
+                put("nominal", hasil.nominal)
+                put("tipe", hasil.tipe)
+                put("ragu", hasil.ragu)
+                put("lawan", hasil.lawan.orEmpty())
+                put("waktu", System.currentTimeMillis())
+            },
+        )
+
+        // Antrean dibatasi supaya penyimpanan tidak tumbuh tanpa henti;
+        // notifikasi tertua ikut dibatalkan agar tidak menunjuk kandidat yang
+        // sudah dibuang.
+        while (daftar.length() > BATAS_KANDIDAT) {
+            val lama = daftar.getJSONObject(0)
+            val notifLama = lama.optInt("notif", 0)
+            if (notifLama > 0) {
+                NotificationManagerCompat.from(context).cancel(notifLama)
+            }
+            daftar.remove(0)
         }
-        HomeWidgetPlugin.getData(context)
-            .edit()
-            .putString(KUNCI_KANDIDAT, data.toString())
+
+        data.edit()
+            .putString(KUNCI_KANDIDAT, daftar.toString())
+            .putInt(KUNCI_URUT, urut)
             .apply()
+        return KandidatBaru(id = id, notifId = notifId)
+    }
+
+    /** Antrean kandidat yang tersimpan; format lama (satu objek) diadopsi. */
+    private fun bacaDaftar(data: SharedPreferences): JSONArray {
+        val mentah = data.getString(KUNCI_KANDIDAT, null) ?: return JSONArray()
+        return try {
+            val bersih = mentah.trim()
+            if (bersih.startsWith("[")) {
+                JSONArray(bersih)
+            } else {
+                JSONArray().put(JSONObject(bersih))
+            }
+        } catch (_: JSONException) {
+            JSONArray()
+        }
     }
 }
 

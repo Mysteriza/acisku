@@ -26,6 +26,10 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
   List<Pengingat> _daftar = const [];
   bool _muat = false;
 
+  bool _ringkasanAktif = false;
+  int _ringkasanJam = 21;
+  int _ringkasanMenit = 0;
+
   /// Android mengizinkan jadwal presisi. Bila `false`, pengingat tetap dibuat
   /// tetapi boleh tertunda sampai satu jam (perilaku resmi alarm tidak presisi),
   /// jadi pengguna diberi tahu dan ditawari tombol untuk mengaktifkannya.
@@ -72,14 +76,71 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
   Future<void> _ambil() async {
     final repo = await ref.read(settingsRepositoryProvider.future);
     final daftar = await repo.pengingatDaftar();
+    final ringkasan = await repo.ringkasanMalamAktif();
+    final waktuRingkasan = await repo.ringkasanMalamWaktu();
     final boleh = await _layanan.canScheduleExact();
     if (!mounted) return;
     setState(() {
       _daftar = daftar;
+      _ringkasanAktif = ringkasan;
+      _ringkasanJam = waktuRingkasan.jam;
+      _ringkasanMenit = waktuRingkasan.menit;
       _presisi = boleh;
       _muat = true;
     });
   }
+
+  Future<void> _setRingkasanAktif(bool nilai) async {
+    if (nilai) {
+      await _layanan.mintaIzin();
+      await _layanan.mintaIzinPresisi();
+    }
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    await repo.setRingkasanMalamAktif(nilai);
+    await _jadwalkanRingkasan();
+    if (!mounted) return;
+    setState(() => _ringkasanAktif = nilai);
+    LogDebug.instance.info(
+      '[ringkasan] ${nilai ? 'dinyalakan' : 'dimatikan'}.',
+    );
+  }
+
+  Future<void> _pilihJamRingkasan() async {
+    final pilih = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: _ringkasanJam, minute: _ringkasanMenit),
+    );
+    if (pilih == null) return;
+
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    await repo.setRingkasanMalamWaktu(pilih.hour, pilih.minute);
+    await _jadwalkanRingkasan();
+    if (!mounted) return;
+    setState(() {
+      _ringkasanJam = pilih.hour;
+      _ringkasanMenit = pilih.minute;
+    });
+  }
+
+  /// Menyusun ulang ringkasan dengan saldo terbaru.
+  Future<void> _jadwalkanRingkasan() async {
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    if (!await repo.ringkasanMalamAktif()) {
+      await _layanan.batalkanRingkasanMalam();
+      return;
+    }
+    final db = await ref.read(appDatabaseProvider.future);
+    final saldo = await db.watchSaldoSemua().first;
+    final waktu = await repo.ringkasanMalamWaktu();
+    await _layanan.jadwalkanRingkasanMalam(
+      jam: waktu.jam,
+      menit: waktu.menit,
+      totalSaldo: saldo.fold<int>(0, (jumlah, baris) => jumlah + baris.saldo),
+    );
+  }
+
+  static String _waktuTeks(int jam, int menit) =>
+      '${jam.toString().padLeft(2, '0')}:${menit.toString().padLeft(2, '0')}';
 
   /// Menyimpan daftar lalu menyusun ulang seluruh notifikasi.
   Future<void> _simpan(List<Pengingat> baru) async {
@@ -175,6 +236,35 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                   'Setiap pengingat muncul sebagai notifikasi harian pada '
                   'jamnya sendiri.',
                   style: tema.textTheme.bodySmall,
+                ),
+                const SizedBox(height: Spacing.md),
+                KartuLembut(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        value: _ringkasanAktif,
+                        onChanged: _setRingkasanAktif,
+                        secondary: const Icon(Icons.nights_stay_outlined),
+                        title: const Text('Ringkasan malam'),
+                        subtitle: const Text(
+                          'Sisa saldo semua dompet, dikirim tiap malam.',
+                        ),
+                      ),
+                      if (_ringkasanAktif) ...[
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const SizedBox(width: 24),
+                          title: const Text('Jam kirim'),
+                          trailing: Text(
+                            _waktuTeks(_ringkasanJam, _ringkasanMenit),
+                            style: tema.textTheme.labelLarge,
+                          ),
+                          onTap: _pilihJamRingkasan,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
                 if (!_presisi) ...[
                   const SizedBox(height: Spacing.md),

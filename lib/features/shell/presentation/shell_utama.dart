@@ -140,7 +140,9 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
 
     if (aksi == HomeWidgetService.aksiCatatBank) {
       HomeWidgetService.selesaikanAksi();
-      unawaited(_bukaCatatBank());
+      final id = await HomeWidgetService.kandidatMenungguId();
+      if (!mounted) return;
+      unawaited(_bukaCatatBank(id));
     }
   }
 
@@ -180,12 +182,11 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
   /// Kandidat hanya ada satu: begitu terpakai, penanda aksi yang tertinggal
   /// (mis. intent yang dikirim ulang saat aktivitas dilanjutkan) tidak boleh
   /// membuka formulir kosong.
-  Future<void> _bukaCatatBank() async {
+  Future<void> _bukaCatatBank([String? id]) async {
     if (_formTerbuka || !mounted) return;
 
-    final kandidat = await HomeWidgetService.kandidatBankMenunggu();
+    final kandidat = await HomeWidgetService.kandidatBankMenunggu(id: id);
     if (!mounted || kandidat == null) return;
-    HomeWidgetService.selesaikanKandidatBank();
 
     final repo = await ref.read(walletRepositoryProvider.future);
     final dompet = await repo.watchAktif().first;

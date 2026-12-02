@@ -21,6 +21,7 @@ import '../../../services/permissions/izin_service.dart';
 import '../../../services/voice/penafsir_transaksi.dart';
 import '../../../services/voice/speech_service.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
+import '../../categories/presentation/category_page.dart';
 import '../../goals/data/goal_repository.dart';
 import '../../wallets/presentation/dompet_sheet.dart';
 import '../data/transaction_repository.dart';
@@ -354,6 +355,17 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
         );
         setState(() => _sibuk = false);
       }
+    }
+  }
+
+  /// Membuat kategori baru dari dalam formulir lalu memilihnya bila rantai
+  /// isian sudah siap. Tanpa nominal dan sumber, kategorinya tetap dibuat dan
+  /// muncul di daftar — pengguna tinggal memilihnya setelah isian lain lengkap.
+  Future<void> _tambahKategori() async {
+    final id = await tambahKategori(context, tipe: _tipe);
+    if (!mounted || id == null) return;
+    if (_jumlahTerisi && _sumberTerpilih) {
+      setState(() => _categoryId = id);
     }
   }
 
@@ -780,6 +792,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                           setState(() => _categoryId = k.id);
                         },
                       ),
+                  _PetakKategoriBaru(onTap: _tambahKategori),
                 ],
               ),
             ),
@@ -1920,6 +1933,43 @@ class _PetakKategori extends StatelessWidget {
                 Icon(Icons.check, size: 16, color: tema.colorScheme.primary),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Petak "Kategori baru" di ujung daftar kategori.
+class _PetakKategoriBaru extends StatelessWidget {
+  const _PetakKategoriBaru({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Radii.kontrol),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(Radii.kontrol),
+          border: Border.all(color: tema.colorScheme.outline),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.add, size: 18, color: tema.colorScheme.onSurfaceVariant),
+            const SizedBox(width: Spacing.sm),
+            Expanded(
+              child: Text(
+                'Kategori baru',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: tema.textTheme.bodySmall,
+              ),
+            ),
+          ],
         ),
       ),
     );

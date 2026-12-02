@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/debug/log_debug.dart';
 import '../../core/providers.dart';
+import '../notifications/notification_service.dart';
 import 'home_widget_service.dart';
 
 /// Batas waktu penyegaran widget.
@@ -41,9 +42,35 @@ Future<void> sinkronkanWidget(WidgetRef ref) async {
 Future<void> _segarkan(WidgetRef ref) async {
   final db = await ref.read(appDatabaseProvider.future);
   final ringkasan = await db.watchRingkasanHari(DateTime.now()).first;
+  final saldo = await db.watchSaldoSemua().first;
 
   await HomeWidgetService.sinkronkan(
     pengeluaranHariIni: ringkasan.keluar,
     pemasukanHariIni: ringkasan.masuk,
   );
+  await _jadwalkanRingkasanMalam(
+    ref,
+    saldo.fold<int>(0, (jumlah, baris) => jumlah + baris.saldo),
+  );
+}
+
+/// Menjaga isi ringkasan malam mengikuti saldo terakhir.
+///
+/// Fungsi ini ikut berjalan setiap kali angka widget disegarkan — setelah
+/// transaksi disimpan, dompet diubah, atau aplikasi dibuka — sehingga notifikasi
+/// 21:00 tidak membawa saldo kemarin.
+Future<void> _jadwalkanRingkasanMalam(WidgetRef ref, int totalSaldo) async {
+  try {
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    if (!await repo.ringkasanMalamAktif()) return;
+    final waktu = await repo.ringkasanMalamWaktu();
+    await NotificationService().jadwalkanRingkasanMalam(
+      jam: waktu.jam,
+      menit: waktu.menit,
+      totalSaldo: totalSaldo,
+    );
+  } on Object {
+    // Ringkasan hanya pelengkap; kegagalannya tidak boleh menggagalkan
+    // penyimpanan data atau penyegaran widget.
+  }
 }
