@@ -25,7 +25,7 @@ Future<KunciCadangan?> ambilKunciCadangan(
   BuildContext context,
   WidgetRef ref, {
   String alasan =
-      'Perangkat ini tidak memakai PIN. Masukkan PIN untuk mengunci cadangan — '
+      'Perangkat ini tidak memakai PIN. Masukkan PIN untuk mengunci cadangan. '
       'PIN tidak ikut terkirim ke server.',
 }) async {
   final tersimpan = ref.read(kunciCadanganProvider);

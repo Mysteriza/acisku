@@ -252,8 +252,8 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                           ),
                           const SizedBox(height: Spacing.xs),
                           Text(
-                            'Tambahkan sumber AI dulu — Google AI, Groq, atau '
-                            'yang lain — biar gue bisa nyindir pengeluaran lo.',
+                            'Tambahkan sumber AI dulu (Google AI, Groq, atau '
+                            'yang lain) biar gue bisa nyindir pengeluaran lo.',
                             textAlign: TextAlign.center,
                             style: tema.textTheme.bodySmall,
                           ),

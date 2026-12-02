@@ -32,7 +32,9 @@ Future<void> sinkronkanWidget(WidgetRef ref) async {
     );
   } on Object catch (galat) {
     // Dicatat, bukan didiamkan: widget yang basi tetap perlu diketahui.
-    LogDebug.instance.peringatan('Widget gagal disegarkan: $galat');
+    LogDebug.instance.peringatan(
+      'Widget gagal disegarkan: ${galat.runtimeType}',
+    );
   }
 }
 

@@ -110,11 +110,13 @@ class _PinPageState extends ConsumerState<PinPage> {
     required Future<void> Function() lanjut,
   }) async {
     setState(() => _sibuk = true);
-    final hasher = ref.read(pinHasherProvider);
-    final cocok = await hasher.verify(pin);
+    // Lewat cobaPin, bukan verify: jeda percobaan disimpan di penyimpanan aman
+    // dan harus berlaku lintas layar. Memanggil verify langsung membuat layar
+    // ini bisa ditebak tanpa batas hanya dengan keluar-masuk halaman.
+    final hasil = await ref.read(pinHasherProvider).cobaPin(pin);
     if (!mounted) return;
 
-    if (cocok) {
+    if (hasil.cocok) {
       setState(() {
         _sibuk = false;
         _pin = '';
@@ -123,8 +125,7 @@ class _PinPageState extends ConsumerState<PinPage> {
       return;
     }
 
-    final jeda = await hasher.catatGagal();
-    if (!mounted) return;
+    final jeda = hasil.jeda.inSeconds;
     setState(() {
       _pin = '';
       _sibuk = false;

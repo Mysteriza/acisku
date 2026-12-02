@@ -14,11 +14,28 @@ class _HasherPalsu extends PinHasher {
 
   String? pin;
 
+  /// Jeda yang sedang berlaku, dipakai menguji bahwa penguncian bersama
+  /// benar-benar dibaca layar ini.
+  Duration terkunci = Duration.zero;
+
+  /// Jumlah percobaan yang benar-benar sampai ke verifikasi.
+  int kaliCoba = 0;
+
   @override
   Future<bool> sudahDiatur() async => pin != null;
 
   @override
   Future<bool> verify(String teks) async => teks == pin;
+
+  @override
+  Future<HasilCobaPin> cobaPin(String teks) async {
+    if (terkunci > Duration.zero) {
+      return HasilCobaPin(cocok: false, jeda: terkunci);
+    }
+    kaliCoba++;
+    if (teks == pin) return const HasilCobaPin(cocok: true);
+    return const HasilCobaPin(cocok: false);
+  }
 
   @override
   Future<void> setPin(String teks) async => pin = teks;
@@ -91,8 +108,28 @@ void main() {
     expect(hasher.pin, '123456');
   });
 
-  testWidgets('PIN benar lalu konfirmasi mematikan PIN', (tester) async {
+  testWidgets('penguncian bersama berlaku walau halaman dibuka ulang', (
+    tester,
+  ) async {
+    hasher.terkunci = const Duration(seconds: 30);
     await bukaHalaman(tester);
+
+    await tester.tap(find.text('Matikan PIN'));
+    await tester.pumpAndSettle();
+
+    await ketik(tester, '123456');
+
+    // PIN benar pun tidak diproses selama jeda berlaku. Tanpa jeda bersama,
+    // keluar-masuk halaman ini cukup untuk menebak tanpa batas.
+    expect(hasher.kaliCoba, 0);
+    expect(
+      find.text('Terlalu banyak percobaan. Tunggu 30 detik.'),
+      findsOneWidget,
+    );
+    expect(hasher.pin, '123456');
+  });
+
+  testWidgets('PIN benar lalu konfirmasi mematikan PIN', (tester) async {    await bukaHalaman(tester);
 
     await tester.tap(find.text('Matikan PIN'));
     await tester.pumpAndSettle();

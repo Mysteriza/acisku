@@ -942,6 +942,30 @@ Acisku.
      dulu, lalu `onDispose` menutupnya lagi. Penutupan kedua yang melempar akan
      menggantungkan pembuangan provider yang memicunya.
 
+## 7a. Batas sumber daya mesin
+
+Mesin kerja yang dipakai sesi ini: **AMD Ryzen 3 4300U (4 core), RAM 9 GB,
+swap 8 GB, tanpa emulator Android terpasang**. Angka ini wajib diingat sebelum
+menjalankan apa pun; jangan berasumsi mesin besar.
+
+1. **Satu proses berat pada satu waktu.** Build Gradle, `flutter analyze`,
+   `flutter test`, emulator, dan subagent tidak boleh berjalan bersamaan.
+   Selesaikan satu, baru mulai yang berikutnya.
+2. **Jangan menjalankan build/analisis/test di latar belakang** sambil pekerjaan
+   lain berjalan. Kalau perlu lama, jalankan di depan dan beri tahu pemilik.
+3. **Heap Gradle dibatasi** di `android/gradle.properties`: `-Xmx2G`,
+   metaspace `768m`, code cache `256m`, `org.gradle.workers.max=2`,
+   `kotlin.daemon.jvmargs=-Xmx1g`. Nilai lebih besar membuat sistem swap dan
+   editor hang (pernah terjadi: 8G/4G pada mesin 9 GB).
+4. **Subagent maksimal dua**, tidak pernah bersamaan dengan build, dan tidak
+   untuk pekerjaan yang bisa diselesaikan satu perintah shell.
+5. **Periksa beban sebelum mulai**: `uptime` dan `free -m`. Bila beban sudah
+   tinggi, tunda pekerjaan berat alih-alih menambah beban.
+6. **Matikan daemon setelah build** (`./gradlew --stop`) bila mesin akan
+   dipakai untuk hal lain.
+7. Sesudah menjalankan proses berat, pastikan tidak ada sisa proses Gradle,
+   Kotlin, Dart, atau emulator yang masih hidup.
+
 ## 7b. Membaca notifikasi bank
 1. Sumber yang dibaca **hanya** paket bank yang didukung
    (`com.jago.digitalBanking`, `id.co.bri.brimo`). Paket diperiksa, bukan nama

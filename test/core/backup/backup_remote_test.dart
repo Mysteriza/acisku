@@ -49,6 +49,17 @@ void main() {
   BackupRemote klien(http.Client handal, {String? token = 'token-uji'}) =>
       BackupRemote(klien: handal, penyimpanan: _TokenPalsu(token));
 
+  test('balasan pengiriman dibaca sebentar lalu dihentikan', () async {
+    final panjang = _KlienBalasanPanjang();
+    final remote = klien(panjang);
+
+    await remote.kirim(muatan);
+
+    // Dua potongan 32 KiB cukup untuk melewati batas 64 KiB. Kalau badan
+    // ditampung utuh, klien akan menarik potongan ketiga dan melempar galat.
+    expect(panjang.dibaca, lessThanOrEqualTo(_KlienBalasanPanjang.maksPotongan));
+  });
+
   test('mengirim muatan ke /backup dengan header Bearer', () async {
     late http.Request tertangkap;
     final remote = klien(
@@ -256,6 +267,31 @@ void main() {
       await expectLater(remote.daftar(), throwsA(isA<RemoteBackupFailure>()));
     });
   });
+}
+
+/// Klien yang balasannya tidak berujung. Pengiriman harus berhenti membaca
+/// setelah batas kecil lalu membatalkan langganan; menampung seluruh badan
+/// (perilaku `post`) akan menarik potongan keempat dan memicu galat.
+class _KlienBalasanPanjang extends http.BaseClient {
+  static const int maksPotongan = 3;
+
+  int dibaca = 0;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final potongan = List<int>.filled(32 * 1024, 0);
+    Stream<List<int>> aliran() async* {
+      while (true) {
+        if (dibaca >= maksPotongan) {
+          throw StateError('badan balasan dibaca terlalu jauh');
+        }
+        dibaca++;
+        yield potongan;
+      }
+    }
+
+    return http.StreamedResponse(aliran(), 200);
+  }
 }
 
 /// Klien yang mengaku mengirim badan sebesar [panjang] tanpa mengalokasikannya,

@@ -529,7 +529,7 @@ class _LencanaOffline extends ConsumerWidget {
         return Padding(
           padding: const EdgeInsets.only(left: Spacing.xs),
           child: Tooltip(
-            message: 'Offline — cadangan otomatis dijeda sampai online',
+            message: 'Offline, cadangan otomatis dijeda sampai online',
             child: Icon(
               Icons.cloud_off_outlined,
               size: 15,

@@ -258,13 +258,6 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
       );
   }
 
-  /// Label chip tabungan.
-  ///
-  /// Nama saja: nominal sisa dicetak di bawah deret supaya semua chip tetap
-  /// selebar teks namanya dan angkanya tidak terpotong.
-  String _labelTabungan(TargetTabungan t) =>
-      t.nama.isNotEmpty ? t.nama : 'Tabungan';
-
   Future<void> _pilihWaktu() async {
     final tanggal = await showDatePicker(
       context: context,
@@ -490,6 +483,12 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
       for (final p in ref.watch(progresTargetProvider).value ?? const <ProgresTarget>[])
         p.goalId: p.terkumpul,
     };
+    // Saldo tiap dompet dipakai daftar sumber dana supaya pengguna melihat
+    // isi dompet sebelum memilihnya. Satu query yang sama dengan Beranda.
+    final saldoDompet = {
+      for (final s in ref.watch(saldoDompetProvider).value ?? const <SaldoDompet>[])
+        s.walletId: s.saldo,
+    };
 
     return Scaffold(
       appBar: AppBar(
@@ -677,6 +676,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
           if (_mode == ModeCatat.transfer)
             _DompetTransfer(
               dompet: dompet,
+              saldoDompet: saldoDompet,
               dari: _dariId,
               ke: _keId,
               onDari: (id) => setState(() {
@@ -687,92 +687,48 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
               onBuatDompet: _buatDompet,
             )
           else ...[
-            Text('Sumber dana', style: tema.textTheme.labelMedium),
-            const SizedBox(height: Spacing.sm),
-            dompet.when(
-              loading: () => const LinearProgressIndicator(),
-              error: (_, _) => const Text('Sumber dana tidak dapat dimuat.'),
-              data: (daftar) {
-                if (daftar.isEmpty) {
-                  return _BelumAdaDompet(onBuat: _buatDompet);
+            _SumberDana(
+              dompet: dompet,
+              saldoDompet: saldoDompet,
+              tabungan: tabungan,
+              sisaTabungan: sisaTabungan,
+              walletId: _walletId,
+              goalId: _goalId,
+              onBuatDompet: _buatDompet,
+              // Sumber hanya satu: memilih dompet melepas tabungan. Kategori
+              // tidak bergantung pada sumber, jadi tidak perlu dihapus.
+              //
+              // Selalu bisa ditekan: bila nominal belum diisi, pengguna diberi
+              // tahu lewat getaran dan pesan singkat, bukan tombol diam.
+              onPilihDompet: (d) {
+                if (!_jumlahTerisi) {
+                  _ingatkan('Isi nominal dulu sebelum memilih sumber dana.');
+                  return;
                 }
-                return Wrap(
-                  spacing: Spacing.sm,
-                  runSpacing: Spacing.sm,
-                  children: [
-                    for (final d in daftar)
-                      ChoiceChip(
-                        avatar: CircleAvatar(
-                          backgroundColor: Color(d.warna)
-                              .withValues(alpha: 0.16),
-                          child: Icon(
-                            ikonDari(d.ikon),
-                            size: 14,
-                            color: Color(d.warna),
-                          ),
-                        ),
-                        label: Text(d.nama),
-                        selected: _walletId == d.id,
-                        // Selalu bisa ditekan: bila nominalnya belum diisi,
-                        // pengguna diberi tahu lewat getaran dan pesan singkat
-                        // alih-alih tombol yang diam tanpa penjelasan.
-                        onSelected: (_) {
-                          if (!_jumlahTerisi) {
-                            _ingatkan(
-                              'Isi nominal dulu sebelum memilih sumber dana.',
-                            );
-                            return;
-                          }
-                          // Sumber hanya satu: memilih dompet melepas tabungan.
-                          // Kategori tidak bergantung pada sumber, jadi tidak
-                          // perlu dihapus.
-                          setState(() {
-                            _walletId = d.id;
-                            _goalId = null;
-                          });
-                        },
-                      ),
-                    // Tabungan hanya muncul sebagai sumber pengeluaran: menambah
-                    // dana target adalah setoran, dan jalurnya sudah ada di
-                    // halaman target.
-                    if (_mode == ModeCatat.pengeluaran)
-                      for (final t in tabungan)
-                        ChoiceChip(
-                          avatar: CircleAvatar(
-                            backgroundColor: Color(t.warna).withValues(
-                              alpha: 0.16,
-                            ),
-                            child: Icon(
-                              ikonDari(t.ikon),
-                              size: 14,
-                              color: Color(t.warna),
-                            ),
-                          ),
-                          label: Text(_labelTabungan(t)),
-                          selected: _goalId == t.id,
-                          onSelected: (_) {
-                            if (!_jumlahTerisi) {
-                              _ingatkan(
-                                'Isi nominal dulu sebelum memilih sumber dana.',
-                              );
-                              return;
-                            }
-                            setState(() {
-                              _goalId = t.id;
-                              _walletId = null;
-                            });
-                          },
-                        ),
-                  ],
-                );
+                setState(() {
+                  _walletId = d.id;
+                  _goalId = null;
+                });
+              },
+              // Tabungan hanya muncul sebagai sumber pengeluaran: menambah dana
+              // target adalah setoran, dan jalurnya sudah ada di halaman target.
+              onPilihTabungan: (t) {
+                if (!_jumlahTerisi) {
+                  _ingatkan('Isi nominal dulu sebelum memilih sumber dana.');
+                  return;
+                }
+                setState(() {
+                  _goalId = t.id;
+                  _walletId = null;
+                });
               },
             ),
-            // Sisa dana tabungan disebut di bawah deret chip, bukan di dalam
-            // chip: label chip yang memuat nominal membuat deretan tidak rata
-            // dan angkanya terpotong pada nama target yang panjang.
+            // Sisa dana tabungan disebut di bawah daftar, bukan di dalam baris:
+            // angkanya adalah dana yang benar-benar tersedia, sedangkan baris
+            // menampilkan jumlah yang sudah terkumpul.
             //
-            // Target yang sudah dihapus tidak muncul di deret chip, jadi
-            // sisa dananya tidak diketahui. Dalam keadaan itu pengguna diminta
+            // Target yang sudah dihapus tidak muncul di daftar, jadi sisa
+            // dananya tidak diketahui. Dalam keadaan itu pengguna diminta
             // memilih sumber lain, bukan ditunjukkan angka nol yang menyesatkan.
             if (_goalId != null)
               Padding(
@@ -1490,9 +1446,242 @@ class _BelumAdaDompet extends StatelessWidget {
 ///
 /// Dompet yang sudah dipilih sebagai asal tidak muncul lagi di tujuan, jadi
 /// dana tidak mungkin dipindahkan ke dompet yang sama.
+/// Daftar sumber dana: dompet, dan pada pengeluaran, target tabungan.
+///
+/// Bentuknya baris berlabel, bukan deret chip. Nama panjang tidak memotong
+/// baris, saldo tiap sumber terlihat, dan dompet tidak lagi tercampur target
+/// tabungan tanpa penjelasan.
+class _SumberDana extends StatelessWidget {
+  const _SumberDana({
+    required this.dompet,
+    required this.saldoDompet,
+    required this.tabungan,
+    required this.sisaTabungan,
+    required this.walletId,
+    required this.goalId,
+    required this.onBuatDompet,
+    required this.onPilihDompet,
+    required this.onPilihTabungan,
+  });
+
+  final AsyncValue<List<Dompet>> dompet;
+  final Map<String, int> saldoDompet;
+  final List<TargetTabungan> tabungan;
+  final Map<String, int> sisaTabungan;
+  final String? walletId;
+  final String? goalId;
+  final VoidCallback onBuatDompet;
+  final ValueChanged<Dompet> onPilihDompet;
+  final ValueChanged<TargetTabungan> onPilihTabungan;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Sumber dana', style: tema.textTheme.labelMedium),
+        const SizedBox(height: Spacing.sm),
+        dompet.when(
+          loading: () => const LinearProgressIndicator(),
+          error: (_, _) => const Text('Sumber dana tidak dapat dimuat.'),
+          data: (daftar) {
+            if (daftar.isEmpty) {
+              return _BelumAdaDompet(onBuat: onBuatDompet);
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _GrupSumber(
+                  judul: 'Dompet',
+                  kartu: _KartuPilihan(
+                    baris: [
+                      for (final d in daftar)
+                        _BarisSumber(
+                          nama: d.nama,
+                          ikon: ikonDari(d.ikon),
+                          warna: Color(d.warna),
+                          keterangan: saldoDompet[d.id] == null
+                              ? null
+                              : formatRupiah(saldoDompet[d.id]!),
+                          aktif: walletId == d.id,
+                          onTap: () => onPilihDompet(d),
+                        ),
+                    ],
+                  ),
+                ),
+                if (tabungan.isNotEmpty) ...[
+                  const SizedBox(height: Spacing.md),
+                  _GrupSumber(
+                    judul: 'Target tabungan',
+                    kartu: _KartuPilihan(
+                      baris: [
+                        for (final t in tabungan)
+                          _BarisSumber(
+                            nama: t.nama.isNotEmpty ? t.nama : 'Tabungan',
+                            ikon: ikonDari(t.ikon),
+                            warna: Color(t.warna),
+                            keterangan: formatRupiah(sisaTabungan[t.id] ?? 0),
+                            aktif: goalId == t.id,
+                            onTap: () => onPilihTabungan(t),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// Satu kelompok pilihan dengan judul kecil di atas kartunya.
+class _GrupSumber extends StatelessWidget {
+  const _GrupSumber({required this.judul, required this.kartu});
+
+  final String judul;
+  final Widget kartu;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: Spacing.xs, bottom: Spacing.xs),
+          child: Text(judul, style: tema.textTheme.bodySmall),
+        ),
+        kartu,
+      ],
+    );
+  }
+}
+
+/// Kartu berisi baris pilihan yang dipisah garis tipis.
+class _KartuPilihan extends StatelessWidget {
+  const _KartuPilihan({required this.baris});
+
+  final List<Widget> baris;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(Radii.sheet),
+        border: Border.all(color: tema.colorScheme.outline),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < baris.length; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            baris[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Satu baris pilihan: ikon berwarna, nama, keterangan angka, tanda pilih.
+///
+/// Penanda pilihan memakai bahasa yang sama dengan petak kategori (latar
+/// `primaryContainer` dan centang `primary`), jadi satu layar tidak punya dua
+/// arti "terpilih".
+class _BarisSumber extends StatelessWidget {
+  const _BarisSumber({
+    required this.nama,
+    required this.ikon,
+    required this.warna,
+    required this.aktif,
+    required this.onTap,
+    this.keterangan,
+  });
+
+  final String nama;
+  final IconData ikon;
+  final Color warna;
+  final String? keterangan;
+  final bool aktif;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Semantics(
+      selected: aktif,
+      button: true,
+      child: Material(
+        color: aktif ? tema.colorScheme.primaryContainer : Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(
+              minHeight: Spacing.targetSentuh + 8,
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: Spacing.md,
+              vertical: Spacing.sm,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: warna.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(ikon, size: 16, color: warna),
+                ),
+                const SizedBox(width: Spacing.md),
+                Expanded(
+                  child: Text(
+                    nama,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tema.textTheme.bodyMedium,
+                  ),
+                ),
+                if (keterangan != null) ...[
+                  const SizedBox(width: Spacing.sm),
+                  Text(
+                    keterangan!,
+                    maxLines: 1,
+                    style: tema.textTheme.labelMedium,
+                  ),
+                ],
+                const SizedBox(width: Spacing.sm),
+                // Lebar tetap supaya angka di semua baris rata kanan.
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: aktif
+                      ? Icon(
+                          Icons.check,
+                          size: 18,
+                          color: tema.colorScheme.primary,
+                        )
+                      : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DompetTransfer extends StatelessWidget {
   const _DompetTransfer({
     required this.dompet,
+    required this.saldoDompet,
     required this.dari,
     required this.ke,
     required this.onDari,
@@ -1501,6 +1690,7 @@ class _DompetTransfer extends StatelessWidget {
   });
 
   final AsyncValue<List<Dompet>> dompet;
+  final Map<String, int> saldoDompet;
   final String? dari;
   final String? ke;
   final ValueChanged<String> onDari;
@@ -1542,24 +1732,19 @@ class _DompetTransfer extends StatelessWidget {
                       'melanjutkan.',
           );
         }
-        return Wrap(
-          spacing: Spacing.sm,
-          runSpacing: Spacing.sm,
-          children: [
+        return _KartuPilihan(
+          baris: [
             for (final d in daftar)
               if (d.id != kecuali)
-                ChoiceChip(
-                  avatar: CircleAvatar(
-                    backgroundColor: Color(d.warna).withValues(alpha: 0.16),
-                    child: Icon(
-                      ikonDari(d.ikon),
-                      size: 14,
-                      color: Color(d.warna),
-                    ),
-                  ),
-                  label: Text(d.nama),
-                  selected: terpilih == d.id,
-                  onSelected: (_) => onPilih(d.id),
+                _BarisSumber(
+                  nama: d.nama,
+                  ikon: ikonDari(d.ikon),
+                  warna: Color(d.warna),
+                  keterangan: saldoDompet[d.id] == null
+                      ? null
+                      : formatRupiah(saldoDompet[d.id]!),
+                  aktif: terpilih == d.id,
+                  onTap: () => onPilih(d.id),
                 ),
           ],
         );

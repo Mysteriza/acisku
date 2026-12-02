@@ -10,6 +10,20 @@ import 'package:intl/date_symbol_data_local.dart';
 
 /// Satu layar untuk tiga urusan: uang keluar, uang masuk, dan transfer antar
 /// dompet. Transfer pindah ke sini dari tombol di kartu saldo.
+///
+/// Pilihan sumber dana ditandai centang di barisnya sendiri, bukan properti
+/// `selected` milik chip.
+bool sumberTerpilih(WidgetTester tester, String nama) {
+  final baris = find
+      .ancestor(of: find.text(nama), matching: find.byType(InkWell))
+      .first;
+  return tester
+      .widgetList(
+        find.descendant(of: baris, matching: find.byIcon(Icons.check)),
+      )
+      .isNotEmpty;
+}
+
 void main() {
   late AppDatabase db;
 
@@ -143,11 +157,9 @@ void main() {
 
     // Kembali ke formulir dengan dompet baru sudah terpilih.
     expect(find.text('Buat dompet'), findsNothing);
-    expect(find.widgetWithText(ChoiceChip, 'Tunai'), findsOneWidget);
+    expect(find.text('Tunai'), findsOneWidget);
     expect(
-      tester
-          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Tunai'))
-          .selected,
+      sumberTerpilih(tester, 'Tunai'),
       isTrue,
       reason: 'dompet baru harus langsung terpilih',
     );

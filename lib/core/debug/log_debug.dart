@@ -111,7 +111,7 @@ class LogDebug {
         : '$pesan · ${kesalahan.runtimeType}';
     return '${(waktu ?? DateTime.now()).toIso8601String()} '
         '[${tingkat.name.toUpperCase()}] '
-        '${isi.replaceAll('\n', ' ⏎ ')}';
+        '${isi.replaceAll('\r', ' ⏎ ').replaceAll('\n', ' ⏎ ')}';
   }
 
   /// Menulis satu baris. Penulisan diantrekan supaya baris tidak bertumpuk

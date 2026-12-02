@@ -11,6 +11,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+/// Pilihan sumber dana ditandai centang di barisnya sendiri, bukan properti
+/// `selected` milik chip.
+bool sumberTerpilih(WidgetTester tester, String nama) {
+  final baris = find
+      .ancestor(of: find.text(nama), matching: find.byType(InkWell))
+      .first;
+  return tester
+      .widgetList(
+        find.descendant(of: baris, matching: find.byIcon(Icons.check)),
+      )
+      .isNotEmpty;
+}
+
 /// Mesin suara palsu: meniru hasil rekaman tanpa mikrofon.
 class _MesinPalsu implements MesinSuara {
   void Function()? _selesai;
@@ -175,12 +188,7 @@ void main() {
 
     expect(find.text('Input suara'), findsNothing);
     expect(find.text('18.000'), findsOneWidget);
-    expect(
-      tester
-          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Tunai'))
-          .selected,
-      isTrue,
-    );
+    expect(sumberTerpilih(tester, 'Tunai'), isTrue);
 
     await lepas(tester);
   });
@@ -216,18 +224,8 @@ void main() {
 
     expect(find.text('50.000'), findsOneWidget);
     expect(find.text('18.000'), findsNothing);
-    expect(
-      tester
-          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Bank Jago'))
-          .selected,
-      isTrue,
-    );
-    expect(
-      tester
-          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Tunai'))
-          .selected,
-      isFalse,
-    );
+    expect(sumberTerpilih(tester, 'Bank Jago'), isTrue);
+    expect(sumberTerpilih(tester, 'Tunai'), isFalse);
 
     await lepas(tester);
   });

@@ -27,6 +27,9 @@ class HomeWidgetService {
   static const String aksiTambah = 'tambah';
   static const String aksiCatatBank = 'catatBank';
 
+  /// Nonce instalasi pada URI aksi widget, ditulis sisi Android (`AksiWidget`).
+  static const String kunciNonceAksi = 'w_nonce_aksi';
+
   /// Dibaca `NotifikasiBankService` (Kotlin) sebelum memproses notifikasi.
   /// Disimpan di penyimpanan yang sama supaya satu sakelar cukup.
   static const String kunciBacaBank = 'w_baca_bank';
@@ -144,6 +147,17 @@ class HomeWidgetService {
   /// Ketukan pada widget saat aplikasi sudah berjalan.
   static Stream<Uri?> get ketukan => HomeWidget.widgetClicked;
 
+  /// Nonce instalasi, atau `null` bila widget belum pernah digambar.
+  static Future<String?> nonceAksi() async {
+    try {
+      final nilai = await HomeWidget.getWidgetData<String>(kunciNonceAksi);
+      if (nilai == null || nilai.isEmpty) return null;
+      return nilai;
+    } on Object {
+      return null;
+    }
+  }
+
   /// Aksi yang sudah dibaca dari penyimpanan tetapi belum dikerjakan.
   ///
   /// Disimpan di memori supaya ketukan widget tidak hilang saat aplikasi
@@ -173,4 +187,16 @@ class HomeWidgetService {
       return null;
     }
   }
+}
+
+/// `true` bila [uri] datang dari PendingIntent widget milik instalasi ini.
+///
+/// `MainActivity` diekspor, jadi aplikasi lain bisa mengirim `acisku://add`
+/// atau `acisku://catat-bank` dengan action yang dibaca plugin `home_widget`.
+/// Sisi Android sudah menolak URI tanpa nonce untuk kanal `w_aksi`; kanal
+/// navigasi ini memakai aturan yang sama supaya tidak ada pintu kedua.
+bool aksiWidgetSah(Uri? uri, String? nonce) {
+  if (uri == null || nonce == null || nonce.isEmpty) return false;
+  if (uri.scheme != 'acisku') return false;
+  return uri.queryParameters['n'] == nonce;
 }

@@ -92,6 +92,10 @@ __pycache__/
 # ── Indeks lokal, bukan bagian dari aplikasi ──────────────────
 .codebase-memory/
 
+# ── Keluaran audit keamanan lokal ─────────────────────────────
+# Berisi catatan audit dan bukti; bukan bagian dari aplikasi.
+.security-audit/
+
 
 # ── APK hasil build (salinan cepat di root, bukan bagian repo) ──
 *.apk

@@ -172,7 +172,7 @@ class _TokenCadanganPageState extends ConsumerState<TokenCadanganPage> {
             const SizedBox(height: Spacing.xs),
             Text(
               'Kalau kamu pernah mengirim cadangan, data terakhir bisa langsung '
-              'diambil sekarang. Langkah ini opsional — bisa dilewati dan diatur '
+              'diambil sekarang. Langkah ini opsional, bisa dilewati dan diatur '
               'nanti di Pengaturan → Cadangan.',
               textAlign: TextAlign.center,
               style: tema.textTheme.bodySmall,

@@ -431,7 +431,7 @@ class _LayarDataRusak extends StatelessWidget {
                 ),
                 const SizedBox(height: Spacing.sm),
                 Text(
-                  'Catatan di perangkat ini tidak bisa dibaca lagi — biasanya '
+                  'Catatan di perangkat ini tidak bisa dibaca lagi, biasanya '
                   'karena perangkat mati saat aplikasi sedang menyimpan. '
                   'PIN Anda tetap berlaku.',
                   textAlign: TextAlign.center,

@@ -145,9 +145,15 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     if (aksi == NotificationService.aksiTambah) unawaited(_bukaTambah());
   }
 
-  /// Hanya URI yang dikenal yang dilayani; URI lain cukup membuka aplikasi.
-  void _tanganiUri(Uri? uri) {
+  /// Hanya URI yang dikenal **dan** membawa nonce instalasi yang dilayani.
+  ///
+  /// `MainActivity` diekspor, jadi URI bisa datang dari aplikasi lain lewat
+  /// action yang dibaca plugin `home_widget`. Tanpa pemeriksaan nonce, jalur
+  /// ini menjadi pintu kedua yang tidak dijaga `AksiWidget`.
+  Future<void> _tanganiUri(Uri? uri) async {
     if (uri == null || !mounted) return;
+    final nonce = await HomeWidgetService.nonceAksi();
+    if (!mounted || !aksiWidgetSah(uri, nonce)) return;
     if (uri.host == 'add') {
       unawaited(_bukaTambah());
     } else if (uri.host == 'catat-bank') {

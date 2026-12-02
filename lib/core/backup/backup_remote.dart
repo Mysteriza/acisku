@@ -18,6 +18,13 @@ const Duration batasWaktuCadangan = Duration(seconds: 15);
 /// koneksi yang dibajak) mengirim ratusan megabyte sampai memori penuh.
 const int batasUkuranCadangan = 16 * 1024 * 1024;
 
+/// Batas badan balasan `POST /backup` yang mau dibaca sebelum dihentikan.
+///
+/// Isi balasan pengiriman tidak pernah dipakai. Angka ini menjaga agar server
+/// tidak bisa memaksa aplikasi membaca badan tanpa henti setelah statusnya
+/// diketahui.
+const int batasBalasanKirim = 64 * 1024;
+
 /// Token yang dikirim saat build:
 ///
 /// ```powershell
@@ -130,13 +137,60 @@ class BackupRemote {
   /// jaringan gagal — pemanggil yang menentukan apakah pesannya ditampilkan.
   Future<void> kirim(Map<String, Object?> muatan) async {
     final token = await _token();
-    await _minta(
-      () => _klien.post(
-        Uri.parse('$urlServerCadangan/backup'),
-        headers: _header(token),
-        body: jsonEncode(muatan),
-      ),
-    );
+    final permintaan = http.Request(
+      'POST',
+      Uri.parse('$urlServerCadangan/backup'),
+    )
+      ..headers.addAll(_header(token))
+      ..body = jsonEncode(muatan);
+
+    final http.StreamedResponse balasan;
+    try {
+      balasan = await _klien.send(permintaan).timeout(batasWaktuCadangan);
+    } on TimeoutException {
+      throw const RemoteBackupFailure(
+        'Server cadangan tidak merespons. Coba lagi nanti.',
+      );
+    } on http.ClientException {
+      throw const RemoteBackupFailure(
+        'Tidak bisa menghubungi server cadangan. Periksa koneksi internet.',
+      );
+    } on Object {
+      throw const RemoteBackupFailure(
+        'Tidak bisa menghubungi server cadangan. Periksa koneksi internet.',
+      );
+    }
+
+    // Badan balasan tidak dipakai. Tetap dibaca sedikit lalu dihentikan:
+    // `post` biasa menampung seluruh badan di memori, jadi server yang membalas
+    // ratusan megabyte bisa menghabiskan RAM walau isinya tidak pernah dibaca.
+    await _buangBadan(balasan);
+
+    if (balasan.statusCode < 200 || balasan.statusCode >= 300) {
+      throw _galatStatus(balasan.statusCode);
+    }
+  }
+
+  /// Membuang badan balasan tanpa menampungnya.
+  ///
+  /// Dibaca maksimal [batasBalasanKirim] lalu langganannya dibatalkan; sisa
+  /// badan tidak pernah masuk memori aplikasi.
+  Future<void> _buangBadan(http.StreamedResponse balasan) async {
+    final pembaca = StreamIterator<List<int>>(balasan.stream);
+    var total = 0;
+    try {
+      while (total < batasBalasanKirim && await pembaca.moveNext()) {
+        total += pembaca.current.length;
+      }
+    } on Object {
+      // Badan memang tidak dipakai; gagal membacanya bukan gagal mengirim.
+    } finally {
+      try {
+        await pembaca.cancel();
+      } on Object {
+        // Sama: koneksi boleh ditutup paksa setelah status terbaca.
+      }
+    }
   }
 
   /// Daftar cadangan di server, terbaru dulu.
@@ -254,29 +308,6 @@ class BackupRemote {
 
   /// Satu pintu untuk semua permintaan: seragamkan kegagalan jaringan dan kode
   /// HTTP menjadi pesan berbahasa Indonesia.
-  Future<http.Response> _minta(Future<http.Response> Function() jalan) async {
-    final http.Response balasan;
-    try {
-      balasan = await jalan().timeout(batasWaktuCadangan);
-    } on TimeoutException {
-      throw const RemoteBackupFailure(
-        'Server cadangan tidak merespons. Coba lagi nanti.',
-      );
-    } on http.ClientException {
-      throw const RemoteBackupFailure(
-        'Tidak bisa menghubungi server cadangan. Periksa koneksi internet.',
-      );
-    } on Object {
-      throw const RemoteBackupFailure(
-        'Tidak bisa menghubungi server cadangan. Periksa koneksi internet.',
-      );
-    }
-
-    if (balasan.statusCode >= 200 && balasan.statusCode < 300) return balasan;
-
-    throw _galatStatus(balasan.statusCode);
-  }
-
   RemoteBackupFailure _galatStatus(int status) {
     return switch (status) {
       // Token salah tidak akan menjadi benar dengan dicoba ulang, jadi
