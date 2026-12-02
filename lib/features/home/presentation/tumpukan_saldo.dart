@@ -626,12 +626,19 @@ class _KartuBelakang extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final atas = _warnaTeks(isi.warna);
+    // Kartu yang mengintip di belakang dipudarkan ke arah permukaan: warna
+    // dompet tetap dikenali, tetapi tidak berebut perhatian dengan kartu
+    // depan. Warna teks dihitung dari hasil campuran, bukan warna asli.
+    final warna = Color.alphaBlend(
+      isi.warna.withValues(alpha: 0.82),
+      tema.colorScheme.surface,
+    );
+    final atas = _warnaTeks(warna);
 
     return Container(
       padding: const EdgeInsets.fromLTRB(Spacing.lg, 6, Spacing.lg, Spacing.lg),
       decoration: BoxDecoration(
-        color: isi.warna,
+        color: warna,
         borderRadius: BorderRadius.circular(Radii.sheet),
         boxShadow: [
           BoxShadow(

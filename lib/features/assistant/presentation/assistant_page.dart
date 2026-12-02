@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +32,27 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
   final List<ChatMessage> _pesan = [];
   bool _sibuk = false;
   bool _privasiDitampilkan = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_muatPrivasi());
+  }
+
+  /// Banner privasi hanya muncul sekali. Tanpa ini, kalimat yang sama harus
+  /// ditutup ulang setiap kali halaman dibuka.
+  Future<void> _muatPrivasi() async {
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    final sudah = await repo.privasiAsistenDibaca();
+    if (!mounted || !sudah) return;
+    setState(() => _privasiDitampilkan = true);
+  }
+
+  Future<void> _tutupPrivasi() async {
+    setState(() => _privasiDitampilkan = true);
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    await repo.setPrivasiAsistenDibaca(true);
+  }
 
   @override
   void dispose() {
@@ -339,9 +362,8 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                         ),
                       ),
                       TextButton(
-                        onPressed: () =>
-                            setState(() => _privasiDitampilkan = true),
-                        child: const Text('Mengerti'),
+                        onPressed: _tutupPrivasi,
+                        child: const Text('Tutup'),
                       ),
                     ],
                   ),
@@ -363,7 +385,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => _kirim(),
                           decoration: const InputDecoration(
-                            hintText: 'Tanya apa aja soal duit lo',
+                            hintText: 'Tulis pertanyaan soal uangmu',
                           ),
                         ),
                       ),

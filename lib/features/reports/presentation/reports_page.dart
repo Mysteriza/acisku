@@ -76,20 +76,33 @@ class ReportsPage extends ConsumerWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              // Wrap, bukan deret menggulir: ketujuh periode selalu terlihat
-              // utuh dan tidak ada pil yang terpotong tepi layar.
-              child: Wrap(
-                spacing: Spacing.sm,
-                runSpacing: Spacing.sm,
+            // Tiga periode yang paling sering dipakai tampil langsung; sisanya
+            // lewat satu pil "Lainnya" agar deretan tidak pecah 4+3 dengan tepi
+            // kanan menggantung.
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
                 children: [
-                  for (final p in PeriodeLaporan.values)
+                  for (final (i, p) in const [
+                    PeriodeLaporan.hariIni,
+                    PeriodeLaporan.tujuhHari,
+                    PeriodeLaporan.bulanIni,
+                  ].indexed) ...[
+                    if (i > 0) const SizedBox(width: Spacing.sm),
                     _PilPeriode(
                       label: p.label,
                       aktif: periode == p,
                       onTap: () => _pilihPeriode(context, ref, p),
                     ),
+                  ],
+                  const SizedBox(width: Spacing.sm),
+                  _PilPeriode(
+                    label: _periodeTambahan(periode)
+                        ? periode.label
+                        : 'Lainnya',
+                    aktif: _periodeTambahan(periode),
+                    onTap: () => _pilihPeriodeTambahan(context, ref, periode),
+                  ),
                 ],
               ),
             ),
@@ -163,6 +176,44 @@ class ReportsPage extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  static bool _periodeTambahan(PeriodeLaporan periode) => const [
+    PeriodeLaporan.bulanLalu,
+    PeriodeLaporan.tigaBulan,
+    PeriodeLaporan.duaBelasBulan,
+    PeriodeLaporan.khusus,
+  ].contains(periode);
+
+  /// Memilih periode di luar tiga preset utama.
+  Future<void> _pilihPeriodeTambahan(
+    BuildContext context,
+    WidgetRef ref,
+    PeriodeLaporan aktif,
+  ) async {
+    final pilihan = await showModalBottomSheet<PeriodeLaporan>(
+      context: context,
+      builder: (konteks) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final p in const [
+              PeriodeLaporan.bulanLalu,
+              PeriodeLaporan.tigaBulan,
+              PeriodeLaporan.duaBelasBulan,
+              PeriodeLaporan.khusus,
+            ])
+              ListTile(
+                title: Text(p.label),
+                trailing: p == aktif ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(konteks, p),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (pilihan == null || !context.mounted) return;
+    await _pilihPeriode(context, ref, pilihan);
   }
 
   /// Periode khusus menuntut dua tanggal, jadi picker dibuka lebih dulu.
@@ -487,10 +538,10 @@ class _IsiLaporan extends StatelessWidget {
                 sectionsSpace: 2,
                 centerSpaceRadius: 48,
                 sections: [
-                  for (final k in laporan.perKategori.take(5))
+                  for (final (i, k) in laporan.perKategori.take(5).indexed)
                     PieChartSectionData(
                       value: k.total.toDouble(),
-                      color: Color(k.warna),
+                      color: _warnaGrafik(tema, i),
                       radius: 32,
                       showTitle: false,
                     ),
@@ -509,7 +560,7 @@ class _IsiLaporan extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Spacing.md),
-          for (final k in laporan.perKategori.take(5))
+          for (final (i, k) in laporan.perKategori.take(5).indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: Spacing.xs),
               child: Row(
@@ -518,7 +569,7 @@ class _IsiLaporan extends StatelessWidget {
                     width: 10,
                     height: 10,
                     decoration: BoxDecoration(
-                      color: Color(k.warna),
+                      color: _warnaGrafik(tema, i),
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -724,4 +775,16 @@ class _Angka extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Warna irisan grafik.
+///
+/// Kategori boleh punya warna bebas untuk ikonnya, tetapi donut dan legendanya
+/// memakai satu ramp dari palet aplikasi supaya laporan tidak keluar dari
+/// identitas hijau dan tanah liat.
+Color _warnaGrafik(ThemeData tema, int indeks) {
+  const terang = [0xFF17513C, 0xFFB4553C, 0xFF2A8462, 0xFF7FA890, 0xFF4C7A6E];
+  const gelap = [0xFF8FB59A, 0xFFE0A18F, 0xFF6FA383, 0xFFB7C9BE, 0xFF4C7A6E];
+  final palet = tema.brightness == Brightness.dark ? gelap : terang;
+  return Color(palet[indeks % palet.length]);
 }

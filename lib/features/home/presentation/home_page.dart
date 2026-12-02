@@ -40,13 +40,12 @@ class _HomePageState extends ConsumerState<HomePage> {
     setState(() => _hari = baru);
   }
 
-  Future<void> _buka(Widget halaman, String nama) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          settings: RouteSettings(name: nama),
-          builder: (_) => halaman,
-        ),
-      );
+  Future<void> _buka(Widget halaman, String nama) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: RouteSettings(name: nama),
+      builder: (_) => halaman,
+    ),
+  );
 
   /// Kartu pertama selalu total saldo, diikuti tiap dompet sesuai urutan.
   ///
@@ -249,9 +248,9 @@ class _HomePageState extends ConsumerState<HomePage> {
             // ikut membesar mengikuti skala huruf perangkat. Tanpa penyesuaian
             // ini, isi kartu meluber pada skala 1,5× dan 2× (10 dan 48 dp).
             // Batas atasnya 1,35 supaya kartu tidak memakan seluruh layar.
-            final faktorTeks = MediaQuery.textScalerOf(
-              context,
-            ).scale(1.0).clamp(1.0, 1.35);
+            final faktorTeks = MediaQuery.textScalerOf(context)
+                .scale(1.0)
+                .clamp(1.0, 1.35);
 
             if (mendatar) {
               final lebarKiri = (batas.maxWidth * 0.46).clamp(280.0, 460.0);
@@ -358,9 +357,13 @@ class _DaftarTarget extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            '${((peta[daftar[i].id] ?? 0) / daftar[i].targetNominal * 100).clamp(0, 100).toStringAsFixed(2)}%',
+                            (peta[daftar[i].id] ?? 0) == 0
+                                ? 'Belum ada dana'
+                                : '${((peta[daftar[i].id] ?? 0) / daftar[i].targetNominal * 100).clamp(0, 100).toStringAsFixed(0)}%',
                             style: tema.textTheme.labelMedium?.copyWith(
-                              color: tema.colorScheme.primary,
+                              color: (peta[daftar[i].id] ?? 0) == 0
+                                  ? tema.colorScheme.onSurfaceVariant
+                                  : tema.colorScheme.primary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -489,7 +492,9 @@ class _JamBerjalanState extends State<_JamBerjalan> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+    // Menit saja: detik yang berdetak tiap detik memicu repaint terus-menerus
+    // tanpa menambah informasi yang berguna di kepala Beranda.
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (!mounted) return;
       setState(() => _sekarang = DateTime.now());
     });
@@ -506,8 +511,7 @@ class _JamBerjalanState extends State<_JamBerjalan> {
     String dua(int nilai) => nilai.toString().padLeft(2, '0');
 
     return Text(
-      '${dua(_sekarang.hour)}:${dua(_sekarang.minute)}:'
-      '${dua(_sekarang.second)}',
+      '${dua(_sekarang.hour)}:${dua(_sekarang.minute)}',
       style: Theme.of(context).textTheme.bodySmall
           ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
     );

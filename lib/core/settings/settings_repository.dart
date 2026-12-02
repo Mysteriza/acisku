@@ -40,6 +40,9 @@ abstract final class MetaKey {
   static const sumberAi = 'sumber_ai_v1';
   static const saldoTersembunyi = 'saldo_tersembunyi';
 
+  /// Banner privasi Asisten sudah ditutup sekali oleh pengguna.
+  static const privasiAsisten = 'privasi_asisten_v1';
+
   /// Sakelar "Baca notifikasi bank".
   ///
   /// Nilainya juga ditulis ke penyimpanan milik widget karena sisi Android
@@ -126,6 +129,12 @@ class SettingsRepository {
     await _tulis(MetaKey.pengingatJam, '$jam');
     await _tulis(MetaKey.pengingatMenit, '$menit');
   }
+
+  Future<bool> privasiAsistenDibaca() =>
+      _bacaBool(MetaKey.privasiAsisten, bawaan: false);
+
+  Future<void> setPrivasiAsistenDibaca(bool nilai) =>
+      _tulisBool(MetaKey.privasiAsisten, nilai);
 
   // Ringkasan saldo harian. Terpisah dari daftar pengingat karena isinya
   // dihitung dari data, bukan pesan tetap yang ditulis pengguna.

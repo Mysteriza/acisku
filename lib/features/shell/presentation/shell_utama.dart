@@ -267,6 +267,7 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
     // Papan ketik terbuka mengubah tinggi layar; nilainya dibaca di sini supaya
     // Scaffold dibangun ulang saat status itu berubah.
     final papanKetikTerbuka = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final tombolTampil = !papanKetikTerbuka && (_indeks == 0 || _indeks == 2);
 
     return PopScope(
       // Rute ini tidak pernah ditutup sistem secara langsung; setiap tekanan
@@ -292,9 +293,10 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
         // Saat papan ketik terbuka, bilah navigasi ikut naik dan tombol tambah
         // akan menutupi kolom input yang sedang diketik (mis. chat Asisten).
         // Tombol disembunyikan supaya pengetikan tidak terhadap.
-        floatingActionButton: papanKetikTerbuka
-            ? null
-            : Transform.translate(
+        // Tombol catat hanya relevan di Beranda dan Laporan. Di Asisten dan
+        // Pengaturan tombol ini tidak punya tujuan dan menutupi isi daftar.
+        floatingActionButton: tombolTampil
+            ? Transform.translate(
                 // Tombol digeser turun tanpa mengubah titik doknya; takik
                 // navigasi memakai angka yang sama supaya ikut turun.
                 offset: const Offset(0, _turunTombol),
@@ -311,18 +313,19 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
                     child: const Icon(Icons.add, size: 32),
                   ),
                 ),
-              ),
+              )
+            : null,
         floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         bottomNavigationBar: BottomAppBar(
           // Takik hanya berguna bila tombolnya ada; tanpa tombol, bilah kembali
           // menjadi persegi supaya tidak ada lekuk kosong.
-          shape: papanKetikTerbuka
-              ? null
-              : const TakikTombol(
+          shape: tombolTampil
+              ? const TakikTombol(
                   radius: _ukuranTombol / 2,
                   turun: _turunTombol,
                   margin: _marginTakik,
-                ),
+                )
+              : null,
           elevation: 0,
           // Warna solid. Versi pil sebelumnya digantung di atas `extendBody`,
           // sehingga konten terlihat menembus bilah navigasi.
