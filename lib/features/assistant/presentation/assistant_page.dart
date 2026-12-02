@@ -73,7 +73,9 @@ SELECT
   COALESCE(SUM(CASE WHEN tipe='pemasukan' THEN nominal ELSE 0 END),0) AS masuk,
   COALESCE(SUM(CASE WHEN tipe='pengeluaran' THEN nominal ELSE 0 END),0) AS keluar
 FROM transactions
-WHERE dihapus_pada IS NULL AND terjadi_pada >= ?
+WHERE dihapus_pada IS NULL
+  AND sumber != 'penyesuaian'
+  AND terjadi_pada >= ?
 ''',
           variables: [Variable.withInt(awalBulan.millisecondsSinceEpoch)],
         )
@@ -84,7 +86,9 @@ WHERE dihapus_pada IS NULL AND terjadi_pada >= ?
           '''
 SELECT c.nama AS nama, SUM(t.nominal) AS total
 FROM transactions t JOIN categories c ON c.id = t.category_id
-WHERE t.dihapus_pada IS NULL AND t.tipe='pengeluaran' AND t.terjadi_pada >= ?
+WHERE t.dihapus_pada IS NULL
+  AND t.sumber != 'penyesuaian'
+  AND t.tipe='pengeluaran' AND t.terjadi_pada >= ?
 GROUP BY c.id ORDER BY total DESC LIMIT 5
 ''',
           variables: [Variable.withInt(awalBulan.millisecondsSinceEpoch)],
@@ -95,6 +99,7 @@ GROUP BY c.id ORDER BY total DESC LIMIT 5
 SELECT t.tipe, t.nominal, t.catatan, t.terjadi_pada, c.nama AS kategori
 FROM transactions t JOIN categories c ON c.id = t.category_id
 WHERE t.dihapus_pada IS NULL
+  AND t.sumber != 'penyesuaian'
 ORDER BY t.terjadi_pada DESC LIMIT 20
 ''').get();
 

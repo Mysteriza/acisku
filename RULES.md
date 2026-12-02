@@ -625,7 +625,8 @@ Kalau sebuah kata tidak menambah informasi, hapus.
    (`saving_contributions`, `transactions`, `transfers`, `saving_goals`,
    `wallets`), supaya tidak ada setoran yang tertinggal dan membuat saldo
    dompet baru salah.
-3e. **Menyetel saldo dompet wajib meninggalkan jejak transaksi.** Sebelumnya
+3e. **Menyetel saldo dompet meninggalkan jejak, tetapi bukan arus kas
+   (diganti).** Sebelumnya
    selisih saldo hanya digeser ke `saldo_awal`, jadi uang bisa bertambah atau
    berkurang tanpa alasan yang bisa dibaca di Riwayat — melanggar §5.1.
    Sekarang `PenyesuaianSaldo.simpan` mencatat selisih itu sebagai satu
@@ -641,6 +642,16 @@ Kalau sebuah kata tidak menambah informasi, hapus.
      ("Jago · Update Saldo -Rp75.0…") tanpa menambah keterangan.
    - **`saldo_awal` tidak ikut digeser.** Kalau digeser sambil transaksi
      dicatat, selisih yang sama terhitung dua kali.
+   - **Baris penyesuaian ditandai `sumber = 'penyesuaian'` dan tidak dihitung
+     sebagai pemasukan/pengeluaran.** Laporan, ringkasan harian, subtotal
+     Riwayat, saran catatan, dan konteks Asisten mengabaikannya. Alasannya:
+     penyesuaian adalah rekonsiliasi saldo, bukan belanja atau pendapatan;
+     menghitungnya membuat satu setelan saldo mendominasi laporan (pernah
+     terjadi: Rp999.097 dari Rp1.093.898 pengeluaran bulan itu hanya
+     penyesuaian). Barisnya tetap tampil di Riwayat supaya perubahan saldo
+     punya sebab yang bisa dibaca.
+   - Migrasi v6 menandai baris lama berkategori "Update Saldo" sebagai
+     `penyesuaian`, sehingga data yang sudah ada ikut bersih tanpa dihapus.
    - Kategori memakai **"Update Saldo"** pada jenis yang sesuai (kedua jenis
      punya kategori bernama sama, seperti "Lainnya"). Bila pengguna menghapus
      kategori itu, urutan cadangannya: "Lainnya" → kategori apa pun sejenis →

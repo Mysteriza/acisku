@@ -54,6 +54,10 @@ class ReportRepository {
   ) {
     final bagian = <String>[
       't.dihapus_pada IS NULL',
+      // Penyesuaian saldo bukan arus kas: ia mengubah saldo dompet, tetapi
+      // tidak boleh menambah pemasukan/pengeluaran, kategori, tren, atau
+      // perbandingan periode.
+      "t.sumber != 'penyesuaian'",
       't.terjadi_pada BETWEEN ? AND ?',
     ];
     final nilai = <Variable<Object>>[

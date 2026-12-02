@@ -19,6 +19,11 @@ abstract final class TipeTransaksi {
 abstract final class SumberTransaksi {
   static const manual = 'manual';
   static const suara = 'suara';
+
+  /// Selisih setel saldo dompet. Baris ini tetap ada sebagai jejak, tetapi
+  /// bukan arus kas: laporan, ringkasan harian, dan konteks Asisten
+  /// mengabaikannya lewat `sumber` ini.
+  static const penyesuaian = 'penyesuaian';
 }
 
 @DataClassName('Dompet')
@@ -72,8 +77,7 @@ class Transactions extends Table {
 
   /// Sumber dana tabungan, dipakai bila pengeluaran dibayar dari target
   /// tabungan (mis. uang Liburan dipakai membeli tiket).
-  TextColumn get goalId =>
-      text().nullable().references(SavingGoals, #id)();
+  TextColumn get goalId => text().nullable().references(SavingGoals, #id)();
 
   TextColumn get categoryId => text().references(Categories, #id)();
   TextColumn get catatan => text().withLength(min: 0, max: 200).nullable()();

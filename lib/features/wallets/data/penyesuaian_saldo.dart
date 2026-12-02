@@ -127,6 +127,7 @@ class PenyesuaianSaldo {
         walletId: idDompet,
         categoryId: kategori,
         catatan: catatanUntuk(saldoSekarang),
+        sumber: SumberTransaksi.penyesuaian,
         terjadiPada: waktu ?? DateTime.now(),
       );
     });

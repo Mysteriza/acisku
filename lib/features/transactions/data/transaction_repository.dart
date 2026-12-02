@@ -288,6 +288,7 @@ LIMIT ?
 SELECT catatan, category_id, MAX(terjadi_pada) AS terakhir
 FROM transactions
 WHERE dihapus_pada IS NULL
+  AND sumber != 'penyesuaian'
   AND tipe = ?
   AND catatan IS NOT NULL
   AND TRIM(catatan) <> ''
@@ -417,10 +418,7 @@ LIMIT ?
   /// Saldo target = jumlah setoran aktif − pengeluaran yang dibayar dari target
   /// itu. [kecualiTransaksi] dipakai saat mengubah baris: nominal baris itu
   /// dianggap belum terpakai sehingga perubahan naik tetap bisa disimpan.
-  Future<int> danaTabungan(
-    String goalId, {
-    String? kecualiTransaksi,
-  }) async {
+  Future<int> danaTabungan(String goalId, {String? kecualiTransaksi}) async {
     final hasil = await _db
         .customSelect(
           '''

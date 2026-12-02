@@ -58,7 +58,20 @@ void main() {
     expect(baris.single.tipe, TipeTransaksi.pemasukan);
     expect(baris.single.nominal, 25000);
     expect(baris.single.catatan, 'dari Rp100.000');
+    expect(baris.single.sumber, SumberTransaksi.penyesuaian);
   });
+
+  test(
+    'penyesuaian tidak dihitung sebagai pemasukan atau pengeluaran',
+    () async {
+      await setel(125000);
+
+      final ringkasan = await db.watchRingkasanHari(DateTime.now()).first;
+      expect(ringkasan.masuk, 0);
+      expect(ringkasan.keluar, 0);
+      expect(await saldo(), 125000);
+    },
+  );
 
   test('saldo turun dicatat sebagai pengeluaran bertanda minus', () async {
     await setel(60000);
@@ -142,12 +155,13 @@ void main() {
       tipe: TipeTransaksi.pengeluaran,
       nominal: 5000,
       walletId: walletId,
-      categoryId: (await (db.select(db.categories)
-                ..where((c) => c.tipe.equals(TipeTransaksi.pengeluaran))
-                ..limit(1))
-              .get())
-          .single
-          .id,
+      categoryId:
+          (await (db.select(db.categories)
+                    ..where((c) => c.tipe.equals(TipeTransaksi.pengeluaran))
+                    ..limit(1))
+                  .get())
+              .single
+              .id,
       terjadiPada: DateTime(2026, 3, 10),
     );
     expect(await saldo(), 95000);

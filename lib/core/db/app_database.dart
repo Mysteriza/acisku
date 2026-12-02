@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memori() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -85,6 +85,31 @@ class AppDatabase extends _$AppDatabase {
         // Tabel dibuat ulang; indeksnya dipastikan ada lagi.
         if (punyaTransaksi && punyaTransfer) await _buatIndex();
       }
+      if (dari < 6) {
+        // Versi 6: penyesuaian saldo dompet ditandai sebagai sumber
+        // `penyesuaian`. Baris lama dikenali dari kategorinya, supaya laporan
+        // yang sudah terlanjur memuatnya ikut bersih tanpa menghapus data.
+        //
+        // Database lama bisa belum punya tabel/kolom ini (fixture migrasi v1
+        // hanya membangun sebagian skema), jadi keberadaannya diperiksa dulu.
+        final punyaKategori = await _punyaTabel('categories');
+        final punyaTransaksi = await _punyaTabel('transactions');
+        if (punyaKategori && punyaTransaksi) {
+          final kolom = await customSelect('PRAGMA table_info(transactions)')
+              .get();
+          final punyaSumber = kolom.any(
+            (b) => b.read<String>('name') == 'sumber',
+          );
+          if (punyaSumber) {
+            await customStatement('''
+UPDATE transactions SET sumber = 'penyesuaian'
+WHERE category_id IN (
+  SELECT id FROM categories WHERE nama = 'Update Saldo'
+)
+''');
+          }
+        }
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -127,7 +152,8 @@ class AppDatabase extends _$AppDatabase {
   /// dan nilai pentingnya sebagai teks).
   Future<void> _arsipkanBarisTidakSah() async {
     final sekarang = DateTime.now().millisecondsSinceEpoch;
-    const arsip = 'CREATE TABLE IF NOT EXISTS %s_tidak_sah (\n'
+    const arsip =
+        'CREATE TABLE IF NOT EXISTS %s_tidak_sah (\n'
         '  id TEXT NOT NULL PRIMARY KEY,\n'
         '  alasan TEXT NOT NULL,\n'
         '  muatan TEXT NOT NULL,\n'
@@ -290,7 +316,9 @@ SELECT
   COALESCE(SUM(CASE WHEN tipe = 'pemasukan' THEN nominal ELSE 0 END), 0) AS masuk,
   COALESCE(SUM(CASE WHEN tipe = 'pengeluaran' THEN nominal ELSE 0 END), 0) AS keluar
 FROM transactions
-WHERE dihapus_pada IS NULL AND terjadi_pada BETWEEN ? AND ?
+WHERE dihapus_pada IS NULL
+  AND sumber != 'penyesuaian'
+  AND terjadi_pada BETWEEN ? AND ?
 ''',
       variables: [Variable<int>(awal), Variable<int>(akhir)],
       readsFrom: {transactions},
@@ -405,10 +433,7 @@ Future<AppDatabase> bukaDatabaseTerenkripsi({required String pragmaKey}) async {
   // Penanda ditulis setelah pemeriksaan lolos, dan dihapus saat database
   // ditutup dengan rapi. Berkas ini murah: satu penulisan kecil per pembukaan.
   try {
-    await penanda.writeAsString(
-      DateTime.now().toIso8601String(),
-      flush: true,
-    );
+    await penanda.writeAsString(DateTime.now().toIso8601String(), flush: true);
   } on FileSystemException {
     // Tanpa penanda, pemeriksaan keutuhan hanya terlewat — bukan kegagalan
     // yang layak menghalangi aplikasi dibuka.
@@ -452,9 +477,7 @@ Future<void> pastikanDatabaseUtuh(AppDatabase db) async {
   final List<String> hasil;
   try {
     final baris = await db.customSelect('PRAGMA integrity_check').get();
-    hasil = [
-      for (final b in baris) b.read<String>(b.data.keys.first),
-    ];
+    hasil = [for (final b in baris) b.read<String>(b.data.keys.first)];
   } on Object {
     // Kueri pemeriksaan sendiri gagal: berkas tidak bisa dibaca sebagai
     // database SQLite yang sah.

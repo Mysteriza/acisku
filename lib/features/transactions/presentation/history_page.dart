@@ -673,6 +673,9 @@ class _HasilPencarian extends ConsumerWidget {
   List<Object> _kelompokkan(List<BarisTransaksi> baris) {
     final total = <String, ({int masuk, int keluar})>{};
     for (final b in baris) {
+      // Baris penyesuaian tetap tampil, tetapi bukan pemasukan/pengeluaran
+      // hari itu; subtotal tidak boleh ikut naik karenanya.
+      if (b.transaksi.sumber == SumberTransaksi.penyesuaian) continue;
       final hari = awalHari(
         DateTime.fromMillisecondsSinceEpoch(b.transaksi.terjadiPada),
       );
