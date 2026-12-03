@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/format/format.dart';
 import '../../../core/format/ikon.dart';
-import '../../../core/format/rupiah.dart';
 import '../../../core/theme/metrics.dart';
 
 /// Satu kartu di dalam deret saldo: total keseluruhan atau satu dompet.

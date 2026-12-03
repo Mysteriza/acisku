@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/errors/failure.dart';
-import '../../../core/format/tanggal.dart';
+import '../../../core/format/format.dart';
 import '../../../core/providers.dart';
 import '../../../core/settings/preferensi_runtime.dart';
 import '../../../core/theme/metrics.dart';

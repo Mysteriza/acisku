@@ -1,4 +1,4 @@
-import 'package:acisku/core/format/rupiah.dart';
+import 'package:acisku/core/format/format.dart';
 import 'package:acisku/features/home/presentation/tumpukan_saldo.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

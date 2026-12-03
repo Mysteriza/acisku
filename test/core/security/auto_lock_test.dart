@@ -1,4 +1,4 @@
-import 'package:acisku/core/security/auto_lock.dart';
+import 'package:acisku/core/security/app_lock_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

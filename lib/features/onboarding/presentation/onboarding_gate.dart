@@ -7,7 +7,7 @@ import '../../../core/db/app_database.dart';
 import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/providers.dart';
-import '../../../core/security/auto_lock.dart';
+import '../../../core/security/app_lock_controller.dart';
 import '../../../core/security/kunci_cadangan.dart';
 import '../../../core/settings/preferensi_runtime.dart';
 import '../../../core/theme/metrics.dart';

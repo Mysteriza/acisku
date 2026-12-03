@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-import 'rupiah.dart';
+import 'format.dart';
 
 /// Menyisipkan titik ribuan saat pengguna mengetik nominal.
 ///

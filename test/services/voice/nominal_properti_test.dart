@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:acisku/core/format/rupiah.dart';
+import 'package:acisku/core/format/format.dart';
 import 'package:acisku/services/notifications/penafsir_bank.dart';
 import 'package:acisku/services/voice/transaksi_parser.dart';
 import 'package:flutter_test/flutter_test.dart';

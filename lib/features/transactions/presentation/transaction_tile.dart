@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/tables.dart';
+import '../../../core/format/format.dart';
 import '../../../core/format/ikon.dart';
-import '../../../core/format/rupiah.dart';
-import '../../../core/format/tanggal.dart';
 import '../../../core/theme/metrics.dart';
 import '../data/transaction_repository.dart';
 

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:home_widget/home_widget.dart';
 
-import '../../core/format/rupiah.dart';
+import '../../core/format/format.dart';
 import '../notifications/penafsir_bank.dart';
 
 /// Jembatan data ke widget layar utama 4x2.

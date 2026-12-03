@@ -3,7 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/db/seed.dart';
 import '../../../core/db/tables.dart';
-import '../../../core/format/rupiah.dart';
+import '../../../core/format/format.dart';
 import '../../transactions/data/transaction_repository.dart';
 import 'wallet_repository.dart';
 

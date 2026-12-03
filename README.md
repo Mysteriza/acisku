@@ -612,8 +612,8 @@ lib/
     crypto/                  kunci database, PIN Argon2id
     backup/                  muatan cadangan, klien server, pemulihan manual
     debug/                   log debug ke berkas (mode debugging)
-    format/                  rupiah, tanggal, formatter input
-    theme/                   palette, tipografi, metrik
+    format/                  rupiah, tanggal, label, warna, formatter input
+    theme/                   tema (palet + tipografi) dan metrik
     security/                pengunci aplikasi
   features/
     home/ transactions/ reports/ assistant/

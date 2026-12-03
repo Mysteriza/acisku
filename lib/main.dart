@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'core/debug/log_debug.dart';
-import 'core/format/tanggal.dart';
+import 'core/format/format.dart';
 import 'services/notifications/notification_service.dart';
 import 'services/widget_bridge/home_widget_service.dart';
 

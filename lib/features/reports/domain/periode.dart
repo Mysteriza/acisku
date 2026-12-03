@@ -1,4 +1,4 @@
-import '../../../core/format/tanggal.dart';
+import '../../../core/format/format.dart';
 
 /// Periode yang bisa dipilih pada layar Laporan.
 enum PeriodeLaporan {

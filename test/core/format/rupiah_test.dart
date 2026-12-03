@@ -1,4 +1,4 @@
-import 'package:acisku/core/format/rupiah.dart';
+import 'package:acisku/core/format/format.dart';
 import 'package:acisku/core/format/rupiah_input_formatter.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

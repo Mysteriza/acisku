@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
-import '../../../core/format/tanggal.dart';
+import '../../../core/format/format.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/konfirmasi_hapus.dart';

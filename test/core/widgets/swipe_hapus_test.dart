@@ -1,4 +1,4 @@
-import 'package:acisku/core/widgets/swipe_hapus.dart';
+import 'package:acisku/core/widgets/komponen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

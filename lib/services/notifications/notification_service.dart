@@ -5,7 +5,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-import '../../core/format/rupiah.dart';
+import '../../core/format/format.dart';
 import '../../core/settings/pengingat.dart';
 
 /// Pengingat harian. Jumlahnya mengikuti daftar yang dibuat pengguna.

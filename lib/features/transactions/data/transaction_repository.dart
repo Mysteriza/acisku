@@ -5,7 +5,7 @@ import '../../../core/db/app_database.dart';
 import '../../../core/db/tables.dart';
 import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
-import '../../../core/format/rupiah.dart';
+import '../../../core/format/format.dart';
 
 /// Baris transaksi lengkap dengan kategori dan sumber dananya, supaya UI tidak
 /// perlu query tambahan per baris.
