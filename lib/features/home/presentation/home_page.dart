@@ -60,8 +60,6 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     final peta = {for (final s in saldo) s.walletId: s.saldo};
     final total = saldo.fold<int>(0, (a, b) => a + b.saldo);
-    // Penanda posisi hanya menghitung dompet; kartu Total Saldo tidak ikut.
-    final jumlahDompet = dompet.length;
 
     return [
       IsiKartu(
@@ -76,25 +74,22 @@ class _HomePageState extends ConsumerState<HomePage> {
         // membacanya secepat nominal utama, jadi tidak boleh jadi teks kecil.
         sorotRincian: true,
       ),
-      for (var i = 0; i < jumlahDompet; i++)
+      for (final d in dompet)
         IsiKartu(
-          id: dompet[i].id,
-          judul: dompet[i].nama,
-          nominal: peta[dompet[i].id] ?? dompet[i].saldoAwal,
-          warna: Color(dompet[i].warna),
-          ikon: dompet[i].ikon,
+          id: d.id,
+          judul: d.nama,
+          nominal: peta[d.id] ?? d.saldoAwal,
+          warna: Color(d.warna),
+          ikon: d.ikon,
           // Kartu dompet adalah pintasan ubah dompet: nama, saldo, ikon, warna.
           onTap: () => tampilkanFormDompet(
             context,
-            awal: dompet[i],
-            saldoSaatIni: peta[dompet[i].id] ?? dompet[i].saldoAwal,
+            awal: d,
+            saldoSaatIni: peta[d.id] ?? d.saldoAwal,
           ),
-          // Jenis dompet hanya ditulis bila berbeda dari namanya, supaya kaki
-          // kartu tidak mengulang teks yang sama.
-          rincianKiri: labelTipe(dompet[i].tipe) == dompet[i].nama
-              ? null
-              : labelTipe(dompet[i].tipe),
-          posisi: jumlahDompet > 1 ? '${i + 1}/$jumlahDompet' : null,
+          // Jenis dompet mengisi baris keterangan di bawah nominal; kartu
+          // dompet tidak punya lencana seperti kartu Total Saldo.
+          keterangan: labelTipe(d.tipe),
         ),
     ];
   }
@@ -246,10 +241,9 @@ class _HomePageState extends ConsumerState<HomePage> {
             final mendatar =
                 batas.maxWidth > batas.maxHeight && batas.maxHeight < 560;
 
-            // Tinggi kartu dipatok karena animasi tumpukan menghitung posisi
-            // tiap lapis dari angka itu, sedangkan isi kartu berupa teks yang
-            // ikut membesar mengikuti skala huruf perangkat. Tanpa penyesuaian
-            // ini, isi kartu meluber pada skala 1,5× dan 2× (10 dan 48 dp).
+            // Tinggi kartu dipatok karena isinya berupa teks yang ikut
+            // membesar mengikuti skala huruf perangkat. Tanpa penyesuaian ini,
+            // isi kartu meluber pada skala 1,5× dan 2× (10 dan 48 dp).
             // Batas atasnya 1,35 supaya kartu tidak memakan seluruh layar.
             final faktorTeks = MediaQuery.textScalerOf(context)
                 .scale(1.0)

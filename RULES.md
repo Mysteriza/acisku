@@ -265,14 +265,14 @@ Sumber:
 6. **Harus adaptif terhadap rotasi**: tidak ada halaman yang tidak bisa
    di-scroll, tidak ada elemen yang tertutup FAB/bilah navigasi, tidak ada
    tumpang tindih di mode mendatar.
-7. **Kartu saldo berurutan**: Total Saldo → 1/3 → 2/3 → 3/3 → kembali ke Total;
-   arah sebaliknya juga berurutan. Penanda posisi tidak menghitung kartu total.
-   Saat tumpukan berputar ke belakang (swipe ke bawah), kartu yang mengintip
-   **naik satu slot dan tetap kartu yang sama**; kartu sebelumnya menunggu di
-   slot depan dan baru terlihat saat kartu atas bergeser turun. Kartu tidak
-   boleh berganti sendiri di slot yang sedang dilihat.
-8. **Nominal pada kartu bergerak masuk** dari pojok kanan atas ke tengah saat
-   swipe, bukan kartu kosong yang tiba-tiba terisi.
+7. **Kartu saldo berurutan dan digeser mendatar (diganti)**: Total Saldo
+   lebih dulu, lalu tiap dompet. Berpindah kartu dengan geser **kiri/kanan**
+   atau mengetuk titik halaman; titik menghitung semua kartu termasuk Total.
+   Geser vertikal **dilarang** karena berebut dengan gulir halaman. Tidak ada
+   lagi tumpukan 3D, penanda `1/3`, atau animasi nominal terbang.
+8. **Kartu yang tidak terlihat tidak boleh menyisakan jejak**: deret memakai
+   `PageView`, jadi hanya kartu aktif yang penuh; kartu berikutnya mengintip
+   sebagian sebagai petunjuk geser.
 9. **Total Saldo menyorot Masuk dan Keluar** sebagai lencana, bukan teks kecil.
    Warna wajib berbeda: lencana **Masuk hijau**, lencana **Keluar merah**.
    Nuansanya dipilih menurut kecerahan kartu (hijau muda di kartu gelap, hijau
@@ -597,9 +597,8 @@ Kalau sebuah kata tidak menambah informasi, hapus.
       ⚙ tetap terlihat supaya widget masih bisa dipakai.
     - Ini **bukan** pengganti PIN dan tidak menyembunyikan data dari sistem:
       nilainya masih ada di penyimpanan widget. Jangan menjanjikan lebih.
-35. **Tinggi kartu saldo mengikuti skala huruf perangkat.** Tinggi kartu dipatok
-    karena animasi tumpukan menghitung posisi tiap lapis, sedangkan isinya teks
-    yang membesar mengikuti aksesibilitas. `HomePage` mengalikan tinggi dasar
+35. **Tinggi kartu saldo mengikuti skala huruf perangkat.** Tinggi kartu
+    dipatok karena isinya teks yang membesar mengikuti aksesibilitas. `HomePage` mengalikan tinggi dasar
     dengan `textScaler` yang dibatasi **1,0–1,35**; tanpa itu isi kartu meluber
     10 dp pada skala 1,5× dan 48 dp pada 2×.
     - Batas 1,35 dipilih supaya kartu tidak memakan seluruh layar; sisa ruang
