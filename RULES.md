@@ -117,6 +117,18 @@ Bagian ini hanya yang khusus Acisku.
    Tanpa tool MCP, pakai CLI:
    `codebase-memory-mcp cli index_repository --repo-path "d:\Devs\Mobile\Acisku" --mode full --persistence true`,
    buktikan dengan `cli index_status --project D-Devs-Mobile-Acisku`.
+7d. **Setelah `adb install`, aplikasi di HP ditutup paksa.** Pemasangan
+   menghentikan proses yang sedang berjalan, jadi layar kembali ke launcher
+   atau aplikasi lain; jangan menganggap Acisku masih terbuka.
+   - Sebelum menyentuh layar, periksa `adb shell dumpsys window | grep
+     mCurrentFocus`. Bila fokus bukan `com.acisku.acisku`, buka ulang dengan
+     `adb shell am start -n com.acisku.acisku/.MainActivity` dan tunggu.
+   - Jangan tap atau geser sebelum `uiautomator dump` menunjukkan elemen yang
+     dimaksud ada di koordinat itu. Menebak posisi pernah membuka aplikasi
+     lain (SMS) dan itu kesalahan yang tidak boleh terulang.
+   - Bila layar tidak sesuai harapan, hentikan langkah, buka ulang aplikasi,
+     lalu periksa ulang. Tap/swipe pada layar yang salah dilarang.
+
 8. **Build rilis wajib kunci rilis**, bukan debug: pastikan
    `android/key.properties` ada, buktikan dengan `apksigner verify --print-certs`.
 9. **Play Protect memblokir pemasangan APK sendiri** ("App blocked to protect
