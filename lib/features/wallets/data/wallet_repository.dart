@@ -83,6 +83,20 @@ class WalletRepository {
     return id;
   }
 
+  /// Menyimpan urutan kartu dompet sesuai [ids], mulai dari 1.
+  ///
+  /// Seluruh penulisan dalam satu transaksi: urutan yang setengah jadi akan
+  /// membuat kartu di Beranda melompat-lompat saat dibaca ulang.
+  Future<void> simpanUrutan(List<String> ids) async {
+    LogDebug.instance.info('[aksi] urutkan dompet (${ids.length}).');
+    await _db.transaction(() async {
+      for (var i = 0; i < ids.length; i++) {
+        await (_db.update(_db.wallets)..where((t) => t.id.equals(ids[i])))
+            .write(WalletsCompanion(urutan: Value(i + 1)));
+      }
+    });
+  }
+
   Future<int> _urutanBerikut() async {
     final baris = await _db.select(_db.wallets).get();
     if (baris.isEmpty) return 0;

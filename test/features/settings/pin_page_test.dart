@@ -3,9 +3,9 @@ import 'package:acisku/core/db/app_database.dart';
 import 'package:acisku/core/providers.dart';
 import 'package:acisku/core/settings/settings_repository.dart';
 import 'package:acisku/features/settings/presentation/pin_page.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Hasher tiruan: PIN disimpan sebagai teks biasa supaya alur layar bisa diuji
 /// tanpa Argon2id dan tanpa Android Keystore.
@@ -129,7 +129,8 @@ void main() {
     expect(hasher.pin, '123456');
   });
 
-  testWidgets('PIN benar lalu konfirmasi mematikan PIN', (tester) async {    await bukaHalaman(tester);
+  testWidgets('PIN benar lalu konfirmasi mematikan PIN', (tester) async {
+    await bukaHalaman(tester);
 
     await tester.tap(find.text('Matikan PIN'));
     await tester.pumpAndSettle();

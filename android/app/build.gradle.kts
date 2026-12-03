@@ -16,7 +16,8 @@ if (keystoreFile.exists()) {
 
 android {
     namespace = "com.acisku.acisku"
-    compileSdk = 36
+    // 37: flutter_local_notifications 23 membutuhkan compileSdk 37.
+    compileSdk = 37
     // Dipatok ke NDK yang benar-benar terpasang. `flutter.ndkVersion` bisa
     // menunjuk versi lain, dan Gradle lalu berhenti dengan "NDK is not
     // installed" saat hook sqlite3/sqlcipher perlu dikompilasi.

@@ -19,9 +19,9 @@ disimpan terenkripsi di perangkat.
 
 | Area | Isi |
 |---|---|
-| Beranda | Total saldo, pengeluaran & pemasukan hari ini, dompet, transaksi harian yang bisa digeser per hari (penyesuaian saldo tidak ditampilkan di sini), lalu target tabungan sebagai deret kartu yang digeser ke samping. Kartu saldo berupa deret mendatar: satu kartu Total Saldo lalu satu kartu per dompet, berpindah dengan geser kiri/kanan atau mengetuk titik halaman di bawahnya. Titik menghitung semua kartu, dan geser mendatar dipilih supaya tidak berebut dengan gulir halaman. Angka Masuk dan Keluar di kartu Total Saldo tampil sebagai lencana |
+| Beranda | Total saldo, pengeluaran & pemasukan hari ini, dompet, transaksi harian yang bisa digeser per hari (penyesuaian saldo tidak ditampilkan di sini), lalu target tabungan sebagai deret kartu yang digeser ke samping. Status sembunyikan nominal bertahan setelah aplikasi dibuka ulang. Kartu saldo berupa deret mendatar: satu kartu Total Saldo lalu satu kartu per dompet, berpindah dengan geser kiri/kanan atau mengetuk titik halaman di bawahnya. Titik menghitung semua kartu, dan geser mendatar dipilih supaya tidak berebut dengan gulir halaman. Angka Masuk dan Keluar di kartu Total Saldo tampil sebagai lencana |
 | Transaksi | Tambah/ubah/hapus, input manual atau suara, riwayat dengan pencarian (jeda 250 ms), filter, paginasi 50 baris, subtotal harian. Input suara mengisi **jumlah, dompet, kategori, dan catatan sekaligus** tanpa menunggu urutan isian manual. Kolom catatan punya lima belas chip catatan terakhir untuk isian cepat. Jam transaksi punya tempat sendiri di barisnya, jadi tidak terpotong walau catatan panjang. Sumber dana dipilih dari daftar berlabel **Dompet** (terbuka) dan **Target tabungan** (terlipat): tiap baris menampilkan saldo, nama, dan tanda pilih. Kategori yang belum ada bisa dibuat langsung dari petak **Kategori baru** di formulir. Layar ini punya tiga tab: **Pengeluaran**, **Pemasukan**, dan **Transfer** |
-| Kategori & dompet | Tambah, ubah, hapus — termasuk kategori bawaan. Halaman kategori dipisah dua tab (**Pengeluaran** dan **Pemasukan**). Geser baris ke kiri untuk menghapus, selalu lewat dialog konfirmasi. Kartu dompet di Beranda bisa diketuk untuk mengubah nama, jenis, dan **saldo saat ini**; selisihnya dicatat sebagai penyesuaian: tetap tampil di Riwayat, tetapi tidak dihitung sebagai pemasukan atau pengeluaran di Laporan. Transaksi lama tetap utuh dan tetap menampilkan nama kategori yang dihapus |
+| Kategori & dompet | Tambah, ubah, hapus — termasuk kategori bawaan. Halaman kategori dipisah dua tab (**Pengeluaran** dan **Pemasukan**). Geser baris ke kiri untuk menghapus, selalu lewat dialog konfirmasi. Urutan kartu dompet diatur di **Pengaturan → Dompet** dengan menarik pegangan di kanan baris. Kartu dompet di Beranda bisa diketuk untuk mengubah nama, jenis, dan **saldo saat ini**; selisihnya dicatat sebagai penyesuaian: tetap tampil di Riwayat, tetapi tidak dihitung sebagai pemasukan atau pengeluaran di Laporan. Transaksi lama tetap utuh dan tetap menampilkan nama kategori yang dihapus |
 | Transfer | Pindah dana antar dompet tanpa mengubah total saldo gabungan. Satu pintu masuknya: FAB **Tambah** di navbar → tab **Transfer** (berdampingan dengan Pengeluaran dan Pemasukan). Kartu saldo di Beranda tidak punya tombol Transfer lagi |
 | Target tabungan | Target, tenggat, riwayat setoran, 52 pilihan ikon, tanda tercapai otomatis. Dana boleh dicatat **tanpa** memilih dompet (riwayat menandainya **"tanpa asal dompet"**), dan dana yang sudah dimiliki bisa diisi sekaligus saat target dibuat. Kartu target di Beranda bisa diketuk untuk langsung menambah dana; maksimal 3 kartu tampil, sisanya lewat "Lihat target lain". Halaman **Kelola Target** menampilkan 10 target per halaman dan menyediakan tambah dana, tarik dana (uang kembali ke dompet), setel saldo, dan riwayat setoran yang bisa dihapus. Riwayat setoran dimuat **bertahap 30 baris** dengan tombol *Muat 30 catatan lagi*, jadi target yang dipakai bertahun-tahun tidak menarik ribuan baris sekaligus. **Menghapus target mengembalikan dana ke tiap dompet asalnya** (konfirmasi menyebut jumlahnya); dana tanpa asal dompet tidak kembali ke dompet mana pun |
 | Laporan | Tiga periode cepat (Hari ini, 7 hari, Bulan ini) plus **Lainnya** untuk bulan lalu, 3 bulan, 12 bulan, dan rentang khusus; filter tipe/dompet/kategori, **tingkat tabungan** (bagian pemasukan yang tidak terpakai), rata-rata per transaksi, rata-rata per hari kalender atau pengeluaran terbesar untuk periode satu hari, jumlah transaksi, perbandingan pengeluaran dengan periode sebelumnya, donut kategori bernuansa palet aplikasi lengkap dengan "Kategori lain", tren pengeluaran harian/bulanan, dan 5 pengeluaran terbesar beserta porsinya |
@@ -121,9 +121,9 @@ pengingatnya berarti jalurnya utuh. Kembalikan jam ke waktu nyata setelah itu.
 
 | Perangkat lunak | Versi yang dipakai |
 |---|---|
-| Flutter | 3.50.1 (stable) |
+| Flutter | 3.50.1 (stable). Widget material dan cupertino diimpor dari paket `material_ui` dan `cupertino_ui`, bukan `package:flutter/material.dart` yang sudah deprecated. |
 | Dart | 3.14.0 |
-| Android SDK | 36 (compileSdk & targetSdk 36, minSdk 26) |
+| Android SDK | 37 (compileSdk 37; targetSdk 36; minSdk 26). `flutter_local_notifications` 23 membutuhkan compileSdk 37. |
 | Android Gradle Plugin | 9.3.1 (Flutter 3.50 menolak AGP di bawah 9.1.1) |
 | Gradle | 9.5.0 |
 | Kotlin | 2.4.20 |
@@ -135,6 +135,11 @@ Periksa dengan:
 ```powershell
 flutter doctor
 ```
+
+Alat bantu agen AI (bukan kebutuhan menjalankan aplikasi): skill resmi
+Flutter/Dart dari `flutter/skills` dipasang di `~/.agents/skills`, dan MCP
+`dart mcp-server` terdaftar di konfigurasi OpenCode. MCP aktif setelah OpenCode
+dijalankan ulang.
 
 ---
 

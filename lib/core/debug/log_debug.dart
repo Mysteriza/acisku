@@ -107,9 +107,7 @@ class LogDebug {
     Object? kesalahan,
     DateTime? waktu,
   }) {
-    final isi = kesalahan == null
-        ? pesan
-        : '$pesan · ${kesalahan.runtimeType}';
+    final isi = kesalahan == null ? pesan : '$pesan · ${kesalahan.runtimeType}';
     return '${(waktu ?? DateTime.now()).toIso8601String()} '
         '[${tingkat.name.toUpperCase()}] '
         '${isi.replaceAll('\r', ' ⏎ ').replaceAll('\n', ' ⏎ ')}';
@@ -193,12 +191,12 @@ class PencatatNavigasi extends NavigatorObserver {
   PencatatNavigasi();
 
   @override
-  void didPush(Route<dynamic> route, Route<dynamic>? sebelumnya) {
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     LogDebug.instance.info('[layar] buka ${_nama(route)}');
   }
 
   @override
-  void didPop(Route<dynamic> route, Route<dynamic>? sebelumnya) {
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     LogDebug.instance.info('[layar] tutup ${_nama(route)}');
   }
 
@@ -209,7 +207,7 @@ class PencatatNavigasi extends NavigatorObserver {
   }
 
   @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? sebelumnya) {
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     LogDebug.instance.info('[layar] lepas ${_nama(route)}');
   }
 

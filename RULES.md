@@ -129,6 +129,14 @@ Bagian ini hanya yang khusus Acisku.
    - Bila layar tidak sesuai harapan, hentikan langkah, buka ulang aplikasi,
      lalu periksa ulang. Tap/swipe pada layar yang salah dilarang.
 
+7e. **Skill Flutter/Dart resmi dan MCP `dart`.** Skill dari repo resmi
+   `flutter/skills` terpasang di `~/.agents/skills` (`flutter-*`, `dart-*`),
+   dan MCP `dart mcp-server` terdaftar di
+   `~/.config/opencode/opencode.json`. Alat MCP baru tersedia setelah OpenCode
+   dijalankan ulang. Pakai `analyze_files`, `run_tests`, `dart_format`,
+   `dart_fix`, dan `pub` untuk tugas Flutter; `get_runtime_errors`/`hot_reload`
+   hanya saat aplikasi berjalan dengan VM service.
+
 8. **Build rilis wajib kunci rilis**, bukan debug: pastikan
    `android/key.properties` ada, buktikan dengan `apksigner verify --print-certs`.
 9. **Play Protect memblokir pemasangan APK sendiri** ("App blocked to protect
@@ -607,6 +615,13 @@ Kalau sebuah kata tidak menambah informasi, hapus.
       Tambah Transaksi, Riwayat, dan Laporan pada skala 1,0 / 1,5 / 2,0.
 
 ## 5. Aturan data & perhitungan
+
+0. **Status sembunyikan saldo dan urutan dompet disimpan, bukan state layar.**
+   `saldo_tersembunyi` di `app_meta` dibaca saat Beranda dibuka dan ditulis saat
+   sakelar ditekan, jadi aplikasi yang dibuka ulang tidak kembali menampilkan
+   saldo. Urutan kartu dompet memakai kolom `wallets.urutan` dan diubah lewat
+   `WalletRepository.simpanUrutan` dalam satu transaksi; jangan menyimpan
+   urutan di memori atau mengurutkan ulang di UI saja.
 1. **Uang tidak boleh hilang atau muncul tanpa jejak.** Setiap operasi harus
    menjaga invarian: `Total Saldo = jumlah saldo semua dompet aktif`; mengubah,
    menghapus, atau memindahkan data harus mengembalikan/menyesuaikan saldo
@@ -971,6 +986,13 @@ Acisku.
    - `tutupDatabase` menelan galat `close()`: reset data menutup koneksi lebih
      dulu, lalu `onDispose` menutupnya lagi. Penutupan kedua yang melempar akan
      menggantungkan pembuangan provider yang memicunya.
+2i. **Impor widget mengikuti paket baru Flutter 3.50.** Material dari
+   `package:material_ui/material_ui.dart`, Cupertino dari
+   `package:cupertino_ui/cupertino_ui.dart`. `package:flutter/material.dart`
+   dan `package:flutter/cupertino.dart` sudah deprecated; jangan dipakai untuk
+   kode baru. `flutter_localizations` tetap dipakai, tetapi sembunyikan
+   `GlobalMaterialLocalizations`/`GlobalCupertinoLocalizations` darinya agar
+   tidak bentrok dengan paket baru.
 
 ## 7a. Batas sumber daya mesin
 

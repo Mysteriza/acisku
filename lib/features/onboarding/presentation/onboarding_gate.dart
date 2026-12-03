@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/debug/log_debug.dart';
@@ -18,7 +18,17 @@ import 'pin_setup_page.dart';
 import 'pulihkan_awal_page.dart';
 import 'token_page.dart';
 
-enum _Tahap { memuat, galat, rusak, terkunci, buatPin, pulihkan, izin, cadangan, siap }
+enum _Tahap {
+  memuat,
+  galat,
+  rusak,
+  terkunci,
+  buatPin,
+  pulihkan,
+  izin,
+  cadangan,
+  siap,
+}
 
 /// Gerbang utama aplikasi.
 ///
@@ -152,7 +162,9 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
 
   void _kunciSekarang() {
     if (!mounted || _tahap != _Tahap.siap) return;
-    LogDebug.instance.info('[kunci] terkunci, halaman di atas Beranda ditutup.');
+    LogDebug.instance.info(
+      '[kunci] terkunci, halaman di atas Beranda ditutup.',
+    );
     // Kunci cadangan hanya hidup selama sesi terbuka; begitu aplikasi terkunci,
     // kuncinya dibuang dan PIN akan diminta lagi saat mencadangkan.
     ref.read(kunciCadanganProvider.notifier).lupakan();

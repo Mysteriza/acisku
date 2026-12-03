@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Nama ikon disimpan di database, bukan kode titik kode, supaya data tetap
 /// terbaca bila Material Icons berubah.

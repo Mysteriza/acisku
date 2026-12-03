@@ -2,8 +2,8 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/db/app_database.dart';
-import '../../../core/debug/log_debug.dart';
 import '../../../core/db/tables.dart';
+import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/format/rupiah.dart';
 

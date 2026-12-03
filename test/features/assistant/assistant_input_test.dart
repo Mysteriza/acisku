@@ -1,9 +1,9 @@
 import 'package:acisku/core/providers.dart';
 import 'package:acisku/core/theme/metrics.dart';
 import 'package:acisku/features/assistant/presentation/assistant_page.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Kolom input chat tidak boleh tertutup tombol tambah yang menonjol di bilah
 /// navigasi, dan tombol itu harus hilang saat papan ketik terbuka.

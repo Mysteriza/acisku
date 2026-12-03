@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/db/tables.dart';
@@ -34,6 +34,28 @@ class HomePage extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomePage> {
   DateTime _hari = DateTime.now();
   bool _sembunyikan = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_muatSembunyi());
+  }
+
+  /// Pilihan sembunyikan nominal bertahan antar-sesi. Tanpa ini, setiap
+  /// aplikasi dibuka saldo kembali terlihat walau sebelumnya disembunyikan.
+  Future<void> _muatSembunyi() async {
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    final sembunyi = await repo.saldoTersembunyi();
+    if (!mounted) return;
+    setState(() => _sembunyikan = sembunyi);
+  }
+
+  Future<void> _toggleSembunyi() async {
+    final baru = !_sembunyikan;
+    setState(() => _sembunyikan = baru);
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    await repo.setSaldoTersembunyi(baru);
+  }
 
   void _geserHari(int delta) {
     final baru = _hari.add(Duration(days: delta));
@@ -138,7 +160,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         kartu: _susunKartu(context),
         tinggiKartu: tinggiKartu,
         tersembunyi: _sembunyikan,
-        onToggleSembunyi: () => setState(() => _sembunyikan = !_sembunyikan),
+        onToggleSembunyi: _toggleSembunyi,
       ),
     );
   }

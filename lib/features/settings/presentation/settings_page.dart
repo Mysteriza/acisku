@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/debug/log_debug.dart';
@@ -16,7 +16,7 @@ import '../../../services/permissions/izin_service.dart';
 import '../../../services/widget_bridge/home_widget_service.dart';
 import '../../categories/presentation/category_page.dart';
 import '../../goals/presentation/goal_form_page.dart';
-import '../../wallets/presentation/wallet_form_page.dart';
+import '../../wallets/presentation/wallet_page.dart';
 import 'ai_settings_page.dart';
 import 'backup_page.dart';
 import 'debug_log_page.dart';
@@ -395,8 +395,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             judul: 'Dompet',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                settings: const RouteSettings(name: 'Form dompet'),
-                builder: (_) => const WalletFormPage(),
+                settings: const RouteSettings(name: 'Dompet'),
+                builder: (_) => const WalletPage(),
               ),
             ),
           ),
