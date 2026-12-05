@@ -167,9 +167,12 @@ Hasil ada di `build/app/outputs/flutter-apk/`.
 
 Setiap push ke `main` juga membangun APK lewat GitHub Actions
 (`.github/workflows/build-apk.yml`). Artefak bisa diunduh dari tab **Actions**
-pada run terbaru dan disimpan 14 hari. APK itu memakai kunci debug karena repo
-tidak menyimpan keystore rilis; untuk menimpa instalasi rilis yang sudah ada,
-build lokal dengan `android/key.properties` seperti bagian penandatanganan.
+pada run terbaru dan disimpan 14 hari. APK itu khusus **arm64**, di-obfuscate,
+dan memakai kunci debug karena repo tidak menyimpan keystore rilis. Ukurannya
+mengikuti build lokal `--target-platform android-arm64 --obfuscate`, bukan APK
+universal tiga ABI. Untuk perangkat 32-bit atau emulator, build
+`--split-per-abi` di lokal. Untuk menimpa instalasi rilis yang sudah ada,
+build dengan `android/key.properties` seperti bagian penandatanganan.
 
 ---
 
