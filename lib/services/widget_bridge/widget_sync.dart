@@ -53,7 +53,9 @@ Future<void> _segarkan(WidgetRef ref) async {
     pengeluaranHariIni: ringkasan.keluar,
     pemasukanHariIni: ringkasan.masuk,
   );
-  await _jadwalkanRingkasanMalam(ref, totalSaldo);
+  await _jadwalkanRingkasanMalam(ref, [
+    for (final baris in saldo) (nama: baris.nama, saldo: baris.saldo),
+  ]);
 }
 
 /// Menjaga isi ringkasan saldo mengikuti saldo terakhir.
@@ -61,7 +63,10 @@ Future<void> _segarkan(WidgetRef ref) async {
 /// Fungsi ini ikut berjalan setiap kali angka widget disegarkan — setelah
 /// transaksi disimpan, dompet diubah, atau aplikasi dibuka — sehingga notifikasi
 /// 21:00 tidak membawa saldo kemarin.
-Future<void> _jadwalkanRingkasanMalam(WidgetRef ref, int totalSaldo) async {
+Future<void> _jadwalkanRingkasanMalam(
+  WidgetRef ref,
+  List<SaldoRingkasan> saldo,
+) async {
   try {
     final repo = await ref.read(settingsRepositoryProvider.future);
     if (!await repo.ringkasanMalamAktif()) return;
@@ -69,7 +74,7 @@ Future<void> _jadwalkanRingkasanMalam(WidgetRef ref, int totalSaldo) async {
     await NotificationService().jadwalkanRingkasanMalam(
       jam: waktu.jam,
       menit: waktu.menit,
-      totalSaldo: totalSaldo,
+      saldo: saldo,
     );
   } on Object {
     // Ringkasan hanya pelengkap; kegagalannya tidak boleh menggagalkan

@@ -43,7 +43,9 @@ Future<void> susunUlangPengingat(WidgetRef ref) async {
     await layanan.jadwalkanRingkasanMalam(
       jam: waktu.jam,
       menit: waktu.menit,
-      totalSaldo: saldo.fold<int>(0, (jumlah, baris) => jumlah + baris.saldo),
+      saldo: [
+        for (final baris in saldo) (nama: baris.nama, saldo: baris.saldo),
+      ],
     );
   } else {
     await layanan.batalkanRingkasanMalam();

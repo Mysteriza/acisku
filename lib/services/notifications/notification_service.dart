@@ -8,6 +8,21 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../core/format/format.dart';
 import '../../core/settings/pengingat.dart';
 
+/// Saldo satu dompet untuk badan notifikasi ringkasan.
+typedef SaldoRingkasan = ({String nama, int saldo});
+
+/// Teks ringkasan: satu baris per dompet, lalu totalnya.
+String teksRingkasanSaldo(List<SaldoRingkasan> saldo) {
+  final total = saldo.fold<int>(0, (jumlah, baris) => jumlah + baris.saldo);
+  if (saldo.isEmpty) {
+    return 'Belum ada dompet. Total: ${formatRupiah(total)}';
+  }
+  return [
+    for (final baris in saldo) '${baris.nama}: ${formatRupiah(baris.saldo)}',
+    'Total: ${formatRupiah(total)}',
+  ].join('\n');
+}
+
 /// Pengingat harian. Jumlahnya mengikuti daftar yang dibuat pengguna.
 class NotificationService {
   NotificationService({FlutterLocalNotificationsPlugin? plugin})
@@ -232,7 +247,7 @@ class NotificationService {
   Future<void> jadwalkanRingkasanMalam({
     required int jam,
     required int menit,
-    required int totalSaldo,
+    required List<SaldoRingkasan> saldo,
   }) async {
     await siapkan();
     await _siapkanZona();
@@ -259,21 +274,27 @@ class NotificationService {
         ? AndroidScheduleMode.exactAllowWhileIdle
         : AndroidScheduleMode.inexactAllowWhileIdle;
 
+    final badan = teksRingkasanSaldo(saldo);
     await _plugin.zonedSchedule(
       id: idRingkasanMalam,
       title: 'Ringkasan saldo',
-      body: 'Sisa saldo semua dompet: ${formatRupiah(totalSaldo)}',
+      body: badan,
       scheduledDate: jadwal,
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           _kanalRingkasan,
           'Ringkasan saldo malam',
-          channelDescription: 'Sisa saldo semua dompet pada jam pilihan',
+          channelDescription: 'Sisa saldo tiap dompet dan totalnya',
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
           // Saldo tidak ditampilkan di layar kunci: notifikasi ini memuat
           // data keuangan dan bisa dibaca orang lain yang memegang perangkat.
           visibility: NotificationVisibility.private,
+          styleInformation: BigTextStyleInformation(
+            badan,
+            contentTitle: 'Ringkasan saldo',
+            summaryText: 'Sisa saldo tiap dompet',
+          ),
         ),
       ),
       androidScheduleMode: mode,

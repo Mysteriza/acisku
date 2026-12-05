@@ -135,7 +135,9 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
     await _layanan.jadwalkanRingkasanMalam(
       jam: waktu.jam,
       menit: waktu.menit,
-      totalSaldo: saldo.fold<int>(0, (jumlah, baris) => jumlah + baris.saldo),
+      saldo: [
+        for (final baris in saldo) (nama: baris.nama, saldo: baris.saldo),
+      ],
     );
   }
 
@@ -248,8 +250,8 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                         secondary: const Icon(Icons.nights_stay_outlined),
                         title: const Text('Ringkasan saldo'),
                         subtitle: const Text(
-                          'Sisa saldo semua dompet, dikirim pada jam yang '
-                          'dipilih.',
+                          'Sisa saldo tiap dompet dan totalnya, dikirim pada '
+                          'jam yang dipilih.',
                         ),
                       ),
                       if (_ringkasanAktif) ...[

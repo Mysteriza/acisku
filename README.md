@@ -14,6 +14,7 @@ Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di d
 - **Laporan**: periode harian, 7 hari, bulanan, dan rentang khusus; filter; tingkat tabungan; perbandingan periode; donut kategori; tren; dan pengeluaran terbesar.
 - **Asisten AI**: tanya jawab tentang keuangan memakai data lokal sebagai konteks. Asisten hanya membaca, tidak mengubah catatan.
 - **Notifikasi bank**: transaksi dari notifikasi bank dapat diubah menjadi catatan. Aplikasi hanya membaca notifikasi setelah izin diberikan.
+- **Pengingat**: pengingat harian dan ringkasan saldo tiap dompet beserta total pada jam pilihan.
 - **Widget layar utama**: ringkasan saldo dan tombol cepat untuk mencatat transaksi.
 - **Keamanan**: PIN 6 digit dengan Argon2id, biometrik, kunci otomatis, dan database terenkripsi.
 - **Cadangan**: cadangan terenkripsi ke server sendiri, otomatis atau manual.
