@@ -263,12 +263,10 @@ class _ShellUtamaState extends ConsumerState<ShellUtama>
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    // Papan ketik terbuka mengubah tinggi layar; nilainya dibaca di sini supaya
-    // Scaffold dibangun ulang saat status itu berubah.
-    final papanKetikTerbuka = MediaQuery.viewInsetsOf(context).bottom > 0;
-    // Hanya Beranda. Di Laporan tombol ini menutupi legenda donut dan daftar
-    // pengeluaran terbesar saat digulir.
-    final tombolTampil = !papanKetikTerbuka && _indeks == 0;
+    // Tombol catat selalu ada di Beranda. Tab lain tidak memakainya; jangan
+    // bergantung pada viewInsets karena sisa tinggi papan ketik yang baru
+    // ditutup bisa membuat tombol hilang sesaat saat layar dibangun ulang.
+    final tombolTampil = _indeks == 0;
 
     return PopScope(
       // Rute ini tidak pernah ditutup sistem secara langsung; setiap tekanan
