@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: apk-${{ github.ref }}
@@ -70,3 +70,15 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Acisku build terbaru
+          body: |
+            APK arm64 dari commit ${{ github.sha }}.
+            Ditandatangani kunci debug; gunakan untuk pemasangan baru.
+          files: acisku.apk
+          make_latest: true
+          overwrite_files: true

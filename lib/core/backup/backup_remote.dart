@@ -6,8 +6,11 @@ import 'package:http/http.dart' as http;
 
 import '../errors/failure.dart';
 
-/// Alamat dasar server cadangan Acisku.
-const String urlServerCadangan = 'https://server-cadangan.example';
+/// Alamat dasar server cadangan.
+///
+/// Kosong secara bawaan: repo publik tidak membawa alamat server pribadi.
+/// Isi lewat `--dart-define=ACISKU_BACKUP_URL=https://...` saat build.
+const String urlServerCadangan = String.fromEnvironment('ACISKU_BACKUP_URL');
 
 /// Waktu tunggu setiap permintaan ke server cadangan.
 const Duration batasWaktuCadangan = Duration(seconds: 15);
@@ -89,12 +92,26 @@ class CadanganInfo {
 /// Semua kegagalan dilempar sebagai [RemoteBackupFailure] dengan pesan yang
 /// aman ditampilkan, sehingga lapisan UI tidak perlu menerjemahkan kode HTTP.
 class BackupRemote {
-  BackupRemote({http.Client? klien, PenyimpananToken? penyimpanan})
-    : _klien = klien ?? http.Client(),
-      _penyimpanan = penyimpanan ?? PenyimpananTokenAman();
+  BackupRemote({
+    http.Client? klien,
+    PenyimpananToken? penyimpanan,
+    String? urlServer,
+  }) : _klien = klien ?? http.Client(),
+       _penyimpanan = penyimpanan ?? PenyimpananTokenAman(),
+       _urlServer = urlServer ?? urlServerCadangan;
 
   final http.Client _klien;
   final PenyimpananToken _penyimpanan;
+  final String _urlServer;
+
+  String _server() {
+    if (_urlServer.isEmpty) {
+      throw const RemoteBackupFailure(
+        'Server cadangan belum diatur di build ini.',
+      );
+    }
+    return _urlServer;
+  }
 
   /// Mengisi penyimpanan aman dengan token dari build bila belum ada token.
   ///
@@ -137,10 +154,7 @@ class BackupRemote {
   /// jaringan gagal — pemanggil yang menentukan apakah pesannya ditampilkan.
   Future<void> kirim(Map<String, Object?> muatan) async {
     final token = await _token();
-    final permintaan = http.Request(
-      'POST',
-      Uri.parse('$urlServerCadangan/backup'),
-    )
+    final permintaan = http.Request('POST', Uri.parse('${_server()}/backup'))
       ..headers.addAll(_header(token))
       ..body = jsonEncode(muatan);
 
@@ -196,7 +210,7 @@ class BackupRemote {
   /// Daftar cadangan di server, terbaru dulu.
   Future<List<CadanganInfo>> daftar() async {
     final token = await _token();
-    final teks = await _unduh(Uri.parse('$urlServerCadangan/backups'), token);
+    final teks = await _unduh(Uri.parse('${_server()}/backups'), token);
 
     final isi = _json(teks);
     final baris = isi['backups'];
@@ -219,7 +233,7 @@ class BackupRemote {
   Future<Map<String, dynamic>> ambil(String id) async {
     final token = await _token();
     final teks = await _unduh(
-      Uri.parse('$urlServerCadangan/backup/${Uri.encodeComponent(id)}'),
+      Uri.parse('${_server()}/backup/${Uri.encodeComponent(id)}'),
       token,
     );
     return _json(teks);

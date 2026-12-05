@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Acisku hanya bicara lewat HTTPS: server cadangan sendiri (server-cadangan.example)
+  Acisku hanya bicara lewat HTTPS: server cadangan dan layanan AI
   dan layanan AI. Trafik tanpa enkripsi ditolak di tingkat platform, bukan hanya
   di kode Dart, sehingga salah konfigurasi URL tidak diam-diam mengirim token
   lewat jalur terbuka.

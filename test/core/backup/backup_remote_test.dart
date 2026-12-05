@@ -47,7 +47,11 @@ void main() {
   };
 
   BackupRemote klien(http.Client handal, {String? token = 'token-uji'}) =>
-      BackupRemote(klien: handal, penyimpanan: _TokenPalsu(token));
+      BackupRemote(
+        urlServer: 'https://cadangan.test',
+        klien: handal,
+        penyimpanan: _TokenPalsu(token),
+      );
 
   test('balasan pengiriman dibaca sebentar lalu dihentikan', () async {
     final panjang = _KlienBalasanPanjang();
@@ -57,7 +61,10 @@ void main() {
 
     // Dua potongan 32 KiB cukup untuk melewati batas 64 KiB. Kalau badan
     // ditampung utuh, klien akan menarik potongan ketiga dan melempar galat.
-    expect(panjang.dibaca, lessThanOrEqualTo(_KlienBalasanPanjang.maksPotongan));
+    expect(
+      panjang.dibaca,
+      lessThanOrEqualTo(_KlienBalasanPanjang.maksPotongan),
+    );
   });
 
   test('mengirim muatan ke /backup dengan header Bearer', () async {
@@ -72,7 +79,7 @@ void main() {
     await remote.kirim(muatan);
 
     expect(tertangkap.method, 'POST');
-    expect(tertangkap.url.toString(), '$urlServerCadangan/backup');
+    expect(tertangkap.url.toString(), 'https://cadangan.test/backup');
     expect(tertangkap.headers['Authorization'], 'Bearer token-uji');
     expect(tertangkap.headers['Content-Type'], startsWith('application/json'));
 
@@ -175,12 +182,13 @@ void main() {
 
     final isi = await remote.ambil('b 1');
 
-    expect(alamat.toString(), '$urlServerCadangan/backup/b%201');
+    expect(alamat.toString(), 'https://cadangan.test/backup/b%201');
     expect(isi['schemaVersion'], 1);
   });
 
   test('penyimpanan aman rusak tidak membuat aplikasi gagal', () async {
     final cadangan = BackupRemote(
+      urlServer: 'https://cadangan.test',
       klien: MockClient((_) async => http.Response('{"ok":true}', 200)),
       penyimpanan: _TokenRusak(),
     );
@@ -195,6 +203,7 @@ void main() {
   test('token bisa disimpan dan dihapus dari aplikasi', () async {
     final penyimpanan = _TokenPalsu();
     final remote = BackupRemote(
+      urlServer: 'https://cadangan.test',
       klien: MockClient((_) async => http.Response('{"ok":true}', 200)),
       penyimpanan: penyimpanan,
     );
@@ -211,6 +220,7 @@ void main() {
   test('siapkanToken tidak menulis apa pun tanpa token dari build', () async {
     final penyimpanan = _TokenPalsu();
     final remote = BackupRemote(
+      urlServer: 'https://cadangan.test',
       klien: MockClient((_) async => http.Response('{"ok":true}', 200)),
       penyimpanan: penyimpanan,
     );
@@ -226,6 +236,7 @@ void main() {
 
     test('badan yang mengaku terlalu besar ditolak sebelum dibaca', () async {
       final remote = BackupRemote(
+        urlServer: 'https://cadangan.test',
         klien: _KlienBesar(batasUkuranCadangan + 1),
         penyimpanan: _TokenPalsu('token-uji'),
       );
@@ -245,6 +256,7 @@ void main() {
     test('unduhan mengalir berhenti saat melewati batas', () async {
       final potongan = List<int>.filled(1024 * 1024, 120);
       final remote = BackupRemote(
+        urlServer: 'https://cadangan.test',
         klien: _KlienMengalir(
           potongan,
           (batasUkuranCadangan ~/ potongan.length) + 1,
@@ -260,6 +272,7 @@ void main() {
 
     test('daftar cadangan memakai batas yang sama', () async {
       final remote = BackupRemote(
+        urlServer: 'https://cadangan.test',
         klien: _KlienBesar(batasUkuranCadangan + 1),
         penyimpanan: _TokenPalsu('token-uji'),
       );

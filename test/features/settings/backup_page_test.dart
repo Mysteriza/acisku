@@ -39,6 +39,7 @@ void main() {
     final layanan = BackupService(
       db,
       BackupRemote(
+        urlServer: 'https://cadangan.test',
         klien: MockClient((_) async => http.Response('{"backups":[]}', 200)),
         penyimpanan: _TokenUji(),
       ),

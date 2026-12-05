@@ -78,12 +78,19 @@ void main() {
 
   BackupService layanan(http.Client klien) => BackupService(
     db,
-    BackupRemote(klien: klien, penyimpanan: _TokenUji()),
+    BackupRemote(
+      urlServer: 'https://cadangan.test',
+      klien: klien,
+      penyimpanan: _TokenUji(),
+    ),
     SettingsRepository(db),
   );
 
-  BackupRemote remote(http.Client klien) =>
-      BackupRemote(klien: klien, penyimpanan: _TokenUji());
+  BackupRemote remote(http.Client klien) => BackupRemote(
+    urlServer: 'https://cadangan.test',
+    klien: klien,
+    penyimpanan: _TokenUji(),
+  );
 
   Future<String> dompetBaru([String nama = 'Tunai']) => dompet.simpan(
     nama: nama,
@@ -725,6 +732,7 @@ void main() {
     final service = BackupService(
       db,
       BackupRemote(
+        urlServer: 'https://cadangan.test',
         klien: MockClient((_) async => http.Response('no', 401)),
         penyimpanan: penyimpanan,
       ),
@@ -743,6 +751,7 @@ void main() {
     final service = BackupService(
       db,
       BackupRemote(
+        urlServer: 'https://cadangan.test',
         klien: MockClient((_) async => http.Response('{"backups":[]}', 200)),
         penyimpanan: penyimpanan,
       ),
@@ -840,7 +849,11 @@ void main() {
       await expectLater(
         layanan(tolak(401)).cadangkan(kunci: await kunciUji()),
         throwsA(
-          isA<RemoteBackupFailure>().having((e) => e.permanen, 'permanen', true),
+          isA<RemoteBackupFailure>().having(
+            (e) => e.permanen,
+            'permanen',
+            true,
+          ),
         ),
       );
 
@@ -868,11 +881,12 @@ void main() {
     test('cadangan yang berhasil menghapus catatan lama', () async {
       final pengaturan = SettingsRepository(db);
       await adaTransaksi();
-      await pengaturan.setBackupGagal('Token cadangan salah atau tidak berlaku.');
+      await pengaturan.setBackupGagal(
+        'Token cadangan salah atau tidak berlaku.',
+      );
 
-      await layanan(
-        MockClient((_) async => http.Response('{}', 200)),
-      ).cadangkan(kunci: await kunciUji());
+      await layanan(MockClient((_) async => http.Response('{}', 200)))
+          .cadangkan(kunci: await kunciUji());
 
       expect(await pengaturan.backupGagal(), isNull);
     });
@@ -977,7 +991,6 @@ void main() {
     });
   });
 
-
   group('validasi isi cadangan', () {
     MockClient biasa() => MockClient((_) async => http.Response('{}', 200));
 
@@ -989,21 +1002,23 @@ void main() {
       List<Object?>? dompet,
     }) => {
       'schemaVersion': versiSkemaCadangan,
-      'wallets': dompet ?? [
-        {
-          'id': 'w1',
-          'nama': 'Tunai',
-          'tipe': TipeDompet.tunai,
-          'saldo_awal': 0,
-          'ikon': 'wallet',
-          'warna': 1,
-          'urutan': 0,
-          'diarsipkan': false,
-          'dibuat_pada': 1,
-          'diubah_pada': 1,
-          'dihapus_pada': null,
-        },
-      ],
+      'wallets':
+          dompet ??
+          [
+            {
+              'id': 'w1',
+              'nama': 'Tunai',
+              'tipe': TipeDompet.tunai,
+              'saldo_awal': 0,
+              'ikon': 'wallet',
+              'warna': 1,
+              'urutan': 0,
+              'diarsipkan': false,
+              'dibuat_pada': 1,
+              'diubah_pada': 1,
+              'dihapus_pada': null,
+            },
+          ],
       'categories': [
         {
           'id': 'k1',
@@ -1211,9 +1226,7 @@ void main() {
       );
       // Dana harus ada lebih dulu: pengeluaran dari tabungan tidak boleh
       // melebihi dana yang terkumpul.
-      await GoalRepository(
-        db,
-      ).tambahDana(goalId: goalId, nominal: 100000);
+      await GoalRepository(db).tambahDana(goalId: goalId, nominal: 100000);
       await TransactionRepository(db).simpan(
         tipe: TipeTransaksi.pengeluaran,
         nominal: 25000,
