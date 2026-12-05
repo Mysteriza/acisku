@@ -165,6 +165,12 @@ flutter build apk --release --split-per-abi
 
 Hasil ada di `build/app/outputs/flutter-apk/`.
 
+Setiap push ke `main` juga membangun APK lewat GitHub Actions
+(`.github/workflows/build-apk.yml`). Artefak bisa diunduh dari tab **Actions**
+pada run terbaru dan disimpan 14 hari. APK itu memakai kunci debug karena repo
+tidak menyimpan keystore rilis; untuk menimpa instalasi rilis yang sudah ada,
+build lokal dengan `android/key.properties` seperti bagian penandatanganan.
+
 ---
 
 ## Cadangan dan pemulihan
