@@ -25,9 +25,21 @@ Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di d
 | --- | --- |
 | ![Beranda](docs/screenshots/beranda.png) | ![Laporan](docs/screenshots/laporan.png) |
 
-| Dompet | Target tabungan |
+| Riwayat | Tambah transaksi |
 | --- | --- |
-| ![Dompet](docs/screenshots/dompet.png) | ![Target](docs/screenshots/target.png) |
+| ![Riwayat](docs/screenshots/riwayat.png) | ![Tambah transaksi](docs/screenshots/tambah_transaksi.png) |
+
+| Dompet | Kategori |
+| --- | --- |
+| ![Dompet](docs/screenshots/dompet.png) | ![Kategori](docs/screenshots/kategori.png) |
+
+| Target tabungan | Pengingat |
+| --- | --- |
+| ![Target tabungan](docs/screenshots/target.png) | ![Pengingat](docs/screenshots/pengingat.png) |
+
+| Pengaturan | Asisten AI |
+| --- | --- |
+| ![Pengaturan](docs/screenshots/pengaturan.png) | ![Asisten AI](docs/screenshots/asisten.png) |
 
 ## Kebutuhan
 
