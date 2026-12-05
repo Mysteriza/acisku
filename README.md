@@ -83,7 +83,7 @@ Untuk perangkat 32-bit atau emulator, gunakan:
 flutter build apk --release --split-per-abi
 ```
 
-Build otomatis berjalan di GitHub Actions setiap push ke `main`. Workflow mengunggah APK arm64 ke halaman [Releases](https://github.com/Mysteriza/acisku/releases/latest) dan menyimpannya juga sebagai artefak selama 14 hari.
+Build otomatis berjalan di GitHub Actions setiap push ke `main`. Workflow menjalankan `flutter analyze` dan `flutter test` lebih dulu, lalu membangun APK arm64, mengunggahnya ke halaman [Releases](https://github.com/Mysteriza/acisku/releases/latest), dan menyimpannya sebagai artefak selama 14 hari.
 
 ### Build dengan cadangan
 
