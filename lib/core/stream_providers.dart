@@ -14,6 +14,43 @@ final saldoDompetProvider = StreamProvider<List<SaldoDompet>>((ref) async* {
   yield* db.watchSaldoSemua();
 });
 
+/// Satu komponen saldo yang ikut dihitung: dompet aktif atau dana target.
+typedef KomponenSaldo = ({String nama, int saldo});
+
+/// Dompet dan target sama-sama wadah uang, jadi keduanya masuk Total Saldo.
+List<KomponenSaldo> susunKomponenSaldo(
+  List<SaldoDompet> dompet,
+  List<ProgresTarget> progres,
+) => [
+  for (final d in dompet) (nama: d.nama, saldo: d.saldo),
+  for (final p in progres) (nama: p.nama, saldo: p.terkumpul),
+];
+
+int totalKomponenSaldo(List<KomponenSaldo> komponen) =>
+    komponen.fold<int>(0, (jumlah, baris) => jumlah + baris.saldo);
+
+/// Snapshot di layar yang ikut berubah saat dompet atau target berubah.
+final komponenSaldoProvider = Provider<List<KomponenSaldo>>((ref) {
+  final dompet = ref.watch(saldoDompetProvider).value ?? const <SaldoDompet>[];
+  final progres =
+      ref.watch(progresTargetProvider).value ?? const <ProgresTarget>[];
+  return susunKomponenSaldo(dompet, progres);
+});
+
+final totalSaldoProvider = Provider<int>(
+  (ref) => totalKomponenSaldo(ref.watch(komponenSaldoProvider)),
+);
+
+/// Jalur baca sekali jalan untuk widget, notifikasi, dan asisten.
+Future<List<KomponenSaldo>> bacaKomponenSaldo(WidgetRef ref) async {
+  final db = await ref.read(appDatabaseProvider.future);
+  final dompet = await db.watchSaldoSemua().first;
+  final progres = await (await ref.read(goalRepositoryProvider.future))
+      .watchProgres()
+      .first;
+  return susunKomponenSaldo(dompet, progres);
+}
+
 final ringkasanHariProvider =
     StreamProvider.family<({int masuk, int keluar}), DateTime>((
       ref,

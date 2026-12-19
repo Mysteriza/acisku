@@ -5,7 +5,12 @@ import '../../../core/db/app_database.dart';
 import '../../../core/debug/log_debug.dart';
 
 /// Progres satu target tabungan, dirujuk lewat id targetnya.
-typedef ProgresTarget = ({String goalId, int terkumpul, int target});
+typedef ProgresTarget = ({
+  String goalId,
+  String nama,
+  int terkumpul,
+  int target,
+});
 
 /// Satu baris riwayat tabungan: setoran dan dompet asalnya.
 typedef BarisSetoran = ({KontribusiTabungan setoran, String? namaDompet});
@@ -27,6 +32,7 @@ class GoalRepository {
         .customSelect(
           '''
 SELECT g.id AS goal_id,
+       g.nama AS nama,
        COALESCE(c.total, 0) - COALESCE(p.total, 0) AS terkumpul,
        g.target_nominal AS target
 FROM saving_goals g
@@ -56,6 +62,7 @@ WHERE g.dihapus_pada IS NULL
               .map(
                 (r) => (
                   goalId: r.read<String>('goal_id'),
+                  nama: r.read<String>('nama'),
                   terkumpul: r.read<int>('terkumpul'),
                   target: r.read<int>('target'),
                 ),
@@ -308,10 +315,7 @@ SELECT
       WHERE goal_id = ? AND tipe = 'pengeluaran' AND dihapus_pada IS NULL), 0)
   AS total
 ''',
-          variables: [
-            Variable<String>(goalId),
-            Variable<String>(goalId),
-          ],
+          variables: [Variable<String>(goalId), Variable<String>(goalId)],
           readsFrom: {_db.savingContributions, _db.transactions},
         )
         .getSingle();

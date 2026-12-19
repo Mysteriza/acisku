@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/debug/log_debug.dart';
 import '../../../core/providers.dart';
 import '../../../core/settings/pengingat.dart';
+import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/komponen.dart';
 import '../../../services/notifications/notification_service.dart';
@@ -129,15 +130,12 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
       await _layanan.batalkanRingkasanMalam();
       return;
     }
-    final db = await ref.read(appDatabaseProvider.future);
-    final saldo = await db.watchSaldoSemua().first;
+    final komponen = await bacaKomponenSaldo(ref);
     final waktu = await repo.ringkasanMalamWaktu();
     await _layanan.jadwalkanRingkasanMalam(
       jam: waktu.jam,
       menit: waktu.menit,
-      saldo: [
-        for (final baris in saldo) (nama: baris.nama, saldo: baris.saldo),
-      ],
+      saldo: komponen,
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/debug/log_debug.dart';
 import '../../core/providers.dart';
+import '../../core/stream_providers.dart';
 import '../notifications/notification_service.dart';
 import 'home_widget_service.dart';
 
@@ -42,20 +43,14 @@ Future<void> sinkronkanWidget(WidgetRef ref) async {
 Future<void> _segarkan(WidgetRef ref) async {
   final db = await ref.read(appDatabaseProvider.future);
   final ringkasan = await db.watchRingkasanHari(DateTime.now()).first;
-  final saldo = await db.watchSaldoSemua().first;
-
-  final totalSaldo = saldo.fold<int>(
-    0,
-    (jumlah, baris) => jumlah + baris.saldo,
-  );
+  final komponen = await bacaKomponenSaldo(ref);
+  final totalSaldo = totalKomponenSaldo(komponen);
   await HomeWidgetService.sinkronkan(
     totalSaldo: totalSaldo,
     pengeluaranHariIni: ringkasan.keluar,
     pemasukanHariIni: ringkasan.masuk,
   );
-  await _jadwalkanRingkasanMalam(ref, [
-    for (final baris in saldo) (nama: baris.nama, saldo: baris.saldo),
-  ]);
+  await _jadwalkanRingkasanMalam(ref, komponen);
 }
 
 /// Menjaga isi ringkasan saldo mengikuti saldo terakhir.
@@ -65,7 +60,7 @@ Future<void> _segarkan(WidgetRef ref) async {
 /// 21:00 tidak membawa saldo kemarin.
 Future<void> _jadwalkanRingkasanMalam(
   WidgetRef ref,
-  List<SaldoRingkasan> saldo,
+  List<KomponenSaldo> saldo,
 ) async {
   try {
     final repo = await ref.read(settingsRepositoryProvider.future);

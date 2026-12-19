@@ -5,6 +5,7 @@ import '../../services/notifications/notification_service.dart';
 import '../../services/widget_bridge/home_widget_service.dart';
 import '../debug/log_debug.dart';
 import '../providers.dart';
+import '../stream_providers.dart';
 
 /// Menerjemahkan nilai tersimpan menjadi mode tema.
 ThemeMode temaModeDari(String nilai) => switch (nilai) {
@@ -37,15 +38,12 @@ Future<void> susunUlangPengingat(WidgetRef ref) async {
   // Ringkasan saldo ikut disusun ulang: jadwalnya hidup di sistem, bukan di
   // database yang baru saja diganti.
   if (await repo.ringkasanMalamAktif()) {
-    final db = await ref.read(appDatabaseProvider.future);
-    final saldo = await db.watchSaldoSemua().first;
+    final komponen = await bacaKomponenSaldo(ref);
     final waktu = await repo.ringkasanMalamWaktu();
     await layanan.jadwalkanRingkasanMalam(
       jam: waktu.jam,
       menit: waktu.menit,
-      saldo: [
-        for (final baris in saldo) (nama: baris.nama, saldo: baris.saldo),
-      ],
+      saldo: komponen,
     );
   } else {
     await layanan.batalkanRingkasanMalam();

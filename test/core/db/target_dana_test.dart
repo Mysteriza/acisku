@@ -1,7 +1,9 @@
 import 'package:acisku/core/db/app_database.dart';
 import 'package:acisku/core/db/tables.dart';
+import 'package:acisku/core/stream_providers.dart';
 import 'package:acisku/features/goals/data/goal_repository.dart';
 import 'package:acisku/features/wallets/data/wallet_repository.dart';
+import 'package:acisku/services/notifications/notification_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Dana target yang dicatat tanpa dompet tidak boleh mengubah saldo dompet,
@@ -77,6 +79,60 @@ void main() {
     expect(await terkumpul(goalId), 50000);
     final kontribusi = await db.select(db.savingContributions).get();
     expect(kontribusi.single.walletId, isNull);
+  });
+
+  test('dana target ikut dihitung ke Total Saldo seperti dompet', () async {
+    final walletId = await dompetBaru();
+    final goalId = await targetBaru();
+
+    await target.tambahDana(
+      goalId: goalId,
+      walletId: walletId,
+      nominal: 200000,
+    );
+
+    final progres = await target.watchProgres().first;
+    final komponen = susunKomponenSaldo(
+      await db.watchSaldoSemua().first,
+      progres,
+    );
+
+    expect(progres.single.nama, 'Liburan');
+    expect(progres.single.terkumpul, 200000);
+    expect(await db.saldoWallet(walletId), 800000);
+    expect(totalKomponenSaldo(komponen), 1000000);
+    expect(
+      teksRingkasanSaldo(komponen),
+      'Tunai: Rp800.000\nLiburan: Rp200.000\nTotal: Rp1.000.000',
+    );
+  });
+
+  test('tarik, setel, dan hapus target menjaga Total Saldo', () async {
+    final walletId = await dompetBaru();
+    final goalId = await targetBaru();
+
+    await target.tambahDana(
+      goalId: goalId,
+      walletId: walletId,
+      nominal: 300000,
+    );
+    await target.tarikDana(goalId: goalId, walletId: walletId, nominal: 100000);
+    expect(await db.saldoWallet(walletId), 800000);
+
+    await target.sesuaikanSaldo(goalId: goalId, saldoBaru: 350000);
+    var komponen = susunKomponenSaldo(
+      await db.watchSaldoSemua().first,
+      await target.watchProgres().first,
+    );
+    expect(totalKomponenSaldo(komponen), 1150000);
+
+    await target.hapus(goalId);
+    komponen = susunKomponenSaldo(
+      await db.watchSaldoSemua().first,
+      await target.watchProgres().first,
+    );
+    expect(await db.saldoWallet(walletId), 1000000);
+    expect(totalKomponenSaldo(komponen), 1000000);
   });
 
   test('progres dirujuk lewat id target, bukan nominal', () async {

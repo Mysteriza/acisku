@@ -8,6 +8,7 @@ import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/format/format.dart';
 import '../../../core/providers.dart';
+import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/konfirmasi_hapus.dart';
 import '../../../services/ai/asisten_prompt.dart';
@@ -64,6 +65,10 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
   Future<Map<String, dynamic>> _konteks() async {
     final db = await ref.read(appDatabaseProvider.future);
     final saldo = await db.watchSaldoSemua().first;
+    final progres = await (await ref.read(goalRepositoryProvider.future))
+        .watchProgres()
+        .first;
+    final komponen = susunKomponenSaldo(saldo, progres);
     final hariIni = await db.watchRingkasanHari(DateTime.now()).first;
     final awalBulan = DateTime(DateTime.now().year, DateTime.now().month);
     final bulan = await db
@@ -105,8 +110,9 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
 
     return {
       'tanggal_hari_ini': formatTanggalPanjang(DateTime.now()),
-      'total_saldo': saldo.fold<int>(0, (a, b) => a + b.saldo),
+      'total_saldo': totalKomponenSaldo(komponen),
       'saldo_per_dompet': {for (final s in saldo) s.nama: s.saldo},
+      'saldo_per_target': {for (final p in progres) p.nama: p.terkumpul},
       'hari_ini': {'pemasukan': hariIni.masuk, 'pengeluaran': hariIni.keluar},
       'bulan_ini': {
         'pemasukan': bulan.read<int>('masuk'),

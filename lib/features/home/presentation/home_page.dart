@@ -79,7 +79,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final ringkasan = ref.watch(ringkasanHariProvider(_hari)).value;
 
     final peta = {for (final s in saldo) s.walletId: s.saldo};
-    final total = saldo.fold<int>(0, (a, b) => a + b.saldo);
+    final total = ref.watch(totalSaldoProvider);
 
     return [
       IsiKartu(
@@ -87,7 +87,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         nominal: total,
         warna: tema.colorScheme.primary,
         ikon: 'wallet',
-        keterangan: 'Seluruh dompet',
+        keterangan: 'Dompet + tabungan',
         rincianKiri: 'Masuk ${formatRupiah(ringkasan?.masuk ?? 0)}',
         rincianKanan: 'Keluar ${formatRupiah(ringkasan?.keluar ?? 0)}',
         // Angka masuk/keluar hari ini ditampilkan sebagai lencana: pengguna
