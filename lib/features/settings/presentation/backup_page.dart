@@ -9,14 +9,14 @@ import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/format/format.dart';
 import '../../../core/providers.dart';
-import '../../../core/settings/preferensi_runtime.dart';
+import '../../../core/settings/runtime_preferences.dart';
 import '../../../core/theme/metrics.dart';
-import '../../../core/widgets/medan_rahasia.dart';
+import '../../../core/widgets/secret_field.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
-import 'backup_aksi.dart';
+import 'backup_actions.dart';
 
-/// Cadangan manual ke cloud: atur token, lihat kapan terakhir berhasil,
-/// kirim cadangan, dan pulihkan dari cadangan terbaru.
+/// Manual backup to cloud: set token, see when last successful,
+/// send a backup, and restore from the latest backup.
 class BackupPage extends ConsumerStatefulWidget {
   const BackupPage({super.key});
 
@@ -27,25 +27,25 @@ class BackupPage extends ConsumerStatefulWidget {
 class _BackupPageState extends ConsumerState<BackupPage> {
   final _token = TextEditingController();
 
-  bool _memuat = true;
-  bool _sibuk = false;
-  bool _tokenAda = false;
+  bool _loading = true;
+  bool _busy = false;
+  bool _tokenAvailable = false;
 
-  /// Nilai token yang tersimpan, dimuat hanya untuk ditampilkan di
-  /// [MedanRahasia]. Tidak pernah ditulis ke log maupun ikut ke cadangan.
-  String? _tokenNilai;
-  bool _ubahToken = false;
-  bool _lihatToken = false;
-  String? _galatToken;
-  DateTime? _terakhir;
+  /// Stored token values, loaded only for display on
+  /// [Secret Field]. Never written to the log or included in the backup.
+  String? _tokenValue;
+  bool _editToken = false;
+  bool _lookToken = false;
+  String? _errorToken;
+  DateTime? _last;
 
-  /// Kegagalan cadangan yang tidak akan pulih sendiri, atau `null`.
-  String? _gagalPermanen;
+  /// Backup failure that will not recover on its own, or `null`.
+  String? _failedPermanent;
 
   @override
   void initState() {
     super.initState();
-    _muat();
+    _load();
   }
 
   @override
@@ -54,78 +54,78 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     super.dispose();
   }
 
-  Future<BackupService> _layanan() => ref.read(backupServiceProvider.future);
+  Future<BackupService> _service() => ref.read(backupServiceProvider.future);
 
-  Future<void> _muat() async {
-    final layanan = await _layanan();
-    final tokenAda = await layanan.punyaToken();
-    final token = tokenAda ? await layanan.tokenTersimpan() : null;
-    final terakhir = await layanan.terakhirDibackup();
-    final gagal = await layanan.gagalPermanen();
+  Future<void> _load() async {
+    final service = await _service();
+    final tokenAvailable = await service.haveToken();
+    final token = tokenAvailable ? await service.tokenSaved() : null;
+    final last = await service.lastBackedUp();
+    final failed = await service.failedPermanent();
     if (!mounted) return;
 
     setState(() {
-      _tokenAda = tokenAda;
-      _tokenNilai = token;
-      _terakhir = terakhir;
-      _gagalPermanen = gagal?.pesan;
-      _memuat = false;
+      _tokenAvailable = tokenAvailable;
+      _tokenValue = token;
+      _last = last;
+      _failedPermanent = failed?.message;
+      _loading = false;
     });
   }
 
-  /// Menyimpan token hanya bila server menerimanya. Kalau ditolak, token lama
-  /// dipulihkan lagi supaya pengaturan yang sudah jalan tidak rusak.
-  Future<void> _simpanToken() async {
+  /// Stores tokens only when the server receives them. If rejected, old token
+  /// restored again so that the existing settings are not damaged.
+  Future<void> _saveToken() async {
     final isi = _token.text.trim();
     if (isi.isEmpty) {
-      setState(() => _galatToken = 'Token belum diisi.');
+      setState(() => _errorToken = 'Token belum diisi.');
       return;
     }
 
     setState(() {
-      _sibuk = true;
-      _galatToken = null;
+      _busy = true;
+      _errorToken = null;
     });
 
     try {
-      final layanan = await _layanan();
-      await layanan.simpanTokenTerverifikasi(isi);
+      final service = await _service();
+      await service.saveTokenVerified(isi);
       LogDebug.instance.info('[cadangan] token disimpan.');
       if (!mounted) return;
 
       setState(() {
-        _tokenAda = true;
-        _tokenNilai = isi;
-        _ubahToken = false;
+        _tokenAvailable = true;
+        _tokenValue = isi;
+        _editToken = false;
         _token.clear();
       });
-      _pesan('Token tersimpan. Backup manual sudah bisa dipakai.');
+      _message('Token tersimpan. Backup manual sudah bisa dipakai.');
     } on AciskuFailure catch (e) {
-      if (mounted) setState(() => _galatToken = e.pesan);
+      if (mounted) setState(() => _errorToken = e.message);
     } on Object {
       if (mounted) {
-        setState(() => _galatToken = 'Token tidak bisa disimpan. Coba lagi.');
+        setState(() => _errorToken = 'Token tidak bisa disimpan. Coba lagi.');
       }
     } finally {
-      if (mounted) setState(() => _sibuk = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _hapusToken() async {
+  Future<void> _deleteToken() async {
     final yakin = await showDialog<bool>(
       context: context,
-      builder: (konteks) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         title: const Text('Hapus token?'),
         content: const Text(
           'Backup dan pemulihan tidak bisa dipakai sampai token diisi lagi.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(konteks, false),
+            onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Batal'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(konteks, true),
+            onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Hapus'),
           ),
         ],
@@ -133,150 +133,150 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     );
     if (yakin != true || !mounted) return;
 
-    await (await _layanan()).hapusToken();
+    await (await _service()).deleteToken();
     LogDebug.instance.info('[cadangan] token dihapus.');
     if (!mounted) return;
 
     setState(() {
-      _tokenAda = false;
-      _tokenNilai = null;
-      _ubahToken = false;
-      _terakhir = null;
+      _tokenAvailable = false;
+      _tokenValue = null;
+      _editToken = false;
+      _last = null;
     });
-    _pesan('Token cadangan dihapus.');
+    _message('Token cadangan dihapus.');
   }
 
-  Future<void> _cadangkanSekarang() async {
-    final hasil = await backupManualKeCloud(context, ref);
-    if (hasil == null || !mounted) return;
-    // `waktu` kosong berarti belum pernah ada cadangan yang berhasil; jangan
-    // menampilkan waktu sekarang seolah-olah baru saja terkirim.
-    setState(() => _terakhir = hasil.waktu ?? _terakhir);
+  Future<void> _backupNow() async {
+    final results = await backupManualToCloud(context, ref);
+    if (results == null || !mounted) return;
+    // `waktu` empty means there has never been a successful backup; don't
+    // displays the current time as if it had just been sent.
+    setState(() => _last = results.time ?? _last);
   }
 
-  Future<void> _pulihkan() async {
-    if (_sibuk) return;
-    setState(() => _sibuk = true);
+  Future<void> _restore() async {
+    if (_busy) return;
+    setState(() => _busy = true);
 
     try {
-      final layanan = await _layanan();
-      final terbaru = await layanan.cadanganTerbaru();
+      final service = await _service();
+      final latest = await service.backupLatest();
       if (!mounted) return;
 
-      if (terbaru == null) {
-        _pesan('Belum ada backup di server.');
+      if (latest == null) {
+        _message('Belum ada backup di server.');
         return;
       }
 
-      // Isi cadangan dibuka lebih dulu supaya yang disetujui pengguna bukan
-      // sekadar tanggal: jumlah transaksi, dompet, dan target disebut apa
-      // adanya. Membuka amplop butuh PIN, jadi permintaan PIN terjadi di sini.
-      final pratinjau = await pratinjauDenganPin(
+      // The contents of the backup are opened first so that it is not what the user approves
+      // just the date: transaction amount, wallet, and what the target is called
+      // exists. Opening the envelope requires a PIN, so the PIN request occurs here.
+      final preview = await previewWithPin(
         context,
         ref,
-        layanan: layanan,
-        cadangan: terbaru,
+        service: service,
+        backup: latest,
       );
       if (!mounted) return;
 
-      final setuju = await showDialog<bool>(
+      final agree = await showDialog<bool>(
         context: context,
-        builder: (konteks) => AlertDialog(
+        builder: (ctx) => AlertDialog(
           title: const Text('Pulihkan data?'),
           content: Text(
             'Data lokal akan diganti dengan cadangan ini:\n\n'
-            'Cadangan: ${_waktu(pratinjau.cadangan)}\n'
-            '${pratinjau.jumlahTransaksi} transaksi · '
-            '${pratinjau.jumlahDompet} dompet · '
-            '${pratinjau.jumlahKategori} kategori · '
-            '${pratinjau.jumlahTarget} target\n\n'
+            'Cadangan: ${_time(preview.backup)}\n'
+            '${preview.amountTransaction} transaksi · '
+            '${preview.amountWallet} dompet · '
+            '${preview.amountCategory} kategori · '
+            '${preview.amountTarget} target\n\n'
             'Sesudah dipulihkan Anda masih bisa membatalkannya dari pesan di '
             'bawah, selama aplikasi belum ditutup.',
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(konteks, false),
+              onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Batal'),
             ),
             TextButton(
-              onPressed: () => Navigator.pop(konteks, true),
+              onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Pulihkan'),
             ),
           ],
         ),
       );
-      if (setuju != true || !mounted) return;
+      if (agree != true || !mounted) return;
 
-      // Salinan keadaan sekarang disimpan di memori saja: cukup untuk
-      // membatalkan satu langkah, dan tidak meninggalkan berkas berisi data
-      // keuangan di luar database terenkripsi.
-      final sebelum = await layanan.muatan();
-      final hasil = await layanan.terapkanPratinjau(pratinjau);
+      // A copy of the current state is stored in memory only: enough for
+      // undoes one step, and leaves no files containing data
+      // finances outside the encrypted database.
+      final before = await service.payload();
+      final results = await service.applyPreview(preview);
       if (!mounted) return;
 
-      // Preferensi (tema, kunci otomatis, pengingat) ikut dipulihkan, jadi
-      // lapisan tampilan dan jadwal notifikasi harus menyesuaikan sekarang.
-      await terapkanPreferensiTersimpan(ref);
+      // Preferences (themes, autolock, reminders) are restored too, so
+      // the display layer and notification schedule should adjust now.
+      await applyPreferencesSaved(ref);
       if (!mounted) return;
 
-      unawaited(sinkronkanWidget(ref));
-      _tampilkanHasilPemulihan(hasil, sebelum);
+      unawaited(syncWidget(ref));
+      _showResultsRecovery(results, before);
     } on AciskuFailure catch (e) {
-      if (mounted) _pesan(e.pesan);
+      if (mounted) _message(e.message);
     } on Object {
-      if (mounted) _pesan('Pemulihan gagal. Data lokal tidak diubah.');
+      if (mounted) _message('Pemulihan gagal. Data lokal tidak diubah.');
     } finally {
-      if (mounted) setState(() => _sibuk = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  /// Pesan hasil pemulihan, lengkap dengan jalan membatalkannya.
-  void _tampilkanHasilPemulihan(
-    HasilPemulihan hasil,
-    Map<String, Object?> sebelum,
+  /// Message of recovery results, complete with ways to cancel it.
+  void _showResultsRecovery(
+    ResultsRecovery results,
+    Map<String, Object?> before,
   ) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(
-            'Cadangan dipulihkan: ${hasil.jumlahTransaksi} transaksi.',
+            'Cadangan dipulihkan: ${results.amountTransaction} transaksi.',
           ),
           duration: const Duration(seconds: 10),
           action: SnackBarAction(
             label: 'Batalkan',
-            onPressed: () => unawaited(_batalkanPemulihan(sebelum)),
+            onPressed: () => unawaited(_cancelRecovery(before)),
           ),
         ),
       );
   }
 
-  /// Mengembalikan data lokal ke keadaan sebelum pemulihan terakhir.
-  Future<void> _batalkanPemulihan(Map<String, Object?> sebelum) async {
+  /// Restores local data to the state before the last restore.
+  Future<void> _cancelRecovery(Map<String, Object?> before) async {
     try {
-      final layanan = await _layanan();
-      await layanan.pulihkan(sebelum);
+      final service = await _service();
+      await service.restore(before);
       if (!mounted) return;
-      await terapkanPreferensiTersimpan(ref);
+      await applyPreferencesSaved(ref);
       if (!mounted) return;
-      unawaited(sinkronkanWidget(ref));
-      await _muat();
-      _pesan('Pemulihan dibatalkan. Data sebelumnya kembali.');
+      unawaited(syncWidget(ref));
+      await _load();
+      _message('Pemulihan dibatalkan. Data sebelumnya kembali.');
     } on Object {
-      if (mounted) _pesan('Pembatalan gagal. Data cadangan tetap terpakai.');
+      if (mounted) _message('Pembatalan gagal. Data cadangan tetap terpakai.');
     }
   }
 
-  void _pesan(String teks) {
+  void _message(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(teks)));
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  String _waktu(CadanganInfo info) {
-    final waktu = info.waktu;
-    if (waktu == null) return info.id;
-    return '${formatTanggalLengkap(waktu)} · ${formatJam(waktu)}';
+  String _time(BackupInfo info) {
+    final time = info.time;
+    if (time == null) return info.id;
+    return '${formatDateComplete(time)} · ${formatHour(time)}';
   }
 
   @override
@@ -285,7 +285,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Cadangan')),
-      body: _memuat
+      body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.fromLTRB(
@@ -297,26 +297,26 @@ class _BackupPageState extends ConsumerState<BackupPage> {
               children: [
                 Text('Status cloud', style: tema.textTheme.titleMedium),
                 const SizedBox(height: Spacing.xs),
-                _Baris(
+                _Row(
                   ikon: Icons.cloud_done_outlined,
-                  judul: 'Terakhir backup ke cloud',
-                  nilai: _terakhir == null
+                  title: 'Terakhir backup ke cloud',
+                  nilai: _last == null
                       ? 'Belum pernah'
-                      : '${formatTanggalLengkap(_terakhir!)} · '
-                            '${formatJam(_terakhir!)}',
+                      : '${formatDateComplete(_last!)} · '
+                            '${formatHour(_last!)}',
                 ),
-                if (_gagalPermanen != null) ...[
+                if (_failedPermanent != null) ...[
                   const SizedBox(height: Spacing.md),
-                  _KartuPeringatan(
-                    pesan:
-                        'Cadangan terakhir gagal: $_gagalPermanen. '
+                  _CardWarning(
+                    message:
+                        'Cadangan terakhir gagal: $_failedPermanent. '
                         'Ganti token di bawah, lalu kirim ulang.',
                   ),
                 ],
-                MedanRahasia(
+                SecretField(
                   label: 'Token tersimpan',
-                  nilai: _tokenNilai,
-                  keterangan: _tokenAda
+                  nilai: _tokenValue,
+                  description: _tokenAvailable
                       ? 'Ketuk mata atau salin untuk memakai token ini di '
                             'perangkat lain. PIN diminta lebih dulu.'
                       : 'Tanpa token, backup ke cloud tidak bisa dipakai.',
@@ -331,9 +331,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                 ),
                 const SizedBox(height: Spacing.md),
                 FilledButton.tonal(
-                  onPressed: _sibuk || !_tokenAda ? null : _cadangkanSekarang,
+                  onPressed: _busy || !_tokenAvailable ? null : _backupNow,
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(Spacing.targetSentuh),
+                    minimumSize: const Size.fromHeight(Spacing.targetTouch),
                   ),
                   child: const Text('Backup sekarang'),
                 ),
@@ -346,7 +346,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                   'Android Keystore, tidak ikut ke dalam cadangan.',
                   style: tema.textTheme.bodySmall,
                 ),
-                if (_tokenAda && !_ubahToken) ...[
+                if (_tokenAvailable && !_editToken) ...[
                   const SizedBox(height: Spacing.md),
                   Row(
                     children: [
@@ -354,13 +354,13 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                       const SizedBox(width: Spacing.sm),
                       const Expanded(child: Text('Token sudah terpasang.')),
                       TextButton(
-                        onPressed: _sibuk
+                        onPressed: _busy
                             ? null
-                            : () => setState(() => _ubahToken = true),
+                            : () => setState(() => _editToken = true),
                         child: const Text('Ganti'),
                       ),
                       TextButton(
-                        onPressed: _sibuk ? null : _hapusToken,
+                        onPressed: _busy ? null : _deleteToken,
                         child: const Text('Hapus'),
                       ),
                     ],
@@ -369,32 +369,32 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                   const SizedBox(height: Spacing.md),
                   TextField(
                     controller: _token,
-                    obscureText: !_lihatToken,
+                    obscureText: !_lookToken,
                     autocorrect: false,
                     enableSuggestions: false,
                     decoration: InputDecoration(
                       labelText: 'Token cadangan',
-                      errorText: _galatToken,
+                      errorText: _errorToken,
                       suffixIcon: IconButton(
                         onPressed: () =>
-                            setState(() => _lihatToken = !_lihatToken),
+                            setState(() => _lookToken = !_lookToken),
                         icon: Icon(
-                          _lihatToken ? Icons.visibility_off : Icons.visibility,
+                          _lookToken ? Icons.visibility_off : Icons.visibility,
                         ),
-                        tooltip: _lihatToken ? 'Sembunyikan' : 'Tampilkan',
+                        tooltip: _lookToken ? 'Sembunyikan' : 'Tampilkan',
                       ),
                     ),
                   ),
                   const SizedBox(height: Spacing.md),
                   Row(
                     children: [
-                      if (_ubahToken) ...[
+                      if (_editToken) ...[
                         TextButton(
-                          onPressed: _sibuk
+                          onPressed: _busy
                               ? null
                               : () => setState(() {
-                                  _ubahToken = false;
-                                  _galatToken = null;
+                                  _editToken = false;
+                                  _errorToken = null;
                                   _token.clear();
                                 }),
                           child: const Text('Batal'),
@@ -403,14 +403,14 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                       ],
                       Expanded(
                         child: FilledButton(
-                          onPressed: _sibuk ? null : _simpanToken,
+                          onPressed: _busy ? null : _saveToken,
                           style: FilledButton.styleFrom(
                             minimumSize: const Size.fromHeight(
-                              Spacing.targetSentuh,
+                              Spacing.targetTouch,
                             ),
                           ),
                           child: Text(
-                            _sibuk ? 'Menguji…' : 'Simpan & uji token',
+                            _busy ? 'Menguji…' : 'Simpan & uji token',
                           ),
                         ),
                       ),
@@ -428,11 +428,11 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                 ),
                 const SizedBox(height: Spacing.md),
                 OutlinedButton.icon(
-                  onPressed: _sibuk || !_tokenAda ? null : _pulihkan,
+                  onPressed: _busy || !_tokenAvailable ? null : _restore,
                   icon: const Icon(Icons.restore),
                   label: const Text('Pulihkan dari backup terbaru'),
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(Spacing.targetSentuh),
+                    minimumSize: const Size.fromHeight(Spacing.targetTouch),
                   ),
                 ),
               ],
@@ -441,18 +441,18 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   }
 }
 
-class _Baris extends StatelessWidget {
-  const _Baris({required this.ikon, required this.judul, required this.nilai});
+class _Row extends StatelessWidget {
+  const _Row({required this.ikon, required this.title, required this.nilai});
   final IconData ikon;
-  final String judul;
+  final String title;
   final String nilai;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    // Judul dan nilai ditumpuk, bukan ditaruh satu baris: nilai seperti waktu
-    // lengkap bisa panjang, dan kalau dipaksa sebaris judulnya terpotong
-    // per suku kata.
+    // Titles and values are stacked, not placed on a row: values are like time
+    // The complete text can be long, and if you force it, a line of the title will be cut off
+    // per syllable.
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
       child: Row(
@@ -464,7 +464,7 @@ class _Baris extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(judul, style: tema.textTheme.bodyMedium),
+                Text(title, style: tema.textTheme.bodyMedium),
                 const SizedBox(height: 2),
                 Text(
                   nilai,
@@ -482,14 +482,14 @@ class _Baris extends StatelessWidget {
   }
 }
 
-/// Peringatan kegagalan cadangan yang tidak akan pulih sendiri.
+/// Warning of backup failure that will not restore itself.
 ///
-/// Ditampilkan sebagai kartu, bukan SnackBar: masalahnya menetap sampai token
-/// diganti, sedangkan SnackBar hilang setelah beberapa detik.
-class _KartuPeringatan extends StatelessWidget {
-  const _KartuPeringatan({required this.pesan});
+/// Displayed as a card, not a SnackBar: the problem persists until the token
+/// replaced, while the SnackBar disappears after a few seconds.
+class _CardWarning extends StatelessWidget {
+  const _CardWarning({required this.message});
 
-  final String pesan;
+  final String message;
 
   @override
   Widget build(BuildContext context) {
@@ -499,7 +499,7 @@ class _KartuPeringatan extends StatelessWidget {
       padding: const EdgeInsets.all(Spacing.md),
       decoration: BoxDecoration(
         color: tema.colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(Radii.kontrol),
+        borderRadius: BorderRadius.circular(Radii.control),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -512,7 +512,7 @@ class _KartuPeringatan extends StatelessWidget {
           const SizedBox(width: Spacing.sm),
           Expanded(
             child: Text(
-              pesan,
+              message,
               style: tema.textTheme.bodySmall?.copyWith(
                 color: tema.colorScheme.onErrorContainer,
               ),

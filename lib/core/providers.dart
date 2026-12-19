@@ -6,100 +6,102 @@ import '../features/categories/data/category_repository.dart';
 import '../features/goals/data/goal_repository.dart';
 import '../features/reports/data/report_repository.dart';
 import '../features/transactions/data/transaction_repository.dart';
-import '../features/wallets/data/penyesuaian_saldo.dart';
+import '../features/wallets/data/balance_adjustment.dart';
 import '../features/wallets/data/wallet_repository.dart';
-import '../services/ai/pengirim_ai.dart';
-import '../services/ai/rotasi_ai.dart';
-import '../services/ai/sumber_ai.dart';
-import '../services/ai/sumber_ai_repository.dart';
+import '../services/ai/ai_rotation.dart';
+import '../services/ai/ai_sender.dart';
+import '../services/ai/ai_source.dart';
+import '../services/ai/ai_source_repository.dart';
 import 'backup/backup_remote.dart';
 import 'backup/backup_service.dart';
 import 'crypto/key_manager.dart';
 import 'crypto/pin_hasher.dart';
 import 'db/app_database.dart';
-import 'network/koneksi_service.dart';
+import 'network/connectivity_service.dart';
 import 'settings/settings_repository.dart';
 
-/// Kunci navigator akar.
+/// Root navigator key.
 ///
-/// Dipakai gerbang aplikasi untuk menutup semua halaman yang masih terbuka
-/// ketika aplikasi terkunci, sehingga layar kunci tidak pernah tertutup
-/// halaman lain.
+/// Use the application gate to close all pages that are still open
+/// when the app is locked, so the lock screen never closes
+/// another page.
 final navigatorKeyProvider = Provider<GlobalKey<NavigatorState>>(
   (ref) => GlobalKey<NavigatorState>(),
 );
 
-/// Kunci dan hasher. Semua rahasia lewat sini, tidak pernah lewat tabel.
+/// Keys and hashers. All secrets go through here, never through the table.
 final keyManagerProvider = Provider<KeyManager>((ref) => KeyManager());
 final pinHasherProvider = Provider<PinHasher>((ref) => PinHasher());
 
-/// Dinaikkan setiap PIN diubah atau dimatikan.
+/// Increased every time the PIN is changed or turned off.
 ///
-/// Gerbang aplikasi mendengarkan nilai ini supaya status PIN pada sesi yang
-/// sedang berjalan ikut menyesuaikan tanpa perlu membuka ulang aplikasi.
-final pembaruanKeamananProvider = StateProvider<int>((ref) => 0);
+/// The application gateway listens for this value to determine the PIN status for that session
+/// running and adjust without needing to reopen the application.
+final updateSecurityProvider = StateProvider<int>((ref) => 0);
 
-/// Pemantau konektivitas. Mulai memeriksa begitu pertama kali dibaca.
-final koneksiProvider = Provider<KoneksiService>((ref) {
-  final layanan = KoneksiService()..mulai();
-  ref.onDispose(layanan.dispose);
-  return layanan;
+/// Connectivity monitor. Start checking as soon as it is first read.
+final connectionProvider = Provider<ConnectionService>((ref) {
+  final service = ConnectionService()..start();
+  ref.onDispose(service.dispose);
+  return service;
 });
 
-/// Klien server cadangan Acisku.
+/// Acisku backup server client.
 final backupRemoteProvider = Provider<BackupRemote>((ref) => BackupRemote());
 
-/// Cadangan dan pemulihan, memakai database dan pengaturan yang sudah terbuka.
+/// Backup and restore, using already open databases and settings.
 final backupServiceProvider = FutureProvider<BackupService>((ref) async {
   final db = await ref.watch(appDatabaseProvider.future);
-  final pengaturan = await ref.watch(settingsRepositoryProvider.future);
-  return BackupService(db, ref.watch(backupRemoteProvider), pengaturan);
+  final settings = await ref.watch(settingsRepositoryProvider.future);
+  return BackupService(db, ref.watch(backupRemoteProvider), settings);
 });
 
-/// Database dibuka malas: layar kunci tampil dulu, data menyusul.
+/// Database opens lazily: lock screen appears first, data follows.
 final appDatabaseProvider = FutureProvider<AppDatabase>((ref) async {
   final kunci = await ref.watch(keyManagerProvider).pragmaKey();
-  final db = await bukaDatabaseTerenkripsi(pragmaKey: kunci);
-  // Penanda sesi dihapus di sini: sesudah ini pembukaan berikutnya tahu bahwa
-  // sesi sebelumnya berakhir rapi, sehingga pemeriksaan keutuhan dilewati.
-  ref.onDispose(() => tutupDatabase(db));
+  final db = await openDatabaseEncrypted(pragmaKey: kunci);
+  // The session marker is deleted here: after this the next opening knows that
+  // the previous session ended neatly, so the integrity check was passed.
+  ref.onDispose(() => closeDatabase(db));
   return db;
 });
 
-/// Pengirim HTTP ke satu sumber AI (Google atau OpenAI-compatible).
-final pengirimAiProvider = Provider<PengirimAi>((ref) => PengirimAi());
+/// HTTP sender to a single AI source (Google or OpenAI-compatible).
+final senderAiProvider = Provider<SenderAi>((ref) => SenderAi());
 
-/// Daftar sumber AI beserta kuncinya di Android Keystore.
+/// List of AI sources and their keys in Android Keystore.
 ///
-/// Kunci Google tunggal dari versi sebelumnya dipindahkan ke daftar di sini
-/// (sekali saja); sesudah itu hanya daftar yang dipakai.
-final sumberAiRepositoryProvider = FutureProvider<SumberAiRepository>((
+/// The single Google key from the previous version was moved to the list here
+/// (only once); after that only the list is used.
+final sourceAiRepositoryProvider = FutureProvider<SourceAiRepository>((
   ref,
 ) async {
-  final pengaturan = await ref.watch(settingsRepositoryProvider.future);
-  final repo = SumberAiRepository(pengaturan: pengaturan);
-  await repo.migrasiKunciLama();
+  final settings = await ref.watch(settingsRepositoryProvider.future);
+  final repo = SourceAiRepository(settings: settings);
+  await repo.migrationKeyLama();
   return repo;
 });
 
-/// Pengirim yang berpindah sumber saat satu sumber bermasalah.
-final rotasiAiProvider = FutureProvider<RotasiAi>((ref) async {
-  final sumber = await ref.watch(sumberAiRepositoryProvider.future);
-  return RotasiAi(sumber: sumber, pengirim: ref.watch(pengirimAiProvider));
+/// A sender that switches sources when one source has problems.
+final rotationAiProvider = FutureProvider<RotationAi>((ref) async {
+  final sumber = await ref.watch(sourceAiRepositoryProvider.future);
+  return RotationAi(sumber: sumber, sender: ref.watch(senderAiProvider));
 });
 
-/// Apakah Asisten bisa dipakai: ada minimal satu sumber aktif berkunci.
-final adaKunciAiProvider = FutureProvider<bool>((ref) {
-  return ref.watch(rotasiAiProvider.future).then((r) => r.adaYangSiap());
+/// Whether Assistant can be used: there is at least one keyed active source.
+final availableKeyAiProvider = FutureProvider<bool>((ref) {
+  return ref
+      .watch(rotationAiProvider.future)
+      .then((r) => r.availableYangReady());
 });
 
-/// Daftar sumber AI menurut urutan percobaan. Di-invalidate setelah diubah.
-final daftarSumberAiProvider = FutureProvider<List<SumberAi>>((ref) async {
-  final repo = await ref.watch(sumberAiRepositoryProvider.future);
-  return repo.daftar();
+/// List of AI sources in order of experiment. Invalidated after change.
+final listSourceAiProvider = FutureProvider<List<SourceAi>>((ref) async {
+  final repo = await ref.watch(sourceAiRepositoryProvider.future);
+  return repo.list();
 });
 
-/// Preferensi aplikasi. Bergantung pada database, jadi asinkron.
+/// Application preferences. Depends on the database, so it's asynchronous.
 final settingsRepositoryProvider = FutureProvider<SettingsRepository>((
   ref,
 ) async {
@@ -107,14 +109,16 @@ final settingsRepositoryProvider = FutureProvider<SettingsRepository>((
   return SettingsRepository(db);
 });
 
-/// Repository per fitur. Semua berbagi satu koneksi database.
+/// Repository per feature. All share one database connection.
 final walletRepositoryProvider = FutureProvider<WalletRepository>((ref) async {
   return WalletRepository(await ref.watch(appDatabaseProvider.future));
 });
 
-/// Penyimpan dompet yang mencatat selisih saldo sebagai transaksi.
-final penyesuaianSaldoProvider = FutureProvider<PenyesuaianSaldo>((ref) async {
-  return PenyesuaianSaldo(await ref.watch(appDatabaseProvider.future));
+/// Wallet keeper who records balance differences as transactions.
+final adjustmentBalanceProvider = FutureProvider<AdjustmentBalance>((
+  ref,
+) async {
+  return AdjustmentBalance(await ref.watch(appDatabaseProvider.future));
 });
 
 final categoryRepositoryProvider = FutureProvider<CategoryRepository>((
@@ -137,12 +141,12 @@ final reportRepositoryProvider = FutureProvider<ReportRepository>((ref) async {
   return ReportRepository(await ref.watch(appDatabaseProvider.future));
 });
 
-/// Tema aktif. Dimuat dari database setelah layar pertama tampil, sehingga
-/// pembukaan aplikasi tidak tertahan menunggu disk.
+/// Active theme. Loaded from the database after the first screen appears, so
+/// opening applications is not stuck waiting for the disk.
 final temaProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 
-/// Apakah saldo target tabungan ikut dihitung ke Total Saldo.
+/// Is the target savings balance calculated into the Total Balance?
 ///
-/// Cermin reaktif dari preferensi tersimpan; Beranda mendengarkan nilai ini
-/// supaya sakelar di Pengaturan langsung mengubah kartu Total Saldo.
-final sertakanTargetTotalProvider = StateProvider<bool>((ref) => true);
+/// Reactive mirror of saved preferences; Home listens to this value
+/// so that the switch in Settings immediately changes the Total Balance card.
+final includeTargetsInTotalProvider = StateProvider<bool>((ref) => true);

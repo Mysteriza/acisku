@@ -2,14 +2,14 @@ import 'package:acisku/core/format/rupiah_input_formatter.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-TextEditingValue _nilai(String teks) => TextEditingValue(
-  text: teks,
-  selection: TextSelection.collapsed(offset: teks.length),
+TextEditingValue _value(String text) => TextEditingValue(
+  text: text,
+  selection: TextSelection.collapsed(offset: text.length),
 );
 
 String _format(String lama, String baru) {
   const formatter = RupiahInputFormatter();
-  return formatter.formatEditUpdate(_nilai(lama), _nilai(baru)).text;
+  return formatter.formatEditUpdate(_value(lama), _value(baru)).text;
 }
 
 void main() {

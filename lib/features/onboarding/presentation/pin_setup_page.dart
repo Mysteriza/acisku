@@ -1,107 +1,107 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/backup/cadangan_kripto.dart';
+import '../../../core/backup/backup_crypto.dart';
 import '../../../core/providers.dart';
-import '../../../core/security/kunci_cadangan.dart';
+import '../../../core/security/backup_key.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/pin_pad.dart';
 
-/// Pembuatan PIN 6 digit. Boleh dilewati, dengan peringatan eksplisit.
+/// Creation of a 6 digit PIN. May be skipped, with explicit warning.
 class PinSetupPage extends ConsumerStatefulWidget {
   const PinSetupPage({
     super.key,
-    required this.onSelesai,
-    required this.onPulihkan,
+    required this.onDone,
+    required this.onRestore,
   });
 
-  final VoidCallback onSelesai;
+  final VoidCallback onDone;
 
-  /// Membuka pemulihan cadangan: pengguna yang memasang ulang aplikasi tidak
-  /// perlu membuat PIN baru dulu, karena PIN lamanya sekaligus jadi PIN baru.
-  final VoidCallback onPulihkan;
+  /// Opening backup recovery: users who reinstalled the app do not
+  /// You need to create a new PIN first, because the old PIN will also become the new PIN.
+  final VoidCallback onRestore;
 
   @override
   ConsumerState<PinSetupPage> createState() => _PinSetupPageState();
 }
 
 class _PinSetupPageState extends ConsumerState<PinSetupPage> {
-  static const int panjangPin = 6;
+  static const int lengthPin = 6;
 
-  String _pertama = '';
-  String _kedua = '';
-  bool _tahapKonfirmasi = false;
-  bool _sibuk = false;
+  String _first = '';
+  String _second = '';
+  bool _stageConfirm = false;
+  bool _busy = false;
 
-  /// Sidik jari dinyalakan sekali saat PIN dibuat; satu-satunya kendali di
-  /// layar kunci adalah ikon di slot kiri angka 0. Pengguna yang tidak mau
-  /// memakainya bisa mematikan lewat Pengaturan.
-  static const bool _biometrik = true;
-  String? _galat;
+  /// Fingerprint is turned on once when the PIN is created; sole control in
+  /// lock screen is the icon in the left slot of number 0. Users who don't want to
+  /// using it can be turned off via Settings.
+  static const bool _biometric = true;
+  String? _error;
 
-  String get _aktif => _tahapKonfirmasi ? _kedua : _pertama;
+  String get _active => _stageConfirm ? _second : _first;
 
-  void _setAktif(String nilai) {
-    if (_tahapKonfirmasi) {
-      _kedua = nilai;
+  void _setActive(String nilai) {
+    if (_stageConfirm) {
+      _second = nilai;
     } else {
-      _pertama = nilai;
+      _first = nilai;
     }
   }
 
-  Future<void> _ketik(String digit) async {
-    if (_sibuk || _aktif.length >= panjangPin) return;
+  Future<void> _type(String digit) async {
+    if (_busy || _active.length >= lengthPin) return;
 
     setState(() {
-      _setAktif('$_aktif$digit');
-      _galat = null;
+      _setActive('$_active$digit');
+      _error = null;
     });
 
-    if (_aktif.length < panjangPin) return;
+    if (_active.length < lengthPin) return;
 
-    if (!_tahapKonfirmasi) {
-      setState(() => _tahapKonfirmasi = true);
+    if (!_stageConfirm) {
+      setState(() => _stageConfirm = true);
       return;
     }
 
-    if (_pertama != _kedua) {
+    if (_first != _second) {
       setState(() {
-        _kedua = '';
-        _galat = 'PIN tidak sama. Ulangi konfirmasi.';
+        _second = '';
+        _error = 'PIN tidak sama. Ulangi konfirmasi.';
       });
       return;
     }
 
-    setState(() => _sibuk = true);
-    await ref.read(pinHasherProvider).setPin(_pertama);
-    await ref.read(pinHasherProvider).resetGagal();
+    setState(() => _busy = true);
+    await ref.read(pinHasherProvider).setPin(_first);
+    await ref.read(pinHasherProvider).resetFailed();
     await ref
         .read(settingsRepositoryProvider.future)
-        .then((repo) => repo.setBiometrikAktif(_biometrik));
-    // Kunci cadangan disiapkan sekarang dari hash PIN yang baru dibuat, supaya
-    // pencadangan pertama tidak meminta PIN lagi.
-    final bahan = await ref.read(pinHasherProvider).bahanCadangan();
+        .then((repo) => repo.setBiometricActive(_biometric));
+    // The backup key is prepared now from the newly created PIN hash, in order
+    // the first backup doesn't ask for the PIN again.
+    final bahan = await ref.read(pinHasherProvider).bahanBackup();
     if (!mounted) return;
     if (bahan != null) {
-      final kunci = await KunciCadangan.dariHashPin(
+      final kunci = await BackupKey.fromHashPin(
         bahan.hash,
         pinSalt: bahan.salt,
       );
       if (!mounted) return;
-      ref.read(kunciCadanganProvider.notifier).simpan(kunci);
+      ref.read(backupKeyProvider.notifier).save(kunci);
     }
-    widget.onSelesai();
+    widget.onDone();
   }
 
-  void _hapus() {
-    if (_sibuk || _aktif.isEmpty) return;
-    setState(() => _setAktif(_aktif.substring(0, _aktif.length - 1)));
+  void _delete() {
+    if (_busy || _active.isEmpty) return;
+    setState(() => _setActive(_active.substring(0, _active.length - 1)));
   }
 
-  Future<void> _lewati() async {
+  Future<void> _skip() async {
     final yakin = await showDialog<bool>(
       context: context,
-      builder: (konteks) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         title: const Text('Lewati PIN?'),
         content: const Text(
           'Tanpa PIN, siapa pun yang memegang perangkat ini bisa membuka '
@@ -109,25 +109,25 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(konteks, false),
+            onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Batal'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(konteks, true),
+            onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Tetap lewati'),
           ),
         ],
       ),
     );
-    if (yakin == true) widget.onSelesai();
+    if (yakin == true) widget.onDone();
   }
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
 
-    // Tangkapan layar dan rekaman layar sengaja dibiarkan aktif di seluruh
-    // aplikasi, termasuk halaman PIN ini.
+    // Screenshots and screen recordings are intentionally left active throughout
+    // applications, including this PIN page.
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -137,7 +137,7 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  _tahapKonfirmasi ? 'Ulangi PIN' : 'Buat PIN',
+                  _stageConfirm ? 'Ulangi PIN' : 'Buat PIN',
                   style: tema.textTheme.headlineSmall,
                 ),
                 const SizedBox(height: Spacing.xs),
@@ -149,25 +149,25 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
                 ),
                 const SizedBox(height: Spacing.md),
                 PinPad(
-                  panjang: panjangPin,
-                  terisi: _aktif.length,
-                  galat: _galat,
-                  nonaktif: _sibuk,
-                  onKetik: _ketik,
-                  onHapus: _hapus,
+                  length: lengthPin,
+                  filled: _active.length,
+                  error: _error,
+                  disabled: _busy,
+                  onType: _type,
+                  onDelete: _delete,
                 ),
                 const SizedBox(height: Spacing.lg),
                 OutlinedButton.icon(
-                  onPressed: _sibuk ? null : widget.onPulihkan,
+                  onPressed: _busy ? null : widget.onRestore,
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(Spacing.targetSentuh),
+                    minimumSize: const Size.fromHeight(Spacing.targetTouch),
                   ),
                   icon: const Icon(Icons.cloud_download_outlined, size: 18),
                   label: const Text('Sudah punya cadangan? Pulihkan'),
                 ),
                 const SizedBox(height: Spacing.sm),
                 TextButton(
-                  onPressed: _sibuk ? null : _lewati,
+                  onPressed: _busy ? null : _skip,
                   child: const Text('Lewati untuk sekarang'),
                 ),
               ],

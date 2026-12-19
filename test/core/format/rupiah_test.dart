@@ -3,17 +3,17 @@ import 'package:acisku/core/format/rupiah_input_formatter.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Menjalankan formatter seperti yang dilakukan `TextField`.
-String aplikasikan(String masukan) {
+/// Run the formatter as `TextField` does.
+String apply(String input) {
   const formatter = RupiahInputFormatter();
-  final hasil = formatter.formatEditUpdate(
+  final results = formatter.formatEditUpdate(
     const TextEditingValue(),
     TextEditingValue(
-      text: masukan,
-      selection: TextSelection.collapsed(offset: masukan.length),
+      text: input,
+      selection: TextSelection.collapsed(offset: input.length),
     ),
   );
-  return hasil.text;
+  return results.text;
 }
 
 void main() {
@@ -23,12 +23,12 @@ void main() {
       expect(formatRupiah(1000000), 'Rp1.000.000');
       expect(formatRupiah(999999999999), 'Rp999.999.999.999');
       expect(formatRupiah(-25000), '-Rp25.000');
-      expect(formatRupiah(1000000, denganSimbol: false), '1.000.000');
+      expect(formatRupiah(1000000, withSymbol: false), '1.000.000');
     });
 
     test('bertanda eksplisit untuk daftar transaksi', () {
-      expect(formatRupiahBertanda(25000, pemasukan: true), '+Rp25.000');
-      expect(formatRupiahBertanda(9500, pemasukan: false), '-Rp9.500');
+      expect(formatRupiahMarked(25000, income: true), '+Rp25.000');
+      expect(formatRupiahMarked(9500, income: false), '-Rp9.500');
     });
   });
 
@@ -48,23 +48,23 @@ void main() {
 
   group('RupiahInputFormatter', () {
     test('menyisipkan titik setiap tiga angka', () {
-      expect(aplikasikan('1'), '1');
-      expect(aplikasikan('1000'), '1.000');
-      expect(aplikasikan('1000000'), '1.000.000');
+      expect(apply('1'), '1');
+      expect(apply('1000'), '1.000');
+      expect(apply('1000000'), '1.000.000');
     });
 
     test('membersihkan teks yang ditempel', () {
-      expect(aplikasikan('Rp 1.000.000'), '1.000.000');
-      expect(aplikasikan('1 000 000'), '1.000.000');
+      expect(apply('Rp 1.000.000'), '1.000.000');
+      expect(apply('1 000 000'), '1.000.000');
     });
 
     test('menolak digit melebihi batas', () {
-      expect(aplikasikan('1234567890123'), '123.456.789.012');
+      expect(apply('1234567890123'), '123.456.789.012');
     });
 
     test('nol kosong tetap dapat diketik', () {
-      expect(aplikasikan('0'), '0');
-      expect(aplikasikan('05'), '5');
+      expect(apply('0'), '0');
+      expect(apply('05'), '5');
     });
   });
 }

@@ -6,13 +6,13 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/debug/log_debug.dart';
 import '../../../core/providers.dart';
-import '../../../core/settings/pengingat.dart';
+import '../../../core/settings/reminder.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
-import '../../../core/widgets/komponen.dart';
+import '../../../core/widgets/components.dart';
 import '../../../services/notifications/notification_service.dart';
 
-/// Pengingat harian: daftar bebas, tiap entri punya jam dan pesan sendiri.
+/// Daily reminder: registration is free, each entry has its own time and message.
 class ReminderPage extends ConsumerStatefulWidget {
   const ReminderPage({super.key});
 
@@ -22,25 +22,25 @@ class ReminderPage extends ConsumerStatefulWidget {
 
 class _ReminderPageState extends ConsumerState<ReminderPage>
     with WidgetsBindingObserver {
-  final _layanan = NotificationService();
+  final _service = NotificationService();
 
-  List<Pengingat> _daftar = const [];
-  bool _muat = false;
+  List<Reminder> _list = const [];
+  bool _load = false;
 
-  bool _ringkasanAktif = false;
-  int _ringkasanJam = 21;
-  int _ringkasanMenit = 0;
+  bool _summaryActive = false;
+  int _summaryHour = 21;
+  int _summaryMinute = 0;
 
-  /// Android mengizinkan jadwal presisi. Bila `false`, pengingat tetap dibuat
-  /// tetapi boleh tertunda sampai satu jam (perilaku resmi alarm tidak presisi),
-  /// jadi pengguna diberi tahu dan ditawari tombol untuk mengaktifkannya.
-  bool _presisi = true;
+  /// Android allows precision schedules. If `false`, the reminder is still generated
+  /// but may be delayed up to one hour (the official behavior of the alarm is imprecise),
+  /// so the user is notified and offered a button to activate it.
+  bool _precision = true;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _ambil();
+    _fetch();
   }
 
   @override
@@ -49,167 +49,167 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
     super.dispose();
   }
 
-  /// Diperiksa lagi setiap layar ini kembali ke depan — termasuk sesudah
-  /// pengguna memberi izin di layar "Alarm & pengingat". Langkah ini yang
-  /// diminta dokumentasi Android (`onResume`) agar jadwal langsung disusun
-  /// ulang dengan mode presisi begitu izinnya ada.
+  /// Checked again every time this screen goes back to the front — including after
+  /// user gives permission on "Alarms & reminders" screen. This step is what
+  /// requested Android documentation (`onResume`) so that the schedule can be prepared immediately
+  /// repeat with precision mode once the permission is there.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_periksaPresisi());
+    if (state == AppLifecycleState.resumed) unawaited(_checkPrecision());
   }
 
-  Future<void> _periksaPresisi() async {
-    // Sebelum daftar selesai dimuat, `_daftar` masih kosong. Menyusun ulang
-    // jadwal dengan daftar kosong akan membatalkan seluruh pengingat pengguna.
-    if (!_muat) return;
+  Future<void> _checkPrecision() async {
+    // Before the list finishes loading, `_daftar` is still empty. Reorder
+    // a schedule with an empty list will cancel all user reminders.
+    if (!_load) return;
 
-    final boleh = await _layanan.canScheduleExact();
-    final berubah = boleh != _presisi;
+    final ok = await _service.canScheduleExact();
+    final changed = ok != _precision;
 
-    // Jadwal disusun ulang lebih dulu, tanpa menunggu UI: saat kembali dari
-    // layar izin, aplikasi bisa terkunci dan halaman ini sudah dibuang.
-    if (berubah && boleh) await _layanan.jadwalkanDaftar(_daftar);
+    // Schedules are reordered in advance, without waiting for UI: on return from
+    // permission screen, the app can be locked and this page has been discarded.
+    if (changed && ok) await _service.scheduleitList(_list);
 
     if (!mounted) return;
-    setState(() => _presisi = boleh);
+    setState(() => _precision = ok);
   }
 
-  Future<void> _ambil() async {
+  Future<void> _fetch() async {
     final repo = await ref.read(settingsRepositoryProvider.future);
-    final daftar = await repo.pengingatDaftar();
-    final ringkasan = await repo.ringkasanMalamAktif();
-    final waktuRingkasan = await repo.ringkasanMalamWaktu();
-    final boleh = await _layanan.canScheduleExact();
+    final list = await repo.reminderList();
+    final summary = await repo.summaryNightActive();
+    final timeSummary = await repo.summaryNightTime();
+    final ok = await _service.canScheduleExact();
     if (!mounted) return;
     setState(() {
-      _daftar = daftar;
-      _ringkasanAktif = ringkasan;
-      _ringkasanJam = waktuRingkasan.jam;
-      _ringkasanMenit = waktuRingkasan.menit;
-      _presisi = boleh;
-      _muat = true;
+      _list = list;
+      _summaryActive = summary;
+      _summaryHour = timeSummary.hour;
+      _summaryMinute = timeSummary.minute;
+      _precision = ok;
+      _load = true;
     });
   }
 
-  Future<void> _setRingkasanAktif(bool nilai) async {
+  Future<void> _setSummaryActive(bool nilai) async {
     if (nilai) {
-      await _layanan.mintaIzin();
-      await _layanan.mintaIzinPresisi();
+      await _service.requestPermission();
+      await _service.requestPermissionPrecision();
     }
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setRingkasanMalamAktif(nilai);
-    await _jadwalkanRingkasan();
+    await repo.setSummaryNightActive(nilai);
+    await _scheduleitSummary();
     if (!mounted) return;
-    setState(() => _ringkasanAktif = nilai);
+    setState(() => _summaryActive = nilai);
     LogDebug.instance.info(
       '[ringkasan] ${nilai ? 'dinyalakan' : 'dimatikan'}.',
     );
   }
 
-  Future<void> _pilihJamRingkasan() async {
-    final pilih = await showTimePicker(
+  Future<void> _selectHourSummary() async {
+    final select = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay(hour: _ringkasanJam, minute: _ringkasanMenit),
+      initialTime: TimeOfDay(hour: _summaryHour, minute: _summaryMinute),
     );
-    if (pilih == null) return;
+    if (select == null) return;
 
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setRingkasanMalamWaktu(pilih.hour, pilih.minute);
-    await _jadwalkanRingkasan();
+    await repo.setSummaryNightTime(select.hour, select.minute);
+    await _scheduleitSummary();
     if (!mounted) return;
     setState(() {
-      _ringkasanJam = pilih.hour;
-      _ringkasanMenit = pilih.minute;
+      _summaryHour = select.hour;
+      _summaryMinute = select.minute;
     });
   }
 
-  /// Menyusun ulang ringkasan dengan saldo terbaru.
-  Future<void> _jadwalkanRingkasan() async {
+  /// Reorder summary with latest balance.
+  Future<void> _scheduleitSummary() async {
     final repo = await ref.read(settingsRepositoryProvider.future);
-    if (!await repo.ringkasanMalamAktif()) {
-      await _layanan.batalkanRingkasanMalam();
+    if (!await repo.summaryNightActive()) {
+      await _service.cancelSummaryNight();
       return;
     }
-    final komponen = await bacaKomponenSaldo(ref);
-    final waktu = await repo.ringkasanMalamWaktu();
-    await _layanan.jadwalkanRingkasanMalam(
-      jam: waktu.jam,
-      menit: waktu.menit,
-      saldo: komponen,
+    final components = await readComponentsBalance(ref);
+    final time = await repo.summaryNightTime();
+    await _service.scheduleNightlySummary(
+      hour: time.hour,
+      minute: time.minute,
+      balance: components,
     );
   }
 
-  static String _waktuTeks(int jam, int menit) =>
-      '${jam.toString().padLeft(2, '0')}:${menit.toString().padLeft(2, '0')}';
+  static String _timeText(int hour, int minute) =>
+      '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
-  /// Menyimpan daftar lalu menyusun ulang seluruh notifikasi.
-  Future<void> _simpan(List<Pengingat> baru) async {
+  /// Save a list and then reorder all notifications.
+  Future<void> _save(List<Reminder> baru) async {
     final repo = await ref.read(settingsRepositoryProvider.future);
-    if (baru.any((p) => p.aktif)) {
-      await _layanan.mintaIzin();
-      // Izin alarm presisi diminta lebih dulu, supaya jadwal yang dibuat di
-      // bawahnya langsung presisi — bukan diperbaiki belakangan.
-      await _layanan.mintaIzinPresisi();
+    if (baru.any((p) => p.active)) {
+      await _service.requestPermission();
+      // Precision alarm permission is requested first, so that a schedule is created
+      // the bottom is immediately precise — not repaired later.
+      await _service.requestPermissionPrecision();
     }
 
-    await repo.setPengingatDaftar(baru);
+    await repo.setReminderList(baru);
     LogDebug.instance.info(
       '[pengingat] disimpan: ${baru.length} jadwal, '
-      '${baru.where((p) => p.aktif).length} aktif.',
+      '${baru.where((p) => p.active).length} aktif.',
     );
-    await _layanan.jadwalkanDaftar(baru);
+    await _service.scheduleitList(baru);
 
-    final boleh = await _layanan.canScheduleExact();
+    final ok = await _service.canScheduleExact();
     if (!mounted) return;
     setState(() {
-      _daftar = baru;
-      _presisi = boleh;
+      _list = baru;
+      _precision = ok;
     });
   }
 
-  /// Membuka layar "Alarm & pengingat" milik Android.
+  /// Opens Android's "Alarms & reminders" screen.
   ///
-  /// Ini langkah resmi Android untuk izin khusus: jelaskan alasannya, lalu
-  /// antar pengguna ke layar izin; hasilnya diperiksa begitu pengguna kembali.
-  Future<void> _aktifkanPresisi() async {
-    await _layanan.mintaIzinPresisi();
-    await _periksaPresisi();
+  /// Here's Android's official move for special permissions: explain why, then
+  /// take users to the permissions screen; the results are checked once the user returns.
+  Future<void> _activatePrecision() async {
+    await _service.requestPermissionPrecision();
+    await _checkPrecision();
   }
 
-  Future<void> _bukaForm([Pengingat? awal]) async {
-    final hasil = await showModalBottomSheet<Object>(
+  Future<void> _openForm([Reminder? start]) async {
+    final results = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _SheetPengingat(awal: awal),
+      builder: (_) => _SheetReminder(start: start),
     );
-    if (hasil == null) return;
+    if (results == null) return;
 
-    // String berarti id yang ingin dihapus.
-    if (hasil is String) {
-      await _simpan([
-        for (final p in _daftar)
-          if (p.id != hasil) p,
+    // String means the id you want to delete.
+    if (results is String) {
+      await _save([
+        for (final p in _list)
+          if (p.id != results) p,
       ]);
       return;
     }
 
-    if (hasil is Pengingat) {
-      final ada = _daftar.any((p) => p.id == hasil.id);
-      await _simpan(
-        ada
+    if (results is Reminder) {
+      final available = _list.any((p) => p.id == results.id);
+      await _save(
+        available
             ? [
-                for (final p in _daftar)
-                  if (p.id == hasil.id) hasil else p,
+                for (final p in _list)
+                  if (p.id == results.id) results else p,
               ]
-            : [..._daftar, hasil],
+            : [..._list, results],
       );
     }
   }
 
-  String _jam(Pengingat p) =>
-      '${p.jam.toString().padLeft(2, '0')}.'
-      '${p.menit.toString().padLeft(2, '0')}';
+  String _hour(Reminder p) =>
+      '${p.hour.toString().padLeft(2, '0')}.'
+      '${p.minute.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
@@ -218,11 +218,11 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
     return Scaffold(
       appBar: AppBar(title: const Text('Pengingat')),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => _bukaForm(),
+        onPressed: () => _openForm(),
         tooltip: 'Tambah pengingat',
         child: const Icon(Icons.add),
       ),
-      body: !_muat
+      body: !_load
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.fromLTRB(
@@ -238,13 +238,13 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                   style: tema.textTheme.bodySmall,
                 ),
                 const SizedBox(height: Spacing.md),
-                KartuLembut(
+                SoftCard(
                   padding: EdgeInsets.zero,
                   child: Column(
                     children: [
                       SwitchListTile(
-                        value: _ringkasanAktif,
-                        onChanged: _setRingkasanAktif,
+                        value: _summaryActive,
+                        onChanged: _setSummaryActive,
                         secondary: const Icon(Icons.nights_stay_outlined),
                         title: const Text('Ringkasan saldo'),
                         subtitle: const Text(
@@ -252,55 +252,55 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                           'jam yang dipilih.',
                         ),
                       ),
-                      if (_ringkasanAktif) ...[
+                      if (_summaryActive) ...[
                         const Divider(height: 1),
                         ListTile(
                           leading: const SizedBox(width: 24),
                           title: const Text('Jam kirim'),
                           trailing: Text(
-                            _waktuTeks(_ringkasanJam, _ringkasanMenit),
+                            _timeText(_summaryHour, _summaryMinute),
                             style: tema.textTheme.labelLarge,
                           ),
-                          onTap: _pilihJamRingkasan,
+                          onTap: _selectHourSummary,
                         ),
                       ],
                     ],
                   ),
                 ),
-                if (!_presisi) ...[
+                if (!_precision) ...[
                   const SizedBox(height: Spacing.md),
-                  _PeringatanPresisi(onAktifkan: _aktifkanPresisi),
+                  _WarningPrecision(onActivate: _activatePrecision),
                 ],
                 const SizedBox(height: Spacing.md),
-                if (_daftar.isEmpty)
-                  KosongSeksi(
+                if (_list.isEmpty)
+                  EmptySection(
                     ikon: Icons.alarm_outlined,
-                    judul: 'Belum ada pengingat',
-                    keterangan: 'Tambahkan lewat tombol + di kanan bawah.',
+                    title: 'Belum ada pengingat',
+                    description: 'Tambahkan lewat tombol + di kanan bawah.',
                   )
                 else
-                  for (final p in _daftar)
+                  for (final p in _list)
                     Padding(
                       padding: const EdgeInsets.only(bottom: Spacing.sm),
-                      child: KartuLembut(
+                      child: SoftCard(
                         padding: EdgeInsets.zero,
                         child: ListTile(
                           leading: Icon(
-                            p.aktif ? Icons.alarm_on : Icons.alarm_off,
-                            color: p.aktif
+                            p.active ? Icons.alarm_on : Icons.alarm_off,
+                            color: p.active
                                 ? tema.colorScheme.primary
                                 : tema.colorScheme.onSurfaceVariant,
                           ),
-                          title: Text(_jam(p)),
+                          title: Text(_hour(p)),
                           subtitle: Text(
-                            p.pesan.isEmpty
+                            p.message.isEmpty
                                 ? 'Sudah catat pengeluaran hari ini?'
-                                : p.pesan,
+                                : p.message,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
                           trailing: const Icon(Icons.chevron_right),
-                          onTap: () => _bukaForm(p),
+                          onTap: () => _openForm(p),
                         ),
                       ),
                     ),
@@ -310,24 +310,24 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
   }
 }
 
-/// Pemberitahuan bahwa pengingat belum bisa berbunyi tepat waktu.
+/// Notification that the reminder cannot sound on time.
 ///
-/// Android 14 ke atas tidak memberi izin "Alarm & pengingat" secara otomatis.
-/// Tanpa izin itu alarm tidak presisi boleh tertunda sampai satu jam, jadi
-/// pengguna diberi tahu dan ditawari jalan untuk mengaktifkannya — bukan
-/// dibiarkan mengira pengingatnya rusak.
-class _PeringatanPresisi extends StatelessWidget {
-  const _PeringatanPresisi({required this.onAktifkan});
+/// Android 14 and above does not grant "Alarms & reminders" permission automatically.
+/// Without that permission, inaccurate alarms can be delayed up to an hour, so
+/// users are notified and offered a way to activate it — no
+/// left thinking the reminder was broken.
+class _WarningPrecision extends StatelessWidget {
+  const _WarningPrecision({required this.onActivate});
 
-  final VoidCallback onAktifkan;
+  final VoidCallback onActivate;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
 
-    return KartuLembut(
+    return SoftCard(
       warna: tema.colorScheme.errorContainer,
-      garis: tema.colorScheme.error.withValues(alpha: 0.4),
+      line: tema.colorScheme.error.withValues(alpha: 0.4),
       padding: const EdgeInsets.all(Spacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -361,7 +361,7 @@ class _PeringatanPresisi extends StatelessWidget {
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
-              onPressed: onAktifkan,
+              onPressed: onActivate,
               child: const Text('Izinkan'),
             ),
           ),
@@ -371,49 +371,49 @@ class _PeringatanPresisi extends StatelessWidget {
   }
 }
 
-/// Formulir tambah/ubah satu pengingat.
+/// Add/change one reminder form.
 ///
-/// Mengembalikan [Pengingat] hasil simpan, `String` berisi id yang ingin
-/// dihapus, atau `null` bila dibatalkan.
-class _SheetPengingat extends StatefulWidget {
-  const _SheetPengingat({this.awal});
+/// Returns [Reminder] save result, `String` contains the desired id
+/// deleted, or `null` if cancelled.
+class _SheetReminder extends StatefulWidget {
+  const _SheetReminder({this.start});
 
-  final Pengingat? awal;
+  final Reminder? start;
 
   @override
-  State<_SheetPengingat> createState() => _SheetPengingatState();
+  State<_SheetReminder> createState() => _SheetReminderState();
 }
 
-class _SheetPengingatState extends State<_SheetPengingat> {
-  late final TextEditingController _pesan;
-  late TimeOfDay _waktu;
-  late bool _aktif;
+class _SheetReminderState extends State<_SheetReminder> {
+  late final TextEditingController _message;
+  late TimeOfDay _time;
+  late bool _active;
 
   @override
   void initState() {
     super.initState();
-    final awal = widget.awal;
-    _pesan = TextEditingController(text: awal?.pesan ?? '');
-    _waktu = TimeOfDay(hour: awal?.jam ?? 20, minute: awal?.menit ?? 0);
-    _aktif = awal?.aktif ?? true;
+    final start = widget.start;
+    _message = TextEditingController(text: start?.message ?? '');
+    _time = TimeOfDay(hour: start?.hour ?? 20, minute: start?.minute ?? 0);
+    _active = start?.active ?? true;
   }
 
   @override
   void dispose() {
-    _pesan.dispose();
+    _message.dispose();
     super.dispose();
   }
 
-  void _simpan() {
-    final teks = _pesan.text.trim();
+  void _save() {
+    final text = _message.text.trim();
     Navigator.pop(
       context,
-      Pengingat(
-        id: widget.awal?.id ?? const Uuid().v4(),
-        jam: _waktu.hour,
-        menit: _waktu.minute,
-        pesan: teks.isEmpty ? 'Sudah catat pengeluaran hari ini?' : teks,
-        aktif: _aktif,
+      Reminder(
+        id: widget.start?.id ?? const Uuid().v4(),
+        hour: _time.hour,
+        minute: _time.minute,
+        message: text.isEmpty ? 'Sudah catat pengeluaran hari ini?' : text,
+        active: _active,
       ),
     );
   }
@@ -435,7 +435,7 @@ class _SheetPengingatState extends State<_SheetPengingat> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              widget.awal == null ? 'Pengingat baru' : 'Ubah pengingat',
+              widget.start == null ? 'Pengingat baru' : 'Ubah pengingat',
               style: tema.textTheme.titleMedium,
             ),
             const SizedBox(height: Spacing.lg),
@@ -443,24 +443,24 @@ class _SheetPengingatState extends State<_SheetPengingat> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.schedule),
               title: const Text('Jam'),
-              subtitle: Text(_waktu.format(context)),
+              subtitle: Text(_time.format(context)),
               onTap: () async {
-                final pilihan = await showTimePicker(
+                final option = await showTimePicker(
                   context: context,
-                  initialTime: _waktu,
+                  initialTime: _time,
                 );
-                if (pilihan != null) setState(() => _waktu = pilihan);
+                if (option != null) setState(() => _time = option);
               },
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Aktif'),
               subtitle: const Text('Matikan agar jadwal ini tidak berbunyi.'),
-              value: _aktif,
-              onChanged: (nilai) => setState(() => _aktif = nilai),
+              value: _active,
+              onChanged: (nilai) => setState(() => _active = nilai),
             ),
             TextField(
-              controller: _pesan,
+              controller: _message,
               maxLength: 120,
               maxLines: 2,
               minLines: 1,
@@ -470,10 +470,10 @@ class _SheetPengingatState extends State<_SheetPengingat> {
               ),
             ),
             const SizedBox(height: Spacing.md),
-            FilledButton(onPressed: _simpan, child: const Text('Simpan')),
-            if (widget.awal != null)
+            FilledButton(onPressed: _save, child: const Text('Simpan')),
+            if (widget.start != null)
               TextButton(
-                onPressed: () => Navigator.pop(context, widget.awal!.id),
+                onPressed: () => Navigator.pop(context, widget.start!.id),
                 child: Text(
                   'Hapus pengingat',
                   style: TextStyle(color: tema.colorScheme.error),

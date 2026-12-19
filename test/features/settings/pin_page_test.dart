@@ -7,61 +7,61 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Hasher tiruan: PIN disimpan sebagai teks biasa supaya alur layar bisa diuji
-/// tanpa Argon2id dan tanpa Android Keystore.
-class _HasherPalsu extends PinHasher {
-  _HasherPalsu({this.pin});
+/// Dummy hasher: The PIN is stored as plain text so that screen flow can be tested
+/// without Argon2id and without Android Keystore.
+class _HasherFake extends PinHasher {
+  _HasherFake({this.pin});
 
   String? pin;
 
-  /// Jeda yang sedang berlaku, dipakai menguji bahwa penguncian bersama
-  /// benar-benar dibaca layar ini.
-  Duration terkunci = Duration.zero;
+  /// The current pause is used to test the mutual locking
+  /// actually read this screen.
+  Duration locked = Duration.zero;
 
-  /// Jumlah percobaan yang benar-benar sampai ke verifikasi.
-  int kaliCoba = 0;
-
-  @override
-  Future<bool> sudahDiatur() async => pin != null;
+  /// The number of trials that actually reached verification.
+  int kaliTry = 0;
 
   @override
-  Future<bool> verify(String teks) async => teks == pin;
+  Future<bool> isConfigured() async => pin != null;
 
   @override
-  Future<HasilCobaPin> cobaPin(String teks) async {
-    if (terkunci > Duration.zero) {
-      return HasilCobaPin(cocok: false, jeda: terkunci);
+  Future<bool> verify(String text) async => text == pin;
+
+  @override
+  Future<ResultsTryPin> tryPin(String text) async {
+    if (locked > Duration.zero) {
+      return ResultsTryPin(suitable: false, pause: locked);
     }
-    kaliCoba++;
-    if (teks == pin) return const HasilCobaPin(cocok: true);
-    return const HasilCobaPin(cocok: false);
+    kaliTry++;
+    if (text == pin) return const ResultsTryPin(suitable: true);
+    return const ResultsTryPin(suitable: false);
   }
 
   @override
-  Future<void> setPin(String teks) async => pin = teks;
+  Future<void> setPin(String text) async => pin = text;
 
   @override
-  Future<void> hapus() async => pin = null;
+  Future<void> delete() async => pin = null;
 
   @override
-  Future<int> catatGagal() async => 0;
+  Future<int> recordFailed() async => 0;
 
   @override
-  Future<void> resetGagal() async {}
+  Future<void> resetFailed() async {}
 }
 
 void main() {
-  late _HasherPalsu hasher;
+  late _HasherFake hasher;
   late AppDatabase db;
 
   setUp(() {
-    hasher = _HasherPalsu(pin: '123456');
-    db = AppDatabase.memori();
+    hasher = _HasherFake(pin: '123456');
+    db = AppDatabase.memory();
   });
 
   tearDown(() => db.close());
 
-  Future<void> bukaHalaman(WidgetTester tester) async {
+  Future<void> openPage(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -72,9 +72,9 @@ void main() {
         ],
         child: MaterialApp(
           home: Builder(
-            builder: (konteks) => Scaffold(
+            builder: (ctx) => Scaffold(
               body: TextButton(
-                onPressed: () => Navigator.of(konteks).push(
+                onPressed: () => Navigator.of(ctx).push(
                   MaterialPageRoute<void>(builder: (_) => const PinPage()),
                 ),
                 child: const Text('buka'),
@@ -88,7 +88,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> ketik(WidgetTester tester, String pin) async {
+  Future<void> type(WidgetTester tester, String pin) async {
     for (final digit in pin.split('')) {
       await tester.tap(find.text(digit));
       await tester.pump();
@@ -97,12 +97,12 @@ void main() {
   }
 
   testWidgets('PIN salah tidak mematikan PIN', (tester) async {
-    await bukaHalaman(tester);
+    await openPage(tester);
 
     await tester.tap(find.text('Matikan PIN'));
     await tester.pumpAndSettle();
 
-    await ketik(tester, '999999');
+    await type(tester, '999999');
 
     expect(find.text('PIN salah. Coba lagi.'), findsOneWidget);
     expect(hasher.pin, '123456');
@@ -111,17 +111,17 @@ void main() {
   testWidgets('penguncian bersama berlaku walau halaman dibuka ulang', (
     tester,
   ) async {
-    hasher.terkunci = const Duration(seconds: 30);
-    await bukaHalaman(tester);
+    hasher.locked = const Duration(seconds: 30);
+    await openPage(tester);
 
     await tester.tap(find.text('Matikan PIN'));
     await tester.pumpAndSettle();
 
-    await ketik(tester, '123456');
+    await type(tester, '123456');
 
-    // PIN benar pun tidak diproses selama jeda berlaku. Tanpa jeda bersama,
-    // keluar-masuk halaman ini cukup untuk menebak tanpa batas.
-    expect(hasher.kaliCoba, 0);
+    // The correct PIN is not processed during the validity period. Without a break together,
+    // in and out of this page is enough for endless guessing.
+    expect(hasher.kaliTry, 0);
     expect(
       find.text('Terlalu banyak percobaan. Tunggu 30 detik.'),
       findsOneWidget,
@@ -130,12 +130,12 @@ void main() {
   });
 
   testWidgets('PIN benar lalu konfirmasi mematikan PIN', (tester) async {
-    await bukaHalaman(tester);
+    await openPage(tester);
 
     await tester.tap(find.text('Matikan PIN'));
     await tester.pumpAndSettle();
 
-    await ketik(tester, '123456');
+    await type(tester, '123456');
 
     expect(find.text('Matikan PIN?'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'Matikan PIN'));
@@ -147,18 +147,18 @@ void main() {
   testWidgets('ganti PIN menyimpan PIN baru setelah PIN lama benar', (
     tester,
   ) async {
-    await bukaHalaman(tester);
+    await openPage(tester);
 
     await tester.tap(find.text('Ganti PIN'));
     await tester.pumpAndSettle();
 
-    await ketik(tester, '123456');
+    await type(tester, '123456');
     expect(find.text('PIN baru'), findsOneWidget);
 
-    await ketik(tester, '654321');
+    await type(tester, '654321');
     expect(find.text('Ulangi PIN baru'), findsOneWidget);
 
-    await ketik(tester, '654321');
+    await type(tester, '654321');
 
     expect(hasher.pin, '654321');
   });
@@ -166,14 +166,14 @@ void main() {
   testWidgets('konfirmasi PIN baru yang tidak sama tidak menyimpan', (
     tester,
   ) async {
-    await bukaHalaman(tester);
+    await openPage(tester);
 
     await tester.tap(find.text('Ganti PIN'));
     await tester.pumpAndSettle();
 
-    await ketik(tester, '123456');
-    await ketik(tester, '654321');
-    await ketik(tester, '111111');
+    await type(tester, '123456');
+    await type(tester, '654321');
+    await type(tester, '111111');
 
     expect(find.text('PIN tidak sama. Ulangi PIN baru.'), findsOneWidget);
     expect(hasher.pin, '123456');
@@ -183,7 +183,7 @@ void main() {
     tester,
   ) async {
     hasher.pin = null;
-    await bukaHalaman(tester);
+    await openPage(tester);
 
     expect(find.text('PIN tidak aktif'), findsOneWidget);
     expect(find.text('Aktifkan PIN'), findsOneWidget);

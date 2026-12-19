@@ -3,72 +3,77 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/format/format.dart';
-import '../../../core/format/ikon.dart';
+import '../../../core/format/icons.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
-import '../../../core/widgets/komponen.dart';
+import '../../../core/widgets/components.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
-import 'dompet_sheet.dart';
+import 'wallet_sheet.dart';
 
-/// Daftar dompet dengan urutan yang bisa diatur.
+/// List of wallets in a customizable order.
 ///
-/// Urutan di sini adalah urutan kartu pada deret saldo di Beranda: Total Saldo
-/// selalu pertama, lalu dompet mengikuti urutan yang disimpan.
+/// The order here is the order of the cards in the balance row on Home: Total Balance
+/// always first, then wallet following the order in which they are saved.
 class WalletPage extends ConsumerWidget {
   const WalletPage({super.key});
 
-  Future<void> _bukaForm(
+  Future<void> _openForm(
     BuildContext context, {
-    Dompet? awal,
-    int saldoSaatIni = 0,
-  }) => tampilkanFormDompet(context, awal: awal, saldoSaatIni: saldoSaatIni);
+    Wallet? start,
+    int balanceMomentThis = 0,
+  }) => showFormWallet(
+    context,
+    start: start,
+    balanceMomentThis: balanceMomentThis,
+  );
 
-  Future<void> _pindahkan(
+  Future<void> _move(
     WidgetRef ref,
-    List<Dompet> daftar,
+    List<Wallet> list,
     int lama,
     int baru,
   ) async {
-    // onReorderItem sudah menyesuaikan indeks tujuan setelah item lama dicabut.
+    // onReorderItem already adjusts the destination index after the old item is removed.
     if (baru == lama) return;
-    final urut = [...daftar];
-    final dipindah = urut.removeAt(lama);
-    urut.insert(baru, dipindah);
+    final sort = [...list];
+    final moved = sort.removeAt(lama);
+    sort.insert(baru, moved);
     final repo = await ref.read(walletRepositoryProvider.future);
-    await repo.simpanUrutan([for (final d in urut) d.id]);
+    await repo.saveOrder([for (final d in sort) d.id]);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tema = Theme.of(context);
-    final dompet = ref.watch(dompetAktifProvider);
-    final saldo = ref.watch(saldoDompetProvider).value ?? const <SaldoDompet>[];
-    final peta = {for (final s in saldo) s.walletId: s.saldo};
+    final wallet = ref.watch(walletActiveProvider);
+    final balance =
+        ref.watch(balanceWalletProvider).value ?? const <WalletBalance>[];
+    final map = {for (final s in balance) s.walletId: s.balance};
 
     return Scaffold(
       appBar: AppBar(title: const Text('Dompet')),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => _bukaForm(context),
+        onPressed: () => _openForm(context),
         tooltip: 'Tambah dompet',
         child: const Icon(Icons.add),
       ),
-      body: dompet.when(
+      body: wallet.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) =>
             const Center(child: Text('Dompet tidak dapat dimuat.')),
-        data: (daftar) {
-          if (daftar.isEmpty) {
+        data: (list) {
+          if (list.isEmpty) {
             return Padding(
               padding: const EdgeInsets.all(Spacing.lg),
-              child: KosongSeksi(
+              child: EmptySection(
                 ikon: Icons.account_balance_wallet_outlined,
-                judul: 'Belum ada dompet',
-                keterangan:
+                title: 'Belum ada dompet',
+                description:
                     'Dompet dipakai untuk mencatat ke mana uang masuk dan '
                     'keluar.',
-                aksi: 'Buat dompet',
-                onAksi: () => _bukaForm(context),
+                action: 'Buat dompet',
+                onAction: () => _openForm(context),
               ),
             );
           }
@@ -81,28 +86,28 @@ class WalletPage extends ConsumerWidget {
               Spacing.xxl + 64,
             ),
             buildDefaultDragHandles: false,
-            itemCount: daftar.length,
-            onReorderItem: (lama, baru) => _pindahkan(ref, daftar, lama, baru),
+            itemCount: list.length,
+            onReorderItem: (lama, baru) => _move(ref, list, lama, baru),
             itemBuilder: (context, i) {
-              final d = daftar[i];
-              final saldoDompet = peta[d.id] ?? d.saldoAwal;
-              return SwipeHapus(
+              final d = list[i];
+              final balanceWallet = map[d.id] ?? d.saldoAwal;
+              return SwipeDelete(
                 key: ValueKey(d.id),
                 itemKey: ValueKey('dompet-${d.id}'),
-                konfirmasi: () async {
+                confirm: () async {
                   final repo = await ref.read(walletRepositoryProvider.future);
-                  final jumlah = await repo.jumlahTransaksi(d.id);
+                  final amount = await repo.amountTransaction(d.id);
                   if (!context.mounted) return false;
-                  return konfirmasiHapusDompet(
+                  return confirmDeleteWallet(
                     context,
-                    jumlah,
-                    saldo: saldoDompet,
+                    amount,
+                    balance: balanceWallet,
                   );
                 },
-                hapus: () async {
+                delete: () async {
                   final repo = await ref.read(walletRepositoryProvider.future);
-                  await repo.hapus(d.id);
-                  await sinkronkanWidget(ref);
+                  await repo.delete(d.id);
+                  await syncWidget(ref);
                 },
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(
@@ -113,21 +118,21 @@ class WalletPage extends ConsumerWidget {
                     height: 40,
                     decoration: BoxDecoration(
                       color: Color(d.warna).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(Radii.kontrol),
+                      borderRadius: BorderRadius.circular(Radii.control),
                     ),
                     child: Icon(
-                      ikonDari(d.ikon),
+                      iconFrom(d.ikon),
                       size: 20,
                       color: Color(d.warna),
                     ),
                   ),
                   title: Text(d.nama),
-                  subtitle: Text(labelTipe(d.tipe)),
+                  subtitle: Text(labelType(d.tipe)),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        formatRupiah(saldoDompet),
+                        formatRupiah(balanceWallet),
                         style: tema.textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -145,8 +150,11 @@ class WalletPage extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  onTap: () =>
-                      _bukaForm(context, awal: d, saldoSaatIni: saldoDompet),
+                  onTap: () => _openForm(
+                    context,
+                    start: d,
+                    balanceMomentThis: balanceWallet,
+                  ),
                 ),
               );
             },

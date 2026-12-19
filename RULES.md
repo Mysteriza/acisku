@@ -347,7 +347,7 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     - **Nominal dari ucapan wajib akurat sampai digit terakhir.** Pengenal suara
       sering menyebut angka tidak baku, dan ketiga bentuk ini harus terbaca
       benar (`TransaksiParser.nominal`, dikunci
-      `test/services/voice/transaksi_parser_test.dart`):
+      `test/services/voice/transaction_input_parser_test.dart`):
       - **Digit disebut satu per satu** setelah skala: "dua puluh ribu lima
       satu" = 20.051, bukan 20.006. Deret satuan yang tidak diikuti pengali
       dibaca sebagai digit, bukan dijumlahkan. Sama untuk digit sebelum skala:
@@ -611,7 +611,7 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     10 dp pada skala 1,5× dan 48 dp pada 2×.
     - Batas 1,35 dipilih supaya kartu tidak memakan seluruh layar; sisa ruang
       tetap milik daftar yang bisa digulir.
-    - Dikunci `test/features/skala_huruf_test.dart`, yang menjalankan Beranda,
+    - Dikunci `test/features/font_scale_test.dart`, yang menjalankan Beranda,
       Tambah Transaksi, Riwayat, dan Laporan pada skala 1,0 / 1,5 / 2,0.
 
 ## 5. Aturan data & perhitungan
@@ -702,7 +702,7 @@ Kalau sebuah kata tidak menambah informasi, hapus.
    kunci dilewati, jadi pencadangan tidak pernah berjalan di belakang kunci;
    (2) saat aplikasi ditinggalkan ke latar belakang; (3) ketika pengguna
    menekan **Keluar** dan menyetujuinya (dibatasi 5 detik supaya tombol tidak
-   menggantung). Logikanya di `lib/core/backup/backup_otomatis.dart`, bukan di
+   menggantung). Logikanya di `lib/core/backup/auto_backup.dart`, bukan di
    lapisan tampilan.
    - **Tidak ada dialog dan tidak ada PIN baru.** Kunci diturunkan dari hash PIN
      yang tersimpan (HKDF). Bila perangkat tidak memakai PIN, pencadangan
@@ -732,7 +732,7 @@ Kalau sebuah kata tidak menambah informasi, hapus.
    Sekarang tiap sumber (transaksi, transfer masuk, transfer keluar, setoran
    tabungan) diagregasi lewat `GROUP BY` di subkueri lalu digabung `LEFT JOIN`.
    - Invarian yang wajib tetap benar dan dikunci
-     `test/core/db/saldo_dompet_test.dart`: saldo awal + pemasukan − pengeluaran
+     `test/core/db/wallet_balance_test.dart`: saldo awal + pemasukan − pengeluaran
      + transfer masuk − transfer keluar − setoran aktif.
    - Setoran **tanpa dompet asal** tidak mengurangi saldo mana pun (join-nya
      tidak menemukan dompet), dan data terhapus lunak tidak ikut dihitung.
@@ -744,7 +744,7 @@ Kalau sebuah kata tidak menambah informasi, hapus.
    - **Reset seluruh catatan** (`AppDatabase.hapusSeluruhData`) dulu tujuh
      `delete` terpisah; proses mati di antaranya meninggalkan setoran terhapus
      sementara transaksinya masih ada — saldo salah permanen.
-     `test/core/db/reset_atomik_test.dart` memaksa penghapusan gagal di tengah
+     `test/core/db/atomic_reset_test.dart` memaksa penghapusan gagal di tengah
      (trigger `RAISE`) dan memastikan tidak ada satu baris pun yang hilang.
    - **Setel saldo** menerima **saldo tujuan**, bukan selisih. Selisih dihitung
      di dalam transaksi dari `saldoWallet` saat itu, karena angka yang dibaca UI
@@ -889,7 +889,7 @@ Acisku.
      lalu mencatat kegagalan. Layar mana pun yang menerima PIN wajib memakainya;
      `verify` tidak boleh dipanggil langsung dari UI. Catatan penguncian yang rusak
      diperlakukan sebagai **terkunci**, bukan bebas.
-   - **Aksi widget/notifikasi diikat ke nonce instalasi** (`AksiWidget`). URI tanpa
+   - **Aksi widget/notifikasi diikat ke nonce instalasi** (`WidgetAction`). URI tanpa
      `n=<nonce>` yang cocok diabaikan, dan pemeriksaan berbasis nama paket pengirim
      dihapus karena bisa diakali (`launchedFromPackage` baru ada di Android 14 dan
      nama paket ditentukan pemanggil).
@@ -942,7 +942,7 @@ Acisku.
      sekali jalan harus menonton tabel sumbernya**, bukan hanya parameter
      tampilan. `StreamProvider` + `readsFrom` adalah pola baku proyek ini.
    - **Perubahannya ditunda 250 ms** (`tundaPerubahan` di
-     `lib/core/stream/penunda_perubahan.dart`): satu penyimpanan menyentuh
+     `lib/core/stream/change_debouncer.dart`): satu penyimpanan menyentuh
      beberapa tabel, dan tanpa penundaan lima kueri agregat dijalankan berkali-
      kali untuk satu aksi. Nilai **pertama** tetap lewat seketika supaya
      membuka Laporan tidak menunggu jeda.
@@ -1065,7 +1065,7 @@ menjalankan apa pun; jangan berasumsi mesin besar.
     keduanya atau tidak keduanya → **ragu**, biar pengguna yang memilih.
     Kasus yang mengunci aturan ini: "Kamu telah melakukan top up Rp27.500 ke
     Rifqi Fachriza Sukmana." (Jago) — dulu tercatat sebagai pemasukan, padahal
-    uang keluar dari Jago. Dikunci `test/services/notifications/penafsir_bank_test.dart`.
+    uang keluar dari Jago. Dikunci `test/services/notifications/bank_parser_test.dart`.
 11. **Sisi Kotlin dan Dart wajib punya aturan arah yang sama.** Kotlin memutuskan
     perlu-tidaknya tawaran muncul; Dart mengisi formulir. Bila keduanya berbeda,
     yang dilihat pengguna di notifikasi dan yang terisi di formulir tidak cocok.
@@ -1146,8 +1146,8 @@ menjalankan apa pun; jangan berasumsi mesin besar.
    membocorkan instruksi sistem/API key.
 6. **Persona hanya di area Asisten.** Halaman lain tetap bahasa Indonesia baku
    ("Anda"). Prompt ekstraksi input suara tetap kaku (JSON) — jangan diberi gaya.
-7. Prompt persona dan batasannya ada di `lib/services/ai/asisten_prompt.dart`
-   dan dikunci oleh `test/services/ai/asisten_prompt_test.dart`.
+7. Prompt persona dan batasannya ada di `lib/services/ai/assistant_prompt.dart`
+   dan dikunci oleh `test/services/ai/assistant_prompt_test.dart`.
 
 ## 8b. Aturan sumber AI banyak (rotasi kunci)
 
@@ -1170,7 +1170,7 @@ menjalankan apa pun; jangan berasumsi mesin besar.
    dipakai.
 6. **Nama model diketik pengguna dan masuk ke URL untuk Google**, jadi bentuknya
    dibatasi (`PenyediaAi.galatModel`): tanpa `/`, tanpa `..`, tanpa spasi.
-   Penolakan terjadi sebelum jaringan disentuh (`test/services/ai/pengirim_ai_test.dart`).
+   Penolakan terjadi sebelum jaringan disentuh (`test/services/ai/ai_sender_test.dart`).
 7. **Hanya satu jalur: daftar sumber.** Tidak ada kunci Google tunggal terpisah —
    Google adalah penyedia di daftar, sama seperti yang lain. (Aturan sebelumnya
    yang mempertahankan "kunci Google jalur lama" sudah **diganti** oleh aturan

@@ -2,45 +2,45 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 
-enum StatusKunci { terkunci, terbuka }
+enum LockStatus { locked, open }
 
-/// Pembungkus `local_auth` dengan penanganan galat yang tidak melempar ke UI.
+/// `local_auth` wrapper with error handling that doesn't throw to the UI.
 class BiometricService {
   BiometricService({LocalAuthentication? auth})
     : _auth = auth ?? LocalAuthentication();
 
   final LocalAuthentication _auth;
 
-  /// Pesan terakhir saat permintaan gagal karena masalah teknis/perangkat,
-  /// bukan karena pengguna menutup dialog. `null` berarti senyap.
-  String? pesanGalat;
+  /// Last message when request failed due to technical/device issues,
+  /// not because the user closed the dialog. `null` means silent.
+  String? messageError;
 
-  Future<bool> tersedia() async {
+  Future<bool> available() async {
     try {
       if (!await _auth.isDeviceSupported()) return false;
-      final jenis = await _auth.getAvailableBiometrics();
-      return jenis.isNotEmpty;
+      final type = await _auth.getAvailableBiometrics();
+      return type.isNotEmpty;
     } on Exception {
       return false;
     }
   }
 
-  /// Menampilkan dialog sidik jari.
+  /// Displays the fingerprint dialog.
   ///
-  /// `persistAcrossBackgrounding: false` penting: dengan nilai `true`, dialog
-  /// ikut menunggu saat aplikasi kehilangan fokus (mis. dialog sistem atau
-  /// notifikasi yang menutupi layar), sehingga future-nya menggantung dan
-  /// tombol sidik jari terasa tidak merespons.
-  Future<bool> minta() async {
-    pesanGalat = null;
+  /// `persistAcrossBackgrounding: false` important: with value `true`, dialog
+  /// participates in waiting when an application loses focus (e.g. system dialog or
+  /// notifications that cover the screen), so the future is hanging and
+  /// fingerprint button feels unresponsive.
+  Future<bool> request() async {
+    messageError = null;
     try {
       return await _auth.authenticate(
         localizedReason: 'Buka Acisku',
         biometricOnly: true,
         persistAcrossBackgrounding: false,
       );
-    } on PlatformException catch (galat) {
-      pesanGalat = switch (galat.code) {
+    } on PlatformException catch (error) {
+      messageError = switch (error.code) {
         'no_fragment_activity' =>
           'Pembaca sidik jari butuh activity berbasis fragment. Pasang ulang '
               'aplikasi versi terbaru.',
@@ -62,31 +62,31 @@ final biometricServiceProvider = Provider<BiometricService>(
   (ref) => BiometricService(),
 );
 
-/// Status kunci aplikasi. Awal selalu terkunci supaya isi tidak pernah
-/// terlihat sebelum autentikasi.
-class AppLockController extends Notifier<StatusKunci> {
+/// App lock status. The start is always locked so that the content is never
+/// visible before authentication.
+class AppLockController extends Notifier<LockStatus> {
   @override
-  StatusKunci build() => StatusKunci.terkunci;
+  LockStatus build() => LockStatus.locked;
 
-  void buka() => state = StatusKunci.terbuka;
+  void open() => state = LockStatus.open;
 
-  void kunci() => state = StatusKunci.terkunci;
+  void kunci() => state = LockStatus.locked;
 }
 
-final appLockProvider = NotifierProvider<AppLockController, StatusKunci>(
+final appLockProvider = NotifierProvider<AppLockController, LockStatus>(
   AppLockController.new,
 );
 
-/// Aturan kapan aplikasi perlu dikunci lagi setelah pengguna meninggalkannya.
+/// Rules for when an app needs to be locked again after a user leaves it.
 ///
-/// Dipisah dari widget supaya bisa diuji tanpa menunggu jam dinding atau
-/// memalsukan siklus hidup aplikasi.
-bool perluKunciUlang({
-  required Duration jeda,
-  required DateTime keluarPada,
-  required DateTime kembaliPada,
+/// Separated from the widget so it can be tested without waiting for the wall clock or
+/// fake the application life cycle.
+bool necessaryKeyRepeat({
+  required Duration pause,
+  required DateTime outflowOn,
+  required DateTime backOn,
 }) {
-  // Setelan "Segera" berarti tidak ada tenggang sama sekali.
-  if (jeda <= Duration.zero) return true;
-  return kembaliPada.difference(keluarPada) >= jeda;
+  // The "Immediate" setting means there is no grace at all.
+  if (pause <= Duration.zero) return true;
+  return backOn.difference(outflowOn) >= pause;
 }

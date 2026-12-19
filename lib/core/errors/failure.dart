@@ -1,66 +1,65 @@
-/// Galat yang pesannya aman ditampilkan ke pengguna.
+/// A safe error message is displayed to the user.
 ///
-/// Tidak ada stack trace, nama tabel, atau detail internal yang boleh bocor
-/// ke UI. Detail teknis hanya untuk log debug lokal.
+/// No stack traces, table names, or internal details should be leaked
+/// to UI. Technical details are for local debug log only.
 sealed class AciskuFailure implements Exception {
-  const AciskuFailure(this.pesan);
+  const AciskuFailure(this.message);
 
-  /// Pesan berbahasa Indonesia yang siap ditampilkan.
-  final String pesan;
+  /// Indonesian language messages ready to be displayed.
+  final String message;
 
   @override
-  String toString() => pesan;
+  String toString() => message;
 }
 
-/// Database tidak bisa dibuka. Biasanya kunci hilang atau berkas rusak.
+/// The database cannot be opened. Usually the key is lost or the file is damaged.
 class DatabaseException extends AciskuFailure {
   const DatabaseException() : super('Data tidak dapat dibuka.');
 }
 
-/// Berkas database terbuka, tetapi isinya rusak.
+/// The database file opens, but its contents are corrupted.
 ///
-/// Dipisah dari [DatabaseException] karena sebab dan jalan keluarnya berbeda:
-/// kunci yang hilang tidak bisa dipulihkan, sedangkan data yang rusak bisa
-/// diganti dari cadangan. Menampilkan pesan "kunci hilang" untuk berkas rusak
-/// membuat pengguna menyerah padahal datanya masih ada di server.
-class DatabaseRusakFailure extends AciskuFailure {
-  const DatabaseRusakFailure()
-    : super('Berkas data di perangkat ini rusak.');
+/// Separated from [DatabaseException] because the cause and solution are different:
+/// lost keys cannot be recovered, whereas damaged data can
+/// replaced from backup. Displays a "lost key" message for corrupted files
+/// makes users give up even though the data is still on the server.
+class DatabaseBrokenFailure extends AciskuFailure {
+  const DatabaseBrokenFailure() : super('Berkas data di perangkat ini rusak.');
 }
 
-/// Kegagalan layanan AI. Pesannya sudah berbahasa Indonesia dan tidak
-/// membocorkan detail teknis.
+/// AI service failure. The message is in Indonesian or not
+/// divulge technical details.
 class AiFailure extends AciskuFailure {
-  const AiFailure(super.pesan);
+  const AiFailure(super.message);
 }
 
-/// Kegagalan operasi cadangan di server: token ditolak, cadangan tidak ada,
-/// atau server tidak bisa dihubungi.
+/// Backup operation failure on server: token rejected, backup does not exist,
+/// or the server cannot be contacted.
 class RemoteBackupFailure extends AciskuFailure {
-  const RemoteBackupFailure(super.pesan, {this.permanen = false});
+  const RemoteBackupFailure(super.message, {this.permanent = false});
 
-  /// `true` bila mencoba lagi tidak akan berhasil tanpa tindakan pengguna.
+  /// `true` retrying will not work without user action.
   ///
-  /// Token yang ditolak tidak akan menjadi benar dengan sendirinya, sedangkan
-  /// jaringan mati akan pulih. Pembedaan ini menentukan apakah kegagalan
-  /// dicatat untuk ditampilkan (permanen) atau dilewati diam-diam (sesaat).
-  final bool permanen;
+  /// A rejected token will not become correct by itself, whereas
+  /// dead tissue will recover. This distinction determines what failure is
+  /// noted for display (permanent) or silently skipped (momentary).
+  final bool permanent;
 }
 
-/// Dana tabungan tidak cukup untuk pengeluaran yang diminta.
+/// Savings funds are not sufficient for required expenses.
 ///
-/// Dipisah dari galat umum supaya formulir bisa menampilkan sisa dana yang
-/// sebenarnya, bukan "gagal disimpan, coba lagi" yang tidak menjelaskan apa
-/// pun. Nominalnya disebut karena pengguna perlu tahu batasnya.
-class DanaTidakCukupFailure extends AciskuFailure {
-  const DanaTidakCukupFailure(super.pesan);
+/// Separated from general errors so that the form can display the remaining funds
+/// actually, it's not "saved failed, try again" which doesn't explain what
+/// too. The nominal is mentioned because users need to know the limit.
+class FundNotEnoughFailure extends AciskuFailure {
+  const FundNotEnoughFailure(super.message);
 }
 
-/// PIN yang diketik tidak cocok dengan amplop cadangan.
-/// Dipisah dari [RemoteBackupFailure] supaya layar pemulihan bisa menawarkan
-/// jalan keluar yang jujur — PIN lama tidak bisa diganti atau direset — alih-alih
-/// hanya menampilkan pesan galat seperti kegagalan jaringan.
-class PinCadanganSalahFailure extends RemoteBackupFailure {
-  const PinCadanganSalahFailure()
+/// The PIN typed does not match the backup envelope.
+/// Separated from [RemoteBackupFailure] so that the recovery screen can be offered
+/// the honest way out — the old PIN cannot be changed or reset — instead
+/// only displays error messages such as network failure.
+class PinBackupWrongFailure extends RemoteBackupFailure {
+  const PinBackupWrongFailure()
     : super('PIN lama tidak cocok dengan cadangan ini.');
 }

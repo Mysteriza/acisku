@@ -1,36 +1,36 @@
 import 'package:drift/drift.dart';
 
-/// Nilai enum disimpan sebagai teks supaya bisa dibaca langsung saat
-/// men-debug database, dan supaya migrasi tidak bergantung urutan ordinal.
-abstract final class TipeDompet {
-  static const tunai = 'tunai';
+/// Enum values are stored as text so they can be read immediately
+/// debug the database, and so that migration does not depend on ordinal order.
+abstract final class WalletType {
+  static const cash = 'tunai';
   static const bank = 'bank';
   static const ewallet = 'ewallet';
-  static const lainnya = 'lainnya';
+  static const other = 'lainnya';
 
-  static const semua = {tunai, bank, ewallet, lainnya};
+  static const all = {cash, bank, ewallet, other};
 }
 
-abstract final class TipeTransaksi {
-  static const pemasukan = 'pemasukan';
-  static const pengeluaran = 'pengeluaran';
+abstract final class TransactionType {
+  static const income = 'pemasukan';
+  static const expense = 'pengeluaran';
 }
 
-abstract final class SumberTransaksi {
+abstract final class TransactionSource {
   static const manual = 'manual';
-  static const suara = 'suara';
+  static const sound = 'suara';
 
-  /// Selisih setel saldo dompet. Baris ini tetap ada sebagai jejak, tetapi
-  /// bukan arus kas: laporan, ringkasan harian, dan konteks Asisten
-  /// mengabaikannya lewat `sumber` ini.
-  static const penyesuaian = 'penyesuaian';
+  /// Difference set wallet balance. This line remains as a trace, however
+  /// not cash flow: reports, daily summaries and Assistant context
+  /// ignore it via this `sumber`.
+  static const adjustment = 'penyesuaian';
 }
 
-@DataClassName('Dompet')
+@DataClassName('Wallet')
 class Wallets extends Table {
   TextColumn get id => text()();
   TextColumn get nama => text().withLength(min: 1, max: 40)();
-  TextColumn get tipe => text().withDefault(const Constant(TipeDompet.tunai))();
+  TextColumn get tipe => text().withDefault(const Constant(WalletType.cash))();
   IntColumn get saldoAwal => integer().withDefault(const Constant(0))();
   TextColumn get ikon => text().withDefault(const Constant('wallet'))();
   IntColumn get warna => integer().withDefault(const Constant(0xFF1E6B4E))();
@@ -44,7 +44,7 @@ class Wallets extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DataClassName('Kategori')
+@DataClassName('Category')
 class Categories extends Table {
   TextColumn get id => text()();
   TextColumn get nama => text().withLength(min: 1, max: 40)();
@@ -61,29 +61,29 @@ class Categories extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DataClassName('Transaksi')
+@DataClassName('Transaction')
 class Transactions extends Table {
   TextColumn get id => text()();
   TextColumn get tipe => text()();
   IntColumn get nominal => integer()();
 
-  /// Sumber dana dompet. Kosong bila pengeluaran dibayar dari tabungan.
+  /// Source of wallet funds. Empty if expenses are paid from savings.
   ///
-  /// Saldo dompet dihitung dari kolom ini, jadi pengeluaran dari tabungan
-  /// **tidak** memotong dompet mana pun — uangnya sudah keluar dari dompet
-  /// saat disetorkan ke target, dan memotongnya lagi berarti menghitung satu
-  /// rupiah dua kali.
+  /// The wallet balance is calculated from this column, so expenses are from savings
+  /// **don't** cut any wallets — the money is already out of the wallet
+  /// when deposited into the target, and cutting it again means counting one
+  /// rupiah twice.
   TextColumn get walletId => text().nullable().references(Wallets, #id)();
 
-  /// Sumber dana tabungan, dipakai bila pengeluaran dibayar dari target
-  /// tabungan (mis. uang Liburan dipakai membeli tiket).
+  /// Source of savings funds, used if expenses are paid from the target
+  /// savings (e.g. holiday money used to buy tickets).
   TextColumn get goalId => text().nullable().references(SavingGoals, #id)();
 
   TextColumn get categoryId => text().references(Categories, #id)();
   TextColumn get catatan => text().withLength(min: 0, max: 200).nullable()();
   IntColumn get terjadiPada => integer()();
   TextColumn get sumber =>
-      text().withDefault(const Constant(SumberTransaksi.manual))();
+      text().withDefault(const Constant(TransactionSource.manual))();
   IntColumn get dibuatPada => integer()();
   IntColumn get diubahPada => integer()();
   IntColumn get dihapusPada => integer().nullable()();
@@ -91,19 +91,19 @@ class Transactions extends Table {
   @override
   Set<Column<Object>> get primaryKey => {id};
 
-  /// Penjaga terakhir di tingkat database.
+  /// The final guard at the database level.
   ///
-  /// Selama ini hanya UI yang mencegah nominal nol/negatif dan jenis yang
-  /// tidak dikenal. Satu jalur baru yang lupa memeriksa — pemulihan cadangan,
-  /// impor, atau kode masa depan — akan menulis angka uang yang mustahil tanpa
-  /// ada yang menahannya. `CHECK` menolak baris itu **apa pun** jalur
-  /// masuknya, dan penolakannya menggagalkan seluruh transaksi database, jadi
-  /// tidak ada data setengah jadi.
+  /// So far, only the UI prevents zero/negative nominals and types
+  /// unknown. One new path that forgot to check — backup restore,
+  /// import, or future code — will write money figures that are impossible without
+  /// someone is holding him back. `CHECK` rejects that line **any** path
+  /// its entry, and rejection fails the entire database transaction, so
+  /// no half-finished data.
   ///
-  /// Aturan sumber dana: **tepat satu** dari dompet atau tabungan. Nol sumber
-  /// berarti uang muncul dari ketiadaan; dua sumber berarti satu pengeluaran
-  /// memotong dua tempat sekaligus. Pemasukan wajib dari dompet — menambah uang
-  /// ke tabungan adalah setoran, dan jalurnya sudah ada di halaman target.
+  /// Fund source rules: **exactly one** from wallet or savings. Zero source
+  /// means money arises from nothing; two sources means one expenditure
+  /// cut two places at once. Mandatory entry from the wallet — adding money
+  /// to savings is a deposit, and the path is already on the target page.
   @override
   List<String> get customConstraints => const [
     'CHECK (nominal > 0)',
@@ -118,8 +118,8 @@ class Transactions extends Table {
 class Transfers extends Table {
   TextColumn get id => text()();
 
-  /// Nama referensi dibedakan supaya drift tidak menghasilkan dua relasi
-  /// bernama sama ke tabel `wallets`.
+  /// Reference names are differentiated so that drift does not result in two relations
+  /// the same name to the table `wallets`.
   @ReferenceName('transferKeluar')
   TextColumn get dariWalletId => text().references(Wallets, #id)();
 
@@ -135,10 +135,10 @@ class Transfers extends Table {
   @override
   Set<Column<Object>> get primaryKey => {id};
 
-  /// Transfer ke dompet yang sama tidak mengubah saldo mana pun, tetapi
-  /// meninggalkan dua baris riwayat yang membingungkan. Ditolek di database
-  /// supaya jalur mana pun — termasuk pemulihan cadangan — tidak bisa
-  /// memasukkannya.
+  /// Transfers to the same wallet do not change any balances, however
+  /// leaving behind two confusing lines of history. Found in database
+  /// so that any path — including backup recovery — is not possible
+  /// enter it.
   @override
   List<String> get customConstraints => const [
     'CHECK (nominal > 0)',
@@ -146,7 +146,7 @@ class Transfers extends Table {
   ];
 }
 
-@DataClassName('TargetTabungan')
+@DataClassName('SavingsGoal')
 class SavingGoals extends Table {
   TextColumn get id => text()();
   TextColumn get nama => text().withLength(min: 1, max: 60)();
@@ -163,13 +163,13 @@ class SavingGoals extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DataClassName('KontribusiTabungan')
+@DataClassName('SavingsContribution')
 class SavingContributions extends Table {
   TextColumn get id => text()();
   TextColumn get goalId => text().references(SavingGoals, #id)();
 
-  /// Kosong berarti dana ditambahkan tanpa memotong saldo dompet mana pun,
-  /// misal mencatat uang yang sudah terkumpul sebelum target dibuat.
+  /// Empty means funds were added without deducting any wallet balance,
+  /// for example, recording the money that has been collected before the target is set.
   TextColumn get walletId => text().nullable().references(Wallets, #id)();
   IntColumn get nominal => integer()();
   TextColumn get catatan => text().withLength(min: 0, max: 200).nullable()();
@@ -182,8 +182,8 @@ class SavingContributions extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-/// Preferensi non-rahasia. Rahasia tidak pernah masuk tabel ini.
-@DataClassName('MetaBaris')
+/// Non-secret preferences. Secrets never enter this table.
+@DataClassName('MetaRow')
 class AppMeta extends Table {
   TextColumn get kunci => text()();
   TextColumn get nilai => text()();

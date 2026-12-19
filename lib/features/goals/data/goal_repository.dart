@@ -4,16 +4,16 @@ import 'package:uuid/uuid.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/debug/log_debug.dart';
 
-/// Progres satu target tabungan, dirujuk lewat id targetnya.
-typedef ProgresTarget = ({
+/// Progress of one savings target, referred to via target ID.
+typedef GoalProgress = ({
   String goalId,
   String nama,
-  int terkumpul,
+  int collected,
   int target,
 });
 
-/// Satu baris riwayat tabungan: setoran dan dompet asalnya.
-typedef BarisSetoran = ({KontribusiTabungan setoran, String? namaDompet});
+/// One line of savings history: the deposit and the wallet it came from.
+typedef RowDeposit = ({SavingsContribution deposit, String? nameWallet});
 
 class GoalRepository {
   GoalRepository(this._db);
@@ -21,13 +21,13 @@ class GoalRepository {
   final AppDatabase _db;
   static const Uuid _uuid = Uuid();
 
-  Stream<List<TargetTabungan>> watchAktif() =>
+  Stream<List<SavingsGoal>> watchActive() =>
       (_db.select(_db.savingGoals)
             ..where((t) => t.dihapusPada.isNull())
             ..orderBy([(t) => OrderingTerm.asc(t.dibuatPada)]))
           .watch();
 
-  Stream<List<ProgresTarget>> watchProgres() {
+  Stream<List<GoalProgress>> watchProgress() {
     return _db
         .customSelect(
           '''
@@ -58,12 +58,12 @@ WHERE g.dihapus_pada IS NULL
         )
         .watch()
         .map(
-          (baris) => baris
+          (row) => row
               .map(
                 (r) => (
                   goalId: r.read<String>('goal_id'),
                   nama: r.read<String>('nama'),
-                  terkumpul: r.read<int>('terkumpul'),
+                  collected: r.read<int>('terkumpul'),
                   target: r.read<int>('target'),
                 ),
               )
@@ -71,16 +71,16 @@ WHERE g.dihapus_pada IS NULL
         );
   }
 
-  /// Riwayat setoran sebuah target, terbaru dulu, lengkap dengan nama dompet.
+  /// A target's deposit history, most recent first, complete with wallet name.
   ///
-  /// Dompet boleh kosong (setoran tanpa memotong saldo), jadi join-nya harus
-  /// left outer — inner join akan menghilangkan baris tersebut dari riwayat.
+  /// The wallet may be empty (deposit without deducting the balance), so you must join
+  /// left outer — inner join will remove that row from history.
   ///
-  /// [batas] memotong jumlah baris yang dibaca. Riwayat sebuah target bisa
-  /// berisi ribuan setoran harian; tanpa batas, seluruh tabel masuk ke memori
-  /// setiap kali lembar riwayat dibuka. Lembar riwayat memintanya bertahap.
-  Stream<List<BarisSetoran>> watchRiwayat(String goalId, {int? batas}) {
-    final kueri =
+  /// [limit] truncates the number of lines read. The history of a target can
+  /// contains thousands of daily deposits; without limit, the entire table goes into memory
+  /// every time the history sheet is opened. The history sheet asks for it in stages.
+  Stream<List<RowDeposit>> watchHistory(String goalId, {int? limit}) {
+    final query =
         _db.select(_db.savingContributions).join([
             leftOuterJoin(
               _db.wallets,
@@ -96,21 +96,21 @@ WHERE g.dihapus_pada IS NULL
             OrderingTerm.desc(_db.savingContributions.dibuatPada),
           ]);
 
-    if (batas != null) kueri.limit(batas);
+    if (limit != null) query.limit(limit);
 
-    return kueri.watch().map(
-      (baris) => baris
+    return query.watch().map(
+      (row) => row
           .map(
             (r) => (
-              setoran: r.readTable(_db.savingContributions),
-              namaDompet: r.readTableOrNull(_db.wallets)?.nama,
+              deposit: r.readTable(_db.savingContributions),
+              nameWallet: r.readTableOrNull(_db.wallets)?.nama,
             ),
           )
           .toList(),
     );
   }
 
-  Future<String> simpan({
+  Future<String> save({
     String? id,
     required String nama,
     required int targetNominal,
@@ -121,7 +121,7 @@ WHERE g.dihapus_pada IS NULL
     LogDebug.instance.info(
       '[aksi] simpan target (${id == null ? 'baru' : 'ubah'}).',
     );
-    final sekarang = DateTime.now().millisecondsSinceEpoch;
+    final now = DateTime.now().millisecondsSinceEpoch;
 
     if (id == null) {
       final baru = _uuid.v4();
@@ -135,8 +135,8 @@ WHERE g.dihapus_pada IS NULL
               tenggat: Value(tenggat?.millisecondsSinceEpoch),
               ikon: Value(ikon),
               warna: Value(warna),
-              dibuatPada: sekarang,
-              diubahPada: sekarang,
+              dibuatPada: now,
+              diubahPada: now,
             ),
           );
       return baru;
@@ -149,19 +149,19 @@ WHERE g.dihapus_pada IS NULL
         tenggat: Value(tenggat?.millisecondsSinceEpoch),
         ikon: Value(ikon),
         warna: Value(warna),
-        diubahPada: Value(sekarang),
+        diubahPada: Value(now),
       ),
     );
     return id;
   }
 
-  /// Menambah dana ke target, lalu menandai target tercapai bila progresnya
-  /// sudah memenuhi target.
+  /// Add funds to the target, then mark the target achieved if progress is made
+  /// has met the target.
   ///
-  /// [walletId] opsional: bila kosong, dana dianggap sudah dimiliki di luar
-  /// dompet mana pun (misal uang tunai yang belum dicatat), jadi tidak ada
-  /// saldo dompet yang berkurang.
-  Future<void> tambahDana({
+  /// [walletId] optional: if empty, funds are considered to be held outside
+  /// any wallet (e.g. cash that has not been accounted for), so it doesn't exist
+  /// reduced wallet balance.
+  Future<void> addFund({
     required String goalId,
     String? walletId,
     required int nominal,
@@ -169,7 +169,7 @@ WHERE g.dihapus_pada IS NULL
     DateTime? terjadiPada,
   }) async {
     LogDebug.instance.info('[aksi] tambah dana target.');
-    await _catatSetoran(
+    await _recordDeposit(
       goalId: goalId,
       walletId: walletId,
       nominal: nominal,
@@ -178,12 +178,12 @@ WHERE g.dihapus_pada IS NULL
     );
   }
 
-  /// Menarik dana dari target dan mengembalikannya ke dompet.
+  /// Withdraw funds from the target and return them to the wallet.
   ///
-  /// Setoran disimpan sebagai nominal negatif. Saldo dompet dihitung dari
-  /// `- SUM(nominal setoran)`, jadi angka negatif otomatis menambah saldo
-  /// dompet tujuan tanpa tabel baru.
-  Future<void> tarikDana({
+  /// Deposits are kept as negative nominal. Wallet balance is calculated from
+  /// `- SUM(nominal setoran)`, so negative numbers automatically increase the balance
+  /// new tableless destination wallet.
+  Future<void> withdrawFund({
     required String goalId,
     String? walletId,
     required int nominal,
@@ -192,7 +192,7 @@ WHERE g.dihapus_pada IS NULL
   }) async {
     LogDebug.instance.info('[aksi] tarik dana target.');
     if (nominal <= 0) return;
-    await _catatSetoran(
+    await _recordDeposit(
       goalId: goalId,
       walletId: walletId,
       nominal: -nominal,
@@ -201,36 +201,36 @@ WHERE g.dihapus_pada IS NULL
     );
   }
 
-  /// Menyetel total tabungan menjadi [saldoBaru].
+  /// Set total savings to [Newbalance].
   ///
-  /// Selisihnya dicatat sebagai satu baris penyesuaian tanpa dompet, sehingga
-  /// saldo dompet mana pun tidak ikut berubah.
-  Future<void> sesuaikanSaldo({
+  /// The difference is recorded as one adjustment line without wallet, so
+  /// the balance of any wallet does not change.
+  Future<void> adjustBalance({
     required String goalId,
-    required int saldoBaru,
+    required int balanceBaru,
   }) async {
-    final sekarang = DateTime.now().millisecondsSinceEpoch;
-    final selisih = saldoBaru - await _saldoTerkumpul(goalId);
-    if (selisih == 0) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final difference = balanceBaru - await _balanceCollected(goalId);
+    if (difference == 0) return;
 
-    await _catatSetoran(
+    await _recordDeposit(
       goalId: goalId,
-      nominal: selisih,
+      nominal: difference,
       catatan: 'Penyesuaian saldo',
-      sekarang: sekarang,
+      now: now,
     );
   }
 
-  Future<void> _catatSetoran({
+  Future<void> _recordDeposit({
     required String goalId,
     required int nominal,
     String? walletId,
     String? catatan,
     DateTime? terjadiPada,
-    int? sekarang,
+    int? now,
   }) async {
-    final waktuSekarang = sekarang ?? DateTime.now().millisecondsSinceEpoch;
-    final waktu = (terjadiPada ?? DateTime.now()).millisecondsSinceEpoch;
+    final timeNow = now ?? DateTime.now().millisecondsSinceEpoch;
+    final time = (terjadiPada ?? DateTime.now()).millisecondsSinceEpoch;
 
     await _db.transaction(() async {
       await _db
@@ -242,49 +242,49 @@ WHERE g.dihapus_pada IS NULL
               walletId: Value(walletId),
               nominal: nominal,
               catatan: Value(catatan),
-              terjadiPada: waktu,
-              dibuatPada: waktuSekarang,
-              diubahPada: waktuSekarang,
+              terjadiPada: time,
+              dibuatPada: timeNow,
+              diubahPada: timeNow,
             ),
           );
-      await _perbaruiTercapai(goalId);
+      await _updateAchieved(goalId);
     });
   }
 
-  /// Menghapus satu setoran. Uangnya otomatis kembali ke dompet asal karena
-  /// saldo dompet hanya menjumlahkan setoran yang belum dihapus.
-  Future<void> hapusSetoran(String id) async {
+  /// Deleting one deposit. The money automatically goes back to the original wallet because
+  /// the wallet balance simply adds up the deposits that have not yet been removed.
+  Future<void> deleteDeposit(String id) async {
     LogDebug.instance.info('[aksi] hapus setoran target.');
-    final sekarang = DateTime.now().millisecondsSinceEpoch;
-    final setoran = await (_db.select(
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final deposit = await (_db.select(
       _db.savingContributions,
     )..where((t) => t.id.equals(id))).getSingleOrNull();
-    if (setoran == null) return;
+    if (deposit == null) return;
 
     await _db.transaction(() async {
       await (_db.update(
         _db.savingContributions,
       )..where((t) => t.id.equals(id))).write(
         SavingContributionsCompanion(
-          dihapusPada: Value(sekarang),
-          diubahPada: Value(sekarang),
+          dihapusPada: Value(now),
+          diubahPada: Value(now),
         ),
       );
-      await _perbaruiTercapai(setoran.goalId);
+      await _updateAchieved(deposit.goalId);
     });
   }
 
-  /// Menyelaraskan penanda "tercapai" dengan total terkumpul saat ini.
-  Future<void> _perbaruiTercapai(String goalId) async {
+  /// Aligns the "achieved" marker with the current collected total.
+  Future<void> _updateAchieved(String goalId) async {
     final target = await (_db.select(
       _db.savingGoals,
     )..where((t) => t.id.equals(goalId))).getSingle();
-    final terkumpul = await _saldoTerkumpul(goalId);
-    final tercapai = terkumpul >= target.targetNominal;
+    final collected = await _balanceCollected(goalId);
+    final achieved = collected >= target.targetNominal;
 
-    // Penarikan dana bisa membuat target kembali belum tercapai, jadi penanda
-    // harus bisa dilepas, bukan hanya dipasang sekali.
-    if (tercapai && target.tercapaiPada == null) {
+    // Withdrawing funds can mean that the target has not been achieved again, so it is a marker
+    // it must be removable, not just installed once.
+    if (achieved && target.tercapaiPada == null) {
       await (_db.update(
         _db.savingGoals,
       )..where((t) => t.id.equals(goalId))).write(
@@ -292,20 +292,20 @@ WHERE g.dihapus_pada IS NULL
           tercapaiPada: Value(DateTime.now().millisecondsSinceEpoch),
         ),
       );
-    } else if (!tercapai && target.tercapaiPada != null) {
+    } else if (!achieved && target.tercapaiPada != null) {
       await (_db.update(_db.savingGoals)..where((t) => t.id.equals(goalId)))
           .write(const SavingGoalsCompanion(tercapaiPada: Value(null)));
     }
   }
 
-  /// Saldo tabungan saat ini: setoran aktif dikurangi pengeluaran yang dibayar
-  /// dari target ini.
+  /// Current savings balance: active deposits minus paid expenses
+  /// from this target.
   ///
-  /// Nama lama `_totalKontribusi` tidak lagi tepat: sejak pengeluaran bisa
-  /// bersumber dari tabungan, angka setoran saja tidak mewakili dana yang masih
-  /// ada.
-  Future<int> _saldoTerkumpul(String goalId) async {
-    final hasil = await _db
+  /// The old name `_totalKontribusi` is no longer appropriate: since spending can
+  /// sourced from savings, the deposit figure alone does not represent remaining funds
+  /// there is.
+  Future<int> _balanceCollected(String goalId) async {
+    final results = await _db
         .customSelect(
           '''
 SELECT
@@ -319,50 +319,47 @@ SELECT
           readsFrom: {_db.savingContributions, _db.transactions},
         )
         .getSingle();
-    return hasil.read<int>('total');
+    return results.read<int>('total');
   }
 
-  /// Menghapus target **beserta seluruh setorannya**, dan mengembalikan dana
-  /// ke dompet asalnya.
+  /// Delete the target **along with all deposits**, and return the funds
+  /// to the original wallet.
   ///
-  /// Saldo dompet dihitung dari setoran yang belum dihapus (lihat
-  /// `_sqlSaldoDompet`), jadi menandai setoran terhapus otomatis mengembalikan
-  /// uangnya ke dompet yang dulu menjadi sumbernya — tanpa memindahkan angka ke
-  /// tabel lain dan tanpa uang yang tiba-tiba hilang.
+  /// The wallet balance is calculated from deposits that have not yet been cleared (see
+  /// `_sqlSaldoDompet`), so marking a deposit as deleted automatically restores
+  /// the money to the wallet that used to be the source — without moving the numbers to
+  /// another table and no money suddenly disappeared.
   ///
-  /// Setoran **tanpa dompet** tidak memengaruhi dompet mana pun sejak awal
-  /// (uangnya dianggap sudah dimiliki di luar dompet), jadi tidak ada yang
-  /// dikembalikan; barisnya tetap ditandai terhapus bersama targetnya.
-  /// Keduanya dikerjakan dalam satu transaksi: gagal di tengah berarti tidak
-  /// ada yang berubah.
-  Future<void> hapus(String id) async {
+  /// **Walletless** deposits do not affect any wallets in the first place
+  /// (the money is considered to be owned outside the wallet), so there is nothing
+  /// returned; the row remains marked deleted along with the target.
+  /// Both are done in one transaction: failure in the middle means no
+  /// something has changed.
+  Future<void> delete(String id) async {
     LogDebug.instance.info('[aksi] hapus target.');
-    final sekarang = DateTime.now().millisecondsSinceEpoch;
+    final now = DateTime.now().millisecondsSinceEpoch;
 
     await _db.transaction(() async {
       await (_db.update(
         _db.savingContributions,
       )..where((t) => t.goalId.equals(id) & t.dihapusPada.isNull())).write(
         SavingContributionsCompanion(
-          dihapusPada: Value(sekarang),
-          diubahPada: Value(sekarang),
+          dihapusPada: Value(now),
+          diubahPada: Value(now),
         ),
       );
 
       await (_db.update(_db.savingGoals)..where((t) => t.id.equals(id))).write(
-        SavingGoalsCompanion(
-          dihapusPada: Value(sekarang),
-          diubahPada: Value(sekarang),
-        ),
+        SavingGoalsCompanion(dihapusPada: Value(now), diubahPada: Value(now)),
       );
     });
   }
 
-  /// Total dana yang akan kembali ke dompet bila target ini dihapus, dikelompok
-  /// per dompet. Dipakai layar konfirmasi supaya akibatnya jelas sebelum
-  /// pengguna menekan hapus.
-  Future<Map<String, int>> danaKembaliPerDompet(String goalId) async {
-    final baris = await _db
+  /// The total funds that will return to the wallet when this target is deleted, are grouped
+  /// per wallet. Use the confirmation screen so that the results are clear beforehand
+  /// user presses delete.
+  Future<Map<String, int>> fundBackPerWallet(String goalId) async {
+    final row = await _db
         .customSelect(
           'SELECT wallet_id, COALESCE(SUM(nominal), 0) AS jumlah '
           'FROM saving_contributions '
@@ -373,7 +370,7 @@ SELECT
         )
         .get();
     return {
-      for (final b in baris)
+      for (final b in row)
         if (b.read<int>('jumlah') != 0)
           b.read<String>('wallet_id'): b.read<int>('jumlah'),
     };

@@ -8,32 +8,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Sidik jari tiruan yang menghitung berapa kali dialog diminta.
+/// An artificial fingerprint that counts the number of times a dialogue is requested.
 class _BioUji extends BiometricService {
-  int panggilan = 0;
+  int call = 0;
 
   @override
-  Future<bool> tersedia() async => true;
+  Future<bool> available() async => true;
 
   @override
-  Future<bool> minta() async {
-    panggilan += 1;
+  Future<bool> request() async {
+    call += 1;
     return false;
   }
 }
 
 class _HasherUji extends PinHasher {
   @override
-  Future<bool> sudahDiatur() async => true;
+  Future<bool> isConfigured() async => true;
 
   @override
-  Future<Duration> sisaTerkunci() async => Duration.zero;
+  Future<Duration> remainingLocked() async => Duration.zero;
 
   @override
-  Future<int> catatGagal() async => 0;
+  Future<int> recordFailed() async => 0;
 
   @override
-  Future<void> resetGagal() async {}
+  Future<void> resetFailed() async {}
 }
 
 void main() {
@@ -41,24 +41,24 @@ void main() {
   late _BioUji bio;
 
   setUp(() {
-    db = AppDatabase.memori();
+    db = AppDatabase.memory();
     bio = _BioUji();
   });
 
   tearDown(() => db.close());
 
-  Future<void> pasang(WidgetTester tester) async {
-    final pengaturan = SettingsRepository(db);
-    await pengaturan.setBiometrikAktif(true);
+  Future<void> install(WidgetTester tester) async {
+    final settings = SettingsRepository(db);
+    await settings.setBiometricActive(true);
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           pinHasherProvider.overrideWithValue(_HasherUji()),
           biometricServiceProvider.overrideWithValue(bio),
-          settingsRepositoryProvider.overrideWith((ref) async => pengaturan),
+          settingsRepositoryProvider.overrideWith((ref) async => settings),
         ],
-        child: MaterialApp(home: LockPage(onTerbuka: () {})),
+        child: MaterialApp(home: LockPage(onOpen: () {})),
       ),
     );
     await tester.pumpAndSettle();
@@ -67,30 +67,30 @@ void main() {
   testWidgets('sidik jari hanya diminta sekali walau siklus hidup berubah', (
     tester,
   ) async {
-    await pasang(tester);
+    await install(tester);
     await tester.pump(const Duration(milliseconds: 800));
 
-    expect(bio.panggilan, 1);
+    expect(bio.call, 1);
 
-    // Dialog sidik jari pada sebagian perangkat membuat aplikasi sempat
-    // kehilangan fokus. Itu tidak boleh memunculkan dialog kedua.
+    // The fingerprint dialog on some devices makes the app pause
+    // lose focus. It should not give rise to a second dialogue.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pumpAndSettle();
 
-    expect(bio.panggilan, 1, reason: 'pengguna tidak boleh memindai dua kali');
+    expect(bio.call, 1, reason: 'pengguna tidak boleh memindai dua kali');
   });
 
   testWidgets('tombol sidik jari tetap bisa dipakai manual', (tester) async {
-    await pasang(tester);
+    await install(tester);
     await tester.pump(const Duration(milliseconds: 800));
-    expect(bio.panggilan, 1);
+    expect(bio.call, 1);
 
     await tester.tap(find.byIcon(Icons.fingerprint));
     await tester.pumpAndSettle();
 
-    expect(bio.panggilan, 2, reason: 'permintaan manual tetap dilayani');
+    expect(bio.call, 2, reason: 'permintaan manual tetap dilayani');
   });
 }

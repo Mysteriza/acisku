@@ -9,33 +9,33 @@ import '../../../core/db/tables.dart';
 import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/format/format.dart';
-import '../../../core/format/ikon.dart';
+import '../../../core/format/icons.dart';
 import '../../../core/format/rupiah_input_formatter.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
-import '../../../core/widgets/komponen.dart';
-import '../../../core/widgets/konfirmasi_hapus.dart';
-import '../../../services/permissions/izin_service.dart';
-import '../../../services/voice/penafsir_transaksi.dart';
+import '../../../core/widgets/components.dart';
+import '../../../core/widgets/delete_confirmation.dart';
+import '../../../services/permissions/permission_service.dart';
 import '../../../services/voice/speech_service.dart';
+import '../../../services/voice/voice_transaction_parser.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 import '../../categories/presentation/category_page.dart';
 import '../../goals/data/goal_repository.dart';
-import '../../wallets/presentation/dompet_sheet.dart';
+import '../../wallets/presentation/wallet_sheet.dart';
 import '../data/transaction_repository.dart';
 
-/// Isian awal formulir, dipakai saat transaksi datang dari notifikasi bank.
+/// The initial form form is used when a transaction comes from a bank notification.
 ///
-/// Nominal, jenis, dan dompet sudah diketahui; kategori sengaja **tidak**
-/// ditebak karena hanya pengguna yang tahu ke mana uangnya pergi.
-class AwalanTransaksi {
-  const AwalanTransaksi({
+/// The nominal amount, type and wallet are known; category intentionally **not**
+/// predictable because only the user knows where the money goes.
+class PrefixTransaction {
+  const PrefixTransaction({
     required this.nominal,
     required this.tipe,
     this.walletId,
     this.catatan,
-    this.ragu = false,
+    this.doubtful = false,
   });
 
   final int nominal;
@@ -43,35 +43,35 @@ class AwalanTransaksi {
   final String? walletId;
   final String? catatan;
 
-  /// Jenis transaksi hasil tebakan, bukan dari kata penanda di notifikasi.
-  final bool ragu;
+  /// The type of transaction is a result of guesswork, not from the marker words in the notification.
+  final bool doubtful;
 }
 
-/// Tiga hal yang bisa dicatat dari layar ini: uang keluar, uang masuk, dan
-/// perpindahan dana antar dompet.
-enum ModeCatat { pengeluaran, pemasukan, transfer }
+/// Three things can be noted from this screen: money going out, money coming in, and
+/// transfer of funds between wallets.
+enum ModeRecord { expense, income, transfer }
 
-/// Form tambah dan ubah transaksi.
+/// Form to add and change transactions.
 class AddTransactionPage extends ConsumerStatefulWidget {
   const AddTransactionPage({
     super.key,
-    this.transaksiId,
-    this.mulaiDenganSuara = false,
-    this.awalan,
-    this.mesinSuara,
+    this.transactionId,
+    this.startWithSound = false,
+    this.prefix,
+    this.machineSound,
   });
 
-  final String? transaksiId;
+  final String? transactionId;
 
-  /// Membuka lembar rekam suara segera setelah layar tampil.
-  final bool mulaiDenganSuara;
+  /// Opens the voice recording sheet as soon as the screen appears.
+  final bool startWithSound;
 
-  /// Isian awal untuk transaksi baru; diabaikan saat mengubah transaksi lama.
-  final AwalanTransaksi? awalan;
+  /// Initial entry for new transactions; ignored when modifying old transactions.
+  final PrefixTransaction? prefix;
 
-  /// Mesin suara pengganti, hanya untuk pengujian. `null` berarti mikrofon
-  /// perangkat lewat [SpeechService].
-  final MesinSuara? mesinSuara;
+  /// Replacement sound machine, just for testing. `null` means microphone
+  /// device via [SpeechService].
+  final MachineSound? machineSound;
 
   @override
   ConsumerState<AddTransactionPage> createState() => _AddTransactionPageState();
@@ -79,70 +79,70 @@ class AddTransactionPage extends ConsumerStatefulWidget {
 
 class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
     with WidgetsBindingObserver {
-  final _catatan = TextEditingController();
+  final _note = TextEditingController();
   final _nominal = TextEditingController();
 
-  /// Blok catatan + saran; acuan pengguliran saat kolom catatan difokuskan.
-  final _kunciCatatan = GlobalKey();
+  /// Note + suggestion block; scrolling reference when the notes column is focused.
+  final _keyNote = GlobalKey();
 
-  /// Kolom catatan ada di bawah rantai isian. Begitu ia difokuskan, papan ketik
-  /// muncul dan menutupi bagian bawah layar; tanpa digulirkan, kolom yang baru
-  /// diketuk justru tidak terlihat.
-  final _fokusCatatan = FocusNode();
+  /// The note column is below the entry chain. Once he was focused, the keyboard
+  /// appears and covers the bottom of the screen; without scrolling, new column
+  /// when tapped, it doesn't show up.
+  final _focusNote = FocusNode();
 
-  ModeCatat _mode = ModeCatat.pengeluaran;
-  int _nilai = 0;
+  ModeRecord _mode = ModeRecord.expense;
+  int _value = 0;
   String? _walletId;
 
-  /// Sumber dana tabungan, dipakai bila pengeluaran dibayar dari dana target.
-  /// Saling meniadakan dengan [_walletId].
+  /// Source of savings funds, used if expenses are paid from target funds.
+  /// Nullifies each other with [_walletId].
   String? _goalId;
   String? _categoryId;
 
-  /// Dompet asal dan tujuan untuk mode transfer.
-  String? _dariId;
-  String? _keId;
+  /// Origin and destination wallets for transfer mode.
+  String? _fromId;
+  String? _toId;
 
-  DateTime _waktu = DateTime.now();
-  String _sumber = SumberTransaksi.manual;
-  bool _sibuk = false;
+  DateTime _time = DateTime.now();
+  String _source = TransactionSource.manual;
+  bool _busy = false;
 
-  /// Lembar suara sedang terbuka; mencegah dua lembar berebut mikrofon.
-  bool _suaraTerbuka = false;
+  /// The ballot sheet is open; prevent two sheets fighting over the microphone.
+  bool _soundOpen = false;
 
-  /// Jenis transaksi masih tebakan dari notifikasi bank. Hilang begitu pengguna
-  /// memilih jenisnya sendiri.
-  bool _ragu = false;
+  /// The type of transaction is still a guess from the bank notification. Disappears as soon as the user
+  /// choose your own type.
+  bool _doubtful = false;
 
-  /// Jenis transaksi untuk mode pengeluaran/pemasukan.
-  String get _tipe => _mode == ModeCatat.pemasukan
-      ? TipeTransaksi.pemasukan
-      : TipeTransaksi.pengeluaran;
+  /// Transaction type for expenditure/input mode.
+  String get _type => _mode == ModeRecord.income
+      ? TransactionType.income
+      : TransactionType.expense;
 
-  /// Rantai isian: jumlah → sumber dana → kategori → catatan.
-  bool get _jumlahTerisi => _nilai > 0;
-  bool get _sumberTerpilih => _walletId != null || _goalId != null;
-  bool get _kategoriTerpilih => _categoryId != null;
+  /// Filling chain: amount → source of funds → category → note.
+  bool get _amountFilled => _value > 0;
+  bool get _sourceChosen => _walletId != null || _goalId != null;
+  bool get _categoryChosen => _categoryId != null;
 
-  /// Transfer hanya butuh jumlah dan dua dompet berbeda.
-  bool get _valid => _mode == ModeCatat.transfer
-      ? _jumlahTerisi &&
-            _dariId != null &&
-            _keId != null &&
-            _dariId != _keId &&
-            !_sibuk
-      : _jumlahTerisi && _sumberTerpilih && _kategoriTerpilih && !_sibuk;
+  /// Transfers only require an amount and two different wallets.
+  bool get _valid => _mode == ModeRecord.transfer
+      ? _amountFilled &&
+            _fromId != null &&
+            _toId != null &&
+            _fromId != _toId &&
+            !_busy
+      : _amountFilled && _sourceChosen && _categoryChosen && !_busy;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _fokusCatatan.addListener(_saatFokusCatatan);
-    if (widget.transaksiId != null) _muat();
-    _pakaiAwalan();
-    if (widget.mulaiDenganSuara) {
+    _focusNote.addListener(_momentFocusNote);
+    if (widget.transactionId != null) _load();
+    _usePrefix();
+    if (widget.startWithSound) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _bukaSuara();
+        if (mounted) _openSound();
       });
     }
   }
@@ -150,39 +150,39 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _fokusCatatan.removeListener(_saatFokusCatatan);
-    _fokusCatatan.dispose();
-    _catatan.dispose();
+    _focusNote.removeListener(_momentFocusNote);
+    _focusNote.dispose();
+    _note.dispose();
     _nominal.dispose();
     super.dispose();
   }
 
-  void _saatFokusCatatan() {
-    if (!_fokusCatatan.hasFocus) return;
-    _gulirKeCatatan();
+  void _momentFocusNote() {
+    if (!_focusNote.hasFocus) return;
+    _scrollToNote();
   }
 
   @override
   void didChangeMetrics() {
-    // Papan ketik mengubah tinggi viewport. Selama kolom catatan diisi, susul
-    // lagi supaya blok catatan tetap di atas papan ketik — penggulungan pertama
-    // terjadi sebelum papan ketik selesai muncul dan tingginya berubah.
-    if (_fokusCatatan.hasFocus) _gulirKeCatatan();
+    // The keyboard changes the viewport height. As long as the note column is filled in, follow it up
+    // again so that the note block stays above the keyboard — first rolling
+    // occurs before the keyboard finishes appearing and its height changes.
+    if (_focusNote.hasFocus) _scrollToNote();
   }
 
-  /// Menggulir seperlunya sampai blok catatan terlihat utuh.
+  /// Scroll as necessary until the note block appears intact.
   ///
-  /// Dulu halaman digulir ke ujung bawah (`maxScrollExtent`). Cara itu selalu
-  /// melewati batas: sisa padding bawah ikut tampil sebagai ruang kosong di
-  /// atas papan ketik. `keepVisibleAtEnd` hanya menggeser kalau bloknya memang
-  /// terpotong, dan berhenti begitu tepi bawahnya menyentuh tepi viewport.
+  /// It used to be that the page scrolled to the bottom (`maxScrollExtent`). It's always been that way
+  /// beyond the border: the rest of the bottom padding also appears as empty space in the
+  /// on the keyboard. `keepVisibleAtEnd` only shifts if the block is correct
+  /// truncated, and stops once its bottom edge touches the edge of the viewport.
   ///
-  /// Dijalankan sesudah frame berikutnya: saat fokus berpindah, tinggi viewport
-  /// belum memperhitungkan papan ketik.
-  void _gulirKeCatatan() {
+  /// Executed after the next frame: when the focus moves, the viewport height
+  /// not taking into account the keyboard.
+  void _scrollToNote() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final blok = _kunciCatatan.currentContext;
+      final blok = _keyNote.currentContext;
       if (blok == null) return;
       Scrollable.ensureVisible(
         blok,
@@ -193,193 +193,191 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
     });
   }
 
-  /// Mengisi formulir dari notifikasi bank: nominal, jenis, dompet, dan
-  /// catatan awal ikut terisi, jadi sisanya hanya kategori.
-  void _pakaiAwalan() {
-    final awalan = widget.awalan;
-    if (awalan == null || widget.transaksiId != null) return;
+  /// Fill out the form from the bank notification: nominal, type, wallet, and
+  /// The initial notes are also filled in, so the rest is just categories.
+  void _usePrefix() {
+    final prefix = widget.prefix;
+    if (prefix == null || widget.transactionId != null) return;
 
-    _mode = awalan.tipe == TipeTransaksi.pemasukan
-        ? ModeCatat.pemasukan
-        : ModeCatat.pengeluaran;
-    _nilai = awalan.nominal;
-    _nominal.text = formatRupiah(awalan.nominal, denganSimbol: false);
-    _walletId = awalan.walletId;
-    _catatan.text = awalan.catatan ?? '';
-    _ragu = awalan.ragu;
-    _sumber = SumberTransaksi.manual;
+    _mode = prefix.tipe == TransactionType.income
+        ? ModeRecord.income
+        : ModeRecord.expense;
+    _value = prefix.nominal;
+    _nominal.text = formatRupiah(prefix.nominal, withSymbol: false);
+    _walletId = prefix.walletId;
+    _note.text = prefix.catatan ?? '';
+    _doubtful = prefix.doubtful;
+    _source = TransactionSource.manual;
   }
 
-  /// Mengisi form dengan data lama supaya menyimpan tidak menimpa dengan
-  /// nilai kosong.
-  Future<void> _muat() async {
+  /// Fill in the form with old data so that saving does not overwrite it
+  /// empty value.
+  Future<void> _load() async {
     final repo = await ref.read(transactionRepositoryProvider.future);
-    final t = await repo.cariSatu(widget.transaksiId!);
+    final t = await repo.searchOne(widget.transactionId!);
     if (t == null || !mounted) return;
     setState(() {
-      _mode = t.tipe == TipeTransaksi.pemasukan
-          ? ModeCatat.pemasukan
-          : ModeCatat.pengeluaran;
-      _nilai = t.nominal;
-      _nominal.text = formatRupiah(t.nominal, denganSimbol: false);
+      _mode = t.tipe == TransactionType.income
+          ? ModeRecord.income
+          : ModeRecord.expense;
+      _value = t.nominal;
+      _nominal.text = formatRupiah(t.nominal, withSymbol: false);
       _walletId = t.walletId;
       _goalId = t.goalId;
       _categoryId = t.categoryId;
-      _catatan.text = t.catatan ?? '';
-      _waktu = DateTime.fromMillisecondsSinceEpoch(t.terjadiPada);
-      _sumber = t.sumber;
+      _note.text = t.catatan ?? '';
+      _time = DateTime.fromMillisecondsSinceEpoch(t.terjadiPada);
+      _source = t.sumber;
     });
   }
 
-  Future<void> _hapus() async {
-    final yakin = await konfirmasiSederhana(
+  Future<void> _delete() async {
+    final yakin = await confirmSimple(
       context,
-      judul: 'Hapus transaksi?',
-      pesan: 'Transaksi ini akan hilang dari riwayat dan laporan.',
+      title: 'Hapus transaksi?',
+      message: 'Transaksi ini akan hilang dari riwayat dan laporan.',
     );
     if (!yakin || !mounted) return;
 
     final repo = await ref.read(transactionRepositoryProvider.future);
-    await repo.hapus(widget.transaksiId!);
+    await repo.delete(widget.transactionId!);
     if (mounted) Navigator.of(context).pop();
   }
 
-  /// Memberi tahu bahwa satu pilihan belum bisa dipakai.
+  /// Notifies that one option cannot be used yet.
   ///
-  /// Getaran singkat membuat pengguna sadar tekanannya tercatat, lalu pesan
-  /// menjelaskan apa yang kurang. Pilihan yang dinonaktifkan diam saja akan
-  /// terasa seperti aplikasi rusak.
-  void _ingatkan(String pesan) {
+  /// A short vibration makes the user aware the pressure is registered, then order
+  /// explain what is missing. Disabled options will be silent
+  /// feels like the app is broken.
+  void _remind(String message) {
     HapticFeedback.mediumImpact();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text(pesan), duration: const Duration(seconds: 2)),
+        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
       );
   }
 
-  Future<void> _pilihWaktu() async {
-    final tanggal = await showDatePicker(
+  Future<void> _selectTime() async {
+    final date = await showDatePicker(
       context: context,
-      initialDate: _waktu,
+      initialDate: _time,
       firstDate: DateTime(2000),
       lastDate: DateTime.now(),
       locale: const Locale('id', 'ID'),
     );
-    if (tanggal == null || !mounted) return;
+    if (date == null || !mounted) return;
 
-    final jam = await showTimePicker(
+    final hour = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(_waktu),
+      initialTime: TimeOfDay.fromDateTime(_time),
     );
     setState(() {
-      _waktu = DateTime(
-        tanggal.year,
-        tanggal.month,
-        tanggal.day,
-        jam?.hour ?? _waktu.hour,
-        jam?.minute ?? _waktu.minute,
+      _time = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        hour?.hour ?? _time.hour,
+        hour?.minute ?? _time.minute,
       );
     });
   }
 
-  Future<void> _simpan() async {
+  Future<void> _save() async {
     if (!_valid) return;
-    setState(() => _sibuk = true);
+    setState(() => _busy = true);
 
     try {
       final repo = await ref.read(transactionRepositoryProvider.future);
-      final catatan = _catatan.text.trim().isEmpty
-          ? null
-          : _catatan.text.trim();
-      final pindahDompet = _mode == ModeCatat.transfer;
+      final catatan = _note.text.trim().isEmpty ? null : _note.text.trim();
+      final moveWallet = _mode == ModeRecord.transfer;
 
-      if (pindahDompet) {
-        await repo.simpanTransfer(
-          dariWalletId: _dariId!,
-          keWalletId: _keId!,
-          nominal: _nilai,
+      if (moveWallet) {
+        await repo.saveTransfer(
+          dariWalletId: _fromId!,
+          keWalletId: _toId!,
+          nominal: _value,
           catatan: catatan,
-          terjadiPada: _waktu,
+          terjadiPada: _time,
         );
         LogDebug.instance.info('Transfer antar dompet disimpan.');
       } else {
-        await repo.simpan(
-          id: widget.transaksiId,
-          tipe: _tipe,
-          nominal: _nilai,
+        await repo.save(
+          id: widget.transactionId,
+          tipe: _type,
+          nominal: _value,
           walletId: _walletId,
           goalId: _goalId,
           categoryId: _categoryId!,
           catatan: catatan,
-          terjadiPada: _waktu,
-          sumber: _sumber,
+          terjadiPada: _time,
+          sumber: _source,
         );
-        // Nominal sengaja tidak dicatat: debug.log berkas biasa, sedangkan isi
-        // keuangan sudah terenkripsi di database.
+        // The nominal is deliberately not recorded: debug.log is a normal file, while the contents
+        // finances are encrypted in the database.
         LogDebug.instance.info(
-          'Transaksi ${widget.transaksiId == null ? 'baru' : 'diubah'}: '
-          '$_tipe.',
+          'Transaksi ${widget.transactionId == null ? 'baru' : 'diubah'}: '
+          '$_type.',
         );
       }
-      await sinkronkanWidget(ref);
+      await syncWidget(ref);
 
       if (!mounted) return;
-      final pesan = ScaffoldMessenger.of(context);
+      final message = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
-      if (pindahDompet) {
-        pesan.showSnackBar(
+      if (moveWallet) {
+        message.showSnackBar(
           const SnackBar(content: Text('Transfer tersimpan.')),
         );
       }
     } on AciskuFailure catch (e) {
-      // Pesan dari lapisan data sudah berbahasa Indonesia dan menyebut sebabnya
-      // (mis. sisa dana tabungan), jadi tidak perlu diganti pesan umum.
-      // Log hanya mencatat jenisnya: pesan itu memuat nominal uang, sedangkan
-      // debug.log berkas biasa (lihat LogDebug.galat).
-      LogDebug.instance.galat('Transaksi gagal disimpan: ${e.runtimeType}');
+      // The message from the data layer is in Indonesian and states the reason
+      // (eg. remaining savings funds), so there is no need to change the general message.
+      // The log only records the type: the message contains the amount of money, whereas
+      // regular file debug.log (see LogDebug.error).
+      LogDebug.instance.error('Transaksi gagal disimpan: ${e.runtimeType}');
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.pesan)));
-        setState(() => _sibuk = false);
+            .showSnackBar(SnackBar(content: Text(e.message)));
+        setState(() => _busy = false);
       }
-    } on Object catch (e, jejak) {
-      LogDebug.instance.galat('Transaksi gagal disimpan', e, jejak);
+    } on Object catch (e, trace) {
+      LogDebug.instance.error('Transaksi gagal disimpan', e, trace);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Transaksi gagal disimpan. Coba lagi.')),
         );
-        setState(() => _sibuk = false);
+        setState(() => _busy = false);
       }
     }
   }
 
-  /// Membuat kategori baru dari dalam formulir lalu memilihnya bila rantai
-  /// isian sudah siap. Tanpa nominal dan sumber, kategorinya tetap dibuat dan
-  /// muncul di daftar — pengguna tinggal memilihnya setelah isian lain lengkap.
-  Future<void> _tambahKategori() async {
-    final id = await tambahKategori(context, tipe: _tipe);
+  /// Create a new category from within the form then select it when chained
+  /// the filling is ready. Without nominal and source, the categories are still created and
+  /// appears in the list — the user just has to select it after the other fields are complete.
+  Future<void> _addCategory() async {
+    final id = await addCategory(context, tipe: _type);
     if (!mounted || id == null) return;
-    if (_jumlahTerisi && _sumberTerpilih) {
+    if (_amountFilled && _sourceChosen) {
       setState(() => _categoryId = id);
     }
   }
 
-  /// Membuat dompet dari dalam formulir ini.
+  /// Create a wallet from within this form.
   ///
-  /// Formulir dompet dibuka sebagai lembar di atas formulir, bukan halaman
-  /// baru: isian transaksi yang sudah diketik tidak hilang. Dompet yang baru
-  /// dibuat langsung terpilih, jadi pengguna tidak perlu mencarinya lagi.
-  Future<void> _buatDompet() async {
-    final baru = await tampilkanFormDompet(context);
+  /// The wallet form opens as a sheet on top of the form, not a page
+  /// new: transaction fields that have been typed are not lost. New wallet
+  /// is made immediately selected, so users don't need to look for it again.
+  Future<void> _createWallet() async {
+    final baru = await showFormWallet(context);
     if (!mounted || baru == null) return;
 
     setState(() {
-      if (_mode == ModeCatat.transfer) {
-        if (_dariId == null) {
-          _dariId = baru;
-        } else if (_keId == null && _dariId != baru) {
-          _keId = baru;
+      if (_mode == ModeRecord.transfer) {
+        if (_fromId == null) {
+          _fromId = baru;
+        } else if (_toId == null && _fromId != baru) {
+          _toId = baru;
         }
       } else {
         _walletId = baru;
@@ -387,133 +385,133 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
     });
   }
 
-  Future<void> _bukaSuara() async {
-    // Dua lembar sekaligus akan berebut mikrofon, jadi ketukan berulang
-    // diabaikan selama lembar pertama masih terbuka.
-    if (_suaraTerbuka) return;
-    _suaraTerbuka = true;
+  Future<void> _openSound() async {
+    // Two sheets at once will fight over the microphone, so the tap repeats
+    // ignored as long as the first sheet is still open.
+    if (_soundOpen) return;
+    _soundOpen = true;
 
-    final hasil = await showModalBottomSheet<String>(
+    final results = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _LembarSuara(layanan: widget.mesinSuara),
+      builder: (_) => _SheetSound(service: widget.machineSound),
     );
-    _suaraTerbuka = false;
-    if (hasil == null || hasil.isEmpty || !mounted) return;
+    _soundOpen = false;
+    if (results == null || results.isEmpty || !mounted) return;
 
-    // Dibaca dari provider yang sudah ditampilkan halaman ini. Provider yang
-    // belum ditonton bernilai null di sini, dan daftar kosong itulah yang dulu
-    // membuat kategori tidak pernah ikut terisi (§4.31b).
-    final daftarDompet = ref.read(dompetAktifProvider).value ?? const [];
-    final daftarKategori = ref.read(kategoriSemuaProvider).value ?? const [];
-    // Riwayat catatan dipisah per jenis: ucapan di tab Pengeluaran tidak boleh
-    // memakai catatan Pemasukan atau Transfer, supaya pembelajaran kategorinya
-    // tetap akurat (§4.31f).
-    final riwayatCatatan =
+    // Read from the provider that has been displayed on this page. Providers who
+    // unwatched is null here, and the empty list is what it was
+    // making categories never fill (§4.31b).
+    final listWallet = ref.read(walletActiveProvider).value ?? const [];
+    final listCategory = ref.read(categoryAllProvider).value ?? const [];
+    // Note history is separated by type: remarks in the Expenses tab are not permitted
+    // use Entry or Transfer notes, so you can learn the categories
+    // remains accurate (§4.31f).
+    final historyNote =
         ref
             .read(
-              catatanRiwayatProvider((
-                tipe: _mode == ModeCatat.transfer
-                    ? TransactionRepository.tipeTransfer
-                    : _tipe,
-                kategoriId: null,
+              noteHistoryProvider((
+                tipe: _mode == ModeRecord.transfer
+                    ? TransactionRepository.typeTransfer
+                    : _type,
+                categoryId: null,
               )),
             )
             .value ??
-        const <CatatanRiwayat>[];
-    final catatanLama = [for (final c in riwayatCatatan) c.catatan];
+        const <NoteHistory>[];
+    final noteLama = [for (final c in historyNote) c.catatan];
 
-    // Pengenalan sepenuhnya lokal: tidak ada panggilan AI, jadi formulir terisi
-    // segera setelah rekaman selesai. Ucapan yang tidak dikenali tetap
-    // menghasilkan isian kosong, bukan menunggu jaringan.
-    final tafsir = tafsirkanUcapan(
-      transkrip: hasil,
-      tipeAwal: _tipe,
-      dompet: daftarDompet,
-      kategori: daftarKategori,
-      catatanTersimpan: catatanLama,
-      // Catatan yang pernah dicatat mengajari kategorinya sendiri: ucapan yang
-      // tidak memuat kata kunci apa pun tetap terisi bila catatannya dikenal.
-      // Catatan pemindahan dana tidak punya kategori, jadi dilewati.
-      kategoriCatatan: {
-        for (final c in riwayatCatatan)
-          if (c.kategoriId != null) c.catatan.toLowerCase(): c.kategoriId!,
+    // Recognition is completely local: no AI calls, so the form is filled
+    // as soon as the recording is finished. Fixed unrecognized speech
+    // produces a blank instead of waiting for the network.
+    final parse = parseSpeech(
+      transcript: results,
+      typeStart: _type,
+      wallet: listWallet,
+      category: listCategory,
+      noteSaved: noteLama,
+      // Notes that have been recorded teach their own category: utterances that
+      // does not contain any keywords but remains populated if the record is known.
+      // The funds transfer record has no category, so it is skipped.
+      categoryNote: {
+        for (final c in historyNote)
+          if (c.categoryId != null) c.catatan.toLowerCase(): c.categoryId!,
       },
     );
 
-    if (tafsir.transfer && widget.transaksiId != null) {
-      _ingatkan('Transaksi lama tidak bisa diubah menjadi transfer.');
+    if (parse.transfer && widget.transactionId != null) {
+      _remind('Transaksi lama tidak bisa diubah menjadi transfer.');
       return;
     }
 
     setState(() {
-      _sumber = SumberTransaksi.suara;
-      _ragu = false;
+      _source = TransactionSource.sound;
+      _doubtful = false;
 
-      // Ucapan terbaru menggantikan isian sebelumnya, termasuk kolom yang tidak
-      // disebut lagi — supaya dua kali rekam tidak mencampur dua transaksi.
-      if (tafsir.transfer) {
-        _mode = ModeCatat.transfer;
-        _dariId = tafsir.dompetDariId;
-        _keId = tafsir.dompetKeId;
+      // The latest greeting replaces previous entries, including columns that are not
+      // called again — so that two records do not mix up two transactions.
+      if (parse.transfer) {
+        _mode = ModeRecord.transfer;
+        _fromId = parse.walletFromId;
+        _toId = parse.walletToId;
       } else {
-        _mode = tafsir.tipe == TipeTransaksi.pemasukan
-            ? ModeCatat.pemasukan
-            : ModeCatat.pengeluaran;
-        _walletId = tafsir.walletId;
-        // Ucapan hanya mengenal nama dompet; memilihnya mengembalikan sumber
-        // dari tabungan ke dompet supaya tidak ada dua sumber sekaligus.
+        _mode = parse.tipe == TransactionType.income
+            ? ModeRecord.income
+            : ModeRecord.expense;
+        _walletId = parse.walletId;
+        // Speech only recognizes the name of the wallet; selecting it returns the source
+        // from savings to wallet so that you don't have two sources at once.
         _goalId = null;
-        _categoryId = tafsir.categoryId;
+        _categoryId = parse.categoryId;
       }
 
-      _nilai = tafsir.nominal ?? 0;
-      _nominal.text = tafsir.nominal == null
+      _value = parse.nominal ?? 0;
+      _nominal.text = parse.nominal == null
           ? ''
-          : formatRupiah(tafsir.nominal!, denganSimbol: false);
-      _catatan.text = tafsir.catatan ?? '';
+          : formatRupiah(parse.nominal!, withSymbol: false);
+      _note.text = parse.catatan ?? '';
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    // Satu daftar kategori untuk seluruh halaman, disaring per jenis di bawah.
-    final kategori = ref.watch(kategoriSemuaProvider);
-    final dompet = ref.watch(dompetAktifProvider);
-    // Tabungan hanya ditawarkan sebagai sumber pengeluaran; pada mode Pemasukan
-    // dan Transfer daftarnya tidak dipakai.
-    final tabungan = _mode == ModeCatat.pengeluaran
-        ? (ref.watch(targetProvider).value ?? const <TargetTabungan>[])
-        : const <TargetTabungan>[];
-    final sisaTabungan = {
+    // One category list for the entire page, filtered by type below.
+    final category = ref.watch(categoryAllProvider);
+    final wallet = ref.watch(walletActiveProvider);
+    // Savings are only offered as a source of expenses; in Input mode
+    // and Transfer list is not used.
+    final savings = _mode == ModeRecord.expense
+        ? (ref.watch(targetProvider).value ?? const <SavingsGoal>[])
+        : const <SavingsGoal>[];
+    final remainingSavings = {
       for (final p
-          in ref.watch(progresTargetProvider).value ?? const <ProgresTarget>[])
-        p.goalId: p.terkumpul,
+          in ref.watch(progressTargetProvider).value ?? const <GoalProgress>[])
+        p.goalId: p.collected,
     };
-    // Saldo tiap dompet dipakai daftar sumber dana supaya pengguna melihat
-    // isi dompet sebelum memilihnya. Satu query yang sama dengan Beranda.
-    final saldoDompet = {
+    // The balance of each wallet uses a list of funding sources for users to see
+    // fill your wallet before choosing it. One query is the same as Home.
+    final balanceWallet = {
       for (final s
-          in ref.watch(saldoDompetProvider).value ?? const <SaldoDompet>[])
-        s.walletId: s.saldo,
+          in ref.watch(balanceWalletProvider).value ?? const <WalletBalance>[])
+        s.walletId: s.balance,
     };
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.transaksiId == null ? 'Tambah Transaksi' : 'Ubah Transaksi',
+          widget.transactionId == null ? 'Tambah Transaksi' : 'Ubah Transaksi',
         ),
         actions: [
           IconButton(
-            onPressed: _bukaSuara,
+            onPressed: _openSound,
             icon: const Icon(Icons.mic_none),
             tooltip: 'Input suara',
           ),
-          if (widget.transaksiId != null)
+          if (widget.transactionId != null)
             IconButton(
-              onPressed: _hapus,
+              onPressed: _delete,
               icon: const Icon(Icons.delete_outline),
               tooltip: 'Hapus transaksi',
             ),
@@ -528,14 +526,14 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
             Spacing.md,
           ),
           child: FilledButton(
-            onPressed: _valid ? _simpan : null,
+            onPressed: _valid ? _save : null,
             style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(Spacing.targetSentuh),
+              minimumSize: const Size.fromHeight(Spacing.targetTouch),
             ),
             child: Text(
-              _sibuk
+              _busy
                   ? 'Menyimpan…'
-                  : _mode == ModeCatat.transfer
+                  : _mode == ModeRecord.transfer
                   ? 'Simpan Transfer'
                   : 'Simpan Transaksi',
             ),
@@ -543,9 +541,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
         ),
       ),
       body: ListView(
-        // Tanpa `+ 96`: halaman ini tidak punya FAB, jadi sisa 96 dp di bawah
-        // hanya menjadi ruang kosong yang muncul penuh saat halaman digulir
-        // ke ujung — terlihat seperti ekor kosong di atas papan ketik.
+        // Without `+ 96`: this page has no FAB, so 96 dp remain below
+        // just being a blank space that appears full as the page is scrolled
+        // to the tip — looks like an empty tail above the keyboard.
         padding: const EdgeInsets.fromLTRB(
           Spacing.lg,
           Spacing.lg,
@@ -553,14 +551,14 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
           Spacing.xl,
         ),
         children: [
-          SegmentedButton<ModeCatat>(
-            // Tiga label panjang tidak muat bila tiap segmen juga memuat ikon
-            // dan tanda pilih: pada layar 360 dp labelnya terlipat sampai tiga
-            // baris lalu terpotong tinggi segmen. Jadi teks saja, satu baris,
-            // tanpa ikon pilih; keadaan terpilih tetap terlihat dari latarnya.
+          SegmentedButton<ModeRecord>(
+            // Three long labels won't fit if each segment also contains an icon
+            // and select mark: on a 360 dp screen the label folds in three
+            // the line is then truncated by the height of the segment. So just text, one line,
+            // no select icon; the selected state remains visible from the background.
             segments: [
               const ButtonSegment(
-                value: ModeCatat.pengeluaran,
+                value: ModeRecord.expense,
                 label: Text(
                   'Pengeluaran',
                   maxLines: 1,
@@ -568,19 +566,19 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                 ),
               ),
               const ButtonSegment(
-                value: ModeCatat.pemasukan,
+                value: ModeRecord.income,
                 label: Text(
                   'Pemasukan',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              // Transaksi lama tidak bisa diubah menjadi transfer: barisnya
-              // tinggal di tabel transaksi, sedangkan transfer punya tabel
-              // sendiri.
-              if (widget.transaksiId == null)
+              // Old transactions cannot be converted into transfers: the line
+              // lives in the transaction table, while transfers have a table
+              // yourself.
+              if (widget.transactionId == null)
                 const ButtonSegment(
-                  value: ModeCatat.transfer,
+                  value: ModeRecord.transfer,
                   label: Text(
                     'Transfer',
                     maxLines: 1,
@@ -593,16 +591,16 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
               padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
             ),
             selected: {_mode},
-            onSelectionChanged: (pilihan) {
+            onSelectionChanged: (option) {
               setState(() {
-                _mode = pilihan.first;
+                _mode = option.first;
                 _categoryId = null;
-                // Pengguna sudah menentukan jenisnya sendiri.
-                _ragu = false;
+                // Users have determined the type themselves.
+                _doubtful = false;
               });
             },
           ),
-          if (_ragu) ...[
+          if (_doubtful) ...[
             const SizedBox(height: Spacing.sm),
             Row(
               children: [
@@ -625,7 +623,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
             ),
           ],
           const SizedBox(height: Spacing.lg),
-          KartuLembut(
+          SoftCard(
             padding: const EdgeInsets.symmetric(
               horizontal: Spacing.lg,
               vertical: Spacing.md,
@@ -652,9 +650,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                           const RupiahInputFormatter(),
                         ],
                         style: tema.textTheme.displaySmall,
-                        // Kartu ini sudah menjadi kotak isian. Tema memberi
-                        // enabledBorder dan filled, jadi keduanya harus
-                        // dimatikan eksplisit; `border` saja tidak cukup.
+                        // This card has become a stuffing box. Giving theme
+                        // enabledBorder and filled, so both should be
+                        // explicit shutdown; `border` is not enough.
                         decoration: const InputDecoration(
                           hintText: '0',
                           border: InputBorder.none,
@@ -666,14 +664,14 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                           isDense: true,
                           contentPadding: EdgeInsets.zero,
                         ),
-                        onChanged: (teks) {
-                          final nilai = parseRupiah(teks) ?? 0;
-                          // Pilihan dompet dan kategori sengaja TIDAK ikut
-                          // dibersihkan saat nominal berubah — termasuk saat
-                          // pengguna menghapus angkanya untuk mengetik ulang.
-                          // Membersihkannya membuat pilihan hilang diam-diam
-                          // dan tombol Simpan mati tanpa penjelasan.
-                          setState(() => _nilai = nilai);
+                        onChanged: (text) {
+                          final nilai = parseRupiah(text) ?? 0;
+                          // Wallet and category options are intentionally NOT included
+                          // cleared when nominal changes — including when
+                          // the user deletes the numbers to retype them.
+                          // Clearing it makes the option disappear silently
+                          // and the Save button dies without explanation.
+                          setState(() => _value = nilai);
                         },
                       ),
                     ),
@@ -683,36 +681,36 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
             ),
           ),
           const SizedBox(height: Spacing.xl),
-          if (_mode == ModeCatat.transfer)
-            _DompetTransfer(
-              dompet: dompet,
-              saldoDompet: saldoDompet,
-              dari: _dariId,
-              ke: _keId,
-              onDari: (id) => setState(() {
-                _dariId = id;
-                if (_keId == id) _keId = null;
+          if (_mode == ModeRecord.transfer)
+            _WalletTransfer(
+              wallet: wallet,
+              balanceWallet: balanceWallet,
+              from: _fromId,
+              to: _toId,
+              onFrom: (id) => setState(() {
+                _fromId = id;
+                if (_toId == id) _toId = null;
               }),
-              onKe: (id) => setState(() => _keId = id),
-              onBuatDompet: _buatDompet,
+              onTo: (id) => setState(() => _toId = id),
+              onCreateWallet: _createWallet,
             )
           else ...[
-            _SumberDana(
-              dompet: dompet,
-              saldoDompet: saldoDompet,
-              tabungan: tabungan,
-              sisaTabungan: sisaTabungan,
+            _SourceFund(
+              wallet: wallet,
+              balanceWallet: balanceWallet,
+              savings: savings,
+              remainingSavings: remainingSavings,
               walletId: _walletId,
               goalId: _goalId,
-              onBuatDompet: _buatDompet,
-              // Sumber hanya satu: memilih dompet melepas tabungan. Kategori
-              // tidak bergantung pada sumber, jadi tidak perlu dihapus.
+              onCreateWallet: _createWallet,
+              // Only one source: choosing a wallet to release savings. Category
+              // is source-independent, so no need to remove it.
               //
-              // Selalu bisa ditekan: bila nominal belum diisi, pengguna diberi
-              // tahu lewat getaran dan pesan singkat, bukan tombol diam.
-              onPilihDompet: (d) {
-                if (!_jumlahTerisi) {
-                  _ingatkan('Isi nominal dulu sebelum memilih sumber dana.');
+              // Can always be pressed: if the nominal value has not been filled in, the user is given
+              // know via vibration and short messages, not a silence button.
+              onSelectWallet: (d) {
+                if (!_amountFilled) {
+                  _remind('Isi nominal dulu sebelum memilih sumber dana.');
                   return;
                 }
                 setState(() {
@@ -720,11 +718,11 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                   _goalId = null;
                 });
               },
-              // Tabungan hanya muncul sebagai sumber pengeluaran: menambah dana
-              // target adalah setoran, dan jalurnya sudah ada di halaman target.
-              onPilihTabungan: (t) {
-                if (!_jumlahTerisi) {
-                  _ingatkan('Isi nominal dulu sebelum memilih sumber dana.');
+              // Savings only appear as a source of expenditure: increasing funds
+              // target is deposit, and the path is already on the target page.
+              onSelectSavings: (t) {
+                if (!_amountFilled) {
+                  _remind('Isi nominal dulu sebelum memilih sumber dana.');
                   return;
                 }
                 setState(() {
@@ -733,23 +731,23 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                 });
               },
             ),
-            // Sisa dana tabungan disebut di bawah daftar, bukan di dalam baris:
-            // angkanya adalah dana yang benar-benar tersedia, sedangkan baris
-            // menampilkan jumlah yang sudah terkumpul.
+            // The remaining savings funds are listed below the list, not in the row:
+            // the number is the funds actually available, while the row
+            // displays the amount that has been collected.
             //
-            // Target yang sudah dihapus tidak muncul di daftar, jadi sisa
-            // dananya tidak diketahui. Dalam keadaan itu pengguna diminta
-            // memilih sumber lain, bukan ditunjukkan angka nol yang menyesatkan.
+            // Deleted targets do not appear in the list, so they remain
+            // the funds are unknown. In that state the user is prompted
+            // choose another source, instead of being shown the misleading number zero.
             if (_goalId != null)
               Padding(
                 padding: const EdgeInsets.only(top: Spacing.xs),
                 child: Text(
-                  tabungan.any((t) => t.id == _goalId)
+                  savings.any((t) => t.id == _goalId)
                       ? 'Dana tabungan tersisa '
-                            '${formatRupiah(sisaTabungan[_goalId] ?? 0)}.'
+                            '${formatRupiah(remainingSavings[_goalId] ?? 0)}.'
                       : 'Tabungan sumber sudah dihapus. Pilih sumber dana lain.',
                   style: tema.textTheme.bodySmall?.copyWith(
-                    color: tabungan.any((t) => t.id == _goalId)
+                    color: savings.any((t) => t.id == _goalId)
                         ? tema.colorScheme.onSurfaceVariant
                         : tema.colorScheme.error,
                   ),
@@ -758,10 +756,10 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
             const SizedBox(height: Spacing.xl),
             Text('Kategori', style: tema.textTheme.labelMedium),
             const SizedBox(height: Spacing.sm),
-            kategori.when(
+            category.when(
               loading: () => const LinearProgressIndicator(),
               error: (_, _) => const Text('Kategori tidak dapat dimuat.'),
-              data: (semua) => GridView.count(
+              data: (all) => GridView.count(
                 crossAxisCount: 2,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -769,63 +767,63 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                 crossAxisSpacing: Spacing.sm,
                 childAspectRatio: 3.4,
                 children: [
-                  for (final k in semua)
-                    if (k.tipe == _tipe)
-                      _PetakKategori(
-                        kategori: k,
-                        aktif: _categoryId == k.id,
+                  for (final k in all)
+                    if (k.tipe == _type)
+                      _PlotCategory(
+                        category: k,
+                        active: _categoryId == k.id,
                         onTap: () {
-                          if (!_jumlahTerisi) {
-                            _ingatkan(
+                          if (!_amountFilled) {
+                            _remind(
                               'Isi nominal dulu sebelum memilih kategori.',
                             );
                             return;
                           }
-                          if (!_sumberTerpilih) {
-                            _ingatkan('Pilih sumber dana dulu, lalu kategori.');
+                          if (!_sourceChosen) {
+                            _remind('Pilih sumber dana dulu, lalu kategori.');
                             return;
                           }
                           setState(() => _categoryId = k.id);
                         },
                       ),
-                  _PetakKategoriBaru(onTap: _tambahKategori),
+                  _PlotCategoryBaru(onTap: _addCategory),
                 ],
               ),
             ),
           ],
           const SizedBox(height: Spacing.xl),
-          // Blok catatan + saran digulir sebagai satu kesatuan: pengguliran
-          // berhenti saat tepi bawah blok ini menyentuh tepi viewport, jadi
-          // saran tetap terlihat tanpa menyisakan ruang kosong di bawahnya.
+          // The note + suggestion block is scrolled as one unit: scrolling
+          // stops when the bottom edge of this block touches the edge of the viewport, so
+          // suggestions remain visible without leaving empty space beneath them.
           Column(
-            key: _kunciCatatan,
+            key: _keyNote,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextField(
-                controller: _catatan,
-                focusNode: _fokusCatatan,
+                controller: _note,
+                focusNode: _focusNote,
                 maxLength: 200,
                 decoration: const InputDecoration(
                   labelText: 'Catatan (opsional)',
                   hintText: 'Misal: makan siang',
                 ),
-                // Catatan tidak ikut rantai isian: boleh diketik kapan saja,
-                // termasuk saat input suara mengisinya sebelum kategori dipilih.
+                // Notes do not follow the filling chain: can be typed at any time,
+                // including when voice input fills it before a category is selected.
               ),
-              _SaranCatatan(
-                catatan: _catatan,
-                tipe: _mode == ModeCatat.transfer
-                    ? TransactionRepository.tipeTransfer
-                    : _tipe,
-                kategoriId: _mode == ModeCatat.transfer ? null : _categoryId,
-                daftarKategori: kategori.value ?? const [],
-                onPilih: (teks, kategoriId) => setState(() {
-                  _catatan.text = teks;
-                  // Kategori hanya diisi bila belum ada: saat kategori sudah
-                  // dipilih, daftar memang sudah tersaring, jadi tidak perlu
-                  // diubah.
-                  if (_categoryId == null && kategoriId != null) {
-                    _categoryId = kategoriId;
+              _SaranNote(
+                catatan: _note,
+                tipe: _mode == ModeRecord.transfer
+                    ? TransactionRepository.typeTransfer
+                    : _type,
+                categoryId: _mode == ModeRecord.transfer ? null : _categoryId,
+                listCategory: category.value ?? const [],
+                onSelect: (text, categoryId) => setState(() {
+                  _note.text = text;
+                  // Categories are only filled in if they don't already exist: when the category already exists
+                  // selected, the list is already filtered, so there's no need
+                  // changed.
+                  if (_categoryId == null && categoryId != null) {
+                    _categoryId = categoryId;
                   }
                 }),
               ),
@@ -833,11 +831,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
           ),
           const SizedBox(height: Spacing.sm),
           OutlinedButton.icon(
-            onPressed: _pilihWaktu,
+            onPressed: _selectTime,
             icon: const Icon(Icons.event_outlined),
-            label: Text(
-              '${formatTanggalPanjang(_waktu)} · ${formatJam(_waktu)}',
-            ),
+            label: Text('${formatDateLength(_time)} · ${formatHour(_time)}'),
           ),
           const SizedBox(height: Spacing.xl),
         ],
@@ -846,147 +842,144 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
   }
 }
 
-/// Aturan satu kata kunci terhadap satu catatan.
+/// The one keyword to one record rule.
 ///
-/// Dipakai panel saran (untuk mengurutkan) dan lembar "Semua catatan" (untuk
-/// menyaring), supaya sebuah kata kunci tidak punya dua arti berbeda di dua
-/// tempat. Peringkatnya: cocok di awal teks, lalu di awal kata, lalu di tengah
-/// kata.
-class _PencocokCatatan {
-  _PencocokCatatan(String ketikan)
-    : kunci = ketikan.trim().toLowerCase(),
-      _awalanKata = RegExp(
-        '(^|\\s)${RegExp.escape(ketikan.trim().toLowerCase())}',
+/// Used suggestion panel (for sorting) and "All notes" sheet (for
+/// filter), so that a keyword does not have two different meanings in two
+/// place. The ranking: matches at the beginning of the text, then at the beginning of the word, then in the middle
+/// said.
+class _MatcherNote {
+  _MatcherNote(String typing)
+    : kunci = typing.trim().toLowerCase(),
+      _prefixKata = RegExp(
+        '(^|\\s)${RegExp.escape(typing.trim().toLowerCase())}',
       );
 
-  /// Kata kunci yang sudah dirapikan; kosong berarti tidak menyaring.
+  /// Keywords that have been tidied up; empty means no filter.
   final String kunci;
 
-  final RegExp _awalanKata;
+  final RegExp _prefixKata;
 
-  bool get kosong => kunci.isEmpty;
+  bool get empty => kunci.isEmpty;
 
-  /// `0` awal teks, `1` awal kata, `2` tengah kata, `-1` tidak cocok.
+  /// `0` beginning of text, `1` beginning of word, `2` middle of word, `-1` do not match.
   ///
-  /// Kata kunci kosong dianggap cocok dengan semuanya supaya pemanggil tidak
-  /// perlu bercabang untuk keadaan itu.
-  int peringkat(String catatan) {
+  /// Empty keywords are assumed to match everything so that the caller does not
+  /// need to branch for that situation.
+  int ranking(String catatan) {
     if (kunci.isEmpty) return 0;
-    final teks = catatan.toLowerCase();
-    if (teks.startsWith(kunci)) return 0;
-    if (_awalanKata.hasMatch(teks)) return 1;
-    if (teks.contains(kunci)) return 2;
+    final text = catatan.toLowerCase();
+    if (text.startsWith(kunci)) return 0;
+    if (_prefixKata.hasMatch(text)) return 1;
+    if (text.contains(kunci)) return 2;
     return -1;
   }
 }
 
-/// Isian cepat dari catatan yang pernah dipakai.
+/// Quick fill of previously used notes.
 ///
-/// Daftar diambil dari riwayat transaksi **jenis itu saja**, jadi catatan
-/// Pengeluaran, Pemasukan, dan Transfer tidak pernah bercampur. Bila kategori
-/// sudah dipilih, daftarnya menyempit ke kategori itu; bila belum, semuanya.
-class _SaranCatatan extends ConsumerStatefulWidget {
-  const _SaranCatatan({
+/// The list is taken from transaction history **that type only**, so please note
+/// Expenditures, Income and Transfers never mix. If category
+/// once selected, the list narrows down to that category; if not, that's all.
+class _SaranNote extends ConsumerStatefulWidget {
+  const _SaranNote({
     required this.catatan,
     required this.tipe,
-    required this.kategoriId,
-    required this.daftarKategori,
-    required this.onPilih,
+    required this.categoryId,
+    required this.listCategory,
+    required this.onSelect,
   });
 
-  /// Kolom catatan yang sedang diisi; dipakai untuk mengurutkan saran.
+  /// Note column being filled in; used to sort suggestions.
   final TextEditingController catatan;
 
-  /// Jenis transaksi yang sedang dibuka: `pengeluaran`, `pemasukan`, atau
+  /// Currently open transaction type: `pengeluaran`, `pemasukan`, or
   /// `TransactionRepository.tipeTransfer`.
   final String tipe;
-  final String? kategoriId;
-  final List<Kategori> daftarKategori;
-  final void Function(String catatan, String? kategoriId) onPilih;
+  final String? categoryId;
+  final List<Category> listCategory;
+  final void Function(String catatan, String? categoryId) onSelect;
 
   @override
-  ConsumerState<_SaranCatatan> createState() => _SaranCatatanState();
+  ConsumerState<_SaranNote> createState() => _SaranNoteState();
 }
 
-class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
-  /// Jumlah chip yang tampil sebelum diminta semua.
-  static const int _tampilAwal = 10;
+class _SaranNoteState extends ConsumerState<_SaranNote> {
+  /// The number of chips that appear before all are requested.
+  static const int _visibleStart = 10;
 
-  Kategori? _kategori(String? id) {
+  Category? _category(String? id) {
     if (id == null) return null;
-    for (final k in widget.daftarKategori) {
+    for (final k in widget.listCategory) {
       if (k.id == id) return k;
     }
     return null;
   }
 
-  /// Saran yang cocok dengan isi kolom, paling relevan lebih dulu.
+  /// Suggestions that match the contents of the column, most relevant first.
   ///
-  /// Saat kolom kosong, daftar dikembalikan apa adanya (urut terbaru). Begitu
-  /// ada ketikan, **hanya** catatan yang memuat ketikan itu yang disarankan:
-  /// menampilkan catatan yang tidak berhubungan sambil pengguna mengetik
-  /// membuat saran yang benar justru harus dicari dengan menggeser deret.
+  /// When a column is empty, the list is returned as is (most recent). I see
+  /// there are typings, **only** notes containing those typings are suggested:
+  /// displays unrelated notes while the user types
+  /// To make the correct suggestion, you have to look for it by shifting the series.
   ///
-  /// Urutan asli (terbaru) dipakai untuk kecocokan yang peringkatnya sama.
-  List<CatatanRiwayat> _saring(
-    List<CatatanRiwayat> daftar,
-    _PencocokCatatan cari,
-  ) {
-    if (cari.kosong) return daftar;
+  /// The original (latest) order is used for matches with the same rank.
+  List<NoteHistory> _filterOut(List<NoteHistory> list, _MatcherNote search) {
+    if (search.empty) return list;
 
-    final cocok = <({int peringkat, int urutan, CatatanRiwayat catatan})>[];
-    for (var i = 0; i < daftar.length; i++) {
-      final peringkat = cari.peringkat(daftar[i].catatan);
-      if (peringkat < 0) continue;
-      cocok.add((peringkat: peringkat, urutan: i, catatan: daftar[i]));
+    final suitable = <({int ranking, int urutan, NoteHistory catatan})>[];
+    for (var i = 0; i < list.length; i++) {
+      final ranking = search.ranking(list[i].catatan);
+      if (ranking < 0) continue;
+      suitable.add((ranking: ranking, urutan: i, catatan: list[i]));
     }
 
-    // Urutan asli dipakai untuk catatan dengan peringkat sama, jadi saran tidak
-    // berubah-ubah antar ketukan.
-    cocok.sort(
-      (a, b) => a.peringkat != b.peringkat
-          ? a.peringkat.compareTo(b.peringkat)
+    // The original order is used for notes of the same rank, so the suggestion is not
+    // varies between beats.
+    suitable.sort(
+      (a, b) => a.ranking != b.ranking
+          ? a.ranking.compareTo(b.ranking)
           : a.urutan.compareTo(b.urutan),
     );
-    return [for (final c in cocok) c.catatan];
+    return [for (final c in suitable) c.catatan];
   }
 
-  /// `true` bila isi kolom sudah persis sama dengan satu catatan tersimpan.
+  /// `true` if the column contents are exactly the same as one saved record.
   ///
-  /// Keadaan itu terjadi setelah pengguna mengetuk saran. Menyarankan ulang
-  /// catatan yang baru dipakai tidak ada gunanya, dan menyaring dengan teks
-  /// yang sudah utuh membuat deret pil tiba-tiba kosong padahal pengguna tidak
-  /// sedang mencari apa pun.
-  bool _sudahUtuh(List<CatatanRiwayat> daftar, _PencocokCatatan cari) {
-    if (cari.kosong) return false;
-    return daftar.any((c) => c.catatan.toLowerCase() == cari.kunci);
+  /// That situation occurs after the user taps on a suggestion. Recommend
+  /// Newly used notes are useless, and filter by text
+  /// which is already intact makes the pill row suddenly empty even though the user isn't
+  /// looking for anything.
+  bool _alreadyIntact(List<NoteHistory> list, _MatcherNote search) {
+    if (search.empty) return false;
+    return list.any((c) => c.catatan.toLowerCase() == search.kunci);
   }
 
-  Future<void> _bukaSemua(String ketikan) async {
-    final pilihan = await showModalBottomSheet<CatatanRiwayat>(
+  Future<void> _openAll(String typing) async {
+    final option = await showModalBottomSheet<NoteHistory>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _SemuaCatatan(
+      builder: (_) => _AllNote(
         tipe: widget.tipe,
-        kategoriId: widget.kategoriId,
-        labelKategori: (id) => _kategori(id)?.nama,
-        onKelola: _kelola,
-        awalCari: ketikan.trim(),
+        categoryId: widget.categoryId,
+        labelCategory: (id) => _category(id)?.nama,
+        onManage: _manage,
+        startSearch: typing.trim(),
       ),
     );
-    if (pilihan == null || !mounted) return;
-    widget.onPilih(pilihan.catatan, pilihan.kategoriId);
+    if (option == null || !mounted) return;
+    widget.onSelect(option.catatan, option.categoryId);
   }
 
-  /// Ubah atau hapus satu catatan.
+  /// Change or delete a record.
   ///
-  /// Catatan bukan entitas tersendiri: mengubahnya berarti mengganti teksnya
-  /// pada semua transaksi yang memakainya, dan menghapusnya berarti
-  /// mengosongkan catatan itu. Karena keduanya menyentuh riwayat, jumlah
-  /// transaksi yang terpengaruh disebut lebih dulu.
-  Future<void> _kelola(CatatanRiwayat c) async {
-    final aksi = await showModalBottomSheet<String>(
+  /// Notes are not separate entities: changing them means changing their text
+  /// on all transactions that use it, and deleting it means
+  /// clear the note. Because both touch history, amounts
+  /// Affected transactions are mentioned first.
+  Future<void> _manage(NoteHistory c) async {
+    final action = await showModalBottomSheet<String>(
       context: context,
       useSafeArea: true,
       builder: (context) => SafeArea(
@@ -1012,60 +1005,60 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
         ),
       ),
     );
-    if (!mounted || aksi == null) return;
+    if (!mounted || action == null) return;
 
-    if (aksi == 'ubah') {
-      await _ubahCatatan(c);
+    if (action == 'ubah') {
+      await _editNote(c);
     } else {
-      await _hapusCatatan(c);
+      await _deleteNote(c);
     }
   }
 
-  Future<void> _ubahCatatan(CatatanRiwayat c) async {
+  Future<void> _editNote(NoteHistory c) async {
     final baru = await showDialog<String>(
       context: context,
-      builder: (_) => _DialogUbahCatatan(awal: c.catatan),
+      builder: (_) => _DialogEditNote(start: c.catatan),
     );
     if (!mounted || baru == null || baru.isEmpty || baru == c.catatan) return;
 
     final repo = await ref.read(transactionRepositoryProvider.future);
-    final jumlah = await repo.gantiCatatan(
+    final amount = await repo.replaceNote(
       lama: c.catatan,
       baru: baru,
       tipe: widget.tipe,
     );
     if (!mounted) return;
 
-    // Kolom yang sedang berisi teks lama ikut diperbarui, supaya yang tersimpan
-    // tidak berbeda dengan yang terlihat.
+    // Columns that currently contain old text are also updated, so that they are saved
+    // no different from what it looks like.
     if (widget.catatan.text.trim() == c.catatan) {
-      widget.onPilih(baru, c.kategoriId);
+      widget.onSelect(baru, c.categoryId);
     }
-    if (jumlah > 0) {
+    if (amount > 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Catatan diubah pada $jumlah transaksi.')),
+        SnackBar(content: Text('Catatan diubah pada $amount transaksi.')),
       );
     }
   }
 
-  Future<void> _hapusCatatan(CatatanRiwayat c) async {
+  Future<void> _deleteNote(NoteHistory c) async {
     final repo = await ref.read(transactionRepositoryProvider.future);
-    final jumlah = await repo.jumlahCatatan(c.catatan, tipe: widget.tipe);
+    final amount = await repo.amountNote(c.catatan, tipe: widget.tipe);
     if (!mounted) return;
 
-    // Memakai konfirmasi bersama supaya bentuk dialognya sama dengan
-    // penghapusan lain di aplikasi ini.
-    final yakin = await konfirmasiSederhana(
+    // Use mutual confirmation so that the form of the dialogue is the same as
+    // other deletions in this app.
+    final yakin = await confirmSimple(
       context,
-      judul: 'Hapus catatan "${c.catatan}"?',
-      pesan: jumlah == 0
+      title: 'Hapus catatan "${c.catatan}"?',
+      message: amount == 0
           ? 'Catatan ini tidak dipakai transaksi mana pun.'
-          : 'Dipakai $jumlah transaksi. Catatannya dikosongkan; nominal, '
+          : 'Dipakai $amount transaksi. Catatannya dikosongkan; nominal, '
                 'dompet, kategori, dan tanggalnya tidak berubah.',
     );
     if (!yakin || !mounted) return;
 
-    await repo.hapusCatatan(c.catatan, tipe: widget.tipe);
+    await repo.deleteNote(c.catatan, tipe: widget.tipe);
     if (!mounted) return;
     if (widget.catatan.text.trim() == c.catatan) {
       widget.catatan.text = '';
@@ -1078,28 +1071,28 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
     final saran =
         ref
             .watch(
-              catatanRiwayatProvider((
+              noteHistoryProvider((
                 tipe: widget.tipe,
-                kategoriId: widget.kategoriId,
+                categoryId: widget.categoryId,
               )),
             )
             .value ??
-        const <CatatanRiwayat>[];
+        const <NoteHistory>[];
     if (saran.isEmpty) return const SizedBox.shrink();
 
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: widget.catatan,
       builder: (context, nilai, _) {
-        final cari = _PencocokCatatan(nilai.text);
-        final menyaring = !cari.kosong && !_sudahUtuh(saran, cari);
-        final cocok = menyaring ? _saring(saran, cari) : saran;
-        // Tanpa hasil, deret tidak dikosongkan: pengguna yang memutuskan memilih
-        // manual tetap butuh pil untuk diketuk. Yang ditampilkan adalah catatan
-        // terbaru, dengan satu baris keterangan supaya jelas pil itu bukan hasil
-        // pencarian.
-        final tanpaHasil = menyaring && cocok.isEmpty;
-        final urut = tanpaHasil ? saran : cocok;
-        final tampil = urut.take(_tampilAwal).toList();
+        final search = _MatcherNote(nilai.text);
+        final filtering = !search.empty && !_alreadyIntact(saran, search);
+        final suitable = filtering ? _filterOut(saran, search) : saran;
+        // With no results, the series is not cleared: the user decides to choose
+        // manual still requires the pill to be tapped. What is displayed is a note
+        // latest, with one line of information to make it clear the pills are not results
+        // search.
+        final withoutResults = filtering && suitable.isEmpty;
+        final sort = withoutResults ? saran : suitable;
+        final visible = sort.take(_visibleStart).toList();
 
         return Padding(
           padding: const EdgeInsets.only(top: Spacing.sm),
@@ -1107,12 +1100,14 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                menyaring && !tanpaHasil ? 'Saran catatan' : 'Catatan terakhir',
+                filtering && !withoutResults
+                    ? 'Saran catatan'
+                    : 'Catatan terakhir',
                 style: tema.textTheme.labelSmall?.copyWith(
                   color: tema.colorScheme.onSurfaceVariant,
                 ),
               ),
-              if (tanpaHasil) ...[
+              if (withoutResults) ...[
                 const SizedBox(height: Spacing.xs),
                 Text(
                   'Tidak ada catatan yang cocok. Berikut catatan terbaru.',
@@ -1122,34 +1117,34 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
                 ),
               ],
               const SizedBox(height: Spacing.xs),
-              // Satu baris yang digeser menyamping. Tingginya mengikuti isi,
-              // bukan angka tetap: dengan huruf sistem diperbesar, pil yang
-              // lebih tinggi akan terpotong kalau barisnya dipatok. Karena
-              // hanya sepuluh pil yang tampil, semua bisa dibangun sekaligus
-              // tanpa biaya berarti.
+              // One line shifted sideways. The height follows the content,
+              // not a fixed number: with enlarged system letters, the pill is
+              // higher will be cut if the row is pegged. Because
+              // only ten pills appear, all can be built at once
+              // without significant costs.
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (var i = 0; i < tampil.length; i++) ...[
+                    for (var i = 0; i < visible.length; i++) ...[
                       if (i > 0) const SizedBox(width: Spacing.sm),
                       GestureDetector(
-                        // Tekan lama = kelola catatan. Ketukan biasa tetap
-                        // mengisi kolom, jadi tidak ada tombol tambahan.
-                        onLongPress: () => _kelola(tampil[i]),
+                        // Long press = manage notes. The regular beat remains
+                        // fill in the fields, so there are no extra buttons.
+                        onLongPress: () => _manage(visible[i]),
                         child: ActionChip(
-                          avatar: _avatar(tampil[i]),
+                          avatar: _avatar(visible[i]),
                           label: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 160),
                             child: Text(
-                              tampil[i].catatan,
+                              visible[i].catatan,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          onPressed: () => widget.onPilih(
-                            tampil[i].catatan,
-                            tampil[i].kategoriId,
+                          onPressed: () => widget.onSelect(
+                            visible[i].catatan,
+                            visible[i].categoryId,
                           ),
                         ),
                       ),
@@ -1158,14 +1153,14 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
                 ),
               ),
               TextButton(
-                onPressed: () => _bukaSemua(tanpaHasil ? '' : cari.kunci),
+                onPressed: () => _openAll(withoutResults ? '' : search.kunci),
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
                 ),
                 child: Text(
-                  menyaring && !tanpaHasil
-                      ? 'Cari "${cari.kunci}" di semua catatan (${saran.length})'
+                  filtering && !withoutResults
+                      ? 'Cari "${search.kunci}" di semua catatan (${saran.length})'
                       : 'Semua catatan (${saran.length})',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1178,25 +1173,25 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
     );
   }
 
-  /// Ikon kategori milik catatan itu.
+  /// The category icon that note belongs to.
   ///
-  /// Selalu ditampilkan, termasuk saat kategori sudah dipilih: menyembunyikannya
-  /// membuat tampilan berubah sendiri hanya karena satu pil diketuk, dan ikonnya
-  /// tetap berguna sebagai penanda konteks tiap catatan. Pil tanpa ikon juga
-  /// membuat deretan terlihat tidak rata, jadi selalu ada ikon pengganti.
-  Widget _avatar(CatatanRiwayat c) {
-    final kategori = _kategori(c.kategoriId);
+  /// Always displayed, including when a category is selected: hides it
+  /// makes the display change itself just because one pill is tapped, and the icon
+  /// still useful as a context marker for each note. Pills without icons too
+  /// makes the row look uneven, so there's always a replacement icon.
+  Widget _avatar(NoteHistory c) {
+    final category = _category(c.categoryId);
 
-    // Catatan pemindahan dana tidak berkategori.
-    if (c.kategoriId == null) {
+    // Uncategorized fund transfer records.
+    if (c.categoryId == null) {
       return const CircleAvatar(
         backgroundColor: Color(0x1AFFFFFF),
         child: Icon(Icons.swap_horiz, size: 14),
       );
     }
 
-    // Kategori sudah dihapus tetapi catatannya masih tersimpan sebagai riwayat.
-    if (kategori == null) {
+    // The category has been deleted but the record is still saved as history.
+    if (category == null) {
       return const CircleAvatar(
         backgroundColor: Color(0x1AFFFFFF),
         child: Icon(Icons.label_outline, size: 14),
@@ -1204,38 +1199,38 @@ class _SaranCatatanState extends ConsumerState<_SaranCatatan> {
     }
 
     return CircleAvatar(
-      backgroundColor: Color(kategori.warna).withValues(alpha: 0.16),
+      backgroundColor: Color(category.warna).withValues(alpha: 0.16),
       child: Icon(
-        ikonDari(kategori.ikon),
+        iconFrom(category.ikon),
         size: 14,
-        color: Color(kategori.warna),
+        color: Color(category.warna),
       ),
     );
   }
 }
 
-/// Dialog ubah catatan.
+/// Change note dialog.
 ///
-/// Controller dimiliki dialog, bukan pemanggilnya: kalau pemanggil yang
-/// membuangnya, field masih membangun ulang selama animasi tutup dan Flutter
-/// melempar "controller used after being disposed".
-class _DialogUbahCatatan extends StatefulWidget {
-  const _DialogUbahCatatan({required this.awal});
+/// The controller belongs to the dialog, not the caller: if the caller does
+/// throw it away, the field still rebuilds during the close and Flutter animations
+/// throws "controller used after being disposed".
+class _DialogEditNote extends StatefulWidget {
+  const _DialogEditNote({required this.start});
 
-  final String awal;
+  final String start;
 
   @override
-  State<_DialogUbahCatatan> createState() => _DialogUbahCatatanState();
+  State<_DialogEditNote> createState() => _DialogEditNoteState();
 }
 
-class _DialogUbahCatatanState extends State<_DialogUbahCatatan> {
-  late final TextEditingController _teks = TextEditingController(
-    text: widget.awal,
+class _DialogEditNoteState extends State<_DialogEditNote> {
+  late final TextEditingController _text = TextEditingController(
+    text: widget.start,
   );
 
   @override
   void dispose() {
-    _teks.dispose();
+    _text.dispose();
     super.dispose();
   }
 
@@ -1244,7 +1239,7 @@ class _DialogUbahCatatanState extends State<_DialogUbahCatatan> {
     return AlertDialog(
       title: const Text('Ubah catatan'),
       content: TextField(
-        controller: _teks,
+        controller: _text,
         autofocus: true,
         maxLength: 200,
         decoration: const InputDecoration(labelText: 'Catatan'),
@@ -1256,7 +1251,7 @@ class _DialogUbahCatatanState extends State<_DialogUbahCatatan> {
           child: const Text('Batal'),
         ),
         FilledButton(
-          onPressed: () => Navigator.of(context).pop(_teks.text.trim()),
+          onPressed: () => Navigator.of(context).pop(_text.text.trim()),
           child: const Text('Simpan'),
         ),
       ],
@@ -1264,63 +1259,63 @@ class _DialogUbahCatatanState extends State<_DialogUbahCatatan> {
   }
 }
 
-/// Daftar lengkap catatan, bisa dicari, digulir, dan dikelola.
+/// Complete list of notes, searchable, scrollable and manageable.
 ///
-/// Menonton provider sendiri supaya hasil ubah/hapus langsung terlihat tanpa
-/// menutup lembar.
-class _SemuaCatatan extends ConsumerStatefulWidget {
-  const _SemuaCatatan({
+/// Watch the provider yourself so that the results of changes/deletion are immediately visible without
+/// close the sheet.
+class _AllNote extends ConsumerStatefulWidget {
+  const _AllNote({
     required this.tipe,
-    required this.kategoriId,
-    required this.labelKategori,
-    required this.onKelola,
-    this.awalCari = '',
+    required this.categoryId,
+    required this.labelCategory,
+    required this.onManage,
+    this.startSearch = '',
   });
 
   final String tipe;
-  final String? kategoriId;
-  final String? Function(String? kategoriId) labelKategori;
-  final Future<void> Function(CatatanRiwayat catatan) onKelola;
+  final String? categoryId;
+  final String? Function(String? categoryId) labelCategory;
+  final Future<void> Function(NoteHistory catatan) onManage;
 
-  /// Kata kunci yang sudah diketik di kolom catatan, supaya membuka lembar ini
-  /// melanjutkan pencarian yang sama, bukan memulai dari nol.
-  final String awalCari;
+  /// Keywords that have been typed in the notes column, in order to open this sheet
+  /// continuing the same search, not starting from zero.
+  final String startSearch;
 
   @override
-  ConsumerState<_SemuaCatatan> createState() => _SemuaCatatanState();
+  ConsumerState<_AllNote> createState() => _AllNoteState();
 }
 
-class _SemuaCatatanState extends ConsumerState<_SemuaCatatan> {
-  late final TextEditingController _kolom = TextEditingController(
-    text: widget.awalCari,
+class _AllNoteState extends ConsumerState<_AllNote> {
+  late final TextEditingController _column = TextEditingController(
+    text: widget.startSearch,
   );
-  late String _cari = widget.awalCari;
+  late String _search = widget.startSearch;
 
   @override
   void dispose() {
-    _kolom.dispose();
+    _column.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final semua =
+    final all =
         ref
             .watch(
-              catatanRiwayatProvider((
+              noteHistoryProvider((
                 tipe: widget.tipe,
-                kategoriId: widget.kategoriId,
+                categoryId: widget.categoryId,
               )),
             )
             .value ??
-        const <CatatanRiwayat>[];
-    // Aturan pencocokan yang sama dengan panel saran, supaya satu kata kunci
-    // berarti sama di kedua tempat.
-    final cari = _PencocokCatatan(_cari);
-    final hasil = [
-      for (final c in semua)
-        if (cari.peringkat(c.catatan) >= 0) c,
+        const <NoteHistory>[];
+    // Same matching rules as the suggestion panel, so one keyword
+    // means the same in both places.
+    final search = _MatcherNote(_search);
+    final results = [
+      for (final c in all)
+        if (search.ranking(c.catatan) >= 0) c,
     ];
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -1336,17 +1331,17 @@ class _SemuaCatatanState extends ConsumerState<_SemuaCatatan> {
           Text('Semua catatan', style: tema.textTheme.titleMedium),
           const SizedBox(height: Spacing.sm),
           TextField(
-            controller: _kolom,
+            controller: _column,
             autofocus: false,
             decoration: const InputDecoration(
               labelText: 'Cari catatan',
               prefixIcon: Icon(Icons.search),
             ),
-            onChanged: (nilai) => setState(() => _cari = nilai),
+            onChanged: (nilai) => setState(() => _search = nilai),
           ),
           const SizedBox(height: Spacing.sm),
           Flexible(
-            child: hasil.isEmpty
+            child: results.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.all(Spacing.lg),
                     child: Text(
@@ -1357,18 +1352,18 @@ class _SemuaCatatanState extends ConsumerState<_SemuaCatatan> {
                   )
                 : ListView.builder(
                     shrinkWrap: true,
-                    itemCount: hasil.length,
+                    itemCount: results.length,
                     itemBuilder: (context, i) {
-                      final c = hasil[i];
-                      final nama = widget.labelKategori(c.kategoriId);
+                      final c = results[i];
+                      final nama = widget.labelCategory(c.categoryId);
                       return ListTile(
                         dense: true,
-                        // Bawaan ListTile menyisakan 16 dp lagi di luar kotak
-                        // sentuh 48 dp, sehingga titik tiga tampak menjorok ke
-                        // tengah dan tidak rata kanan dengan kolom lain. Sisi
-                        // kanan dirapatkan; kotak sentuhnya tetap 48 dp dan
-                        // tetap menempel di tepi, jadi tidak ada target sentuh
-                        // yang mengecil.
+                        // ListTile's default leaves another 16 dp out of the box
+                        // touch 48 dp, so that the three dots appear indented
+                        // middle and not aligned right with other columns. Side
+                        // right closed; the touch box remains 48 dp and
+                        // stays attached to the edge, so there are no touch targets
+                        // which is shrinking.
                         contentPadding: const EdgeInsetsDirectional.only(
                           start: Spacing.lg,
                           end: Spacing.xs,
@@ -1382,10 +1377,10 @@ class _SemuaCatatanState extends ConsumerState<_SemuaCatatan> {
                         trailing: IconButton(
                           tooltip: 'Ubah atau hapus catatan',
                           icon: const Icon(Icons.more_vert),
-                          onPressed: () => widget.onKelola(c),
+                          onPressed: () => widget.onManage(c),
                         ),
                         onTap: () => Navigator.of(context).pop(c),
-                        onLongPress: () => widget.onKelola(c),
+                        onLongPress: () => widget.onManage(c),
                       );
                     },
                   ),
@@ -1396,17 +1391,17 @@ class _SemuaCatatanState extends ConsumerState<_SemuaCatatan> {
   }
 }
 
-/// Ajakan membuat dompet saat dompetnya belum ada.
+/// Invitation to make a wallet when the wallet doesn't exist yet.
 ///
-/// Tanpa dompet, transaksi tidak bisa disimpan — jadi keadaan kosong di sini
-/// harus memberi jalan keluar, bukan sekadar keterangan. Panduan lama menyuruh
-/// "buat dompet dulu di Beranda", padahal Beranda tidak punya pembuatan dompet;
-/// tombol ini langsung membuka formulir dompet yang sebenarnya.
-class _BelumAdaDompet extends StatelessWidget {
-  const _BelumAdaDompet({required this.onBuat, this.pesan});
+/// Without a wallet, transactions can't be stored — so it's a blank state here
+/// must provide a way out, not just information. The old guide said
+/// "make a wallet first on Home", even though Home doesn't have wallet creation;
+/// this button directly opens the actual wallet form.
+class _NotYetAvailableWallet extends StatelessWidget {
+  const _NotYetAvailableWallet({required this.onCreate, this.message});
 
-  final VoidCallback onBuat;
-  final String? pesan;
+  final VoidCallback onCreate;
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -1415,7 +1410,7 @@ class _BelumAdaDompet extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(Spacing.md),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(Radii.kontrol),
+        borderRadius: BorderRadius.circular(Radii.control),
         border: Border.all(color: tema.colorScheme.outlineVariant),
       ),
       child: Column(
@@ -1431,7 +1426,7 @@ class _BelumAdaDompet extends StatelessWidget {
               const SizedBox(width: Spacing.sm),
               Expanded(
                 child: Text(
-                  pesan ??
+                  message ??
                       'Belum ada dompet. Dompet dipakai untuk mencatat ke mana '
                           'uang masuk dan keluar.',
                   style: tema.textTheme.bodySmall,
@@ -1441,7 +1436,7 @@ class _BelumAdaDompet extends StatelessWidget {
           ),
           const SizedBox(height: Spacing.sm),
           FilledButton.icon(
-            onPressed: onBuat,
+            onPressed: onCreate,
             icon: const Icon(Icons.add),
             label: const Text('Buat dompet'),
           ),
@@ -1451,84 +1446,84 @@ class _BelumAdaDompet extends StatelessWidget {
   }
 }
 
-/// Dua deret dompet untuk transfer: asal dan tujuan.
+/// Two wallet rows for transfers: origin and destination.
 ///
-/// Dompet yang sudah dipilih sebagai asal tidak muncul lagi di tujuan, jadi
-/// dana tidak mungkin dipindahkan ke dompet yang sama.
-/// Daftar sumber dana: dompet, dan pada pengeluaran, target tabungan.
+/// The wallet that has been selected as the origin no longer appears at the destination, so
+/// it is not possible to transfer funds to the same wallet.
+/// List of sources of funds: wallet, and on expenses, savings target.
 ///
-/// Bentuknya baris berlabel, bukan deret chip. Nama panjang tidak memotong
-/// baris, saldo tiap sumber terlihat, dan dompet tidak lagi tercampur target
-/// tabungan tanpa penjelasan.
+/// The form is a row of labels, not a row of chips. Long names don't cut it
+/// line, the balance of each source is visible, and wallets are no longer mixed with targets
+/// savings without explanation.
 ///
-/// Kelompoknya bisa dilipat. Dompet terbuka karena hampir semua transaksi
-/// dibayar dari sana; target tabungan terlipat karena hanya sesekali dipakai
-/// sebagai sumber pengeluaran. Dengan begitu daftar tidak memaksa menggulir
-/// panjang sebelum sampai ke kategori.
-class _SumberDana extends StatefulWidget {
-  const _SumberDana({
-    required this.dompet,
-    required this.saldoDompet,
-    required this.tabungan,
-    required this.sisaTabungan,
+/// The group can be folded. The wallet is open for almost all transactions
+/// get paid from there; savings targets folded because they were only used occasionally
+/// as a source of expenditure. That way the list doesn't force scrolling
+/// long before getting to the categories.
+class _SourceFund extends StatefulWidget {
+  const _SourceFund({
+    required this.wallet,
+    required this.balanceWallet,
+    required this.savings,
+    required this.remainingSavings,
     required this.walletId,
     required this.goalId,
-    required this.onBuatDompet,
-    required this.onPilihDompet,
-    required this.onPilihTabungan,
+    required this.onCreateWallet,
+    required this.onSelectWallet,
+    required this.onSelectSavings,
   });
 
-  final AsyncValue<List<Dompet>> dompet;
-  final Map<String, int> saldoDompet;
-  final List<TargetTabungan> tabungan;
-  final Map<String, int> sisaTabungan;
+  final AsyncValue<List<Wallet>> wallet;
+  final Map<String, int> balanceWallet;
+  final List<SavingsGoal> savings;
+  final Map<String, int> remainingSavings;
   final String? walletId;
   final String? goalId;
-  final VoidCallback onBuatDompet;
-  final ValueChanged<Dompet> onPilihDompet;
-  final ValueChanged<TargetTabungan> onPilihTabungan;
+  final VoidCallback onCreateWallet;
+  final ValueChanged<Wallet> onSelectWallet;
+  final ValueChanged<SavingsGoal> onSelectSavings;
 
   @override
-  State<_SumberDana> createState() => _SumberDanaState();
+  State<_SourceFund> createState() => _SourceFundState();
 }
 
-class _SumberDanaState extends State<_SumberDana> {
-  bool _dompetTerbuka = true;
-  late bool _tabunganTerbuka = widget.goalId != null;
+class _SourceFundState extends State<_SourceFund> {
+  bool _walletOpen = true;
+  late bool _savingsOpen = widget.goalId != null;
 
   @override
-  void didUpdateWidget(covariant _SumberDana lama) {
+  void didUpdateWidget(covariant _SourceFund lama) {
     super.didUpdateWidget(lama);
-    // Sumber tabungan bisa terpilih dari isian suara atau transaksi lama;
-    // kelompoknya harus terbuka supaya pilihannya terlihat.
+    // The source of savings can be selected from voting or old transactions;
+    // the group must be open so that its choices are visible.
     if (widget.goalId != null && widget.goalId != lama.goalId) {
-      _tabunganTerbuka = true;
+      _savingsOpen = true;
     }
   }
 
-  // Saat terbuka cukup jumlahnya: nama pilihan sudah ada di barisnya, dan
-  // mengulanginya di kepala kelompok membuat nama muncul dua kali. Saat
-  // terlipat, nama pilihan itulah satu-satunya petunjuk yang tersisa.
-  String _ringkasanDompet(List<Dompet> daftar, bool terbuka) {
-    final jumlah = daftar.length == 1 ? '1 dompet' : '${daftar.length} dompet';
-    if (terbuka) return jumlah;
-    for (final d in daftar) {
+  // When open there are enough of them: the name of the option is already on the line, and
+  // repeating it at the head of the group makes the name appear twice. Moment
+  // folded, the name of the choice is the only clue remaining.
+  String _summaryWallet(List<Wallet> list, bool open) {
+    final amount = list.length == 1 ? '1 dompet' : '${list.length} dompet';
+    if (open) return amount;
+    for (final d in list) {
       if (d.id == widget.walletId) return d.nama;
     }
-    return jumlah;
+    return amount;
   }
 
-  String _ringkasanTabungan(bool terbuka) {
-    final jumlah = widget.tabungan.length == 1
+  String _summarySavings(bool open) {
+    final amount = widget.savings.length == 1
         ? '1 target'
-        : '${widget.tabungan.length} target';
-    if (terbuka) return jumlah;
-    for (final t in widget.tabungan) {
+        : '${widget.savings.length} target';
+    if (open) return amount;
+    for (final t in widget.savings) {
       if (t.id == widget.goalId) {
         return t.nama.isNotEmpty ? t.nama : 'Tabungan';
       }
     }
-    return jumlah;
+    return amount;
   }
 
   @override
@@ -1539,58 +1534,57 @@ class _SumberDanaState extends State<_SumberDana> {
       children: [
         Text('Sumber dana', style: tema.textTheme.labelMedium),
         const SizedBox(height: Spacing.sm),
-        widget.dompet.when(
+        widget.wallet.when(
           loading: () => const LinearProgressIndicator(),
           error: (_, _) => const Text('Sumber dana tidak dapat dimuat.'),
-          data: (daftar) {
-            if (daftar.isEmpty) {
-              return _BelumAdaDompet(onBuat: widget.onBuatDompet);
+          data: (list) {
+            if (list.isEmpty) {
+              return _NotYetAvailableWallet(onCreate: widget.onCreateWallet);
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _GrupSumber(
-                  judul: 'Dompet',
-                  ringkasan: _ringkasanDompet(daftar, _dompetTerbuka),
-                  terbuka: _dompetTerbuka,
-                  onToggle: () =>
-                      setState(() => _dompetTerbuka = !_dompetTerbuka),
-                  kartu: _KartuPilihan(
-                    baris: [
-                      for (final d in daftar)
-                        _BarisSumber(
+                _GroupSource(
+                  title: 'Dompet',
+                  summary: _summaryWallet(list, _walletOpen),
+                  open: _walletOpen,
+                  onToggle: () => setState(() => _walletOpen = !_walletOpen),
+                  card: _CardOption(
+                    row: [
+                      for (final d in list)
+                        _RowSource(
                           nama: d.nama,
-                          ikon: ikonDari(d.ikon),
+                          ikon: iconFrom(d.ikon),
                           warna: Color(d.warna),
-                          keterangan: widget.saldoDompet[d.id] == null
+                          description: widget.balanceWallet[d.id] == null
                               ? null
-                              : formatRupiah(widget.saldoDompet[d.id]!),
-                          aktif: widget.walletId == d.id,
-                          onTap: () => widget.onPilihDompet(d),
+                              : formatRupiah(widget.balanceWallet[d.id]!),
+                          active: widget.walletId == d.id,
+                          onTap: () => widget.onSelectWallet(d),
                         ),
                     ],
                   ),
                 ),
-                if (widget.tabungan.isNotEmpty) ...[
+                if (widget.savings.isNotEmpty) ...[
                   const SizedBox(height: Spacing.sm),
-                  _GrupSumber(
-                    judul: 'Target tabungan',
-                    ringkasan: _ringkasanTabungan(_tabunganTerbuka),
-                    terbuka: _tabunganTerbuka,
+                  _GroupSource(
+                    title: 'Target tabungan',
+                    summary: _summarySavings(_savingsOpen),
+                    open: _savingsOpen,
                     onToggle: () =>
-                        setState(() => _tabunganTerbuka = !_tabunganTerbuka),
-                    kartu: _KartuPilihan(
-                      baris: [
-                        for (final t in widget.tabungan)
-                          _BarisSumber(
+                        setState(() => _savingsOpen = !_savingsOpen),
+                    card: _CardOption(
+                      row: [
+                        for (final t in widget.savings)
+                          _RowSource(
                             nama: t.nama.isNotEmpty ? t.nama : 'Tabungan',
-                            ikon: ikonDari(t.ikon),
+                            ikon: iconFrom(t.ikon),
                             warna: Color(t.warna),
-                            keterangan: formatRupiah(
-                              widget.sisaTabungan[t.id] ?? 0,
+                            description: formatRupiah(
+                              widget.remainingSavings[t.id] ?? 0,
                             ),
-                            aktif: widget.goalId == t.id,
-                            onTap: () => widget.onPilihTabungan(t),
+                            active: widget.goalId == t.id,
+                            onTap: () => widget.onSelectSavings(t),
                           ),
                       ],
                     ),
@@ -1605,23 +1599,23 @@ class _SumberDanaState extends State<_SumberDana> {
   }
 }
 
-/// Satu kelompok pilihan yang bisa dilipat, dengan ringkasan di kepala.
-class _GrupSumber extends StatelessWidget {
-  const _GrupSumber({
-    required this.judul,
-    required this.ringkasan,
-    required this.terbuka,
+/// One group of collapsible options, with a summary at the head.
+class _GroupSource extends StatelessWidget {
+  const _GroupSource({
+    required this.title,
+    required this.summary,
+    required this.open,
     required this.onToggle,
-    required this.kartu,
+    required this.card,
   });
 
-  final String judul;
+  final String title;
 
-  /// Isi singkat saat terlipat: nama pilihan aktif, atau jumlah sumber.
-  final String ringkasan;
-  final bool terbuka;
+  /// Short content when folded: name of active option, or number of sources.
+  final String summary;
+  final bool open;
   final VoidCallback onToggle;
-  final Widget kartu;
+  final Widget card;
 
   @override
   Widget build(BuildContext context) {
@@ -1631,22 +1625,20 @@ class _GrupSumber extends StatelessWidget {
       children: [
         Semantics(
           button: true,
-          expanded: terbuka,
+          expanded: open,
           child: InkWell(
             onTap: onToggle,
-            borderRadius: BorderRadius.circular(Radii.kontrol),
+            borderRadius: BorderRadius.circular(Radii.control),
             child: Container(
-              constraints: const BoxConstraints(
-                minHeight: Spacing.targetSentuh,
-              ),
+              constraints: const BoxConstraints(minHeight: Spacing.targetTouch),
               padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
               child: Row(
                 children: [
-                  Text(judul, style: tema.textTheme.labelMedium),
+                  Text(title, style: tema.textTheme.labelMedium),
                   const SizedBox(width: Spacing.sm),
                   Expanded(
                     child: Text(
-                      ringkasan,
+                      summary,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
@@ -1655,7 +1647,7 @@ class _GrupSumber extends StatelessWidget {
                   ),
                   const SizedBox(width: Spacing.xs),
                   Icon(
-                    terbuka ? Icons.expand_less : Icons.expand_more,
+                    open ? Icons.expand_less : Icons.expand_more,
                     size: 20,
                     color: tema.colorScheme.onSurfaceVariant,
                   ),
@@ -1664,21 +1656,21 @@ class _GrupSumber extends StatelessWidget {
             ),
           ),
         ),
-        if (terbuka)
+        if (open)
           Padding(
             padding: const EdgeInsets.only(top: Spacing.xs),
-            child: kartu,
+            child: card,
           ),
       ],
     );
   }
 }
 
-/// Kartu berisi baris pilihan yang dipisah garis tipis.
-class _KartuPilihan extends StatelessWidget {
-  const _KartuPilihan({required this.baris});
+/// The card contains rows of options separated by thin lines.
+class _CardOption extends StatelessWidget {
+  const _CardOption({required this.row});
 
-  final List<Widget> baris;
+  final List<Widget> row;
 
   @override
   Widget build(BuildContext context) {
@@ -1691,9 +1683,9 @@ class _KartuPilihan extends StatelessWidget {
       ),
       child: Column(
         children: [
-          for (var i = 0; i < baris.length; i++) ...[
+          for (var i = 0; i < row.length; i++) ...[
             if (i > 0) const Divider(height: 1),
-            baris[i],
+            row[i],
           ],
         ],
       ),
@@ -1701,41 +1693,41 @@ class _KartuPilihan extends StatelessWidget {
   }
 }
 
-/// Satu baris pilihan: ikon berwarna, nama, keterangan angka, tanda pilih.
+/// One row of options: colored icon, name, number description, select mark.
 ///
-/// Penanda pilihan memakai bahasa yang sama dengan petak kategori (latar
-/// `primaryContainer` dan centang `primary`), jadi satu layar tidak punya dua
-/// arti "terpilih".
-class _BarisSumber extends StatelessWidget {
-  const _BarisSumber({
+/// Select markers use the same language as the category tiles (background
+/// `primaryContainer` and check `primary`), so one screen doesn't have two
+/// meaning "chosen".
+class _RowSource extends StatelessWidget {
+  const _RowSource({
     required this.nama,
     required this.ikon,
     required this.warna,
-    required this.aktif,
+    required this.active,
     required this.onTap,
-    this.keterangan,
+    this.description,
   });
 
   final String nama;
   final IconData ikon;
   final Color warna;
-  final String? keterangan;
-  final bool aktif;
+  final String? description;
+  final bool active;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     return Semantics(
-      selected: aktif,
+      selected: active,
       button: true,
       child: Material(
-        color: aktif ? tema.colorScheme.primaryContainer : Colors.transparent,
+        color: active ? tema.colorScheme.primaryContainer : Colors.transparent,
         child: InkWell(
           onTap: onTap,
           child: Container(
             constraints: const BoxConstraints(
-              minHeight: Spacing.targetSentuh + 8,
+              minHeight: Spacing.targetTouch + 8,
             ),
             padding: const EdgeInsets.symmetric(
               horizontal: Spacing.md,
@@ -1761,20 +1753,20 @@ class _BarisSumber extends StatelessWidget {
                     style: tema.textTheme.bodyMedium,
                   ),
                 ),
-                if (keterangan != null) ...[
+                if (description != null) ...[
                   const SizedBox(width: Spacing.sm),
                   Text(
-                    keterangan!,
+                    description!,
                     maxLines: 1,
                     style: tema.textTheme.labelMedium,
                   ),
                 ],
                 const SizedBox(width: Spacing.sm),
-                // Lebar tetap supaya angka di semua baris rata kanan.
+                // Fixed width so that numbers in all rows are aligned to the right.
                 SizedBox(
                   width: 18,
                   height: 18,
-                  child: aktif
+                  child: active
                       ? Icon(
                           Icons.check,
                           size: 18,
@@ -1791,24 +1783,24 @@ class _BarisSumber extends StatelessWidget {
   }
 }
 
-class _DompetTransfer extends StatelessWidget {
-  const _DompetTransfer({
-    required this.dompet,
-    required this.saldoDompet,
-    required this.dari,
-    required this.ke,
-    required this.onDari,
-    required this.onKe,
-    required this.onBuatDompet,
+class _WalletTransfer extends StatelessWidget {
+  const _WalletTransfer({
+    required this.wallet,
+    required this.balanceWallet,
+    required this.from,
+    required this.to,
+    required this.onFrom,
+    required this.onTo,
+    required this.onCreateWallet,
   });
 
-  final AsyncValue<List<Dompet>> dompet;
-  final Map<String, int> saldoDompet;
-  final String? dari;
-  final String? ke;
-  final ValueChanged<String> onDari;
-  final ValueChanged<String> onKe;
-  final VoidCallback onBuatDompet;
+  final AsyncValue<List<Wallet>> wallet;
+  final Map<String, int> balanceWallet;
+  final String? from;
+  final String? to;
+  final ValueChanged<String> onFrom;
+  final ValueChanged<String> onTo;
+  final VoidCallback onCreateWallet;
 
   @override
   Widget build(BuildContext context) {
@@ -1818,46 +1810,46 @@ class _DompetTransfer extends StatelessWidget {
       children: [
         Text('Dari dompet', style: tema.textTheme.labelMedium),
         const SizedBox(height: Spacing.sm),
-        _deret(terpilih: dari, onPilih: onDari),
+        _series(chosen: from, onSelect: onFrom),
         const SizedBox(height: Spacing.xl),
         Text('Ke dompet', style: tema.textTheme.labelMedium),
         const SizedBox(height: Spacing.sm),
-        _deret(terpilih: ke, onPilih: onKe, kecuali: dari),
+        _series(chosen: to, onSelect: onTo, except: from),
       ],
     );
   }
 
-  Widget _deret({
-    required String? terpilih,
-    required ValueChanged<String> onPilih,
-    String? kecuali,
+  Widget _series({
+    required String? chosen,
+    required ValueChanged<String> onSelect,
+    String? except,
   }) {
-    return dompet.when(
+    return wallet.when(
       loading: () => const LinearProgressIndicator(),
       error: (_, _) => const Text('Dompet tidak dapat dimuat.'),
-      data: (daftar) {
-        if (daftar.length < 2) {
-          return _BelumAdaDompet(
-            onBuat: onBuatDompet,
-            pesan: daftar.isEmpty
+      data: (list) {
+        if (list.length < 2) {
+          return _NotYetAvailableWallet(
+            onCreate: onCreateWallet,
+            message: list.isEmpty
                 ? 'Belum ada dompet. Transfer butuh dua dompet.'
                 : 'Transfer butuh dua dompet. Buat satu dompet lagi untuk '
                       'melanjutkan.',
           );
         }
-        return _KartuPilihan(
-          baris: [
-            for (final d in daftar)
-              if (d.id != kecuali)
-                _BarisSumber(
+        return _CardOption(
+          row: [
+            for (final d in list)
+              if (d.id != except)
+                _RowSource(
                   nama: d.nama,
-                  ikon: ikonDari(d.ikon),
+                  ikon: iconFrom(d.ikon),
                   warna: Color(d.warna),
-                  keterangan: saldoDompet[d.id] == null
+                  description: balanceWallet[d.id] == null
                       ? null
-                      : formatRupiah(saldoDompet[d.id]!),
-                  aktif: terpilih == d.id,
-                  onTap: () => onPilih(d.id),
+                      : formatRupiah(balanceWallet[d.id]!),
+                  active: chosen == d.id,
+                  onTap: () => onSelect(d.id),
                 ),
           ],
         );
@@ -1866,40 +1858,40 @@ class _DompetTransfer extends StatelessWidget {
   }
 }
 
-/// Petak kategori dua kolom dengan lencana ikon dan tanda pilih.
-class _PetakKategori extends StatelessWidget {
-  const _PetakKategori({
-    required this.kategori,
-    required this.aktif,
+/// Two-column category grid with icon badges and select marks.
+class _PlotCategory extends StatelessWidget {
+  const _PlotCategory({
+    required this.category,
+    required this.active,
     required this.onTap,
   });
 
-  final Kategori kategori;
-  final bool aktif;
+  final Category category;
+  final bool active;
 
-  /// `null` berarti petak belum boleh dipakai; petak tampil redup.
+  /// `null` means the plot cannot be used yet; the plot appears dim.
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final warna = Color(kategori.warna);
+    final warna = Color(category.warna);
 
     return Opacity(
-      // Petak yang belum boleh dipakai tampil redup, bukan sekadar diam.
+      // Plots that have not been used appear dim, not just silent.
       opacity: onTap == null ? 0.45 : 1,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(Radii.kontrol),
+        borderRadius: BorderRadius.circular(Radii.control),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
           decoration: BoxDecoration(
-            color: aktif
+            color: active
                 ? tema.colorScheme.primaryContainer
                 : tema.colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(Radii.kontrol),
+            borderRadius: BorderRadius.circular(Radii.control),
             border: Border.all(
-              color: aktif
+              color: active
                   ? tema.colorScheme.primary
                   : tema.colorScheme.outline,
             ),
@@ -1913,18 +1905,18 @@ class _PetakKategori extends StatelessWidget {
                   color: warna.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(ikonDari(kategori.ikon), size: 15, color: warna),
+                child: Icon(iconFrom(category.ikon), size: 15, color: warna),
               ),
               const SizedBox(width: Spacing.sm),
               Expanded(
                 child: Text(
-                  kategori.nama,
+                  category.nama,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: tema.textTheme.bodySmall,
                 ),
               ),
-              if (aktif)
+              if (active)
                 Icon(Icons.check, size: 16, color: tema.colorScheme.primary),
             ],
           ),
@@ -1934,9 +1926,9 @@ class _PetakKategori extends StatelessWidget {
   }
 }
 
-/// Petak "Kategori baru" di ujung daftar kategori.
-class _PetakKategoriBaru extends StatelessWidget {
-  const _PetakKategoriBaru({required this.onTap});
+/// The "New category" tile at the end of the category list.
+class _PlotCategoryBaru extends StatelessWidget {
+  const _PlotCategoryBaru({required this.onTap});
 
   final VoidCallback onTap;
 
@@ -1945,11 +1937,11 @@ class _PetakKategoriBaru extends StatelessWidget {
     final tema = Theme.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.kontrol),
+      borderRadius: BorderRadius.circular(Radii.control),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(Radii.kontrol),
+          borderRadius: BorderRadius.circular(Radii.control),
           border: Border.all(color: tema.colorScheme.outline),
         ),
         child: Row(
@@ -1971,162 +1963,162 @@ class _PetakKategoriBaru extends StatelessWidget {
   }
 }
 
-/// Lembar rekam suara.
+/// Voice recording sheet.
 ///
-/// Hanya ada satu kendali: tombol mikrofon. Rekaman berhenti sendiri setelah
-/// pengguna diam, lalu lembar langsung ditutup dan formulir terisi — pengguna
-/// tidak perlu menekan "Selesai" untuk menyimpan ucapannya. Satu-satunya
-/// tombol lain adalah **Batal**.
-class _LembarSuara extends StatefulWidget {
-  const _LembarSuara({this.layanan});
+/// There's only one control: the microphone button. The recording stops itself after
+/// the user is silent, then the sheet is immediately closed and the form is filled in — user
+/// no need to press "Done" to save the speech. The only one
+/// another button is **Cancel**.
+class _SheetSound extends StatefulWidget {
+  const _SheetSound({this.service});
 
-  /// Mesin suara pengganti, hanya untuk pengujian.
-  final MesinSuara? layanan;
+  /// Replacement sound machine, just for testing.
+  final MachineSound? service;
 
   @override
-  State<_LembarSuara> createState() => _LembarSuaraState();
+  State<_SheetSound> createState() => _SheetSoundState();
 }
 
-class _LembarSuaraState extends State<_LembarSuara> {
-  // Satu mesin untuk seluruh aplikasi: `initialize()` cukup sekali dan status
-  // dari plugin tidak berpindah pemilik saat lembar dibuka ulang.
-  late final MesinSuara _layanan = widget.layanan ?? SpeechService.bersama;
+class _SheetSoundState extends State<_SheetSound> {
+  // One machine for all applications: `initialize()` just once and status
+  // from the plugin does not change owner when the sheet is reopened.
+  late final MachineSound _service = widget.service ?? SpeechService.together;
 
-  /// Pengaman tampilan: mesin suara boleh saja tidak sempat melapor selesai,
-  /// tetapi tombol tidak boleh terus terlihat merekam. Nilainya sama dengan
-  /// [SpeechService.batasDengar] supaya penjaga ini hanya menjadi jaring
-  /// pengaman, bukan menghentikan rekaman lebih awal.
-  static const Duration _batasMerekam = SpeechService.batasDengar;
+  /// Display security: the sound machine may not have time to report completion,
+  /// but the button should not continue to be visible recording. The value is the same as
+  /// [SpeechService.LimitListen] so that this guard just becomes a net
+  /// safety, instead of stopping the recording early.
+  static const Duration _limitRecord = SpeechService.limitListen;
 
-  String _teks = '';
-  String? _galat;
-  bool _merekam = false;
-  bool _siap = false;
-  Timer? _penjaga;
+  String _text = '';
+  String? _error;
+  bool _record = false;
+  bool _ready = false;
+  Timer? _guard;
 
-  /// Mencegah lembar ditutup dua kali: `berhenti()` juga memicu status selesai.
-  bool _ditutup = false;
+  /// Prevents sheet from being closed twice: `berhenti()` also triggers completed status.
+  bool _closed = false;
 
   @override
   void initState() {
     super.initState();
-    _siapkan();
+    _prepare();
   }
 
   @override
   void dispose() {
-    _penjaga?.cancel();
-    // Sesi yang masih berjalan wajib dilepas; tanpa ini sesi berikutnya
-    // ditolak pengenal tanpa kabar sehingga lembar terasa tidak merespons.
-    unawaited(_layanan.batalkan());
+    _guard?.cancel();
+    // Sessions that are still running must be released; without this the next session
+    // rejected identifier without news so the sheet feels unresponsive.
+    unawaited(_service.cancel());
     super.dispose();
   }
 
-  Future<void> _siapkan({bool langsungRekam = true}) async {
-    final ok = await _layanan.siapkan(
-      saatSelesai: _saatRekamanSelesai,
-      saatGalat: _saatGalat,
+  Future<void> _prepare({bool straightawayRecord = true}) async {
+    final ok = await _service.prepare(
+      momentDone: _momentRecordingDone,
+      momentError: _momentError,
     );
     if (!mounted) return;
 
     setState(() {
-      _siap = ok;
-      // Satu sumber teks: jangan menulis kalimat kedua untuk kegagalan yang sama.
-      if (!ok) _galat = SpeechService.pesanTidakSiap;
+      _ready = ok;
+      // One text source: do not write a second sentence for the same failure.
+      if (!ok) _error = SpeechService.messageNotReady;
     });
 
-    // Mikrofon langsung menyala: pengguna menekan tombol mic untuk berbicara,
-    // bukan untuk membaca panduan.
-    if (ok && langsungRekam) await _mulai();
+    // The microphone immediately turns on: the user presses the mic button to speak,
+    // not for reading guides.
+    if (ok && straightawayRecord) await _start();
   }
 
-  /// Menekan tombol saat merekam menghentikan rekaman lebih awal; kalau tidak
-  /// sedang merekam, rekaman baru dimulai.
-  Future<void> _ketukMikro() async {
-    if (_merekam) {
-      await _layanan.berhenti();
+  /// Pressing the button while recording stops the recording early; otherwise
+  /// is recording, a new recording starts.
+  Future<void> _tapMicro() async {
+    if (_record) {
+      await _service.stop();
       return;
     }
-    await _mulai();
+    await _start();
   }
 
-  Future<void> _mulai() async {
-    // Tombol tidak boleh diam saja. Kalau mesin suara belum siap, siapkan ulang
-    // sekali; bila tetap gagal, alasannya tampil di lembar.
-    if (!_siap) {
-      await _siapkan(langsungRekam: false);
-      if (!_siap) return;
+  Future<void> _start() async {
+    // Buttons should not stay still. If the sound machine is not ready, prepare it again
+    // once; If it still fails, the reason appears on the sheet.
+    if (!_ready) {
+      await _prepare(straightawayRecord: false);
+      if (!_ready) return;
     }
 
     setState(() {
-      _merekam = true;
-      _galat = null;
-      _teks = '';
+      _record = true;
+      _error = null;
+      _text = '';
     });
 
-    _penjaga?.cancel();
-    _penjaga = Timer(_batasMerekam, () {
-      if (!mounted || !_merekam) return;
-      unawaited(_layanan.berhenti());
-      _saatRekamanSelesai();
+    _guard?.cancel();
+    _guard = Timer(_limitRecord, () {
+      if (!mounted || !_record) return;
+      unawaited(_service.stop());
+      _momentRecordingDone();
     });
 
-    await _layanan.mulai((teks) {
-      if (mounted) setState(() => _teks = teks);
+    await _service.start((text) {
+      if (mounted) setState(() => _text = text);
     });
   }
 
-  /// Rekaman berhenti — sendiri karena jeda, karena batas waktu, atau karena
-  /// tombol ditekan lagi. Tombol selalu kembali ke keadaan diam.
-  void _saatRekamanSelesai() {
-    _penjaga?.cancel();
+  /// The recording stops — either because of a pause, because of a timeout, or because
+  /// button is pressed again. The button always returns to the idle state.
+  void _momentRecordingDone() {
+    _guard?.cancel();
     if (!mounted) return;
-    setState(() => _merekam = false);
-    _terapkan();
+    setState(() => _record = false);
+    _apply();
   }
 
-  void _saatGalat(String pesan) {
-    _penjaga?.cancel();
+  void _momentError(String message) {
+    _guard?.cancel();
     if (!mounted) return;
     setState(() {
-      _merekam = false;
-      _galat = pesan;
+      _record = false;
+      _error = message;
     });
   }
 
-  /// Menutup lembar dengan ucapan terakhir; teks kosong ditolak dengan pesan,
-  /// bukan diam.
-  void _terapkan() {
-    if (_ditutup) return;
-    final teks = _teks.trim();
-    if (teks.isEmpty) {
-      if (_galat == null) {
+  /// Closing the sheet with final remarks; blank text rejected with message,
+  /// not silent.
+  void _apply() {
+    if (_closed) return;
+    final text = _text.trim();
+    if (text.isEmpty) {
+      if (_error == null) {
         setState(
-          () => _galat =
+          () => _error =
               'Ucapan tidak terdengar. Ketuk mikrofon untuk mengulang.',
         );
       }
       return;
     }
-    _ditutup = true;
-    Navigator.of(context).pop(teks);
+    _closed = true;
+    Navigator.of(context).pop(text);
   }
 
-  Future<void> _batal() async {
-    _ditutup = true;
-    _penjaga?.cancel();
-    await _layanan.batalkan();
+  Future<void> _cancel() async {
+    _closed = true;
+    _guard?.cancel();
+    await _service.cancel();
     if (!mounted) return;
     Navigator.of(context).pop();
   }
 
-  /// Mengantar pengguna ke layar Voice input milik HP.
+  /// Takes the user to the HP's Voice input screen.
   ///
-  /// Bahasa pengenalan suara hanya bisa diubah di sana; aplikasi tidak bisa
-  /// memaksa bahasa yang belum terpasang di perangkat.
-  Future<void> _bukaPengaturanSuara() async {
-    final terbuka = await IzinService().bukaPengaturanSuara();
-    if (!mounted || terbuka) return;
+  /// The voice recognition language can only be changed there; the application cannot
+  /// forcing a language that is not yet installed on the device.
+  Future<void> _openSettingsSound() async {
+    final open = await PermissionService().openSettingsSound();
+    if (!mounted || open) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Pengaturan suara tidak bisa dibuka dari sini.'),
@@ -2151,22 +2143,22 @@ class _LembarSuaraState extends State<_LembarSuara> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              _merekam ? 'Mendengarkan…' : 'Input suara',
+              _record ? 'Mendengarkan…' : 'Input suara',
               textAlign: TextAlign.center,
               style: tema.textTheme.titleMedium,
             ),
             const SizedBox(height: Spacing.xs),
             Text(
-              _merekam
+              _record
                   ? 'Sebutkan transaksinya. Berhenti sendiri saat kamu diam.'
                   : 'Ketuk mikrofon lalu sebutkan transaksinya.',
               textAlign: TextAlign.center,
               style: tema.textTheme.bodySmall,
             ),
             const SizedBox(height: Spacing.sm),
-            // Bahasa yang diminta ke mesin suara. Ditampilkan karena bila HP
-            // menyetel bahasa lain, ucapan Indonesia dikenali sebagai bahasa
-            // itu — dan itu tidak bisa diubah dari dalam aplikasi.
+            // Language requested to the voice engine. Displayed because when HP
+            // setting another language, Indonesian speech is recognized as a language
+            // that — and it can't be changed from within the app.
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -2178,8 +2170,8 @@ class _LembarSuaraState extends State<_LembarSuara> {
                 const SizedBox(width: Spacing.xs),
                 Flexible(
                   child: Text(
-                    'Bahasa: ${SpeechService.labelBahasa} '
-                    '(${SpeechService.bahasa})',
+                    'Bahasa: ${SpeechService.labelLanguage} '
+                    '(${SpeechService.language})',
                     style: tema.textTheme.bodySmall?.copyWith(
                       color: tema.colorScheme.onSurfaceVariant,
                     ),
@@ -2187,7 +2179,7 @@ class _LembarSuaraState extends State<_LembarSuara> {
                 ),
                 const SizedBox(width: Spacing.xs),
                 TextButton(
-                  onPressed: _bukaPengaturanSuara,
+                  onPressed: _openSettingsSound,
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
@@ -2202,22 +2194,22 @@ class _LembarSuaraState extends State<_LembarSuara> {
               padding: const EdgeInsets.all(Spacing.md),
               decoration: BoxDecoration(
                 color: tema.colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(Radii.kontrol),
+                borderRadius: BorderRadius.circular(Radii.control),
                 border: Border.all(color: tema.colorScheme.outline),
               ),
               child: Text(
-                _teks.isEmpty ? 'Belum ada ucapan.' : _teks,
+                _text.isEmpty ? 'Belum ada ucapan.' : _text,
                 style: tema.textTheme.bodyMedium?.copyWith(
-                  color: _teks.isEmpty
+                  color: _text.isEmpty
                       ? tema.colorScheme.onSurfaceVariant
                       : tema.colorScheme.onSurface,
                 ),
               ),
             ),
-            if (_galat != null) ...[
+            if (_error != null) ...[
               const SizedBox(height: Spacing.sm),
               Text(
-                _galat!,
+                _error!,
                 textAlign: TextAlign.center,
                 style: tema.textTheme.bodySmall?.copyWith(
                   color: tema.colorScheme.error,
@@ -2226,12 +2218,12 @@ class _LembarSuaraState extends State<_LembarSuara> {
             ],
             const SizedBox(height: Spacing.lg),
             Center(
-              child: _TombolMikro(merekam: _merekam, onTap: _ketukMikro),
+              child: _ButtonMicro(record: _record, onTap: _tapMicro),
             ),
             const SizedBox(height: Spacing.sm),
-            TextButton(onPressed: _batal, child: const Text('Batal')),
+            TextButton(onPressed: _cancel, child: const Text('Batal')),
             const SizedBox(height: Spacing.md),
-            _ContohUcapan(tema: tema),
+            _ExampleSpeech(tema: tema),
           ],
         ),
       ),
@@ -2239,11 +2231,11 @@ class _LembarSuaraState extends State<_LembarSuara> {
   }
 }
 
-/// Tombol mikrofon mengambang: satu-satunya kendali di lembar suara.
-class _TombolMikro extends StatelessWidget {
-  const _TombolMikro({required this.merekam, required this.onTap});
+/// Floating microphone button: the only control on the sound sheet.
+class _ButtonMicro extends StatelessWidget {
+  const _ButtonMicro({required this.record, required this.onTap});
 
-  final bool merekam;
+  final bool record;
   final VoidCallback onTap;
 
   static const double _diameter = 76;
@@ -2251,11 +2243,11 @@ class _TombolMikro extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final warna = merekam ? tema.colorScheme.error : tema.colorScheme.primary;
+    final warna = record ? tema.colorScheme.error : tema.colorScheme.primary;
 
     return Semantics(
       button: true,
-      label: merekam ? 'Hentikan rekaman' : 'Mulai merekam',
+      label: record ? 'Hentikan rekaman' : 'Mulai merekam',
       child: Material(
         color: warna,
         shape: const CircleBorder(),
@@ -2267,7 +2259,7 @@ class _TombolMikro extends StatelessWidget {
             width: _diameter,
             height: _diameter,
             child: Icon(
-              merekam ? Icons.graphic_eq : Icons.mic,
+              record ? Icons.graphic_eq : Icons.mic,
               size: 34,
               color: tema.colorScheme.onPrimary,
             ),
@@ -2278,16 +2270,16 @@ class _TombolMikro extends StatelessWidget {
   }
 }
 
-/// Contoh ucapan: pola yang dikenali aplikasi.
+/// Speech examples: patterns that the app recognizes.
 ///
-/// Setiap contoh duduk di kartunya sendiri dengan huruf lebih besar, supaya
-/// bisa dibaca sambil merekam — bukan blok teks miring yang berdesakan.
-class _ContohUcapan extends StatelessWidget {
-  const _ContohUcapan({required this.tema});
+/// Each example sits on its own card in larger letters, just so
+/// can be read while recording — not crammed blocks of italicized text.
+class _ExampleSpeech extends StatelessWidget {
+  const _ExampleSpeech({required this.tema});
 
   final ThemeData tema;
 
-  static const List<(String, List<String>)> _contoh = [
+  static const List<(String, List<String>)> _example = [
     (
       'Pengeluaran',
       [
@@ -2317,8 +2309,8 @@ class _ContohUcapan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gayaContoh = tema.textTheme.bodyLarge?.copyWith(height: 1.35);
-    final gayaKelompok = tema.textTheme.labelLarge?.copyWith(
+    final gayaExample = tema.textTheme.bodyLarge?.copyWith(height: 1.35);
+    final gayaGroup = tema.textTheme.labelLarge?.copyWith(
       color: tema.colorScheme.primary,
       letterSpacing: 0.6,
     );
@@ -2344,10 +2336,10 @@ class _ContohUcapan extends StatelessWidget {
               Text('Contoh ucapan', style: tema.textTheme.titleSmall),
             ],
           ),
-          for (final (kelompok, contoh) in _contoh) ...[
+          for (final (group, example) in _example) ...[
             const SizedBox(height: Spacing.md),
-            Text(kelompok.toUpperCase(), style: gayaKelompok),
-            for (final c in contoh)
+            Text(group.toUpperCase(), style: gayaGroup),
+            for (final c in example)
               Container(
                 width: double.infinity,
                 margin: const EdgeInsets.only(top: Spacing.xs),
@@ -2357,9 +2349,9 @@ class _ContohUcapan extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: tema.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(Radii.kontrol),
+                  borderRadius: BorderRadius.circular(Radii.control),
                 ),
-                child: Text('“$c”', style: gayaContoh),
+                child: Text('“$c”', style: gayaExample),
               ),
           ],
           const SizedBox(height: Spacing.md),

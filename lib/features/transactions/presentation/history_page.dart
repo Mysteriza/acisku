@@ -14,12 +14,12 @@ import '../data/transaction_repository.dart';
 import 'add_transaction_page.dart';
 import 'transaction_tile.dart';
 
-/// Jumlah baris yang dimuat sekali jalan saat menelusuri hasil pencarian.
-const int _ukuranHalaman = 50;
+/// The number of rows loaded in one go when browsing search results.
+const int _sizePage = 50;
 
-/// Filter riwayat. Semua `null`/kosong berarti tanpa filter.
-class FilterRiwayat {
-  const FilterRiwayat({
+/// History filter. All `null`/blank means no filter.
+class FilterHistory {
+  const FilterHistory({
     this.kata = '',
     this.tipe,
     this.walletId,
@@ -35,8 +35,8 @@ class FilterRiwayat {
   final int? minNominal;
   final int? maxNominal;
 
-  /// Saat filter aktif, daftar per hari diganti hasil pencarian lintas tanggal.
-  bool get aktif =>
+  /// When the filter is active, the per day list is replaced by search results across dates.
+  bool get active =>
       kata.trim().isNotEmpty ||
       tipe != null ||
       walletId != null ||
@@ -44,52 +44,54 @@ class FilterRiwayat {
       minNominal != null ||
       maxNominal != null;
 
-  int get jumlahFilter => [
+  int get amountFilter => [
     tipe != null,
     walletId != null,
     categoryIds.isNotEmpty,
     minNominal != null || maxNominal != null,
-  ].where((aktif) => aktif).length;
+  ].where((active) => active).length;
 
-  bool get adaNominal => minNominal != null || maxNominal != null;
+  bool get availableNominal => minNominal != null || maxNominal != null;
 }
 
-final _filterProvider = StateProvider.autoDispose<FilterRiwayat>(
-  (ref) => const FilterRiwayat(),
+final _filterProvider = StateProvider.autoDispose<FilterHistory>(
+  (ref) => const FilterHistory(),
 );
 
-final _batasProvider = StateProvider.autoDispose<int>((ref) => _ukuranHalaman);
+final _limitProvider = StateProvider.autoDispose<int>((ref) => _sizePage);
 
-final _hasilProvider = StreamProvider.autoDispose<List<BarisTransaksi>>((ref) {
+final _resultsProvider = StreamProvider.autoDispose<List<RowTransaction>>((
+  ref,
+) {
   final filter = ref.watch(_filterProvider);
-  final batas = ref.watch(_batasProvider);
+  final limit = ref.watch(_limitProvider);
   final repo = ref.watch(transactionRepositoryProvider);
 
   return repo.when(
-    data: (r) => r.cari(
+    data: (r) => r.search(
       kata: filter.kata,
       tipe: filter.tipe,
       walletId: filter.walletId,
       categoryIds: filter.categoryIds,
       minNominal: filter.minNominal,
       maxNominal: filter.maxNominal,
-      limit: batas,
+      limit: limit,
     ),
     loading: () => const Stream.empty(),
-    error: (_, _) => Stream.value(const <BarisTransaksi>[]),
+    error: (_, _) => Stream.value(const <RowTransaction>[]),
   );
 });
 
-/// Tanggal transaksi paling awal, dipakai sebagai batas geser hari.
-final _terawalProvider = FutureProvider.autoDispose<DateTime?>((ref) async {
+/// The earliest transaction date is used as a sliding day limit.
+final _earliestProvider = FutureProvider.autoDispose<DateTime?>((ref) async {
   final repo = await ref.watch(transactionRepositoryProvider.future);
-  return repo.tanggalTerawal();
+  return repo.dateEarliest();
 });
 
-/// Riwayat transaksi.
+/// Transaction history.
 ///
-/// Dua mode: geser per hari (bawaan) dan hasil pencarian lintas tanggal saat
-/// ada kata kunci atau filter.
+/// Two modes: swipe by day (default) and current cross-date search results
+/// there are keywords or filters.
 class HistoryPage extends ConsumerStatefulWidget {
   const HistoryPage({super.key});
 
@@ -98,31 +100,31 @@ class HistoryPage extends ConsumerStatefulWidget {
 }
 
 class _HistoryPageState extends ConsumerState<HistoryPage> {
-  final _cari = TextEditingController();
-  final _gulir = ScrollController();
-  Timer? _jedaCari;
+  final _search = TextEditingController();
+  final _scroll = ScrollController();
+  Timer? _pauseSearch;
 
   @override
   void initState() {
     super.initState();
-    _gulir.addListener(_muatLagiBilaDiUjung);
+    _scroll.addListener(_loadAgainWhenInEnd);
   }
 
   @override
   void dispose() {
-    _jedaCari?.cancel();
-    _gulir.dispose();
-    _cari.dispose();
+    _pauseSearch?.cancel();
+    _scroll.dispose();
+    _search.dispose();
     super.dispose();
   }
 
-  /// Setiap ketukan tidak memicu query; tunggu 250 ms sejak ketukan terakhir.
-  void _kataBerubah(String nilai) {
-    _jedaCari?.cancel();
-    _jedaCari = Timer(const Duration(milliseconds: 250), () {
+  /// Each tap does not trigger a query; wait 250 ms since the last tap.
+  void _kataChanged(String nilai) {
+    _pauseSearch?.cancel();
+    _pauseSearch = Timer(const Duration(milliseconds: 250), () {
       if (!mounted) return;
       final lama = ref.read(_filterProvider);
-      ref.read(_filterProvider.notifier).state = FilterRiwayat(
+      ref.read(_filterProvider.notifier).state = FilterHistory(
         kata: nilai,
         tipe: lama.tipe,
         walletId: lama.walletId,
@@ -130,49 +132,49 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
         minNominal: lama.minNominal,
         maxNominal: lama.maxNominal,
       );
-      ref.read(_batasProvider.notifier).state = _ukuranHalaman;
+      ref.read(_limitProvider.notifier).state = _sizePage;
     });
   }
 
-  void _muatLagiBilaDiUjung() {
-    if (!_gulir.hasClients) return;
-    final posisi = _gulir.position;
-    if (posisi.pixels < posisi.maxScrollExtent - 200) return;
-    ref.read(_batasProvider.notifier).state += _ukuranHalaman;
+  void _loadAgainWhenInEnd() {
+    if (!_scroll.hasClients) return;
+    final position = _scroll.position;
+    if (position.pixels < position.maxScrollExtent - 200) return;
+    ref.read(_limitProvider.notifier).state += _sizePage;
   }
 
-  Future<void> _bukaFilter() async {
-    final awal = ref.read(_filterProvider);
-    var tipe = awal.tipe;
-    var wallet = awal.walletId;
-    final kategori = {...awal.categoryIds};
-    final bawah = TextEditingController(
-      text: awal.minNominal == null
+  Future<void> _openFilter() async {
+    final start = ref.read(_filterProvider);
+    var tipe = start.tipe;
+    var selectedWalletId = start.walletId;
+    final category = {...start.categoryIds};
+    final bottom = TextEditingController(
+      text: start.minNominal == null
           ? ''
-          : formatRupiah(awal.minNominal!, denganSimbol: false),
+          : formatRupiah(start.minNominal!, withSymbol: false),
     );
-    final atas = TextEditingController(
-      text: awal.maxNominal == null
+    final top = TextEditingController(
+      text: start.maxNominal == null
           ? ''
-          : formatRupiah(awal.maxNominal!, denganSimbol: false),
+          : formatRupiah(start.maxNominal!, withSymbol: false),
     );
 
-    final hasil = await showModalBottomSheet<FilterRiwayat>(
+    final results = await showModalBottomSheet<FilterHistory>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (konteks) => StatefulBuilder(
-        builder: (konteks, setState) {
-          final dompet = ref.watch(dompetSemuaProvider);
-          final daftarKategori = ref.watch(kategoriSemuaProvider);
-          final tema = Theme.of(konteks);
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) {
+          final wallets = ref.watch(walletAllProvider);
+          final listCategory = ref.watch(categoryAllProvider);
+          final tema = Theme.of(ctx);
 
           return Padding(
             padding: EdgeInsets.fromLTRB(
               Spacing.lg,
               0,
               Spacing.lg,
-              MediaQuery.of(konteks).viewInsets.bottom + Spacing.lg,
+              MediaQuery.of(ctx).viewInsets.bottom + Spacing.lg,
             ),
             child: SingleChildScrollView(
               child: Column(
@@ -193,36 +195,38 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                       ),
                       ChoiceChip(
                         label: const Text('Pengeluaran'),
-                        selected: tipe == TipeTransaksi.pengeluaran,
+                        selected: tipe == TransactionType.expense,
                         onSelected: (_) =>
-                            setState(() => tipe = TipeTransaksi.pengeluaran),
+                            setState(() => tipe = TransactionType.expense),
                       ),
                       ChoiceChip(
                         label: const Text('Pemasukan'),
-                        selected: tipe == TipeTransaksi.pemasukan,
+                        selected: tipe == TransactionType.income,
                         onSelected: (_) =>
-                            setState(() => tipe = TipeTransaksi.pemasukan),
+                            setState(() => tipe = TransactionType.income),
                       ),
                     ],
                   ),
                   const SizedBox(height: Spacing.md),
                   Text('Dompet', style: tema.textTheme.labelMedium),
                   const SizedBox(height: Spacing.xs),
-                  dompet.maybeWhen(
-                    data: (daftar) => Wrap(
+                  wallets.maybeWhen(
+                    data: (list) => Wrap(
                       spacing: Spacing.sm,
                       runSpacing: Spacing.sm,
                       children: [
                         ChoiceChip(
                           label: const Text('Semua'),
-                          selected: wallet == null,
-                          onSelected: (_) => setState(() => wallet = null),
+                          selected: selectedWalletId == null,
+                          onSelected: (_) =>
+                              setState(() => selectedWalletId = null),
                         ),
-                        for (final d in daftar)
+                        for (final d in list)
                           ChoiceChip(
                             label: Text(d.nama),
-                            selected: wallet == d.id,
-                            onSelected: (_) => setState(() => wallet = d.id),
+                            selected: selectedWalletId == d.id,
+                            onSelected: (_) =>
+                                setState(() => selectedWalletId = d.id),
                           ),
                       ],
                     ),
@@ -231,20 +235,20 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                   const SizedBox(height: Spacing.md),
                   Text('Kategori', style: tema.textTheme.labelMedium),
                   const SizedBox(height: Spacing.xs),
-                  daftarKategori.maybeWhen(
-                    data: (daftar) => Wrap(
+                  listCategory.maybeWhen(
+                    data: (list) => Wrap(
                       spacing: Spacing.sm,
                       runSpacing: Spacing.sm,
                       children: [
-                        for (final k in daftar)
+                        for (final k in list)
                           FilterChip(
                             label: Text(k.nama),
-                            selected: kategori.contains(k.id),
-                            onSelected: (pilih) => setState(() {
-                              if (pilih) {
-                                kategori.add(k.id);
+                            selected: category.contains(k.id),
+                            onSelected: (select) => setState(() {
+                              if (select) {
+                                category.add(k.id);
                               } else {
-                                kategori.remove(k.id);
+                                category.remove(k.id);
                               }
                             }),
                           ),
@@ -259,7 +263,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                     children: [
                       Expanded(
                         child: TextField(
-                          controller: bawah,
+                          controller: bottom,
                           keyboardType: TextInputType.number,
                           inputFormatters: const [RupiahInputFormatter()],
                           decoration: const InputDecoration(
@@ -270,7 +274,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                       const SizedBox(width: Spacing.md),
                       Expanded(
                         child: TextField(
-                          controller: atas,
+                          controller: top,
                           keyboardType: TextInputType.number,
                           inputFormatters: const [RupiahInputFormatter()],
                           decoration: const InputDecoration(
@@ -287,10 +291,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                         child: OutlinedButton(
                           onPressed: () => setState(() {
                             tipe = null;
-                            wallet = null;
-                            kategori.clear();
-                            bawah.clear();
-                            atas.clear();
+                            selectedWalletId = null;
+                            category.clear();
+                            bottom.clear();
+                            top.clear();
                           }),
                           child: const Text('Bersihkan'),
                         ),
@@ -299,14 +303,14 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                       Expanded(
                         child: FilledButton(
                           onPressed: () => Navigator.pop(
-                            konteks,
-                            FilterRiwayat(
+                            ctx,
+                            FilterHistory(
                               kata: ref.read(_filterProvider).kata,
                               tipe: tipe,
-                              walletId: wallet,
-                              categoryIds: kategori.toList(),
-                              minNominal: parseRupiah(bawah.text),
-                              maxNominal: parseRupiah(atas.text),
+                              walletId: selectedWalletId,
+                              categoryIds: category.toList(),
+                              minNominal: parseRupiah(bottom.text),
+                              maxNominal: parseRupiah(top.text),
                             ),
                           ),
                           child: const Text('Terapkan'),
@@ -322,29 +326,29 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
       ),
     );
 
-    bawah.dispose();
-    atas.dispose();
+    bottom.dispose();
+    top.dispose();
 
-    if (hasil == null) return;
-    ref.read(_filterProvider.notifier).state = hasil;
-    ref.read(_batasProvider.notifier).state = _ukuranHalaman;
+    if (results == null) return;
+    ref.read(_filterProvider.notifier).state = results;
+    ref.read(_limitProvider.notifier).state = _sizePage;
   }
 
   @override
   Widget build(BuildContext context) {
     final filter = ref.watch(_filterProvider);
-    final terawal = ref.watch(_terawalProvider);
+    final earliest = ref.watch(_earliestProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Riwayat'),
         actions: [
           IconButton(
-            onPressed: _bukaFilter,
+            onPressed: _openFilter,
             tooltip: 'Filter',
             icon: Badge(
-              isLabelVisible: filter.jumlahFilter > 0,
-              label: Text('${filter.jumlahFilter}'),
+              isLabelVisible: filter.amountFilter > 0,
+              label: Text('${filter.amountFilter}'),
               child: const Icon(Icons.tune),
             ),
           ),
@@ -360,37 +364,37 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
               Spacing.sm,
             ),
             child: TextField(
-              controller: _cari,
+              controller: _search,
               decoration: InputDecoration(
                 hintText: 'Cari catatan, kategori, atau dompet',
                 prefixIcon: const Icon(Icons.search),
-                suffixIcon: _cari.text.isEmpty
+                suffixIcon: _search.text.isEmpty
                     ? null
                     : IconButton(
                         tooltip: 'Bersihkan pencarian',
                         icon: const Icon(Icons.close),
                         onPressed: () {
-                          _cari.clear();
-                          _kataBerubah('');
+                          _search.clear();
+                          _kataChanged('');
                         },
                       ),
               ),
-              onChanged: _kataBerubah,
+              onChanged: _kataChanged,
             ),
           ),
-          if (filter.aktif)
-            Expanded(child: _HasilPencarian(gulir: _gulir))
+          if (filter.active)
+            Expanded(child: _ResultsSearch(scroll: _scroll))
           else
             Expanded(
-              child: terawal.when(
+              child: earliest.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (_, _) =>
                     const Center(child: Text('Riwayat tidak dapat dimuat.')),
-                data: (awal) => _PagerHarian(
-                  awal: awal == null
-                      ? awalHari(DateTime.now())
-                      : awalHari(awal),
-                  adaData: awal != null,
+                data: (start) => _PagerDaily(
+                  start: start == null
+                      ? startDay(DateTime.now())
+                      : startDay(start),
+                  availableData: start != null,
                 ),
               ),
             ),
@@ -400,35 +404,35 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
   }
 }
 
-/// Mode bawaan: satu hari per halaman, geser kiri/kanan atau pakai panah.
-class _PagerHarian extends StatefulWidget {
-  const _PagerHarian({required this.awal, required this.adaData});
+/// Default mode: one day per page, swipe left/right or use arrows.
+class _PagerDaily extends StatefulWidget {
+  const _PagerDaily({required this.start, required this.availableData});
 
-  final DateTime awal;
-  final bool adaData;
+  final DateTime start;
+  final bool availableData;
 
   @override
-  State<_PagerHarian> createState() => _PagerHarianState();
+  State<_PagerDaily> createState() => _PagerDailyState();
 }
 
-class _PagerHarianState extends State<_PagerHarian> {
+class _PagerDailyState extends State<_PagerDaily> {
   late PageController _pager;
-  late int _indeks;
+  late int _index;
   late int _total;
 
   @override
   void initState() {
     super.initState();
-    _hitungUlang(pindahKeTerakhir: true);
+    _computeRepeat(moveToLast: true);
   }
 
   @override
-  void didUpdateWidget(covariant _PagerHarian lama) {
+  void didUpdateWidget(covariant _PagerDaily lama) {
     super.didUpdateWidget(lama);
-    final totalBaru = _hitungTotal();
-    if (totalBaru != _total || lama.awal != widget.awal) {
+    final totalBaru = _computeTotal();
+    if (totalBaru != _total || lama.start != widget.start) {
       _pager.dispose();
-      _hitungUlang(pindahKeTerakhir: true);
+      _computeRepeat(moveToLast: true);
     }
   }
 
@@ -438,19 +442,20 @@ class _PagerHarianState extends State<_PagerHarian> {
     super.dispose();
   }
 
-  int _hitungTotal() => selisihHari(widget.awal, awalHari(DateTime.now())) + 1;
+  int _computeTotal() =>
+      differenceDay(widget.start, startDay(DateTime.now())) + 1;
 
-  void _hitungUlang({required bool pindahKeTerakhir}) {
-    _total = _hitungTotal().clamp(1, 100000);
-    _indeks = pindahKeTerakhir ? _total - 1 : _indeks.clamp(0, _total - 1);
-    _pager = PageController(initialPage: _indeks);
+  void _computeRepeat({required bool moveToLast}) {
+    _total = _computeTotal().clamp(1, 100000);
+    _index = moveToLast ? _total - 1 : _index.clamp(0, _total - 1);
+    _pager = PageController(initialPage: _index);
   }
 
-  DateTime get _hari => widget.awal.add(Duration(days: _indeks));
+  DateTime get _day => widget.start.add(Duration(days: _index));
 
-  void _pindah(int delta) {
-    final target = (_indeks + delta).clamp(0, _total - 1);
-    if (target == _indeks) return;
+  void _move(int delta) {
+    final target = (_index + delta).clamp(0, _total - 1);
+    if (target == _index) return;
     _pager.animateToPage(
       target,
       duration: const Duration(milliseconds: 240),
@@ -458,18 +463,18 @@ class _PagerHarianState extends State<_PagerHarian> {
     );
   }
 
-  Future<void> _pilihTanggal() async {
-    final dipilih = await showDatePicker(
+  Future<void> _selectDate() async {
+    final selected = await showDatePicker(
       context: context,
-      initialDate: _hari,
-      firstDate: widget.awal,
-      lastDate: awalHari(DateTime.now()),
+      initialDate: _day,
+      firstDate: widget.start,
+      lastDate: startDay(DateTime.now()),
       locale: const Locale('id', 'ID'),
     );
-    if (dipilih == null || !mounted) return;
-    final indeks = selisihHari(widget.awal, dipilih).clamp(0, _total - 1);
+    if (selected == null || !mounted) return;
+    final index = differenceDay(widget.start, selected).clamp(0, _total - 1);
     _pager.animateToPage(
-      indeks,
+      index,
       duration: const Duration(milliseconds: 240),
       curve: Curves.easeOutCubic,
     );
@@ -479,32 +484,32 @@ class _PagerHarianState extends State<_PagerHarian> {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
 
-    if (!widget.adaData) {
+    if (!widget.availableData) {
       return Center(
         child: Text('Belum ada transaksi.', style: tema.textTheme.bodySmall),
       );
     }
 
-    final hari = _hari;
+    final day = _day;
 
     return Column(
       children: [
         Row(
           children: [
             IconButton(
-              onPressed: _indeks > 0 ? () => _pindah(-1) : null,
+              onPressed: _index > 0 ? () => _move(-1) : null,
               icon: const Icon(Icons.chevron_left),
               tooltip: 'Hari sebelumnya',
             ),
             Expanded(
               child: TextButton.icon(
-                onPressed: _pilihTanggal,
+                onPressed: _selectDate,
                 icon: const Icon(Icons.event_outlined, size: 18),
-                label: Text(labelHari(hari), style: tema.textTheme.labelLarge),
+                label: Text(labelDay(day), style: tema.textTheme.labelLarge),
               ),
             ),
             IconButton(
-              onPressed: _indeks < _total - 1 ? () => _pindah(1) : null,
+              onPressed: _index < _total - 1 ? () => _move(1) : null,
               icon: const Icon(Icons.chevron_right),
               tooltip: 'Hari berikutnya',
             ),
@@ -514,9 +519,9 @@ class _PagerHarianState extends State<_PagerHarian> {
           child: PageView.builder(
             controller: _pager,
             itemCount: _total,
-            onPageChanged: (indeks) => setState(() => _indeks = indeks),
-            itemBuilder: (_, indeks) =>
-                _DaftarHari(hari: widget.awal.add(Duration(days: indeks))),
+            onPageChanged: (index) => setState(() => _index = index),
+            itemBuilder: (_, index) =>
+                _ListDay(day: widget.start.add(Duration(days: index))),
           ),
         ),
       ],
@@ -524,24 +529,24 @@ class _PagerHarianState extends State<_PagerHarian> {
   }
 }
 
-/// Daftar transaksi satu hari beserta subtotalnya.
-class _DaftarHari extends ConsumerWidget {
-  const _DaftarHari({required this.hari});
+/// List of one day's transactions along with subtotals.
+class _ListDay extends ConsumerWidget {
+  const _ListDay({required this.day});
 
-  final DateTime hari;
+  final DateTime day;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final transaksi = ref.watch(transaksiHariProvider(hari));
-    final ringkasan = ref.watch(ringkasanHariProvider(hari));
+    final transaction = ref.watch(transactionDayProvider(day));
+    final summary = ref.watch(summaryDayProvider(day));
     final tema = Theme.of(context);
 
-    return transaksi.when(
+    return transaction.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (_, _) =>
           const Center(child: Text('Transaksi tidak dapat dimuat.')),
-      data: (baris) {
-        if (baris.isEmpty) {
+      data: (row) {
+        if (row.isEmpty) {
           return Center(
             child: Text(
               'Tidak ada transaksi pada hari ini.',
@@ -550,7 +555,7 @@ class _DaftarHari extends ConsumerWidget {
           );
         }
 
-        final total = ringkasan.value ?? (masuk: 0, keluar: 0);
+        final total = summary.value ?? (inflow: 0, outflow: 0);
 
         return ListView.builder(
           padding: const EdgeInsets.fromLTRB(
@@ -559,25 +564,25 @@ class _DaftarHari extends ConsumerWidget {
             Spacing.lg,
             Spacing.xxl,
           ),
-          itemCount: baris.length + 1,
+          itemCount: row.length + 1,
           itemBuilder: (_, i) {
             if (i == 0) {
-              return _BarisKepala(
-                kepala: _KepalaHari(
-                  hari: hari,
-                  masuk: total.masuk,
-                  keluar: total.keluar,
+              return _RowHead(
+                head: _HeadDay(
+                  day: day,
+                  inflow: total.inflow,
+                  outflow: total.outflow,
                 ),
               );
             }
-            final b = baris[i - 1];
+            final b = row[i - 1];
             return TransactionTile(
-              baris: b,
+              row: b,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   settings: const RouteSettings(name: 'Ubah transaksi'),
                   builder: (_) =>
-                      AddTransactionPage(transaksiId: b.transaksi.id),
+                      AddTransactionPage(transactionId: b.transaction.id),
                 ),
               ),
             );
@@ -588,23 +593,23 @@ class _DaftarHari extends ConsumerWidget {
   }
 }
 
-/// Hasil pencarian lintas tanggal, dikelompokkan per hari.
-class _HasilPencarian extends ConsumerWidget {
-  const _HasilPencarian({required this.gulir});
+/// Search results across dates, grouped by day.
+class _ResultsSearch extends ConsumerWidget {
+  const _ResultsSearch({required this.scroll});
 
-  final ScrollController gulir;
+  final ScrollController scroll;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final hasil = ref.watch(_hasilProvider);
+    final results = ref.watch(_resultsProvider);
     final filter = ref.watch(_filterProvider);
     final tema = Theme.of(context);
 
-    return hasil.when(
+    return results.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (_, _) => const Center(child: Text('Riwayat tidak dapat dimuat.')),
-      data: (baris) {
-        if (baris.isEmpty) {
+      data: (row) {
+        if (row.isEmpty) {
           return Center(
             child: Text(
               'Tidak ada hasil untuk filter ini.',
@@ -613,11 +618,11 @@ class _HasilPencarian extends ConsumerWidget {
           );
         }
 
-        final butir = _kelompokkan(baris);
+        final item = _group(row);
 
         return Column(
           children: [
-            if (filter.jumlahFilter > 0)
+            if (filter.amountFilter > 0)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   Spacing.lg,
@@ -628,33 +633,33 @@ class _HasilPencarian extends ConsumerWidget {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '${filter.jumlahFilter} filter aktif',
+                    '${filter.amountFilter} filter aktif',
                     style: tema.textTheme.labelSmall,
                   ),
                 ),
               ),
             Expanded(
               child: ListView.builder(
-                controller: gulir,
+                controller: scroll,
                 padding: const EdgeInsets.fromLTRB(
                   Spacing.lg,
                   0,
                   Spacing.lg,
                   Spacing.xxl,
                 ),
-                itemCount: butir.length,
+                itemCount: item.length,
                 itemBuilder: (_, i) {
-                  final b = butir[i];
-                  if (b is _KepalaHari) return _BarisKepala(kepala: b);
+                  final b = item[i];
+                  if (b is _HeadDay) return _RowHead(head: b);
 
-                  final transaksi = b as BarisTransaksi;
+                  final transaction = b as RowTransaction;
                   return TransactionTile(
-                    baris: transaksi,
+                    row: transaction,
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         settings: const RouteSettings(name: 'Ubah transaksi'),
                         builder: (_) => AddTransactionPage(
-                          transaksiId: transaksi.transaksi.id,
+                          transactionId: transaction.transaction.id,
                         ),
                       ),
                     ),
@@ -668,64 +673,67 @@ class _HasilPencarian extends ConsumerWidget {
     );
   }
 
-  /// Mengelompokkan hasil per tanggal sekaligus menghitung subtotal harian.
-  List<Object> _kelompokkan(List<BarisTransaksi> baris) {
-    final total = <String, ({int masuk, int keluar})>{};
-    for (final b in baris) {
-      // Baris penyesuaian tetap tampil, tetapi bukan pemasukan/pengeluaran
-      // hari itu; subtotal tidak boleh ikut naik karenanya.
-      if (b.transaksi.sumber == SumberTransaksi.penyesuaian) continue;
-      final hari = awalHari(
-        DateTime.fromMillisecondsSinceEpoch(b.transaksi.terjadiPada),
+  /// Group results by date while calculating daily subtotals.
+  List<Object> _group(List<RowTransaction> row) {
+    final total = <String, ({int inflow, int outflow})>{};
+    for (final b in row) {
+      // The adjustment line still appears, but not income/expense
+      // that day; The subtotal may not increase accordingly.
+      if (b.transaction.sumber == TransactionSource.adjustment) continue;
+      final day = startDay(
+        DateTime.fromMillisecondsSinceEpoch(b.transaction.terjadiPada),
       );
-      final kunci = hari.toIso8601String();
-      final lama = total[kunci] ?? (masuk: 0, keluar: 0);
-      total[kunci] = b.transaksi.tipe == TipeTransaksi.pemasukan
-          ? (masuk: lama.masuk + b.transaksi.nominal, keluar: lama.keluar)
-          : (masuk: lama.masuk, keluar: lama.keluar + b.transaksi.nominal);
+      final kunci = day.toIso8601String();
+      final lama = total[kunci] ?? (inflow: 0, outflow: 0);
+      total[kunci] = b.transaction.tipe == TransactionType.income
+          ? (inflow: lama.inflow + b.transaction.nominal, outflow: lama.outflow)
+          : (
+              inflow: lama.inflow,
+              outflow: lama.outflow + b.transaction.nominal,
+            );
     }
 
-    final hasil = <Object>[];
-    String? kunciAktif;
-    for (final b in baris) {
-      final hari = awalHari(
-        DateTime.fromMillisecondsSinceEpoch(b.transaksi.terjadiPada),
+    final results = <Object>[];
+    String? keyActive;
+    for (final b in row) {
+      final day = startDay(
+        DateTime.fromMillisecondsSinceEpoch(b.transaction.terjadiPada),
       );
-      final kunci = hari.toIso8601String();
-      if (kunci != kunciAktif) {
-        kunciAktif = kunci;
-        final subtotal = total[kunci] ?? (masuk: 0, keluar: 0);
-        hasil.add(
-          _KepalaHari(
-            hari: hari,
-            masuk: subtotal.masuk,
-            keluar: subtotal.keluar,
+      final kunci = day.toIso8601String();
+      if (kunci != keyActive) {
+        keyActive = kunci;
+        final subtotal = total[kunci] ?? (inflow: 0, outflow: 0);
+        results.add(
+          _HeadDay(
+            day: day,
+            inflow: subtotal.inflow,
+            outflow: subtotal.outflow,
           ),
         );
       }
-      hasil.add(b);
+      results.add(b);
     }
-    return hasil;
+    return results;
   }
 }
 
-/// Kepala kelompok satu hari beserta subtotalnya.
-class _KepalaHari {
-  const _KepalaHari({
-    required this.hari,
-    required this.masuk,
-    required this.keluar,
+/// One-day group heads and their subtotals.
+class _HeadDay {
+  const _HeadDay({
+    required this.day,
+    required this.inflow,
+    required this.outflow,
   });
 
-  final DateTime hari;
-  final int masuk;
-  final int keluar;
+  final DateTime day;
+  final int inflow;
+  final int outflow;
 }
 
-class _BarisKepala extends StatelessWidget {
-  const _BarisKepala({required this.kepala});
+class _RowHead extends StatelessWidget {
+  const _RowHead({required this.head});
 
-  final _KepalaHari kepala;
+  final _HeadDay head;
 
   @override
   Widget build(BuildContext context) {
@@ -737,21 +745,18 @@ class _BarisKepala extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              labelHari(kepala.hari),
-              style: tema.textTheme.labelLarge,
-            ),
+            child: Text(labelDay(head.day), style: tema.textTheme.labelLarge),
           ),
-          if (kepala.masuk > 0)
+          if (head.inflow > 0)
             Text(
-              '+${formatRupiah(kepala.masuk)}',
+              '+${formatRupiah(head.inflow)}',
               style: gaya?.copyWith(color: tema.colorScheme.primary),
             ),
-          if (kepala.masuk > 0 && kepala.keluar > 0)
+          if (head.inflow > 0 && head.outflow > 0)
             const SizedBox(width: Spacing.sm),
-          if (kepala.keluar > 0)
+          if (head.outflow > 0)
             Text(
-              '−${formatRupiah(kepala.keluar)}',
+              '−${formatRupiah(head.outflow)}',
               style: gaya?.copyWith(color: tema.colorScheme.error),
             ),
         ],

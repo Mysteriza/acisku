@@ -4,118 +4,118 @@ import 'package:uuid/uuid.dart';
 import '../db/app_database.dart';
 import 'tables.dart';
 
-/// Nama kategori yang dipakai saat saldo dompet disesuaikan.
+/// The category name used when the wallet balance is adjusted.
 ///
-/// Satu nama untuk dua jenis: kategori menyimpan satu `tipe`, sedangkan
-/// penyesuaian bisa menambah **atau** mengurangi saldo. Pola yang sama sudah
-/// dipakai "Lainnya", yang juga ada di kedua jenis.
-const String kategoriUpdateSaldo = 'Update Saldo';
+/// One name for two types: category stores one `tipe`, whereas
+/// adjustments can increase **or** decrease the balance. Same pattern already
+/// is used "Other", which is also present in both types.
+const String categoryUpdateBalance = 'Update Saldo';
 
-/// Kategori bawaan, di-seed sekali saat database dibuat.
+/// Default categories, seeded once when the database is created.
 ///
-/// Warna dipilih dari palet `DESIGN.md` supaya donut laporan tetap harmonis.
-/// Tidak ada dompet, transaksi, atau target tabungan bawaan.
-Future<void> seedKategoriBawaan(AppDatabase db) async {
+/// Colors are chosen from the `DESIGN.md` palette so that the report card remains harmonious.
+/// There are no built-in wallets, transactions, or savings targets.
+Future<void> seedCategoryDefault(AppDatabase db) async {
   const uuid = Uuid();
-  final sekarang = DateTime.now().millisecondsSinceEpoch;
+  final now = DateTime.now().millisecondsSinceEpoch;
 
   final data = <({String nama, String tipe, String ikon, int warna})>[
-    // Pengeluaran
+    // Expenditure
     (
       nama: 'Makan & Minum',
-      tipe: TipeTransaksi.pengeluaran,
+      tipe: TransactionType.expense,
       ikon: 'restaurant',
       warna: 0xFFB4553C,
     ),
     (
       nama: 'Transportasi',
-      tipe: TipeTransaksi.pengeluaran,
+      tipe: TransactionType.expense,
       ikon: 'directions_car',
       warna: 0xFF1E6B4E,
     ),
     (
       nama: 'Belanja',
-      tipe: TipeTransaksi.pengeluaran,
+      tipe: TransactionType.expense,
       ikon: 'shopping_bag',
       warna: 0xFF2A8462,
     ),
     (
       nama: 'Tagihan',
-      tipe: TipeTransaksi.pengeluaran,
+      tipe: TransactionType.expense,
       ikon: 'receipt_long',
       warna: 0xFFA93B32,
     ),
     (
       nama: 'Kesehatan',
-      tipe: TipeTransaksi.pengeluaran,
+      tipe: TransactionType.expense,
       ikon: 'medical_services',
       warna: 0xFF17513C,
     ),
     (
       nama: 'Hiburan',
-      tipe: TipeTransaksi.pengeluaran,
+      tipe: TransactionType.expense,
       ikon: 'movie',
       warna: 0xFF5C6A62,
     ),
     (
       nama: 'Pendidikan',
-      tipe: TipeTransaksi.pengeluaran,
+      tipe: TransactionType.expense,
       ikon: 'school',
       warna: 0xFF1E6B4E,
     ),
     (
       nama: 'Rumah',
-      tipe: TipeTransaksi.pengeluaran,
+      tipe: TransactionType.expense,
       ikon: 'home',
       warna: 0xFF2A8462,
     ),
     (
       nama: 'Lainnya',
-      tipe: TipeTransaksi.pengeluaran,
+      tipe: TransactionType.expense,
       ikon: 'more_horiz',
       warna: 0xFF5C6A62,
     ),
-    // Pemasukan
+    // Income
     (
       nama: 'Gaji',
-      tipe: TipeTransaksi.pemasukan,
+      tipe: TransactionType.income,
       ikon: 'payments',
       warna: 0xFF1E6B4E,
     ),
     (
       nama: 'Bonus',
-      tipe: TipeTransaksi.pemasukan,
+      tipe: TransactionType.income,
       ikon: 'card_giftcard',
       warna: 0xFF2A8462,
     ),
     (
       nama: 'Investasi',
-      tipe: TipeTransaksi.pemasukan,
+      tipe: TransactionType.income,
       ikon: 'trending_up',
       warna: 0xFF17513C,
     ),
     (
       nama: 'Hadiah',
-      tipe: TipeTransaksi.pemasukan,
+      tipe: TransactionType.income,
       ikon: 'redeem',
       warna: 0xFF2A8462,
     ),
     (
       nama: 'Lainnya',
-      tipe: TipeTransaksi.pemasukan,
+      tipe: TransactionType.income,
       ikon: 'more_horiz',
       warna: 0xFF5C6A62,
     ),
-    // Penyesuaian saldo dompet, dua arah.
+    // Wallet balance adjustment, both ways.
     (
-      nama: kategoriUpdateSaldo,
-      tipe: TipeTransaksi.pengeluaran,
+      nama: categoryUpdateBalance,
+      tipe: TransactionType.expense,
       ikon: 'sync',
       warna: 0xFF3F6B7D,
     ),
     (
-      nama: kategoriUpdateSaldo,
-      tipe: TipeTransaksi.pemasukan,
+      nama: categoryUpdateBalance,
+      tipe: TransactionType.income,
       ikon: 'sync',
       warna: 0xFF3F6B7D,
     ),
@@ -132,42 +132,42 @@ Future<void> seedKategoriBawaan(AppDatabase db) async {
           warna: data[i].warna,
           urutan: Value(i),
           bawaan: const Value(true),
-          dibuatPada: sekarang,
-          diubahPada: sekarang,
+          dibuatPada: now,
+          diubahPada: now,
         ),
     ]);
   });
 }
 
-/// Menambahkan kategori [kategoriUpdateSaldo] pada database yang sudah ada.
+/// Add the category [UpdateBalance category] to the existing database.
 ///
-/// Dipanggil saat migrasi: instalasi lama sudah terisi kategori bawaan versi
-/// sebelumnya, jadi kategori baru tidak akan pernah muncul tanpa langkah ini.
-/// Kategori yang sudah ada dilewati, supaya migrasi aman dijalankan berulang.
-Future<void> tambahKategoriUpdateSaldo(AppDatabase db) async {
+/// Called during migration: the old installation is already filled in the default version categories
+/// before, so new categories would never appear without this step.
+/// Existing categories are skipped, so that the migration is safe to carry out repeatedly.
+Future<void> addCategoryUpdateBalance(AppDatabase db) async {
   const uuid = Uuid();
-  final sekarang = DateTime.now().millisecondsSinceEpoch;
-  final ada = await db.select(db.categories).get();
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final available = await db.select(db.categories).get();
 
-  for (final tipe in [TipeTransaksi.pengeluaran, TipeTransaksi.pemasukan]) {
-    final sudahAda = ada.any(
-      (k) => k.tipe == tipe && k.nama == kategoriUpdateSaldo,
+  for (final tipe in [TransactionType.expense, TransactionType.income]) {
+    final alreadyAvailable = available.any(
+      (k) => k.tipe == tipe && k.nama == categoryUpdateBalance,
     );
-    if (sudahAda) continue;
+    if (alreadyAvailable) continue;
 
     await db
         .into(db.categories)
         .insert(
           CategoriesCompanion.insert(
             id: uuid.v4(),
-            nama: kategoriUpdateSaldo,
+            nama: categoryUpdateBalance,
             tipe: tipe,
             ikon: 'sync',
             warna: 0xFF3F6B7D,
-            urutan: Value(ada.where((k) => k.tipe == tipe).length),
+            urutan: Value(available.where((k) => k.tipe == tipe).length),
             bawaan: const Value(true),
-            dibuatPada: sekarang,
-            diubahPada: sekarang,
+            dibuatPada: now,
+            diubahPada: now,
           ),
         );
   }

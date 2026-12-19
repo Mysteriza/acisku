@@ -8,22 +8,22 @@ import '../db/app_database.dart';
 import '../db/tables.dart';
 import '../errors/failure.dart';
 import '../settings/settings_repository.dart';
+import 'backup_crypto.dart';
 import 'backup_remote.dart';
-import 'cadangan_kripto.dart';
 
-/// Versi format cadangan. Dinaikkan bila susunan muatan berubah dan versi
-/// lama tidak lagi bisa dipulihkan apa adanya.
+/// Backup format version. Increased when load order changes and version
+/// old can no longer be restored as is.
 ///
-/// Versi 1: transaksi, dompet, kategori, transfer, target, kontribusi.
-/// Versi 2: ditambah `settings` (preferensi aplikasi yang bukan rahasia).
-/// Versi 3: transaksi boleh bersumber dari tabungan (`goal_id`), dan
-///          `wallet_id` boleh kosong.
-/// Cadangan versi lama tetap bisa dipulihkan: bagian yang tidak ada dilewati.
-const int versiSkemaCadangan = 3;
+/// Version 1: transaction, wallet, category, transfer, target, contribution.
+/// Version 2: added `settings` (non-secret application preference).
+/// Version 3: transactions may come from savings (`goal_id`), and
+///          `wallet_id` may be empty.
+/// Backups of older versions can still be restored: missing parts are skipped.
+const int versionSchemaBackup = 3;
 
-/// Kunci tabel yang ikut menentukan sidik isi cadangan. Urutannya tetap supaya
-/// sidik selalu bisa dibandingkan.
-const List<String> _kunciIsi = [
+/// Table key that determines the fingerprint of the backup contents. The order remains that way
+/// fingerprints can always be compared.
+const List<String> _keyIsi = [
   'transactions',
   'wallets',
   'categories',
@@ -33,398 +33,398 @@ const List<String> _kunciIsi = [
   'settings',
 ];
 
-/// Preferensi yang ikut dicadangkan — hanya yang mengubah perilaku aplikasi.
+/// Preferences that are backed up — only those that change the app's behavior.
 ///
-/// Yang sengaja tidak ikut: token cadangan dan kunci API (keduanya di Android
-/// Keystore, tidak pernah masuk muatan), serta pembukuan perangkat seperti
-/// `onboarding_selesai`, `izin_diminta`, waktu backup terakhir, dan sidik
-/// cadangan. Memulihkan pembukuan itu akan membuat perangkat baru mengira
-/// onboarding sudah tuntas, padahal PIN belum dibuat.
+/// Deliberately left out: backup tokens and API keys (both on Android
+/// Keystore, never entered payload), as well as device accounting such as
+/// `onboarding_selesai`, `izin_diminta`, last backup time, and fingerprint
+/// reserve. Restoring the book will make the new device count
+/// onboarding is complete, even though the PIN has not been created.
 ///
-/// `baca_bank_aktif` dan `debug_aktif` disimpan di database walau sisi Android
-/// membacanya dari penyimpanan lain; nilainya disalin kembali sesudah
-/// pemulihan supaya pengguna tidak perlu menyalakan sakelarnya lagi.
-const Set<String> kunciPengaturanDicadangkan = {
+/// `baca_bank_aktif` and `debug_aktif` are stored in the database even on the Android side
+/// read it from other storage; the value is copied back after
+/// recovery so the user doesn't have to turn the switch on again.
+const Set<String> keySettingsBackedUp = {
   MetaKey.tema,
-  MetaKey.autoLockDetik,
-  MetaKey.biometrikAktif,
-  MetaKey.saldoTersembunyi,
-  MetaKey.pengingatDaftar,
-  MetaKey.ringkasanMalamAktif,
-  MetaKey.ringkasanMalamJam,
-  MetaKey.ringkasanMalamMenit,
-  MetaKey.bacaBankAktif,
-  MetaKey.debugAktif,
+  MetaKey.autoLockSecond,
+  MetaKey.biometricActive,
+  MetaKey.balanceHidden,
+  MetaKey.reminderList,
+  MetaKey.summaryNightActive,
+  MetaKey.summaryNightHour,
+  MetaKey.summaryNightMinute,
+  MetaKey.readBankActive,
+  MetaKey.debugActive,
 };
 
-/// Apa yang terjadi pada satu permintaan cadangan manual.
-enum StatusCadangan {
-  /// Isi database berbeda dari cadangan terakhir, jadi dikirim ke server.
-  terkirim,
+/// What happens to one manual backup request.
+enum StatusBackup {
+  /// The database contents are different from the last backup, so they are sent to the server.
+  sent,
 
-  /// Isi database sama persis dengan cadangan terakhir; pengiriman dilewati.
-  tidakBerubah,
+  /// The contents of the database are exactly the same as the last backup; delivery skipped.
+  notChanged,
 }
 
-/// Hasil satu cadangan manual.
-class HasilCadangan {
-  const HasilCadangan({
+/// Results of one manual backup.
+class ResultsBackup {
+  const ResultsBackup({
     required this.status,
-    required this.jumlahTransaksi,
-    required this.waktu,
+    required this.amountTransaction,
+    required this.time,
   });
 
-  final StatusCadangan status;
-  final int jumlahTransaksi;
+  final StatusBackup status;
+  final int amountTransaction;
 
-  /// Waktu cadangan yang berlaku di cloud. `null` bila belum pernah ada
-  /// cadangan yang berhasil dikirim.
-  final DateTime? waktu;
+  /// Applicable backup time in the cloud. `null` if you haven't already
+  /// successfully sent backup.
+  final DateTime? time;
 }
 
-/// Cadangan yang sudah dibuka dan siap diterapkan.
+/// A backup that has been opened and is ready to be applied.
 ///
-/// Memisahkan "membuka" dari "menimpa" adalah intinya: pengguna bisa melihat
-/// apa yang akan masuk (berapa transaksi, dompet, kategori, target) sebelum
-/// datanya diganti, dan isi yang sudah diunduh tidak perlu diambil ulang —
-/// pengambilan ulang bisa saja mendapat cadangan yang berbeda.
-class PratinjauPemulihan {
-  const PratinjauPemulihan({
-    required this.cadangan,
+/// Separating "open" from "overwrite" is the point: the user can see
+/// what will come in (how many transactions, wallet, category, target) before
+/// the data is replaced, and the downloaded content does not need to be retrieved —
+/// reshoots may have different backups.
+class PreviewRecovery {
+  const PreviewRecovery({
+    required this.backup,
     required this.isi,
-    required this.jumlahTransaksi,
-    required this.jumlahDompet,
-    required this.jumlahKategori,
-    required this.jumlahTarget,
+    required this.amountTransaction,
+    required this.amountWallet,
+    required this.amountCategory,
+    required this.amountTarget,
     this.parameterPin,
   });
 
-  final CadanganInfo cadangan;
+  final BackupInfo backup;
 
-  /// Muatan yang sudah didekripsi, siap diterapkan.
+  /// The decrypted payload is ready to be applied.
   final Map<String, dynamic> isi;
 
-  final int jumlahTransaksi;
-  final int jumlahDompet;
-  final int jumlahKategori;
-  final int jumlahTarget;
+  final int amountTransaction;
+  final int amountWallet;
+  final int amountCategory;
+  final int amountTarget;
   final ParameterPin? parameterPin;
 }
 
-/// Hasil satu pemulihan.
-class HasilPemulihan {
-  const HasilPemulihan({
-    required this.jumlahTransaksi,
-    required this.cadangan,
+/// The result of one recovery.
+class ResultsRecovery {
+  const ResultsRecovery({
+    required this.amountTransaction,
+    required this.backup,
     this.parameterPin,
   });
 
-  final int jumlahTransaksi;
-  final CadanganInfo cadangan;
+  final int amountTransaction;
+  final BackupInfo backup;
 
-  /// Salt PIN dan parameter Argon2id dari amplop yang baru dipulihkan.
+  /// Salt PIN and Argon2id parameters of the newly recovered envelope.
   ///
-  /// `null` bila cadangan tidak terenkripsi atau memakai amplop versi 1. Bila
-  /// ada, pemanggil bisa menyimpan PIN yang baru diketik memakai nilai ini
-  /// supaya perangkat ini memegang hash yang sama dengan perangkat asal —
-  /// pemulihan dan pencadangan berikutnya jadi tidak perlu PIN lagi.
+  /// `null` if the backup is not encrypted or uses envelope version 1. If
+  /// Yes, the caller can save the newly typed PIN using this value
+  /// so that this device holds the same hash as the original device —
+  /// recovery and subsequent backup so no need for a PIN anymore.
   final ParameterPin? parameterPin;
 }
 
-/// Cadangan dan pemulihan Acisku lewat server sendiri.
+/// Acisku backup and restore via own server.
 ///
-/// Cadangan bersifat manual: dijalankan saat pengguna memintanya (tarik Beranda
-/// ke bawah atau tombol di Pengaturan). Tidak ada pengiriman otomatis, dan
-/// pengiriman dilewati bila isi database tidak berubah sejak cadangan terakhir.
+/// Backups are manual: run when the user requests it (pull Home
+/// down or button in Settings). There is no automatic sending, and
+/// delivery is skipped if the contents of the database have not changed since the last backup.
 ///
-/// Muatan berisi transaksi (wajib) beserta dompet, kategori, transfer, target
-/// tabungan, dan kontribusinya. Tabel pendukung ikut dikirim karena transaksi
-/// menunjuk dompet dan kategori lewat kunci asing: memulihkan transaksi tanpa
-/// dompetnya hanya akan gagal di perangkat baru.
+/// The payload contains the transaction (required) along with wallet, category, transfer, target
+/// savings and contributions. Supporting tables are sent as a result of the transaction
+/// designate wallets and categories via foreign keys: recover transactions without
+/// the wallet will just fail on new devices.
 class BackupService {
-  BackupService(this._db, this._remote, this._pengaturan);
+  BackupService(this._db, this._remote, this._settings);
 
   final AppDatabase _db;
   final BackupRemote _remote;
-  final SettingsRepository _pengaturan;
+  final SettingsRepository _settings;
 
-  // ── Token ───────────────────────────────────────────────────────
+  // ── Tokens ─────────────────────────── ────────────────────────────
 
-  Future<bool> punyaToken() => _remote.punyaToken();
+  Future<bool> haveToken() => _remote.haveToken();
 
-  /// Token yang tersimpan, untuk ditampilkan atau disalin pemiliknya sendiri.
+  /// A stored token, for the owner's own viewing or copying.
   ///
-  /// Hanya dipakai layar pengaturan setelah PIN dikonfirmasi; tidak pernah
-  /// dipakai di jalur cadangan maupun ditulis ke log.
-  Future<String?> tokenTersimpan() => _remote.tokenTersimpan();
+  /// Only used setup screen after PIN is confirmed; never
+  /// used in the backup path or written to the log.
+  Future<String?> tokenSaved() => _remote.tokenSaved();
 
-  Future<void> hapusToken() => _remote.hapusToken();
+  Future<void> deleteToken() => _remote.deleteToken();
 
-  /// Memastikan token diterima server tanpa mengubah data apa pun.
-  Future<int> _ujiToken() async => (await _remote.daftar()).length;
+  /// Ensures the token is received by the server without changing any data.
+  Future<int> _ujiToken() async => (await _remote.list()).length;
 
-  /// Menyimpan token hanya bila server menerimanya.
+  /// Stores tokens only when the server receives them.
   ///
-  /// Bila ditolak, token lama dipulihkan lagi supaya pengaturan yang sudah
-  /// jalan tidak rusak oleh salah tempel.
-  Future<void> simpanTokenTerverifikasi(String token) async {
-    final lama = await _remote.tokenTersimpan();
-    await _remote.simpanToken(token);
+  /// If rejected, the old token is restored again to the correct settings
+  /// the road is not damaged by misplacement.
+  Future<void> saveTokenVerified(String token) async {
+    final lama = await _remote.tokenSaved();
+    await _remote.saveToken(token);
     try {
       await _ujiToken();
     } on Object {
       if (lama == null || lama.isEmpty) {
-        await _remote.hapusToken();
+        await _remote.deleteToken();
       } else {
-        await _remote.simpanToken(lama);
+        await _remote.saveToken(lama);
       }
       rethrow;
     }
   }
 
-  // ── Cadangan ────────────────────────────────────────────────────
+  // ── Reserve ────────────────────────── ──────────────────────────
 
-  /// Waktu cadangan terakhir yang berhasil dikirim ke cloud.
-  Future<DateTime?> terakhirDibackup() => _pengaturan.backupTerakhir();
+  /// Time of the last successful backup sent to the cloud.
+  Future<DateTime?> lastBackedUp() => _settings.backupLast();
 
-  /// Kegagalan cadangan terakhir yang tidak akan pulih tanpa tindakan
-  /// pengguna, atau `null` bila tidak ada.
-  Future<({String pesan, DateTime waktu})?> gagalPermanen() =>
-      _pengaturan.backupGagal();
+  /// Final backup failure that will not recover without action
+  /// user, or `null` if none exists.
+  Future<({String message, DateTime time})?> failedPermanent() =>
+      _settings.backupFailed();
 
-  /// Menyusun muatan cadangan dari isi database saat ini.
+  /// Compiles a backup payload from the current database contents.
   ///
-  /// Enam tabel dibaca di dalam **satu** transaksi. Sebelumnya pembacaannya
-  /// terpisah, sehingga penulisan yang mendarat di antaranya menghasilkan
-  /// cadangan yang tidak koheren — mis. transaksi yang menunjuk dompet yang
-  /// tidak ikut tersimpan. Cadangan seperti itu gagal dipulihkan di perangkat
-  /// lain, dan baru ketahuan ketika datanya sudah dibutuhkan.
-  Future<Map<String, Object?>> muatan() {
+  /// Six tables are read in **one** transaction. Read it before
+  /// separately, so that writes that land between them produce
+  /// incoherent backup — e.g. transaction that designates that wallet
+  /// not saved. Such backups fail to be restored on the device
+  /// others, and only discovered when the data is already needed.
+  Future<Map<String, Object?>> payload() {
     return _db.transaction(() async {
-      final dompet = await _db.select(_db.wallets).get();
-      final kategori = await _db.select(_db.categories).get();
-      final transaksi = await _db.select(_db.transactions).get();
+      final wallet = await _db.select(_db.wallets).get();
+      final category = await _db.select(_db.categories).get();
+      final transaction = await _db.select(_db.transactions).get();
       final transfer = await _db.select(_db.transfers).get();
       final target = await _db.select(_db.savingGoals).get();
-      final kontribusi = await _db.select(_db.savingContributions).get();
+      final contribution = await _db.select(_db.savingContributions).get();
 
       return {
-        'schemaVersion': versiSkemaCadangan,
+        'schemaVersion': versionSchemaBackup,
         'dibuat_pada': DateTime.now().toIso8601String(),
-        'transactions': [for (final t in transaksi) _transaksi(t)],
-        'wallets': [for (final d in dompet) _dompet(d)],
-        'categories': [for (final k in kategori) _kategori(k)],
+        'transactions': [for (final t in transaction) _transaction(t)],
+        'wallets': [for (final d in wallet) _wallet(d)],
+        'categories': [for (final k in category) _category(k)],
         'transfers': [for (final t in transfer) _transfer(t)],
         'savingGoals': [for (final t in target) _target(t)],
-        'savingContributions': [for (final k in kontribusi) _kontribusi(k)],
-        'settings': await _pengaturanBukanRahasia(),
+        'savingContributions': [for (final k in contribution) _contribution(k)],
+        'settings': await _settingsNotSecret(),
       };
     });
   }
 
-  /// Preferensi aplikasi yang layak ikut ke perangkat lain.
-  Future<Map<String, String>> _pengaturanBukanRahasia() async {
-    final hasil = <String, String>{};
-    for (final kunci in kunciPengaturanDicadangkan) {
-      final nilai = await _db.bacaMeta(kunci);
-      if (nilai != null) hasil[kunci] = nilai;
+  /// Decent app preferences transfer to other devices.
+  Future<Map<String, String>> _settingsNotSecret() async {
+    final results = <String, String>{};
+    for (final kunci in keySettingsBackedUp) {
+      final nilai = await _db.readMeta(kunci);
+      if (nilai != null) results[kunci] = nilai;
     }
-    return hasil;
+    return results;
   }
 
-  /// Mengirim cadangan sekarang, atau melewatinya bila isinya tidak berubah.
+  /// Send the backup now, or skip it if the contents have not changed.
   ///
-  /// [kunci] wajib: cadangan **selalu** dikirim dalam amplop terenkripsi. Dulu
-  /// ada jalur "tanpa kunci, kirim apa adanya" untuk pemanggilan yang belum
-  /// punya PIN, dan jalur itu membuat data keuangan bisa keluar dalam bentuk
-  /// terbaca — melanggar aturan proyek sendiri. Sekarang kunci adalah syarat.
+  /// [key] required: backups are **always** sent in an encrypted envelope. In the past
+  /// there's a "no key, send as is" path for calls that haven't
+  /// have a PIN, and that path allows financial data to come out in a form
+  /// read — breaking the project's own rules. Now the key is a condition.
   ///
-  /// Melempar [RemoteBackupFailure] bila token belum diatur, ditolak server,
-  /// atau jaringan gagal; data lokal tidak pernah tersentuh di jalur ini.
-  Future<HasilCadangan> cadangkan({required KunciCadangan kunci}) async {
-    final isi = await muatan();
-    final sidik = await _sidik(isi);
-    final jumlah = (isi['transactions']! as List).length;
-    final terakhir = await _pengaturan.backupTerakhir();
+  /// Throws [RemoteBackupFailure] if token has not been set, server rejected,
+  /// or network failure; Local data is never touched in this path.
+  Future<ResultsBackup> backup({required BackupKey kunci}) async {
+    final isi = await payload();
+    final fingerprint = await _fingerprint(isi);
+    final amount = (isi['transactions']! as List).length;
+    final last = await _settings.backupLast();
 
-    // Database kosong dan belum pernah ada cadangan: tidak ada apa pun yang
-    // layak dikirim, jadi jangan buat cadangan kosong di server.
-    if (jumlah == 0 && terakhir == null) {
-      return const HasilCadangan(
-        status: StatusCadangan.tidakBerubah,
-        jumlahTransaksi: 0,
-        waktu: null,
+    // The database is empty and there has never been a backup: nothing whatsoever
+    // worth sending, so don't create an empty backup on the server.
+    if (amount == 0 && last == null) {
+      return const ResultsBackup(
+        status: StatusBackup.notChanged,
+        amountTransaction: 0,
+        time: null,
       );
     }
 
-    if (await _pengaturan.sidikCadangan() == sidik) {
-      return HasilCadangan(
-        status: StatusCadangan.tidakBerubah,
-        jumlahTransaksi: jumlah,
-        waktu: terakhir,
+    if (await _settings.fingerprintBackup() == fingerprint) {
+      return ResultsBackup(
+        status: StatusBackup.notChanged,
+        amountTransaction: amount,
+        time: last,
       );
     }
 
     try {
-      await _remote.kirim(await bungkusCadangan(isi, kunci));
+      await _remote.send(await wrapBackup(isi, kunci));
     } on RemoteBackupFailure catch (e) {
-      // Hanya kegagalan yang tidak akan pulih sendiri yang dicatat. Jaringan
-      // mati akan pulih saat pengguna pindah sinyal, dan menyimpannya hanya
-      // membuat peringatan yang muncul lalu hilang tanpa arti.
-      if (e.permanen) await _pengaturan.setBackupGagal(e.pesan);
+      // Only failures that will not self-recover are recorded. Network
+      // off will recover when the user switches signal, and save it only
+      // creating warnings that appear and then disappear without meaning.
+      if (e.permanent) await _settings.setBackupFailed(e.message);
       rethrow;
     }
 
-    final sekarang = DateTime.now();
-    await _pengaturan.setBackupTerakhir(sekarang);
-    await _pengaturan.setSidikCadangan(sidik);
-    // Berhasil berarti masalah token yang lama sudah tidak berlaku.
-    await _pengaturan.hapusBackupGagal();
+    final now = DateTime.now();
+    await _settings.setBackupLast(now);
+    await _settings.setFingerprintBackup(fingerprint);
+    // Success means the old token problem no longer applies.
+    await _settings.deleteBackupFailed();
 
-    return HasilCadangan(
-      status: StatusCadangan.terkirim,
-      jumlahTransaksi: jumlah,
-      waktu: sekarang,
+    return ResultsBackup(
+      status: StatusBackup.sent,
+      amountTransaction: amount,
+      time: now,
     );
   }
 
-  /// Sidik isi yang stabil: hanya isi tabel, tanpa cap waktu pembuatan muatan.
-  Future<String> _sidik(Map<String, Object?> muatan) async {
+  /// Stable content fingerprint: only the table content, no content creation timestamp.
+  Future<String> _fingerprint(Map<String, Object?> payload) async {
     final bahan = jsonEncode({
-      for (final kunci in _kunciIsi) kunci: muatan[kunci],
+      for (final kunci in _keyIsi) kunci: payload[kunci],
     });
     final hash = await Sha256().hash(utf8.encode(bahan));
     return hash.bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
 
-  /// Cadangan terbaru di server, atau `null` bila belum ada sama sekali.
-  Future<CadanganInfo?> cadanganTerbaru() async {
-    final daftar = await _remote.daftar();
-    return daftar.isEmpty ? null : daftar.first;
+  /// Latest backup on the server, or `null` if it doesn't exist yet.
+  Future<BackupInfo?> backupLatest() async {
+    final list = await _remote.list();
+    return list.isEmpty ? null : list.first;
   }
 
-  // ── Pemulihan ───────────────────────────────────────────────────
+  // ── Recovery ───────────────────────── ──────────────────────────
 
-  /// Memulihkan satu cadangan tertentu.
+  /// Restores one specific backup.
   ///
-  /// Dipakai UI setelah pengguna menyetujui cadangan yang waktunya sudah
-  /// ditampilkan, supaya yang dipulihkan persis cadangan itu — bukan cadangan
-  /// lain yang masuk di antara konfirmasi dan pemulihan.
+  /// The UI is used after the user approves a backup that is due
+  /// displayed, so that what is restored is exactly that backup — not the backup
+  /// others that fall between confirmation and recovery.
   ///
-  /// [bahan] adalah hash PIN perangkat ini (bila ada): kalau salt-nya sama
-  /// dengan yang tercatat di amplop, pemulihan berjalan tanpa PIN. Selain itu
-  /// [pin] yang dipakai saat cadangan dibuat diperlukan. Dokumen tanpa amplop
-  /// ditolak karena tidak ada cara membuktikan keasliannya.
-  Future<HasilPemulihan> pulihkanCadangan(
-    CadanganInfo cadangan, {
+  /// [material] is the hash of this device's PIN (if any): if the salt is the same
+  /// with what is recorded on the envelope, recovery takes place without a PIN. Apart from that
+  /// The [pin] used when the backup was created is required. Document without envelope
+  /// rejected because there was no way to prove its authenticity.
+  Future<ResultsRecovery> restoreBackup(
+    BackupInfo backup, {
     String? pin,
     ({List<int> hash, List<int> salt})? bahan,
   }) async {
-    final pratinjau = await bukaPratinjau(cadangan, pin: pin, bahan: bahan);
-    return terapkanPratinjau(pratinjau);
+    final preview = await openPreview(backup, pin: pin, bahan: bahan);
+    return applyPreview(preview);
   }
 
-  /// Mengunduh dan membuka satu cadangan tanpa menyentuh data lokal.
+  /// Download and open a single backup without touching local data.
   ///
-  /// Dipakai layar pemulihan untuk menampilkan isi cadangan lebih dulu.
-  Future<PratinjauPemulihan> bukaPratinjau(
-    CadanganInfo cadangan, {
+  /// Use the recovery screen to display the contents of the backup first.
+  Future<PreviewRecovery> openPreview(
+    BackupInfo backup, {
     String? pin,
     ({List<int> hash, List<int> salt})? bahan,
   }) async {
-    final mentah = await _remote.ambil(cadangan.id);
-    final isi = await _bukaBilaTerenkripsi(mentah, pin, bahan: bahan);
+    final raw = await _remote.fetch(backup.id);
+    final isi = await _openWhenEncrypted(raw, pin, bahan: bahan);
 
-    int jumlah(String kunci) {
-      final baris = isi[kunci];
-      return baris is List ? baris.length : 0;
+    int amount(String kunci) {
+      final row = isi[kunci];
+      return row is List ? row.length : 0;
     }
 
-    return PratinjauPemulihan(
-      cadangan: cadangan,
+    return PreviewRecovery(
+      backup: backup,
       isi: isi,
-      jumlahTransaksi: jumlah('transactions'),
-      jumlahDompet: jumlah('wallets'),
-      jumlahKategori: jumlah('categories'),
-      jumlahTarget: jumlah('savingGoals'),
-      parameterPin: parameterPinAmplop(mentah),
+      amountTransaction: amount('transactions'),
+      amountWallet: amount('wallets'),
+      amountCategory: amount('categories'),
+      amountTarget: amount('savingGoals'),
+      parameterPin: parameterPinEnvelope(raw),
     );
   }
 
-  /// Mengganti isi database dengan pratinjau yang sudah dibuka.
-  Future<HasilPemulihan> terapkanPratinjau(PratinjauPemulihan pratinjau) async {
-    final jumlah = await pulihkan(pratinjau.isi);
+  /// Replaces the contents of the database with the preview that has been opened.
+  Future<ResultsRecovery> applyPreview(PreviewRecovery preview) async {
+    final amount = await restore(preview.isi);
 
-    // Data lokal sekarang sama dengan cadangan di server, jadi sidik lokal
-    // disamakan: tarik Beranda sesudah pulih tidak mengirim ulang data yang
-    // sama. Waktu cadangan terakhir sengaja tidak diubah.
-    await _pengaturan.setSidikCadangan(await _sidik(await muatan()));
+    // The local data is now the same as the backup on the server, so it's local
+    // equalized: pull Home after recovery does not resend that data
+    // same. The last backup time was intentionally not changed.
+    await _settings.setFingerprintBackup(await _fingerprint(await payload()));
 
-    return HasilPemulihan(
-      jumlahTransaksi: jumlah,
-      cadangan: pratinjau.cadangan,
-      parameterPin: pratinjau.parameterPin,
+    return ResultsRecovery(
+      amountTransaction: amount,
+      backup: preview.backup,
+      parameterPin: preview.parameterPin,
     );
   }
 
-  /// `true` bila cadangan ini butuh PIN yang diketik pengguna.
+  /// `true` if this backup requires a PIN typed by the user.
   ///
-  /// `false` bila perangkat ini sudah memegang hash PIN yang sama dengan yang
-  /// dipakai saat cadangan dibuat — dalam kasus itu pemulihan berjalan sendiri.
-  Future<bool> perluPin(
-    CadanganInfo cadangan, {
+  /// `false` if this device already holds the same PIN hash as that
+  /// used when the backup is created — in that case the restore runs itself.
+  Future<bool> necessaryPin(
+    BackupInfo backup, {
     ({List<int> hash, List<int> salt})? bahan,
   }) async {
-    final mentah = await _remote.ambil(cadangan.id);
-    _pastikanTerenkripsi(mentah);
+    final raw = await _remote.fetch(backup.id);
+    _makesureEncrypted(raw);
 
-    final pinSalt = pinSaltAmplop(mentah);
+    final pinSalt = pinSaltEnvelope(raw);
     if (bahan != null && pinSalt != null && _sama(bahan.salt, pinSalt)) {
       return false;
     }
     return true;
   }
 
-  /// Menolak muatan yang bukan amplop terenkripsi.
+  /// Reject payloads that are not encrypted envelopes.
   ///
-  /// Pesannya menyebut sebabnya, bukan hanya "gagal": pemilik perlu tahu bahwa
-  /// berkas itu tidak bisa dipercaya, bukan bahwa aplikasinya rusak.
-  void _pastikanTerenkripsi(Map<String, dynamic> mentah) {
-    if (cadanganTerenkripsi(mentah)) return;
+  /// The message states why, not just "failed": the owner needs to know that
+  /// the file is not trustworthy, not that the application is corrupt.
+  void _makesureEncrypted(Map<String, dynamic> raw) {
+    if (backupEncrypted(raw)) return;
     throw const RemoteBackupFailure(
       'Cadangan ini tidak terenkripsi, jadi tidak bisa dipercaya dan tidak '
       'dipulihkan. Buat cadangan baru dari aplikasi versi ini.',
     );
   }
 
-  /// Membuka amplop terenkripsi.
+  /// Open the encrypted envelope.
   ///
-  /// Urutannya: kunci dari hash PIN perangkat (tanpa bertanya) → PIN yang
-  /// diketik pengguna → gagal dengan pesan yang jelas.
+  /// The sequence: key from device PIN hash (without asking) → PIN
+  /// user typed → failed with clear message.
   ///
-  /// Dokumen tanpa amplop **ditolak**. Penanda `format` di dalam muatan bisa
-  /// ditulis siapa pun yang menjawab permintaan ke server, jadi kehadiran atau
-  /// ketiadaannya tidak boleh menentukan percaya-tidaknya. Menerima muatan tanpa
-  /// amplop dulu berarti pemilik bisa mendapat buku catatan palsu dan pengaturan
-  /// kunci yang dilemahkan tanpa tahu PIN-nya.
-  Future<Map<String, dynamic>> _bukaBilaTerenkripsi(
-    Map<String, dynamic> mentah,
+  /// Documents without envelopes are **rejected**. The `format` marker in the payload can
+  /// written whoever answered the request to the server, so the presence or
+  /// its absence should not determine whether it is believed or not. Accepting cargo without
+  /// envelopes used to mean owners could get fake notebooks and settings
+  /// weakened key without knowing the PIN.
+  Future<Map<String, dynamic>> _openWhenEncrypted(
+    Map<String, dynamic> raw,
     String? pin, {
     ({List<int> hash, List<int> salt})? bahan,
   }) async {
-    _pastikanTerenkripsi(mentah);
+    _makesureEncrypted(raw);
 
-    final pinSalt = pinSaltAmplop(mentah);
+    final pinSalt = pinSaltEnvelope(raw);
     if (bahan != null && pinSalt != null && _sama(bahan.salt, pinSalt)) {
-      // Salt per-cadangan ada di amplop, jadi kunci diturunkan dengan salt itu.
-      final kunci = await KunciCadangan.dariHashPin(
+      // The backup salt is in the envelope, so the key is derived with that salt.
+      final kunci = await BackupKey.fromHashPin(
         bahan.hash,
-        salt: saltAmplop(mentah),
+        salt: saltEnvelope(raw),
         pinSalt: bahan.salt,
       );
-      final isi = await bukaCadanganDenganKunci(mentah, kunci.kunci);
+      final isi = await openBackupWithKey(raw, kunci.kunci);
       if (isi != null) return isi;
-      // Kunci perangkat tidak cocok (mis. PIN sudah diganti): lanjut ke PIN.
+      // Device keys do not match (e.g. PIN has been changed): go to PIN.
     }
 
     if (pin == null || pin.trim().isEmpty) {
@@ -434,8 +434,8 @@ class BackupService {
       );
     }
 
-    final isi = await bukaCadangan(mentah, pin.trim());
-    if (isi == null) throw const PinCadanganSalahFailure();
+    final isi = await openBackup(raw, pin.trim());
+    if (isi == null) throw const PinBackupWrongFailure();
     return isi;
   }
 
@@ -447,227 +447,229 @@ class BackupService {
     return true;
   }
 
-  /// Menolak isi cadangan yang tidak masuk akal **sebelum** data lokal disentuh.
+  /// Rejects unreasonable backup contents **before** local data is touched.
   ///
-  /// Amplop cadangan sudah terautentikasi AES-GCM, jadi ini bukan pertahanan
-  /// terhadap penyusup: yang dijaga adalah cadangan **rusak** — berkas dari
-  /// versi lama yang salah, atau muatan yang terpotong. Tanpa pemeriksaan ini,
-  /// nominal nol/negatif dan jenis transaksi asing masuk langsung ke tabel uang.
+  /// The backup envelope is AES-GCM authenticated, so this is not a defense
+  /// against intruders: what is guarded is a **damaged** backup — files from
+  /// incorrect old version, or truncated payload. Without this check,
+  /// zero/negative nominal and foreign transaction types enter directly into the money table.
   ///
-  /// Untuk cadangan lengkap, setiap transaksi juga harus menunjuk dompet dan
-  /// kategori yang ikut tersimpan. Tanpa itu pemulihan gagal di tengah dengan
-  /// pesan umum, padahal sebabnya bisa disebutkan.
-  void _validasiIsi({
-    required List<Map<String, dynamic>> transaksi,
-    required List<Map<String, dynamic>> dompet,
-    required List<Map<String, dynamic>> kategori,
+  /// For complete backup, each transaction must also designate a wallet and
+  /// saved categories. Without it recovery fails in the middle with
+  /// general message, even though the reasons can be stated.
+  void _validationIsi({
+    required List<Map<String, dynamic>> transaction,
+    required List<Map<String, dynamic>> wallet,
+    required List<Map<String, dynamic>> category,
     required List<Map<String, dynamic>> transfer,
     required List<Map<String, dynamic>> target,
-    required bool lengkap,
+    required bool complete,
   }) {
-    RemoteBackupFailure rusak(String sebab) =>
-        RemoteBackupFailure('Isi cadangan tidak sah: $sebab Data lokal tidak '
-            'diubah.');
+    RemoteBackupFailure broken(String cause) => RemoteBackupFailure(
+      'Isi cadangan tidak sah: $cause Data lokal tidak '
+      'diubah.',
+    );
 
-    bool sahNominal(Object? nilai, {bool bolehNol = false}) =>
-        nilai is int && (bolehNol ? nilai >= 0 : nilai > 0);
+    bool sahNominal(Object? nilai, {bool okNol = false}) =>
+        nilai is int && (okNol ? nilai >= 0 : nilai > 0);
 
-    final idDompet = {
-      for (final d in dompet)
+    final idWallet = {
+      for (final d in wallet)
         if (d['id'] is String) d['id'] as String,
     };
-    final tipeKategori = <String, String>{
-      for (final k in kategori)
+    final typeCategory = <String, String>{
+      for (final k in category)
         if (k['id'] is String && k['tipe'] is String)
           k['id'] as String: k['tipe'] as String,
     };
-    // Target tabungan yang ikut tersimpan, untuk memeriksa sumber dana berupa
-    // tabungan. Cadangan versi lama tidak punya `goal_id` sama sekali.
+    // Savings target that is saved, to check the source of funds in the form of
+    // savings. Older version backups don't have `goal_id` at all.
     final idTarget = {
       for (final t in target)
         if (t['id'] is String) t['id'] as String,
     };
 
-    for (final d in dompet) {
+    for (final d in wallet) {
       if (d['id'] is! String || (d['id'] as String).isEmpty) {
-        throw rusak('dompet tanpa id.');
+        throw broken('dompet tanpa id.');
       }
-      if (d['saldo_awal'] is! int) throw rusak('saldo awal dompet bukan angka.');
+      if (d['saldo_awal'] is! int) {
+        throw broken('saldo awal dompet bukan angka.');
+      }
     }
 
-    for (final k in kategori) {
+    for (final k in category) {
       if (k['id'] is! String || (k['id'] as String).isEmpty) {
-        throw rusak('kategori tanpa id.');
+        throw broken('kategori tanpa id.');
       }
       final tipe = k['tipe'];
-      if (tipe != TipeTransaksi.pemasukan && tipe != TipeTransaksi.pengeluaran) {
-        throw rusak('jenis kategori tidak dikenal.');
+      if (tipe != TransactionType.income && tipe != TransactionType.expense) {
+        throw broken('jenis kategori tidak dikenal.');
       }
     }
 
-    for (final t in transaksi) {
+    for (final t in transaction) {
       if (t['id'] is! String || (t['id'] as String).isEmpty) {
-        throw rusak('transaksi tanpa id.');
+        throw broken('transaksi tanpa id.');
       }
       if (!sahNominal(t['nominal'])) {
-        throw rusak('nominal transaksi harus lebih besar dari nol.');
+        throw broken('nominal transaksi harus lebih besar dari nol.');
       }
       final tipe = t['tipe'];
-      if (tipe != TipeTransaksi.pemasukan && tipe != TipeTransaksi.pengeluaran) {
-        throw rusak('jenis transaksi tidak dikenal.');
+      if (tipe != TransactionType.income && tipe != TransactionType.expense) {
+        throw broken('jenis transaksi tidak dikenal.');
       }
-      if (lengkap) {
+      if (complete) {
         final walletId = t['wallet_id'];
         final categoryId = t['category_id'];
         final goalId = t['goal_id'];
 
-        // Tepat satu sumber dana: dompet atau tabungan. Nol sumber berarti uang
-        // muncul dari ketiadaan; dua sumber memotong dua tempat sekaligus.
-        final adaDompet = walletId is String;
-        final adaTabungan = goalId is String;
-        if (adaDompet == adaTabungan) {
-          throw rusak('transaksi harus punya tepat satu sumber dana.');
+        // Exactly one source of funds: wallet or savings. Zero resources means money
+        // emerge from nothing; two sources cut two places at once.
+        final availableWallet = walletId is String;
+        final availableSavings = goalId is String;
+        if (availableWallet == availableSavings) {
+          throw broken('transaksi harus punya tepat satu sumber dana.');
         }
-        if (adaDompet && !idDompet.contains(walletId)) {
-          throw rusak('transaksi menunjuk dompet yang tidak ada.');
+        if (availableWallet && !idWallet.contains(walletId)) {
+          throw broken('transaksi menunjuk dompet yang tidak ada.');
         }
-        if (adaTabungan && !idTarget.contains(goalId)) {
-          throw rusak('transaksi menunjuk tabungan yang tidak ada.');
+        if (availableSavings && !idTarget.contains(goalId)) {
+          throw broken('transaksi menunjuk tabungan yang tidak ada.');
         }
-        if (tipe == TipeTransaksi.pemasukan && !adaDompet) {
-          // Pemasukan wajib masuk ke dompet; menambah dana tabungan adalah
-          // setoran, dan barisnya ada di tabel kontribusi.
-          throw rusak('pemasukan harus bersumber dari dompet.');
+        if (tipe == TransactionType.income && !availableWallet) {
+          // Income must go into the wallet; adding to savings funds is
+          // deposit, and the row is in the contribution table.
+          throw broken('pemasukan harus bersumber dari dompet.');
         }
-        if (categoryId is! String ||
-            !tipeKategori.containsKey(categoryId)) {
-          throw rusak('transaksi menunjuk kategori yang tidak ada.');
+        if (categoryId is! String || !typeCategory.containsKey(categoryId)) {
+          throw broken('transaksi menunjuk kategori yang tidak ada.');
         }
-        if (tipeKategori[categoryId] != tipe) {
-          throw rusak('jenis kategori tidak cocok dengan jenis transaksi.');
+        if (typeCategory[categoryId] != tipe) {
+          throw broken('jenis kategori tidak cocok dengan jenis transaksi.');
         }
       }
     }
 
     for (final t in transfer) {
       if (!sahNominal(t['nominal'])) {
-        throw rusak('nominal transfer harus lebih besar dari nol.');
+        throw broken('nominal transfer harus lebih besar dari nol.');
       }
-      final dari = t['dari_wallet_id'];
-      final ke = t['ke_wallet_id'];
-      if (dari is! String || ke is! String) {
-        throw rusak('transfer tanpa dompet asal atau tujuan.');
+      final from = t['dari_wallet_id'];
+      final to = t['ke_wallet_id'];
+      if (from is! String || to is! String) {
+        throw broken('transfer tanpa dompet asal atau tujuan.');
       }
-      if (dari == ke) {
-        throw rusak('transfer menuju dompet yang sama.');
+      if (from == to) {
+        throw broken('transfer menuju dompet yang sama.');
       }
-      if (lengkap && (!idDompet.contains(dari) || !idDompet.contains(ke))) {
-        throw rusak('transfer menunjuk dompet yang tidak ada.');
+      if (complete && (!idWallet.contains(from) || !idWallet.contains(to))) {
+        throw broken('transfer menunjuk dompet yang tidak ada.');
       }
     }
 
     for (final t in target) {
       if (!sahNominal(t['target_nominal'])) {
-        throw rusak('target tabungan harus lebih besar dari nol.');
+        throw broken('target tabungan harus lebih besar dari nol.');
       }
     }
   }
 
-  /// Mengganti isi database dengan isi cadangan dalam satu transaksi.
+  /// Replaces database contents with backup contents in one transaction.
   ///
-  /// Gagal di tengah berarti tidak ada yang berubah. Bila muatan hanya memuat
-  /// `transactions`, hanya tabel itu yang diganti dan data lain dibiarkan.
-  Future<int> pulihkan(Map<String, dynamic> data) async {
-    final versi = data['schemaVersion'];
-    if (versi is num && versi.toInt() > versiSkemaCadangan) {
+  /// Failing in the middle means nothing has changed. If the load only loads
+  /// `transactions`, only that table is replaced and other data is left.
+  Future<int> restore(Map<String, dynamic> data) async {
+    final version = data['schemaVersion'];
+    if (version is num && version.toInt() > versionSchemaBackup) {
       throw const RemoteBackupFailure(
         'Cadangan dibuat aplikasi versi lebih baru. Perbarui Acisku dulu.',
       );
     }
 
-    final barisTransaksi = data['transactions'];
-    if (barisTransaksi is! List) {
+    final rowTransaction = data['transactions'];
+    if (rowTransaction is! List) {
       throw const RemoteBackupFailure('Isi cadangan tidak dikenali.');
     }
 
-    final transaksi = _daftar(barisTransaksi);
-    final lengkap = data.containsKey('wallets');
-    final dompet = _daftar(data['wallets']);
-    final kategori = _daftar(data['categories']);
-    final transfer = _daftar(data['transfers']);
-    final target = _daftar(data['savingGoals']);
-    final kontribusi = _daftar(data['savingContributions']);
-    final pengaturan = _pengaturanDariCadangan(data['settings']);
+    final transaction = _list(rowTransaction);
+    final complete = data.containsKey('wallets');
+    final wallet = _list(data['wallets']);
+    final category = _list(data['categories']);
+    final transfer = _list(data['transfers']);
+    final target = _list(data['savingGoals']);
+    final contribution = _list(data['savingContributions']);
+    final settings = _settingsFromBackup(data['settings']);
 
-    // Diperiksa sebelum satu baris pun dihapus. Cadangan yang rusak tidak boleh
-    // membawa angka uang yang mustahil masuk ke database; penolakan di sini
-    // membuat data lokal tetap utuh dan pesannya menyebut sebabnya.
-    _validasiIsi(
-      transaksi: transaksi,
-      dompet: dompet,
-      kategori: kategori,
+    // Checked before a single row is deleted. Corrupted backups are a no-no
+    // bringing impossible money figures into the database; denial here
+    // keeps local data intact and the message states why.
+    _validationIsi(
+      transaction: transaction,
+      wallet: wallet,
+      category: category,
       transfer: transfer,
       target: target,
-      lengkap: lengkap,
+      complete: complete,
     );
 
     try {
-      await _gantiIsi(
-        lengkap: lengkap,
-        dompet: dompet,
-        kategori: kategori,
-        transaksi: transaksi,
+      await _replaceIsi(
+        complete: complete,
+        wallet: wallet,
+        category: category,
+        transaction: transaction,
         transfer: transfer,
         target: target,
-        kontribusi: kontribusi,
-        pengaturan: pengaturan,
+        contribution: contribution,
+        settings: settings,
       );
     } on TypeError {
-      // Isi cadangan dari server tidak sesuai bentuk yang diharapkan. Pesannya
-      // dibuat jelas karena ini satu-satunya kegagalan yang datang dari luar.
+      // The backup contents from the server do not match the expected form. The message
+      // made clear because this is the only failure that comes from outside.
       throw const RemoteBackupFailure(
         'Isi cadangan tidak sesuai format. Data lokal tidak diubah.',
       );
     } on SqliteException {
-      // Penjaga database menolak isinya: kunci asing tidak ditemukan, `CHECK`
-      // dilanggar, atau id ganda. Pesan SQLite menyebut nama tabel dan nilai
-      // parameternya, jadi tidak boleh diteruskan ke layar — diganti kalimat
-      // yang menyebut akibatnya. Transaksinya sudah dibatalkan, jadi data lokal
-      // utuh.
+      // Database guard rejected its contents: foreign key not found, `CHECK`
+      // violated, or duplicate id. The SQLite message mentions the table name and value
+      // parameters, so they should not be passed to the screen — replaced by a sentence
+      // who mentions the consequences. The transaction has been cancelled, so the data is local
+      // intact.
       throw const RemoteBackupFailure(
         'Isi cadangan tidak cocok dengan data di perangkat ini. '
         'Data lokal tidak diubah.',
       );
     }
 
-    return transaksi.length;
+    return transaction.length;
   }
 
-  /// Menukar isi seluruh tabel dalam satu transaksi database.
-  Future<void> _gantiIsi({
-    required bool lengkap,
-    required List<Map<String, dynamic>> dompet,
-    required List<Map<String, dynamic>> kategori,
-    required List<Map<String, dynamic>> transaksi,
+  /// Exchange the contents of an entire table in one database transaction.
+  Future<void> _replaceIsi({
+    required bool complete,
+    required List<Map<String, dynamic>> wallet,
+    required List<Map<String, dynamic>> category,
+    required List<Map<String, dynamic>> transaction,
     required List<Map<String, dynamic>> transfer,
     required List<Map<String, dynamic>> target,
-    required List<Map<String, dynamic>> kontribusi,
-    required Map<String, String> pengaturan,
+    required List<Map<String, dynamic>> contribution,
+    required Map<String, String> settings,
   }) {
     return _db.transaction(() async {
-      // Urutan hapus mengikuti kunci asing: anak dulu, induk belakangan.
-      if (lengkap) {
+      // The delete order follows the foreign key: child first, parent last.
+      if (complete) {
         await _db.delete(_db.savingContributions).go();
       }
       await _db.delete(_db.transactions).go();
-      if (lengkap) {
+      if (complete) {
         await _db.delete(_db.transfers).go();
         await _db.delete(_db.savingGoals).go();
         await _db.delete(_db.categories).go();
         await _db.delete(_db.wallets).go();
       }
 
-      for (final d in dompet) {
+      for (final d in wallet) {
         await _db
             .into(_db.wallets)
             .insert(
@@ -687,7 +689,7 @@ class BackupService {
             );
       }
 
-      for (final k in kategori) {
+      for (final k in category) {
         await _db
             .into(_db.categories)
             .insert(
@@ -706,10 +708,10 @@ class BackupService {
             );
       }
 
-      // Target tabungan disisipkan **sebelum** transaksi: sejak pengeluaran
-      // boleh bersumber dari tabungan, kolom `goal_id` menunjuk tabel ini dan
-      // kunci asingnya akan gagal bila urutannya dibalik. Dulu target ditulis
-      // paling akhir karena tidak ada yang menunjuknya.
+      // The savings target is inserted **before** the transaction: from the time of expenditure
+      // may be sourced from savings, column `goal_id` refers to this table and
+      // the foreign key will fail if the order is reversed. In the past, targets were written down
+      // last because no one pointed it out.
       for (final g in target) {
         await _db
             .into(_db.savingGoals)
@@ -729,7 +731,7 @@ class BackupService {
             );
       }
 
-      for (final t in transaksi) {
+      for (final t in transaction) {
         await _db
             .into(_db.transactions)
             .insert(
@@ -768,7 +770,7 @@ class BackupService {
             );
       }
 
-      for (final k in kontribusi) {
+      for (final k in contribution) {
         await _db
             .into(_db.savingContributions)
             .insert(
@@ -786,31 +788,31 @@ class BackupService {
             );
       }
 
-      // Preferensi ikut ditulis di transaksi yang sama supaya data dan
-      // pengaturannya tidak pernah terpisah: gagal di tengah berarti tidak ada
-      // yang berubah, termasuk setelannya.
-      for (final entri in pengaturan.entries) {
-        await _db.tulisMeta(entri.key, entri.value);
+      // Preferences are also written in the same transaction so that data and
+      // the settings never separate: failure in the middle means nothing
+      // that changes, including the settings.
+      for (final entry in settings.entries) {
+        await _db.writeMeta(entry.key, entry.value);
       }
     });
   }
 
-  /// Membaca bagian `settings` cadangan, hanya kunci yang boleh dipulihkan.
-  Map<String, String> _pengaturanDariCadangan(Object? nilai) {
+  /// Reading the backup `settings` section, only the key should be restored.
+  Map<String, String> _settingsFromBackup(Object? nilai) {
     if (nilai is! Map) return const {};
-    final hasil = <String, String>{};
-    for (final entri in nilai.entries) {
-      final kunci = entri.key;
-      final isi = entri.value;
-      if (kunci is! String || !kunciPengaturanDicadangkan.contains(kunci)) {
+    final results = <String, String>{};
+    for (final entry in nilai.entries) {
+      final kunci = entry.key;
+      final isi = entry.value;
+      if (kunci is! String || !keySettingsBackedUp.contains(kunci)) {
         continue;
       }
-      if (isi is String) hasil[kunci] = isi;
+      if (isi is String) results[kunci] = isi;
     }
-    return hasil;
+    return results;
   }
 
-  List<Map<String, dynamic>> _daftar(Object? nilai) {
+  List<Map<String, dynamic>> _list(Object? nilai) {
     if (nilai is! List) return const [];
     return nilai
         .whereType<Map>()
@@ -818,7 +820,7 @@ class BackupService {
         .toList();
   }
 
-  Map<String, dynamic> _dompet(Dompet d) => {
+  Map<String, dynamic> _wallet(Wallet d) => {
     'id': d.id,
     'nama': d.nama,
     'tipe': d.tipe,
@@ -832,7 +834,7 @@ class BackupService {
     'dihapus_pada': d.dihapusPada,
   };
 
-  Map<String, dynamic> _kategori(Kategori k) => {
+  Map<String, dynamic> _category(Category k) => {
     'id': k.id,
     'nama': k.nama,
     'tipe': k.tipe,
@@ -845,7 +847,7 @@ class BackupService {
     'dihapus_pada': k.dihapusPada,
   };
 
-  Map<String, dynamic> _transaksi(Transaksi t) => {
+  Map<String, dynamic> _transaction(Transaction t) => {
     'id': t.id,
     'tipe': t.tipe,
     'nominal': t.nominal,
@@ -872,7 +874,7 @@ class BackupService {
     'dihapus_pada': t.dihapusPada,
   };
 
-  Map<String, dynamic> _target(TargetTabungan t) => {
+  Map<String, dynamic> _target(SavingsGoal t) => {
     'id': t.id,
     'nama': t.nama,
     'target_nominal': t.targetNominal,
@@ -885,7 +887,7 @@ class BackupService {
     'dihapus_pada': t.dihapusPada,
   };
 
-  Map<String, dynamic> _kontribusi(KontribusiTabungan k) => {
+  Map<String, dynamic> _contribution(SavingsContribution k) => {
     'id': k.id,
     'goal_id': k.goalId,
     'wallet_id': k.walletId,

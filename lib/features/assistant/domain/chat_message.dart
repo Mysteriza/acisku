@@ -1,42 +1,42 @@
-/// Satu gelembung percakapan di Asisten.
+/// One speech bubble in Assistant.
 ///
-/// Riwayat hidup di memori selama aplikasi berjalan dan hilang saat aplikasi
-/// ditutup. Tidak pernah ditulis ke database.
-enum PeranPesan { pengguna, asisten }
+/// History lives in memory as long as the application is running and is lost during application
+/// closed. Never written to the database.
+enum RoleMessage { user, assistant }
 
 class ChatMessage {
   const ChatMessage({
-    required this.peran,
-    required this.teks,
-    this.gagal = false,
-    this.penjawab,
+    required this.role,
+    required this.text,
+    this.failed = false,
+    this.responder,
   });
 
-  const ChatMessage.pengguna(this.teks)
-    : peran = PeranPesan.pengguna,
-      gagal = false,
-      penjawab = null;
+  const ChatMessage.user(this.text)
+    : role = RoleMessage.user,
+      failed = false,
+      responder = null;
 
-  const ChatMessage.asisten(this.teks, {this.penjawab})
-    : peran = PeranPesan.asisten,
-      gagal = false;
+  const ChatMessage.assistant(this.text, {this.responder})
+    : role = RoleMessage.assistant,
+      failed = false;
 
-  const ChatMessage.galat(this.teks)
-    : peran = PeranPesan.asisten,
-      gagal = true,
-      penjawab = null;
+  const ChatMessage.error(this.text)
+    : role = RoleMessage.assistant,
+      failed = true,
+      responder = null;
 
-  final PeranPesan peran;
-  final String teks;
+  final RoleMessage role;
+  final String text;
 
-  /// True bila pesan ini pesan galat, bukan jawaban model.
-  final bool gagal;
+  /// True if this message is an error message, not a model answer.
+  final bool failed;
 
-  /// Sumber yang menjawab, mis. `Groq · llama-3.3-70b-versatile`.
+  /// Answering sources, e.g. `Groq · llama-3.3-70b-versatile`.
   ///
-  /// `null` untuk pesan pengguna dan pesan galat: keduanya tidak berasal dari
-  /// model, jadi menyebut penyedia di sana akan menyesatkan.
-  final String? penjawab;
+  /// `null` for user message and error message: neither originates from
+  /// model, so mentioning a provider there would be misleading.
+  final String? responder;
 
-  bool get dariPengguna => peran == PeranPesan.pengguna;
+  bool get fromUser => role == RoleMessage.user;
 }

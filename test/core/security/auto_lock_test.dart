@@ -2,14 +2,14 @@ import 'package:acisku/core/security/app_lock_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final keluar = DateTime(2026, 10, 25, 9, 0, 0);
+  final outflow = DateTime(2026, 10, 25, 9, 0, 0);
 
   test('setelan Segera mengunci tanpa tenggang', () {
     expect(
-      perluKunciUlang(
-        jeda: Duration.zero,
-        keluarPada: keluar,
-        kembaliPada: keluar,
+      necessaryKeyRepeat(
+        pause: Duration.zero,
+        outflowOn: outflow,
+        backOn: outflow,
       ),
       isTrue,
     );
@@ -17,10 +17,10 @@ void main() {
 
   test('kembali sebelum jeda 30 detik tidak mengunci', () {
     expect(
-      perluKunciUlang(
-        jeda: const Duration(seconds: 30),
-        keluarPada: keluar,
-        kembaliPada: keluar.add(const Duration(seconds: 4)),
+      necessaryKeyRepeat(
+        pause: const Duration(seconds: 30),
+        outflowOn: outflow,
+        backOn: outflow.add(const Duration(seconds: 4)),
       ),
       isFalse,
     );
@@ -28,10 +28,10 @@ void main() {
 
   test('kembali tepat di batas jeda mengunci', () {
     expect(
-      perluKunciUlang(
-        jeda: const Duration(seconds: 30),
-        keluarPada: keluar,
-        kembaliPada: keluar.add(const Duration(seconds: 30)),
+      necessaryKeyRepeat(
+        pause: const Duration(seconds: 30),
+        outflowOn: outflow,
+        backOn: outflow.add(const Duration(seconds: 30)),
       ),
       isTrue,
     );
@@ -39,10 +39,10 @@ void main() {
 
   test('jeda 5 menit tetap terbuka pada 4 menit 59 detik', () {
     expect(
-      perluKunciUlang(
-        jeda: const Duration(minutes: 5),
-        keluarPada: keluar,
-        kembaliPada: keluar.add(const Duration(minutes: 4, seconds: 59)),
+      necessaryKeyRepeat(
+        pause: const Duration(minutes: 5),
+        outflowOn: outflow,
+        backOn: outflow.add(const Duration(minutes: 4, seconds: 59)),
       ),
       isFalse,
     );
@@ -50,10 +50,10 @@ void main() {
 
   test('jeda negatif diperlakukan seperti Segera', () {
     expect(
-      perluKunciUlang(
-        jeda: const Duration(seconds: -1),
-        keluarPada: keluar,
-        kembaliPada: keluar,
+      necessaryKeyRepeat(
+        pause: const Duration(seconds: -1),
+        outflowOn: outflow,
+        backOn: outflow,
       ),
       isTrue,
     );

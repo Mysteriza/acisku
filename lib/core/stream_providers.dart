@@ -4,148 +4,149 @@ import '../core/db/app_database.dart';
 import '../core/providers.dart';
 import '../features/goals/data/goal_repository.dart';
 import '../features/transactions/data/transaction_repository.dart';
-import 'stream/penunda_perubahan.dart';
+import 'stream/change_debouncer.dart';
 
-/// Stream yang dipakai lintas layar. Didefinisikan sekali supaya semua layar
-/// melihat data yang sama dan tidak membuat query duplikat.
+/// Streams used across screens. Defined once so that all screens
+/// look at the same data and don't make duplicate queries.
 
-final saldoDompetProvider = StreamProvider<List<SaldoDompet>>((ref) async* {
+final balanceWalletProvider = StreamProvider<List<WalletBalance>>((ref) async* {
   final db = await ref.watch(appDatabaseProvider.future);
-  yield* db.watchSaldoSemua();
+  yield* db.watchBalanceAll();
 });
 
-/// Satu komponen saldo yang ikut dihitung: dompet aktif atau dana target.
-typedef KomponenSaldo = ({String nama, int saldo});
+/// One balance component is taken into account: active wallet or target funds.
+typedef ComponentsBalance = ({String nama, int balance});
 
-/// Dompet dan target sama-sama wadah uang, jadi keduanya masuk Total Saldo.
-List<KomponenSaldo> susunKomponenSaldo(
-  List<SaldoDompet> dompet,
-  List<ProgresTarget> progres, {
-  bool sertakanTarget = true,
+/// Wallet and target are both money containers, so both are included in the Total Balance.
+List<ComponentsBalance> composeComponentsBalance(
+  List<WalletBalance> wallet,
+  List<GoalProgress> progress, {
+  bool includeTargets = true,
 }) => [
-  for (final d in dompet) (nama: d.nama, saldo: d.saldo),
-  if (sertakanTarget)
-    for (final p in progres) (nama: p.nama, saldo: p.terkumpul),
+  for (final d in wallet) (nama: d.nama, balance: d.balance),
+  if (includeTargets)
+    for (final p in progress) (nama: p.nama, balance: p.collected),
 ];
 
-int totalKomponenSaldo(List<KomponenSaldo> komponen) =>
-    komponen.fold<int>(0, (jumlah, baris) => jumlah + baris.saldo);
+int totalComponentsBalance(List<ComponentsBalance> components) =>
+    components.fold<int>(0, (amount, row) => amount + row.balance);
 
-/// Snapshot di layar yang ikut berubah saat dompet atau target berubah.
-final komponenSaldoProvider = Provider<List<KomponenSaldo>>((ref) {
-  final dompet = ref.watch(saldoDompetProvider).value ?? const <SaldoDompet>[];
-  final progres =
-      ref.watch(progresTargetProvider).value ?? const <ProgresTarget>[];
-  return susunKomponenSaldo(
-    dompet,
-    progres,
-    sertakanTarget: ref.watch(sertakanTargetTotalProvider),
+/// A screenshot on the screen that changes when the wallet or target changes.
+final componentsBalanceProvider = Provider<List<ComponentsBalance>>((ref) {
+  final wallet =
+      ref.watch(balanceWalletProvider).value ?? const <WalletBalance>[];
+  final progress =
+      ref.watch(progressTargetProvider).value ?? const <GoalProgress>[];
+  return composeComponentsBalance(
+    wallet,
+    progress,
+    includeTargets: ref.watch(includeTargetsInTotalProvider),
   );
 });
 
-final totalSaldoProvider = Provider<int>(
-  (ref) => totalKomponenSaldo(ref.watch(komponenSaldoProvider)),
+final totalBalanceProvider = Provider<int>(
+  (ref) => totalComponentsBalance(ref.watch(componentsBalanceProvider)),
 );
 
-/// Jalur baca sekali jalan untuk widget, notifikasi, dan asisten.
-Future<List<KomponenSaldo>> bacaKomponenSaldo(WidgetRef ref) async {
+/// One-pass read paths for widgets, notifications, and assistants.
+Future<List<ComponentsBalance>> readComponentsBalance(WidgetRef ref) async {
   final db = await ref.read(appDatabaseProvider.future);
-  final dompet = await db.watchSaldoSemua().first;
-  final progres = await (await ref.read(goalRepositoryProvider.future))
-      .watchProgres()
+  final wallet = await db.watchBalanceAll().first;
+  final progress = await (await ref.read(goalRepositoryProvider.future))
+      .watchProgress()
       .first;
   final repo = await ref.read(settingsRepositoryProvider.future);
-  return susunKomponenSaldo(
-    dompet,
-    progres,
-    sertakanTarget: await repo.sertakanTargetDiTotal(),
+  return composeComponentsBalance(
+    wallet,
+    progress,
+    includeTargets: await repo.includeTargetsInTotal(),
   );
 }
 
-final ringkasanHariProvider =
-    StreamProvider.family<({int masuk, int keluar}), DateTime>((
+final summaryDayProvider =
+    StreamProvider.family<({int inflow, int outflow}), DateTime>((
       ref,
-      hari,
+      day,
     ) async* {
       final db = await ref.watch(appDatabaseProvider.future);
-      yield* db.watchRingkasanHari(hari);
+      yield* db.watchSummaryDay(day);
     });
 
-final dompetAktifProvider = StreamProvider<List<Dompet>>((ref) async* {
+final walletActiveProvider = StreamProvider<List<Wallet>>((ref) async* {
   final repo = await ref.watch(walletRepositoryProvider.future);
-  yield* repo.watchAktif();
+  yield* repo.watchActive();
 });
 
-final dompetSemuaProvider = StreamProvider<List<Dompet>>((ref) async* {
+final walletAllProvider = StreamProvider<List<Wallet>>((ref) async* {
   final repo = await ref.watch(walletRepositoryProvider.future);
-  yield* repo.watchSemua();
+  yield* repo.watchAll();
 });
 
-final kategoriSemuaProvider = StreamProvider<List<Kategori>>((ref) async* {
+final categoryAllProvider = StreamProvider<List<Category>>((ref) async* {
   final repo = await ref.watch(categoryRepositoryProvider.future);
-  yield* repo.watchSemua();
+  yield* repo.watchAll();
 });
 
-final transaksiHariProvider =
-    StreamProvider.family<List<BarisTransaksi>, DateTime>((ref, hari) async* {
+final transactionDayProvider =
+    StreamProvider.family<List<RowTransaction>, DateTime>((ref, day) async* {
       final repo = await ref.watch(transactionRepositoryProvider.future);
-      yield* repo.watchHari(hari);
+      yield* repo.watchDay(day);
     });
 
-/// Catatan yang pernah dipakai, untuk isian cepat dan untuk mempelajari
-/// kategori.
+/// Notes that have been used, for quick filling and for studying
+/// category.
 ///
-/// Kuncinya jenis transaksi + id kategori: catatan Pengeluaran, Pemasukan, dan
-/// Transfer tidak pernah bercampur, dan bila kategori sudah dipilih daftarnya
-/// menyempit ke kategori itu sehingga tetap pendek.
-final catatanRiwayatProvider =
+/// The key is transaction type + category ID: Expenditure, Income, and records
+/// Transfers are never mixed, and when a category has been selected the list
+/// narrowed it down to that category so it stays short.
+final noteHistoryProvider =
     StreamProvider.family<
-      List<CatatanRiwayat>,
-      ({String tipe, String? kategoriId})
+      List<NoteHistory>,
+      ({String tipe, String? categoryId})
     >((ref, kunci) async* {
       final repo = await ref.watch(transactionRepositoryProvider.future);
-      yield* repo.watchCatatanRiwayat(
+      yield* repo.watchNoteHistory(
         tipe: kunci.tipe,
-        kategoriId: kunci.kategoriId,
+        categoryId: kunci.categoryId,
       );
     });
 
-final targetProvider = StreamProvider<List<TargetTabungan>>((ref) async* {
+final targetProvider = StreamProvider<List<SavingsGoal>>((ref) async* {
   final repo = await ref.watch(goalRepositoryProvider.future);
-  yield* repo.watchAktif();
+  yield* repo.watchActive();
 });
 
-final progresTargetProvider = StreamProvider<List<ProgresTarget>>((ref) async* {
+final progressTargetProvider = StreamProvider<List<GoalProgress>>((ref) async* {
   final repo = await ref.watch(goalRepositoryProvider.future);
-  yield* repo.watchProgres();
+  yield* repo.watchProgress();
 });
 
-/// Penanda revisi data laporan.
+/// Report data revision marker.
 ///
-/// Halaman Laporan menghitung angkanya lewat beberapa kueri agregat sekali
-/// jalan, jadi tanpa penanda ini angka yang sudah tampil tidak ikut berubah
-/// saat ada transaksi baru. Nilainya sendiri tidak bermakna; yang dipakai
-/// hanya kenyataan bahwa nilainya berubah.
+/// The Reports page crunches the numbers via multiple aggregate queries once
+/// running, so without this marker the numbers that have appeared will not change
+/// when there is a new transaction. The value itself is meaningless; which is used
+/// just the fact that the value changes.
 ///
-/// Perubahannya ditunda sebentar: satu penyimpanan menyentuh beberapa tabel,
-/// dan tanpa penundaan laporan dihitung ulang berkali-kali untuk satu aksi.
-final revisiLaporanProvider = StreamProvider<int>((ref) async* {
+/// The change is delayed for a while: one save hits multiple tables,
+/// and without delay the report is recalculated many times for one action.
+final revisionReportProvider = StreamProvider<int>((ref) async* {
   final db = await ref.watch(appDatabaseProvider.future);
-  yield* tundaPerubahan(
-    db.watchRevisiLaporan(),
+  yield* postponeChange(
+    db.watchRevisionReport(),
     const Duration(milliseconds: 250),
   );
 });
 
-/// Riwayat setoran satu target, terbaru dulu, sebanyak [batas] baris pertama.
+/// Deposit history of one target, newest first, as much as [limit] first line.
 ///
-/// `batas` ikut jadi bagian kunci provider supaya setiap penambahan batas
-/// membaca kueri baru; nilai `null` berarti seluruh riwayat (dipakai uji).
-final riwayatTargetProvider =
-    StreamProvider.family<List<BarisSetoran>, ({String goalId, int? batas})>((
+/// `batas` also becomes a key provider so that every time the limit is increased
+/// reading new queries; `null` value means the entire history (used by test).
+final historyTargetProvider =
+    StreamProvider.family<List<RowDeposit>, ({String goalId, int? limit})>((
       ref,
       kunci,
     ) async* {
       final repo = await ref.watch(goalRepositoryProvider.future);
-      yield* repo.watchRiwayat(kunci.goalId, batas: kunci.batas);
+      yield* repo.watchHistory(kunci.goalId, limit: kunci.limit);
     });

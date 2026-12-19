@@ -2,43 +2,43 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/metrics.dart';
 
-/// Tombol angka dan indikator titik untuk layar PIN.
+/// Number buttons and dot indicators for PIN screen.
 class PinPad extends StatelessWidget {
   const PinPad({
     super.key,
-    required this.panjang,
-    required this.terisi,
-    required this.onKetik,
-    required this.onHapus,
-    this.onBiometrik,
-    this.galat,
-    this.nonaktif = false,
-    this.ukuranTombol = 72,
-    this.padat = false,
+    required this.length,
+    required this.filled,
+    required this.onType,
+    required this.onDelete,
+    this.onBiometric,
+    this.error,
+    this.disabled = false,
+    this.sizeButton = 72,
+    this.dense = false,
   });
 
-  final int panjang;
-  final int terisi;
-  final ValueChanged<String> onKetik;
-  final VoidCallback onHapus;
+  final int length;
+  final int filled;
+  final ValueChanged<String> onType;
+  final VoidCallback onDelete;
 
-  /// Bila diisi, tombol sidik jari mengisi slot di kiri angka 0.
-  final VoidCallback? onBiometrik;
+  /// When filled, the fingerprint button fills the slot to the left of number 0.
+  final VoidCallback? onBiometric;
 
-  final String? galat;
-  final bool nonaktif;
+  final String? error;
+  final bool disabled;
 
-  /// Sisi tombol angka. Diperkecil di layar mendatar supaya seluruh papan muat.
-  final double ukuranTombol;
+  /// Number pad side. Zoomed out on a horizontal screen to fit the entire board.
+  final double sizeButton;
 
-  /// Jarak antarbaris dan antartombol diperapat, dipakai bersama
-  /// [ukuranTombol] kecil di layar mendatar.
-  final bool padat;
+  /// The distance between lines and between buttons is narrowed, used together
+  /// [Button size] is small on a horizontal screen.
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final warnaGaris = tema.colorScheme.outline;
+    final colorLine = tema.colorScheme.outline;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -46,37 +46,37 @@ class PinPad extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            for (var i = 0; i < panjang; i++)
+            for (var i = 0; i < length; i++)
               AnimatedContainer(
-                duration: Motion.standar,
+                duration: Motion.standard,
                 curve: Curves.easeOutCubic,
                 margin: const EdgeInsets.symmetric(horizontal: Spacing.sm),
                 width: 14,
                 height: 14,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: i < terisi
+                  color: i < filled
                       ? tema.colorScheme.primary
                       : Colors.transparent,
-                  border: Border.all(color: warnaGaris, width: 1.5),
+                  border: Border.all(color: colorLine, width: 1.5),
                 ),
               ),
           ],
         ),
-        SizedBox(height: padat ? Spacing.xs : Spacing.md),
+        SizedBox(height: dense ? Spacing.xs : Spacing.md),
         SizedBox(
-          height: padat ? 16 : 20,
-          child: galat == null
+          height: dense ? 16 : 20,
+          child: error == null
               ? null
               : Text(
-                  galat!,
+                  error!,
                   style: tema.textTheme.bodySmall?.copyWith(
                     color: tema.colorScheme.error,
                   ),
                 ),
         ),
-        SizedBox(height: padat ? Spacing.xs : Spacing.md),
-        for (final baris in const [
+        SizedBox(height: dense ? Spacing.xs : Spacing.md),
+        for (final row in const [
           ['1', '2', '3'],
           ['4', '5', '6'],
           ['7', '8', '9'],
@@ -85,21 +85,21 @@ class PinPad extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              for (final tombol in baris)
+              for (final button in row)
                 Padding(
-                  padding: EdgeInsets.all(padat ? Spacing.xs : Spacing.sm),
-                  child: _Tombol(
-                    label: tombol,
-                    // Slot kiri angka 0 dipakai tombol sidik jari bila aktif.
-                    ikon: tombol.isEmpty ? Icons.fingerprint : null,
-                    tooltip: tombol.isEmpty ? 'Gunakan sidik jari' : null,
-                    nonaktif: nonaktif,
-                    ukuran: ukuranTombol,
-                    onTap: tombol.isEmpty
-                        ? onBiometrik
-                        : tombol == '<'
-                        ? onHapus
-                        : () => onKetik(tombol),
+                  padding: EdgeInsets.all(dense ? Spacing.xs : Spacing.sm),
+                  child: _Button(
+                    label: button,
+                    // The left slot number 0 is used by the fingerprint button when active.
+                    ikon: button.isEmpty ? Icons.fingerprint : null,
+                    tooltip: button.isEmpty ? 'Gunakan sidik jari' : null,
+                    disabled: disabled,
+                    size: sizeButton,
+                    onTap: button.isEmpty
+                        ? onBiometric
+                        : button == '<'
+                        ? onDelete
+                        : () => onType(button),
                   ),
                 ),
             ],
@@ -109,19 +109,19 @@ class PinPad extends StatelessWidget {
   }
 }
 
-class _Tombol extends StatelessWidget {
-  const _Tombol({
+class _Button extends StatelessWidget {
+  const _Button({
     required this.label,
-    required this.nonaktif,
+    required this.disabled,
     required this.onTap,
     this.ikon,
     this.tooltip,
-    this.ukuran = 72,
+    this.size = 72,
   });
 
   final String label;
-  final bool nonaktif;
-  final double ukuran;
+  final bool disabled;
+  final double size;
   final VoidCallback? onTap;
   final IconData? ikon;
   final String? tooltip;
@@ -130,21 +130,21 @@ class _Tombol extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
 
-    // Slot kosong tanpa aksi (mis. sidik jari tidak aktif): sisakan ruang
-    // supaya tata letak tombol tidak bergeser.
+    // Empty slot with no action (e.g. fingerprint inactive): leave space
+    // so that the button layout does not shift.
     if (label.isEmpty && (ikon == null || onTap == null)) {
-      return SizedBox(width: ukuran, height: ukuran);
+      return SizedBox(width: size, height: size);
     }
 
     final isi = SizedBox(
-      width: ukuran,
-      height: ukuran,
+      width: size,
+      height: size,
       child: Material(
         color: tema.colorScheme.surfaceContainer,
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: nonaktif ? null : onTap,
+          onTap: disabled ? null : onTap,
           child: Center(
             child: ikon != null
                 ? Icon(ikon, size: 26, color: tema.colorScheme.primary)
@@ -165,8 +165,8 @@ class _Tombol extends StatelessWidget {
       ),
     );
 
-    final pesan = tooltip;
-    if (pesan == null) return isi;
-    return Tooltip(message: pesan, child: isi);
+    final message = tooltip;
+    if (message == null) return isi;
+    return Tooltip(message: message, child: isi);
   }
 }

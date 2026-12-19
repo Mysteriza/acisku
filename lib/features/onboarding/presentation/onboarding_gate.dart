@@ -8,33 +8,33 @@ import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/app_lock_controller.dart';
-import '../../../core/security/kunci_cadangan.dart';
-import '../../../core/settings/preferensi_runtime.dart';
+import '../../../core/security/backup_key.dart';
+import '../../../core/settings/runtime_preferences.dart';
 import '../../../core/theme/metrics.dart';
-import '../../shell/presentation/shell_utama.dart';
-import 'izin_page.dart';
+import '../../shell/presentation/main_shell.dart';
 import 'lock_page.dart';
+import 'permission_page.dart';
 import 'pin_setup_page.dart';
-import 'pulihkan_awal_page.dart';
+import 'restore_initial_page.dart';
 import 'token_page.dart';
 
-enum _Tahap {
-  memuat,
-  galat,
-  rusak,
-  terkunci,
-  buatPin,
-  pulihkan,
-  izin,
-  cadangan,
-  siap,
+enum _Stage {
+  loading,
+  error,
+  broken,
+  locked,
+  createPin,
+  restore,
+  permission,
+  backup,
+  ready,
 }
 
-/// Gerbang utama aplikasi.
+/// The main gateway to the application.
 ///
-/// Urutannya: kunci (PIN atau sidik jari) → aplikasi. Tidak ada splash dan
-/// tidak ada login akun: layar pertama yang digambar adalah layar kunci, jadi
-/// tidak ada tahap "memeriksa" yang bisa tertahan.
+/// The order: lock (PIN or fingerprint) → app. No splash and
+/// no account login: the first screen drawn is the lock screen, so
+/// there is no "checking" stage to be held back.
 class OnboardingGate extends ConsumerStatefulWidget {
   const OnboardingGate({super.key});
 
@@ -44,66 +44,66 @@ class OnboardingGate extends ConsumerStatefulWidget {
 
 class _OnboardingGateState extends ConsumerState<OnboardingGate>
     with WidgetsBindingObserver {
-  /// Layar pertama adalah tahap netral, bukan layar kunci. Status PIN baru
-  /// diketahui setelah penyimpanan aman dibaca; kalau layar kunci digambar
-  /// lebih dulu, pemasangan baru sempat melihat halaman kunci sepersekian
-  /// detik sebelum dilempar ke pembuatan PIN.
-  _Tahap _tahap = _Tahap.memuat;
-  bool _pinAda = false;
+  /// The first screen is a neutral stage, not a lock screen. New PIN status
+  /// known after secure storage read; if the lock screen is drawn
+  /// first, the new installation had time to see a few key pages
+  /// seconds before being thrown into creating a PIN.
+  _Stage _stage = _Stage.loading;
+  bool _pinAvailable = false;
 
-  /// Status onboarding dan izin dibaca sekali saat pembukaan, lalu dipakai
-  /// untuk memutuskan tahap setelah layar kunci terbuka.
-  bool _onboardingSelesai = false;
-  bool _izinBelumDiminta = false;
+  /// Onboarding status and permissions are read once upon opening, then used
+  /// to disconnect the stage after the lock screen opens.
+  bool _onboardingDone = false;
+  bool _permissionNotYetRequested = false;
 
-  /// Kapan pengguna meninggalkan aplikasi, dan timer kunci sesuai setelan
-  /// "Kunci otomatis". Keduanya dipakai bersama: timer mengunci selama
-  /// aplikasi masih di latar belakang, selisih waktu tetap jadi penentu saat
-  /// aplikasi kembali (timer bisa dibekukan sistem saat proses di-freeze).
-  DateTime? _keluarPada;
-  Duration _jedaKunci = Duration.zero;
-  Timer? _timerKunci;
+  /// When the user leaves the app, and the lock timer according to the settings
+  /// "Auto lock". Both are used together: timer locks for
+  /// the application is still in the background, the time difference is still the determining factor
+  /// the application returns (the timer can be frozen by the system when the process is frozen).
+  DateTime? _outflowOn;
+  Duration _pauseKey = Duration.zero;
+  Timer? _timerKey;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _periksa();
+    _check();
   }
 
   @override
   void dispose() {
-    _timerKunci?.cancel();
+    _timerKey?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Dicatat sebelum gerbang: aktivitas latar belakang tetap perlu terlihat
-    // walau aplikasi sedang terkunci atau PIN belum aktif.
-    LogDebug.instance.info('[siklus] ${_namaStatus(state)}');
+    // Noted before the gate: background activity still needs to be visible
+    // even if the application is locked or the PIN is not active.
+    LogDebug.instance.info('[siklus] ${_nameStatus(state)}');
 
-    // Hanya berlaku selama aplikasi terbuka. Kalau tahapnya sudah `terkunci`,
-    // jangan menyentuh apa pun: menetapkan ulang tahap yang sama akan membangun
-    // LockPage baru, dan itu me-reset hitungan percobaan sidik jari sehingga
-    // dialognya diminta berulang tanpa henti.
-    if (!_pinAda || !mounted || _tahap != _Tahap.siap) return;
+    // Only valid as long as the application is open. If the stage is `terkunci`,
+    // don't touch anything: reassigning the same stage will build
+    // New LockPage, and it resets the count of fingerprint attempts so
+    // the dialogue is asked to repeat itself endlessly.
+    if (!_pinAvailable || !mounted || _stage != _Stage.ready) return;
 
     switch (state) {
       case AppLifecycleState.paused:
-        _keluarPada = DateTime.now();
-        _timerKunci?.cancel();
-        unawaited(_jadwalkanKunci());
+        _outflowOn = DateTime.now();
+        _timerKey?.cancel();
+        unawaited(_scheduleitKey());
       case AppLifecycleState.resumed:
-        _timerKunci?.cancel();
-        unawaited(_saatKembali());
+        _timerKey?.cancel();
+        unawaited(_momentBack());
       default:
         break;
     }
   }
 
-  static String _namaStatus(AppLifecycleState state) => switch (state) {
+  static String _nameStatus(AppLifecycleState state) => switch (state) {
     AppLifecycleState.resumed => 'aplikasi ke depan',
     AppLifecycleState.inactive => 'aplikasi tidak aktif',
     AppLifecycleState.paused => 'aplikasi ke latar',
@@ -111,256 +111,264 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     AppLifecycleState.detached => 'aplikasi dilepas',
   };
 
-  /// Setelan "Kunci otomatis" dibaca saat dibutuhkan, jadi perubahan di
-  /// Pengaturan langsung berlaku tanpa perlu membuka ulang aplikasi.
-  Future<Duration> _bacaJeda() async {
+  /// The "Auto lock" setting is read when needed, so change it in
+  /// Settings take effect immediately without needing to reopen the app.
+  Future<Duration> _readPause() async {
     final repo = await ref.read(settingsRepositoryProvider.future);
-    return Duration(seconds: await repo.autoLockDetik());
+    return Duration(seconds: await repo.autoLockSecond());
   }
 
-  Future<void> _jadwalkanKunci() async {
-    // Penanda waktu ini yang membedakan sesi keluar yang masih berlaku dari
-    // yang sudah selesai: pengguna bisa kembali sebelum setelan selesai dibaca.
-    final keluar = _keluarPada;
-    final jeda = await _bacaJeda();
-    _jedaKunci = jeda;
-    if (!mounted || keluar == null || keluar != _keluarPada) return;
+  Future<void> _scheduleitKey() async {
+    // This time stamp is what differentiates valid exit sessions from
+    // completed: the user can return before the settings have finished reading.
+    final outflow = _outflowOn;
+    final pause = await _readPause();
+    _pauseKey = pause;
+    if (!mounted || outflow == null || outflow != _outflowOn) return;
 
-    if (jeda <= Duration.zero) {
+    if (pause <= Duration.zero) {
       LogDebug.instance.info('[kunci] jeda nol, terkunci saat ditinggalkan.');
-      _kunciSekarang();
+      _lockNow();
       return;
     }
     LogDebug.instance.info(
-      '[kunci] dijadwalkan dalam ${jeda.inSeconds} detik.',
+      '[kunci] dijadwalkan dalam ${pause.inSeconds} detik.',
     );
-    _timerKunci = Timer(jeda, () {
-      if (_keluarPada != keluar) return;
-      _kunciSekarang();
+    _timerKey = Timer(pause, () {
+      if (_outflowOn != outflow) return;
+      _lockNow();
     });
   }
 
-  Future<void> _saatKembali() async {
-    final keluar = _keluarPada;
-    _keluarPada = null;
-    if (keluar == null || !mounted) return;
+  Future<void> _momentBack() async {
+    final outflow = _outflowOn;
+    _outflowOn = null;
+    if (outflow == null || !mounted) return;
 
-    final jeda = _jedaKunci > Duration.zero ? _jedaKunci : await _bacaJeda();
-    if (!mounted || _tahap != _Tahap.siap) return;
+    final pause = _pauseKey > Duration.zero ? _pauseKey : await _readPause();
+    if (!mounted || _stage != _Stage.ready) return;
 
-    final kunciUlang = perluKunciUlang(
-      jeda: jeda,
-      keluarPada: keluar,
-      kembaliPada: DateTime.now(),
+    final keyRepeat = necessaryKeyRepeat(
+      pause: pause,
+      outflowOn: outflow,
+      backOn: DateTime.now(),
     );
     LogDebug.instance.info(
-      '[kunci] kembali setelah ${DateTime.now().difference(keluar).inSeconds} '
-      'detik, ${kunciUlang ? 'terkunci' : 'tetap terbuka'}.',
+      '[kunci] kembali setelah ${DateTime.now().difference(outflow).inSeconds} '
+      'detik, ${keyRepeat ? 'terkunci' : 'tetap terbuka'}.',
     );
-    if (kunciUlang) _kunciSekarang();
+    if (keyRepeat) _lockNow();
   }
 
-  void _kunciSekarang() {
-    if (!mounted || _tahap != _Tahap.siap) return;
+  void _lockNow() {
+    if (!mounted || _stage != _Stage.ready) return;
     LogDebug.instance.info(
       '[kunci] terkunci, halaman di atas Beranda ditutup.',
     );
-    // Kunci cadangan hanya hidup selama sesi terbuka; begitu aplikasi terkunci,
-    // kuncinya dibuang dan PIN akan diminta lagi saat mencadangkan.
-    ref.read(kunciCadanganProvider.notifier).lupakan();
-    // Tutup setiap halaman yang menumpuk di atas Beranda. Layar kunci
-    // menggantikan isi Beranda saja, sedangkan formulir dan halaman lain
-    // berada di atasnya pada navigator akar — tanpa ini layar kunci bisa
-    // tertutup halaman yang masih terbuka.
+    // The backup key is only alive as long as the session is open; once the app is locked,
+    // the key is discarded and the PIN will be requested again when backing up.
+    ref.read(backupKeyProvider.notifier).forget();
+    // Close any pages piled up on top of Home. Lock screen
+    // replaces only the Homepage content, while other forms and pages
+    // is on it in the root navigator — without this the lock screen can
+    // closed page that is still open.
     ref.read(navigatorKeyProvider).currentState?.popUntil((r) => r.isFirst);
-    setState(() => _tahap = _Tahap.terkunci);
+    setState(() => _stage = _Stage.locked);
   }
 
-  Future<void> _periksa() async {
-    final pinAda = await ref.read(pinHasherProvider).sudahDiatur();
-    _pinAda = pinAda;
+  Future<void> _check() async {
+    final pinAvailable = await ref.read(pinHasherProvider).isConfigured();
+    _pinAvailable = pinAvailable;
 
     try {
       final repo = await ref.read(settingsRepositoryProvider.future);
-      _onboardingSelesai = await repo.onboardingSelesai();
-      _izinBelumDiminta = !await repo.izinDiminta();
+      _onboardingDone = await repo.onboardingDone();
+      _permissionNotYetRequested = !await repo.permissionRequested();
     } on DatabaseException {
-      // Berkas database ada tetapi tidak bisa dibuka — kunci di Keystore hilang
-      // (mis. data aplikasi dipulihkan dari perangkat lain, atau kunci dihapus
-      // tanpa berkasnya). Tanpa layar ini aplikasi hanya menampilkan halaman
-      // kosong tanpa jalan keluar.
+      // The database file exists but cannot be opened — the key in Keystore is lost
+      // (e.g. app data restored from another device, or lock removed
+      // without the file). Without this screen the application only displays the page
+      // empty with no way out.
       if (!mounted) return;
-      setState(() => _tahap = _Tahap.galat);
+      setState(() => _stage = _Stage.error);
       return;
-    } on DatabaseRusakFailure {
-      // Kunci cocok, tetapi isi berkasnya tidak konsisten. Sebabnya berbeda dari
-      // kasus di atas, jadi pesannya juga berbeda: datanya masih ada di cloud
-      // dan bisa dipulihkan, bukan hilang bersama kuncinya.
+    } on DatabaseBrokenFailure {
+      // The keys match, but the file contents are inconsistent. The reasons are different from
+      // case above, so the message is also different: the data is still in the cloud
+      // and can be recovered, not lost with the key.
       if (!mounted) return;
-      setState(() => _tahap = _Tahap.rusak);
+      setState(() => _stage = _Stage.broken);
       return;
     }
 
-    // Preferensi tersimpan diterapkan sedini mungkin supaya layar pertama
-    // sudah memakai pilihan pengguna, termasuk perhitungan Total Saldo.
-    await muatPreferensiTersimpan(ref);
+    // Saved preferences are applied as early as possible so that the first screen
+    // already uses user options, including Total Balance calculation.
+    await loadPreferencesSaved(ref);
 
     if (!mounted) return;
-    // Sudah punya PIN: layar kunci adalah tahap yang benar. Belum punya PIN dan
-    // onboarding belum tuntas: pemasangan baru, langsung ke pembuatan PIN.
-    // Onboarding yang sudah tuntas tanpa PIN (PIN dilewati) membuka aplikasi
-    // langsung, karena tidak ada kunci yang perlu dibuka.
+    // Already have a PIN: the lock screen is the correct stage. Don't have a PIN yet
+    // onboarding is not complete: new installation, go straight to PIN creation.
+    // Completed onboarding without a PIN (PIN skipped) opens the application
+    // straight away, because there is no lock that needs to be opened.
     setState(() {
-      if (!pinAda && !_onboardingSelesai) {
-        _tahap = _Tahap.buatPin;
-      } else if (!pinAda) {
-        _tahap = _Tahap.siap;
+      if (!pinAvailable && !_onboardingDone) {
+        _stage = _Stage.createPin;
+      } else if (!pinAvailable) {
+        _stage = _Stage.ready;
       } else {
-        _tahap = _Tahap.terkunci;
+        _stage = _Stage.locked;
       }
     });
   }
 
-  /// Memeriksa ulang seluruh keadaan setelah data atau PIN berubah dari
-  /// Pengaturan (reset catatan, hapus seluruh data, ganti/matikan PIN).
-  Future<void> _periksaUlang() async {
+  /// Recheck all conditions after data or PIN changes
+  /// Settings (reset notes, delete all data, change/turn off PIN).
+  Future<void> _checkRepeat() async {
     if (!mounted) return;
-    _timerKunci?.cancel();
-    _keluarPada = null;
-    setState(() => _tahap = _Tahap.memuat);
-    await _periksa();
+    _timerKey?.cancel();
+    _outflowOn = null;
+    setState(() => _stage = _Stage.loading);
+    await _check();
   }
 
-  /// Membuang database yang tidak terbaca, lalu membangun ulang dari kosong.
+  /// Discards unreadable databases, then rebuilds from scratch.
   ///
-  /// Data lokal memang tidak bisa diselamatkan lagi (kuncinya hilang), tetapi
-  /// cadangan di cloud tetap bisa dipulihkan pada langkah onboarding berikutnya.
-  Future<void> _mulaiDariKosong() async {
-    setState(() => _tahap = _Tahap.memuat);
-    await ref.read(keyManagerProvider).hapusKunciDatabase();
-    await _tutupDanHapusBerkas();
-    await _periksa();
+  /// Local data cannot be saved anymore (the key is lost), however
+  /// backups in the cloud can still be restored in the next onboarding step.
+  Future<void> _startFromEmpty() async {
+    setState(() => _stage = _Stage.loading);
+    await ref.read(keyManagerProvider).deleteKeyDatabase();
+    await _closeDanDeleteFile();
+    await _check();
   }
 
-  /// Membuang berkas yang rusak tanpa menyentuh kunci di Keystore.
+  /// Remove corrupted files without touching keys in Keystore.
   ///
-  /// Kunci masih cocok dengan berkas **baru**, jadi tidak perlu dibuat ulang.
-  /// Data lama tetap tidak terselamatkan, dan pemulihan dari cadangan berjalan
-  /// seperti biasa sesudah pengguna membuka aplikasi dengan PIN-nya.
-  Future<void> _hapusDataRusak() async {
-    setState(() => _tahap = _Tahap.memuat);
-    await _tutupDanHapusBerkas();
-    await _periksa();
+  /// The key still matches the **new** file, so no need to regenerate it.
+  /// Old data remains unsaved, and recovery from backup is ongoing
+  /// as usual after the user opens the application with his PIN.
+  Future<void> _deleteDataBroken() async {
+    setState(() => _stage = _Stage.loading);
+    await _closeDanDeleteFile();
+    await _check();
   }
 
-  /// Menutup koneksi lebih dulu, baru menghapus berkasnya.
+  /// Close the connection first, then delete the files.
   ///
-  /// Urutannya penting: menghapus berkas yang masih dipakai koneksi hidup
-  /// hanya melepas namanya, sementara koneksi itu tetap bisa membuat ulang
-  /// `-wal`/`-shm` di jalur yang kini milik database baru. Menutup lebih dulu
-  /// memastikan tidak ada penulis tersisa saat berkasnya dibuang.
-  Future<void> _tutupDanHapusBerkas() async {
+  /// The order is important: delete files that are still in use on a live connection
+  /// just removing the name, while the connection can still be regenerated
+  /// `-wal`/`-shm` in the path that now belongs to the new database. Close first
+  /// ensures that no authors remain when the file is discarded.
+  Future<void> _closeDanDeleteFile() async {
     try {
       final db = await ref.read(appDatabaseProvider.future);
       await db.close();
     } on Object {
-      // Database memang tidak bisa dibuka (itu alasan layar ini tampil), jadi
-      // tidak ada koneksi yang perlu ditutup.
+      // The database can't be opened (that's the reason this screen appears), so
+      // no connections need to be closed.
     }
-    await hapusBerkasDatabase();
+    await deleteFileDatabase();
     ref.invalidate(appDatabaseProvider);
   }
 
-  void _setelahTerbuka() {
+  void _afterOpen() {
     LogDebug.instance.info('[kunci] terbuka.');
-    // Kunci yang tertunda (timer) dibatalkan: aplikasi sudah terbuka, jadi
-    // tidak boleh mengunci lagi hanya karena sisa waktu dari sesi sebelumnya.
-    _timerKunci?.cancel();
-    _keluarPada = null;
-    // Izin sistem diminta sekali saja, setelah aplikasi benar-benar terbuka.
-    setState(() => _tahap = _izinBelumDiminta ? _Tahap.izin : _Tahap.siap);
+    // The pending lock (timer) is cancelled: the application is already open, so
+    // should not lock again just because of the remaining time from the previous session.
+    _timerKey?.cancel();
+    _outflowOn = null;
+    // System permissions are requested only once, once the app is completely open.
+    setState(
+      () => _stage = _permissionNotYetRequested
+          ? _Stage.permission
+          : _Stage.ready,
+    );
   }
 
-  void _setelahPin() {
-    _pinAda = true;
-    // Izin sistem diminta sekali di awal, lalu langkah cadangan opsional.
-    setState(() => _tahap = _Tahap.izin);
+  void _afterPin() {
+    _pinAvailable = true;
+    // System permissions are requested once at the start, then an optional backup step.
+    setState(() => _stage = _Stage.permission);
   }
 
-  /// Setelah cadangan dipulihkan dari layar pembuatan PIN.
+  /// Once the backup is restored from the PIN creation screen.
   ///
-  /// Pemulihan sudah membawa seluruh data dan PIN aplikasi sudah terpasang,
-  /// jadi langkah "pulihkan" di akhir onboarding tidak ditawarkan lagi. Status
-  /// izin dibaca ulang dari database hasil pemulihan: kalau perangkat asal
-  /// sudah pernah meminta izin, langkah itu dilewati juga.
-  Future<void> _setelahPulihAwal() async {
-    _pinAda = true;
-    _onboardingSelesai = true;
+  /// Recovery has brought all the data and the application PIN has been installed,
+  /// so the "restore" step at the end of onboarding is no longer offered. Status
+  /// permission to read again from the recovery results database: if the original device
+  /// If you've asked for permission, that step is skipped too.
+  Future<void> _afterRecoveredStart() async {
+    _pinAvailable = true;
+    _onboardingDone = true;
 
     final repo = await ref.read(settingsRepositoryProvider.future);
-    // Isi cadangan tidak memuat pembukuan perangkat, jadi penanda onboarding
-    // harus ditulis sendiri di sini. Tanpa ini, mematikan PIN nanti akan
-    // melempar pengguna kembali ke layar pembuatan PIN.
-    await repo.setOnboardingSelesai(true);
-    _izinBelumDiminta = !await repo.izinDiminta();
+    // The contents of the backup do not contain device accounting, so onboarding markers
+    // should be written here yourself. Without this, turning off the PIN will later
+    // throws the user back to the PIN creation screen.
+    await repo.setOnboardingDone(true);
+    _permissionNotYetRequested = !await repo.permissionRequested();
     if (!mounted) return;
-    setState(() => _tahap = _izinBelumDiminta ? _Tahap.izin : _Tahap.siap);
+    setState(
+      () => _stage = _permissionNotYetRequested
+          ? _Stage.permission
+          : _Stage.ready,
+    );
   }
 
-  /// Dipanggil setelah izin diminta maupun saat langkah izin dilewati.
+  /// Called after permission is requested or when a permission step is skipped.
   ///
-  /// Untuk pemasangan baru, tahap berikutnya adalah memulihkan data dari cloud.
-  /// Untuk instalasi yang onboarding-nya sudah tuntas, langsung ke aplikasi.
-  Future<void> _setelahIzin() async {
+  /// For new installations, the next stage is to restore data from the cloud.
+  /// For installations where onboarding has been completed, go directly to the application.
+  Future<void> _afterPermission() async {
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setIzinDiminta(true);
+    await repo.setPermissionRequested(true);
     if (!mounted) return;
-    setState(() => _tahap = _onboardingSelesai ? _Tahap.siap : _Tahap.cadangan);
+    setState(() => _stage = _onboardingDone ? _Stage.ready : _Stage.backup);
   }
 
-  /// Dipanggil setelah pemulihan berhasil maupun saat langkah cadangan
-  /// dilewati, jadi onboarding tidak pernah tertahan di sini.
-  Future<void> _setelahCadangan() async {
+  /// Called after a successful restore or during a backup step
+  /// is skipped, so onboarding is never stuck here.
+  Future<void> _afterBackup() async {
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setOnboardingSelesai(true);
-    _onboardingSelesai = true;
-    if (mounted) setState(() => _tahap = _Tahap.siap);
+    await repo.setOnboardingDone(true);
+    _onboardingDone = true;
+    if (mounted) setState(() => _stage = _Stage.ready);
   }
 
   @override
   Widget build(BuildContext context) {
-    // Perubahan PIN atau penghapusan data dari Pengaturan mengubah tahap yang
-    // benar, jadi seluruh pemeriksaan diulang — bukan hanya status PIN.
-    ref.listen(pembaruanKeamananProvider, (_, _) => _periksaUlang());
+    // Changing PIN or deleting data from Settings changes that stage
+    // correct, so the entire check is repeated — not just the PIN status.
+    ref.listen(updateSecurityProvider, (_, _) => _checkRepeat());
 
-    return switch (_tahap) {
-      // Latar kosong sewarna tema: tidak ada yang bisa dikira halaman, dan
-      // tidak ada kilatan layar kunci sebelum tujuan sebenarnya diketahui.
-      _Tahap.memuat => const _TahapMemuat(),
-      _Tahap.galat => _LayarGalatDatabase(onMulaiUlang: _mulaiDariKosong),
-      _Tahap.rusak => _LayarDataRusak(onMulaiUlang: _hapusDataRusak),
-      _Tahap.terkunci => LockPage(onTerbuka: _setelahTerbuka),
-      _Tahap.buatPin => PinSetupPage(
-        onSelesai: _setelahPin,
-        onPulihkan: () => setState(() => _tahap = _Tahap.pulihkan),
+    return switch (_stage) {
+      // The background is blank in the color of the theme: nothing that could be mistaken for a page, and
+      // there's no flash of the lock screen before the true destination is known.
+      _Stage.loading => const _StageLoading(),
+      _Stage.error => _ScreenErrorDatabase(onStartRepeat: _startFromEmpty),
+      _Stage.broken => _ScreenDataBroken(onStartRepeat: _deleteDataBroken),
+      _Stage.locked => LockPage(onOpen: _afterOpen),
+      _Stage.createPin => PinSetupPage(
+        onDone: _afterPin,
+        onRestore: () => setState(() => _stage = _Stage.restore),
       ),
-      _Tahap.pulihkan => PulihkanAwalPage(
-        onSelesai: _setelahPulihAwal,
-        onBatal: () => setState(() => _tahap = _Tahap.buatPin),
+      _Stage.restore => RestoreStartPage(
+        onDone: _afterRecoveredStart,
+        onCancel: () => setState(() => _stage = _Stage.createPin),
       ),
-      _Tahap.izin => IzinPage(onSelesai: _setelahIzin),
-      _Tahap.cadangan => TokenCadanganPage(onSelesai: _setelahCadangan),
-      _Tahap.siap => const ShellUtama(),
+      _Stage.permission => PermissionPage(onDone: _afterPermission),
+      _Stage.backup => TokenBackupPage(onDone: _afterBackup),
+      _Stage.ready => const MainShell(),
     };
   }
 }
 
-/// Latar netral selama status PIN dan onboarding masih dibaca.
+/// Neutral background while PIN and onboarding status are still read.
 ///
-/// Sengaja tanpa spinner dan tanpa teks: pembacaan ini hanya butuh beberapa
-/// milidetik, dan elemen yang berkedip lebih mengganggu daripada latar kosong.
-class _TahapMemuat extends StatelessWidget {
-  const _TahapMemuat();
+/// Deliberately no spinner and no text: this only takes a few reads
+/// milliseconds, and flashing elements are more distracting than blank backgrounds.
+class _StageLoading extends StatelessWidget {
+  const _StageLoading();
 
   @override
   Widget build(BuildContext context) {
@@ -371,17 +379,17 @@ class _TahapMemuat extends StatelessWidget {
   }
 }
 
-/// Layar pemulihan saat database lokal tidak bisa dibuka.
+/// Recovery screen when the local database cannot be opened.
 ///
-/// Penyebabnya selalu sama: berkas database ada, tetapi kunci di Android
-/// Keystore tidak lagi cocok (data aplikasi dipulihkan dari perangkat lain,
-/// Keystore di-reset, atau kunci terhapus tanpa berkasnya). Data lokal tidak
-/// bisa diselamatkan, tetapi pengguna harus tetap punya jalan keluar — tanpa
-/// layar ini aplikasi hanya menampilkan halaman kosong.
-class _LayarGalatDatabase extends StatelessWidget {
-  const _LayarGalatDatabase({required this.onMulaiUlang});
+/// The cause is always the same: the database file exists, but it is locked on Android
+/// Keystore is no longer suitable (app data is restored from another device,
+/// The keystore is reset, or the key is deleted without the file). Local data does not
+/// can be saved, but the user must still have a way out — without
+/// This screen of the application only displays a blank page.
+class _ScreenErrorDatabase extends StatelessWidget {
+  const _ScreenErrorDatabase({required this.onStartRepeat});
 
-  final VoidCallback onMulaiUlang;
+  final VoidCallback onStartRepeat;
 
   @override
   Widget build(BuildContext context) {
@@ -413,9 +421,9 @@ class _LayarGalatDatabase extends StatelessWidget {
                 ),
                 const SizedBox(height: Spacing.xl),
                 FilledButton(
-                  onPressed: onMulaiUlang,
+                  onPressed: onStartRepeat,
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(Spacing.targetSentuh),
+                    minimumSize: const Size.fromHeight(Spacing.targetTouch),
                   ),
                   child: const Text('Mulai dari kosong'),
                 ),
@@ -428,17 +436,17 @@ class _LayarGalatDatabase extends StatelessWidget {
   }
 }
 
-/// Layar saat kunci cocok tetapi isi berkasnya rusak.
+/// The screen when the lock matches but the file contents are corrupted.
 ///
-/// Berkas rusak tidak bisa diperbaiki dari dalam aplikasi, dan menyimpannya
-/// hanya membuat aplikasi gagal dibuka setiap kali dijalankan. Karena itu satu-
-/// satunya jalan adalah memulai dari kosong, lalu memulihkan dari cadangan.
-/// Yang penting: pengguna diberi tahu bahwa datanya **tidak hilang** selama
-/// cadangan ada, dan PIN-nya tetap berlaku karena kunci Keystore tidak dihapus.
-class _LayarDataRusak extends StatelessWidget {
-  const _LayarDataRusak({required this.onMulaiUlang});
+/// Corrupted files cannot be repaired from within the application, and saving them
+/// only makes the application fail to open every time it is run. Because it's one-
+/// the only way is to start from blank, then restore from backup.
+/// What's important: users are informed that their data is **not lost** during
+/// The backup exists, and the PIN remains valid because the Keystore key is not deleted.
+class _ScreenDataBroken extends StatelessWidget {
+  const _ScreenDataBroken({required this.onStartRepeat});
 
-  final VoidCallback onMulaiUlang;
+  final VoidCallback onStartRepeat;
 
   @override
   Widget build(BuildContext context) {
@@ -480,9 +488,9 @@ class _LayarDataRusak extends StatelessWidget {
                 ),
                 const SizedBox(height: Spacing.xl),
                 FilledButton(
-                  onPressed: onMulaiUlang,
+                  onPressed: onStartRepeat,
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(Spacing.targetSentuh),
+                    minimumSize: const Size.fromHeight(Spacing.targetTouch),
                   ),
                   child: const Text('Mulai dari kosong'),
                 ),

@@ -9,17 +9,17 @@ import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
 import 'features/onboarding/presentation/onboarding_gate.dart';
 
-/// Kerangka aplikasi.
+/// Application framework.
 ///
-/// Tidak ada splash: widget pertama yang dirender adalah [OnboardingGate],
-/// yang langsung menampilkan layar kunci bila PIN sudah dipasang.
+/// No splash: the first widget rendered is [OnboardingGate],
+/// which immediately displays the lock screen when the PIN has been set.
 class AciskuApp extends ConsumerWidget {
   const AciskuApp({super.key});
 
-  /// Satu pencatat untuk seluruh umur aplikasi: [`Navigator`] memasang dan
-  /// melepas observer setiap kali `MaterialApp` dibangun ulang kalau objeknya
-  /// baru, sehingga jejak halaman bisa hilang.
-  static final NavigatorObserver _pencatat = PencatatNavigasi();
+  /// One logger for the entire life of the application: [`Navigator`] install and
+  /// releasing the observer every time `MaterialApp` is rebuilt if the object
+  /// new, so that traces of the page can be lost.
+  static final NavigatorObserver _logger = NavigationTracker();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,7 +27,7 @@ class AciskuApp extends ConsumerWidget {
       title: 'Acisku',
       debugShowCheckedModeBanner: false,
       navigatorKey: ref.watch(navigatorKeyProvider),
-      navigatorObservers: [_pencatat],
+      navigatorObservers: [_logger],
       locale: const Locale('id', 'ID'),
       supportedLocales: const [Locale('id', 'ID')],
       localizationsDelegates: const [

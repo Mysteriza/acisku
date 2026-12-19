@@ -12,42 +12,41 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * Turunan `FlutterFragmentActivity`, bukan `FlutterActivity`, karena
- * `local_auth` memasang `BiometricPrompt` pada FragmentActivity. Dengan
- * `FlutterActivity` dialog sidik jari tidak pernah muncul dan `authenticate()`
- * gagal tanpa pesan.
+ * Derived from `FlutterFragmentActivity`, not `FlutterActivity`, because
+ * `local_auth` installs `BiometricPrompt` on FragmentActivity. With
+ * `FlutterActivity` fingerprint dialog never appears and `authenticate()`
+ * failed without message.
  *
- * Dua hal ditambahkan di sini karena hanya bisa dijawab sisi Android:
+ * Two things added here because they can only be answered on the Android side:
  *
- * 1. Aksi dari widget layar utama. Tombol "Catat Transaksi" meluncurkan
- *    aktivitas ini dengan URI `acisku://add`; URI itu dicatat ke penyimpanan
- *    milik `home_widget`, lalu dibaca Dart saat kerangka aplikasi siap. Jalur
- *    ini dipakai supaya tujuan tombol tetap sampai walau aplikasi sedang
- *    terkunci dan halaman Beranda belum terbentuk.
- * 2. Status izin notifikasi dan mikrofon, tanpa memunculkan dialog.
- */
+ * 1. Actions from home screen widgets. The “Record Transaction” button launches
+ * this activity with URI `acisku://add`; That URI is logged to storage
+ * belongs to `home_widget`, then Dart reads when the application framework is ready. Path
+ * This is used so that the button's destination remains active even when the application is running
+ * locked and the Home page has not been created.
+ * 2. Notification and microphone permission status, without popping up a dialog. */
 class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        catatAksiWidget(intent)
+        catatWidgetAction(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Intent baru harus menjadi intent aktivitas, supaya pembacaan
-        // `initiallyLaunchedFromHomeWidget` milik plugin tetap melihatnya.
+        // The new intent must be an activity intent, so that it reads
+        // The plugin's `initiallyLaunchedFromHomeWidget` still sees it.
         setIntent(intent)
-        catatAksiWidget(intent)
+        catatWidgetAction(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            KANAL_IZIN,
-        ).setMethodCallHandler { panggilan, hasil ->
-            when (panggilan.method) {
-                "status" -> hasil.success(
+            PERMISSION_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "status" -> result.success(
                     mapOf(
                         "notifikasi" to NotificationManagerCompat
                             .from(this)
@@ -58,46 +57,46 @@ class MainActivity : FlutterFragmentActivity() {
                                 Manifest.permission.RECORD_AUDIO,
                             ) == PackageManager.PERMISSION_GRANTED
                         ),
-                        // Akses notifikasi tidak punya dialog izin; pengguna
-                        // memberikannya di layar Pengaturan sistem.
-                        "aksesNotifikasi" to aksesNotifikasiDiberikan(),
+                        // Notification access has no permission dialog; user
+                        // provide it on the System settings screen.
+                        "aksesNotifikasi" to isNotificationAccessGranted(),
                     ),
                 )
                 "bukaAksesNotifikasi" -> {
-                    hasil.success(bukaAksesNotifikasi())
+                    result.success(openNotificationAccess())
                 }
-                // Membuka layar pengaturan Voice input milik HP, tempat bahasa
-                // pengenalan suara diatur dan paket bahasanya diunduh.
+                // Opens the HP Voice input settings screen, where the language is
+                // voice recognition is set up and the language pack is downloaded.
                 "bukaPengaturanSuara" -> {
-                    hasil.success(bukaPengaturanSuara())
+                    result.success(openVoiceInputSettings())
                 }
-                else -> hasil.notImplemented()
+                else -> result.notImplemented()
             }
         }
     }
 
-    /** `true` bila Acisku terdaftar di Pengaturan → Notifikasi → Akses notifikasi. */
-    private fun aksesNotifikasiDiberikan(): Boolean {
-        val aktif = NotificationManagerCompat.getEnabledListenerPackages(this)
-        return aktif.contains(packageName)
+    /** `true` if Acisku is listed in Settings → Notifications → Notification access. */
+    private fun isNotificationAccessGranted(): Boolean {
+        val isActive = NotificationManagerCompat.getEnabledListenerPackages(this)
+        return isActive.contains(packageName)
     }
 
-    /** Membuka layar akses notifikasi milik sistem, atau pengaturan aplikasi. */
-    private fun bukaAksesNotifikasi(): Boolean {
-        val tujuan = Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").apply {
+    /** Opens the system's notification access screen, or application settings. */
+    private fun openNotificationAccess(): Boolean {
+        val destination = Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        val cadangan = Intent(
+        val fallback = Intent(
             android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             android.net.Uri.parse("package:$packageName"),
         ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 
         return try {
-            startActivity(tujuan)
+            startActivity(destination)
             true
         } catch (_: Exception) {
             try {
-                startActivity(cadangan)
+                startActivity(fallback)
                 true
             } catch (_: Exception) {
                 false
@@ -106,20 +105,19 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     /**
-     * Membuka layar **Voice input** milik HP.
+     * Opens the HP's **Voice input** screen.
      *
-     * Urutannya: aksi khas Samsung (`samsung.voiceinput.action`), lalu aksi
-     * standar Android (`android.settings.VOICE_INPUT_SETTINGS`), lalu pengaturan
-     * aplikasi ini. Layar itulah tempat bahasa pengenalan suara dipilih dan
-     * paket bahasanya diunduh — bukan sesuatu yang bisa diatur dari dalam
-     * aplikasi.
+     * The order: typical Samsung action (`samsung.voiceinput.action`), then action
+     * Android default (`android.settings.VOICE_INPUT_SETTINGS`), then settings
+     * this application. That screen is where the voice recognition language is selected and
+     * the language pack is downloaded — not something that can be set from within
+     * app.
      *
-     * Aksi Samsung adalah nama bebas, bukan aksi sistem, sehingga aplikasi lain
-     * bisa mendaftarkannya. Karena itu tujuannya diperiksa lebih dulu: hanya
-     * aplikasi pengaturan sistem yang boleh dibuka dari sini.
-     */
-    private fun bukaPengaturanSuara(): Boolean {
-        val calon = listOf(
+     * Samsung Action is a free name, not a system action, so other applications
+     * can register it. Therefore the goal is checked first: only
+     * System settings application can be opened from here. */
+    private fun openVoiceInputSettings(): Boolean {
+        val candidates = listOf(
             Intent("samsung.voiceinput.action.GLOBAL_VOICE_INPUT_SETTINGS"),
             Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS),
             Intent(
@@ -128,61 +126,60 @@ class MainActivity : FlutterFragmentActivity() {
             ),
         )
 
-        for (intent in calon) {
-            val tujuan = intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            val paket = tujuan.resolveActivity(packageManager)?.packageName
-            if (paket == null || PAKET_PENGATURAN.none { paket.startsWith(it) }) continue
+        for (intent in candidates) {
+            val destination = intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val pkgName = destination.resolveActivity(packageManager)?.packageName
+            if (pkgName == null || SETTINGS_PACKAGES.none { pkgName.startsWith(it) }) continue
             try {
-                startActivity(tujuan)
+                startActivity(destination)
                 return true
             } catch (_: Exception) {
-                // Coba jalan masuk berikutnya.
+                // Try the next entrance.
             }
         }
         return false
     }
 
     /**
-     * Mencatat aksi dari widget atau notifikasi ke penyimpanan data widget.
+     * Logs actions from widgets or notifications to widget data storage.
      *
-     * Nilainya dibaca dan langsung dihapus oleh Dart, jadi satu ketukan hanya
-     * membuka satu formulir. URI wajib membawa nonce milik instalasi ini:
-     * aktivitas ini diekspor, sehingga aplikasi lain bisa menjalankannya dengan
-     * URI buatan sendiri bila URI dianggap sebagai perintah.
-     */
-    private fun catatAksiWidget(intent: Intent?) {
+     * The value is read and immediately deleted by Dart, so one tap only
+     * opens one form. The URI must carry the nonce belonging to this installation:
+     * This activity is exported, so other applications can run it with
+     * Custom URI when the URI is considered a command. */
+    private fun catatWidgetAction(intent: Intent?) {
         val data = intent?.data ?: return
-        if (!AksiWidget.sah(this, data)) return
-        val aksi = when (data.host) {
-            "add" -> AKSI_TAMBAH
-            // Notifikasi tawaran pencatatan dari NotifikasiBankService.
-            "catat-bank" -> AKSI_CATAT_BANK
+        if (!WidgetAction.isValid(this, data)) return
+        val action = when (data.host) {
+            "add" -> ACTION_ADD
+            // Listing offer notification from BankNotificationService.
+            "catat-bank" -> ACTION_RECORD_BANK
             else -> return
         }
-        val editor = HomeWidgetPlugin.getData(this).edit().putString(KUNCI_AKSI, aksi)
-        val kandidat = if (aksi == AKSI_CATAT_BANK) data.getQueryParameter("k") else null
-        if (kandidat.isNullOrEmpty()) {
-            // Jangan biarkan id lama menempel pada aksi berikutnya.
-            editor.remove(KUNCI_AKSI_KANDIDAT)
+        val editor = HomeWidgetPlugin.getData(this).edit().putString(ACTION_KEY, action)
+        val candidate = if (action == ACTION_RECORD_BANK) data.getQueryParameter("k") else null
+        if (candidate.isNullOrEmpty()) {
+            // Don't let the old ID stick to your next action.
+            editor.remove(ACTION_CANDIDATE_KEY)
         } else {
-            // Notifikasi membawa id kandidatnya sendiri, jadi ketukan pada
-            // notifikasi lama tidak mengambil transaksi yang lebih baru.
-            editor.putString(KUNCI_AKSI_KANDIDAT, kandidat)
+            // Notifications carry their own candidate id, so tap on
+            // old notifications don't pick up newer transactions.
+            editor.putString(ACTION_CANDIDATE_KEY, candidate)
         }
         editor.apply()
     }
 
     companion object {
-        const val KANAL_IZIN = "acisku/izin"
+        const val PERMISSION_CHANNEL = "acisku/izin"
 
-        /** Kunci yang sama dibaca Dart lewat `HomeWidget.getWidgetData`. */
-        const val KUNCI_AKSI = "w_aksi"
-        const val KUNCI_AKSI_KANDIDAT = "w_aksi_kandidat"
-        const val AKSI_TAMBAH = "tambah"
-        const val AKSI_CATAT_BANK = "catatBank"
+        /** The same key Dart reads via `HomeWidget.getWidgetData`. */
+        const val ACTION_KEY = "w_aksi"
+        const val ACTION_CANDIDATE_KEY = "w_aksi_kandidat"
+        const val ACTION_ADD = "tambah"
+        const val ACTION_RECORD_BANK = "catatBank"
 
-        /** Paket aplikasi pengaturan yang boleh dibuka dari Acisku. */
-        private val PAKET_PENGATURAN = listOf(
+        /** Settings application package that can be opened from Acisku. */
+        private val SETTINGS_PACKAGES = listOf(
             "com.android.settings",
             "com.samsung.android.settings",
         )

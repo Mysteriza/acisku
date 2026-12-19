@@ -6,22 +6,22 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/db/tables.dart';
 import '../../../core/format/format.dart';
-import '../../../core/format/ikon.dart';
+import '../../../core/format/icons.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
-import '../../../core/widgets/komponen.dart';
+import '../../../core/widgets/components.dart';
 import '../../goals/data/goal_repository.dart';
-import '../../goals/presentation/dana_target.dart';
 import '../../goals/presentation/goal_form_page.dart';
-import '../../settings/presentation/backup_aksi.dart';
+import '../../goals/presentation/target_funds.dart';
+import '../../settings/presentation/backup_actions.dart';
 import '../../transactions/presentation/add_transaction_page.dart';
 import '../../transactions/presentation/history_page.dart';
 import '../../transactions/presentation/transaction_tile.dart';
-import '../../wallets/presentation/dompet_sheet.dart';
-import 'tumpukan_saldo.dart';
+import '../../wallets/presentation/wallet_sheet.dart';
+import 'balance_carousel.dart';
 
-/// Beranda: tumpukan kartu saldo, target tabungan, dan transaksi hari terpilih.
+/// Home: stack of card balances, savings targets, and selected day's transactions.
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
@@ -30,93 +30,93 @@ class HomePage extends ConsumerStatefulWidget {
 }
 
 class _HomePageState extends ConsumerState<HomePage> {
-  DateTime _hari = DateTime.now();
-  bool _sembunyikan = false;
+  DateTime _day = DateTime.now();
+  bool _hide = false;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_muatSembunyi());
+    unawaited(_loadHide());
   }
 
-  /// Pilihan sembunyikan nominal bertahan antar-sesi. Tanpa ini, setiap
-  /// aplikasi dibuka saldo kembali terlihat walau sebelumnya disembunyikan.
-  Future<void> _muatSembunyi() async {
+  /// The nominal hide option persists between sessions. Without this, every
+  /// When the application is opened, the balance is visible again even though it was previously hidden.
+  Future<void> _loadHide() async {
     final repo = await ref.read(settingsRepositoryProvider.future);
-    final sembunyi = await repo.saldoTersembunyi();
+    final hide = await repo.balanceHidden();
     if (!mounted) return;
-    setState(() => _sembunyikan = sembunyi);
+    setState(() => _hide = hide);
   }
 
-  Future<void> _toggleSembunyi() async {
-    final baru = !_sembunyikan;
-    setState(() => _sembunyikan = baru);
+  Future<void> _toggleHide() async {
+    final baru = !_hide;
+    setState(() => _hide = baru);
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setSaldoTersembunyi(baru);
+    await repo.setBalanceHidden(baru);
   }
 
-  void _geserHari(int delta) {
-    final baru = _hari.add(Duration(days: delta));
+  void _slideDay(int delta) {
+    final baru = _day.add(Duration(days: delta));
     if (baru.isAfter(DateTime.now())) return;
-    setState(() => _hari = baru);
+    setState(() => _day = baru);
   }
 
-  Future<void> _buka(Widget halaman, String nama) => Navigator.of(context).push(
+  Future<void> _open(Widget page, String nama) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       settings: RouteSettings(name: nama),
-      builder: (_) => halaman,
+      builder: (_) => page,
     ),
   );
 
-  /// Kartu pertama selalu total saldo, diikuti tiap dompet sesuai urutan.
+  /// The first card is always the total balance, followed by each wallet in order.
   ///
-  /// Dompet tidak lagi punya daftar terpisah di bawah: semuanya hidup di dalam
-  /// tumpukan kartu yang sama.
-  List<IsiKartu> _susunKartu(BuildContext context) {
+  /// Wallets no longer have a separate list at the bottom: everything lives inside
+  /// same deck of cards.
+  List<BalanceCardData> _composeCard(BuildContext context) {
     final tema = Theme.of(context);
-    final dompet = ref.watch(dompetAktifProvider).value ?? const [];
-    final saldo = ref.watch(saldoDompetProvider).value ?? const [];
-    final ringkasan = ref.watch(ringkasanHariProvider(_hari)).value;
+    final wallet = ref.watch(walletActiveProvider).value ?? const [];
+    final balance = ref.watch(balanceWalletProvider).value ?? const [];
+    final summary = ref.watch(summaryDayProvider(_day)).value;
 
-    final peta = {for (final s in saldo) s.walletId: s.saldo};
-    final total = ref.watch(totalSaldoProvider);
-    final sertakanTarget = ref.watch(sertakanTargetTotalProvider);
+    final map = {for (final s in balance) s.walletId: s.balance};
+    final total = ref.watch(totalBalanceProvider);
+    final includeTargets = ref.watch(includeTargetsInTotalProvider);
 
     return [
-      IsiKartu(
-        judul: 'Total Saldo',
+      BalanceCardData(
+        title: 'Total Saldo',
         nominal: total,
         warna: tema.colorScheme.primary,
         ikon: 'wallet',
-        keterangan: sertakanTarget ? 'Dompet + tabungan' : 'Seluruh dompet',
-        rincianKiri: 'Masuk ${formatRupiah(ringkasan?.masuk ?? 0)}',
-        rincianKanan: 'Keluar ${formatRupiah(ringkasan?.keluar ?? 0)}',
-        // Angka masuk/keluar hari ini ditampilkan sebagai lencana: pengguna
-        // membacanya secepat nominal utama, jadi tidak boleh jadi teks kecil.
-        sorotRincian: true,
+        description: includeTargets ? 'Dompet + tabungan' : 'Seluruh dompet',
+        detailLeft: 'Masuk ${formatRupiah(summary?.inflow ?? 0)}',
+        detailRight: 'Keluar ${formatRupiah(summary?.outflow ?? 0)}',
+        // Today's in/out numbers are displayed as a badge: user
+        // read it as fast as the main nominal, so it shouldn't be a small text.
+        highlightDetail: true,
       ),
-      for (final d in dompet)
-        IsiKartu(
+      for (final d in wallet)
+        BalanceCardData(
           id: d.id,
-          judul: d.nama,
-          nominal: peta[d.id] ?? d.saldoAwal,
+          title: d.nama,
+          nominal: map[d.id] ?? d.saldoAwal,
           warna: Color(d.warna),
           ikon: d.ikon,
-          // Kartu dompet adalah pintasan ubah dompet: nama, saldo, ikon, warna.
-          onTap: () => tampilkanFormDompet(
+          // Wallet card is a wallet change shortcut: name, balance, icon, color.
+          onTap: () => showFormWallet(
             context,
-            awal: d,
-            saldoSaatIni: peta[d.id] ?? d.saldoAwal,
+            start: d,
+            balanceMomentThis: map[d.id] ?? d.saldoAwal,
           ),
-          // Jenis dompet mengisi baris keterangan di bawah nominal; kartu
-          // dompet tidak punya lencana seperti kartu Total Saldo.
-          keterangan: labelTipe(d.tipe),
+          // Wallet type fill in the description line below the nominal amount; card
+          // The wallet doesn't have a badge like the Total Balance card.
+          description: labelType(d.tipe),
         ),
     ];
   }
 
-  /// Kepala Beranda: judul, tanggal, jam, dan status offline.
-  Widget _kepala(ThemeData tema) {
+  /// Home Header: title, date, time and offline status.
+  Widget _head(ThemeData tema) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(Spacing.lg, Spacing.sm, Spacing.lg, 0),
       child: Row(
@@ -131,7 +131,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               children: [
                 Flexible(
                   child: Text(
-                    '${formatTanggalPendek(DateTime.now())} '
+                    '${formatDateShort(DateTime.now())} '
                     '${DateTime.now().year}',
                     textAlign: TextAlign.end,
                     maxLines: 1,
@@ -140,9 +140,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                 ),
                 const SizedBox(width: Spacing.sm),
-                // Detik ikut ditampilkan supaya jam terlihat hidup.
-                const _JamBerjalan(),
-                const _LencanaOffline(),
+                // The seconds are also displayed so that the clock looks alive.
+                const _HourRunning(),
+                const _BadgeOffline(),
               ],
             ),
           ),
@@ -151,82 +151,82 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  /// Tumpukan kartu saldo.
-  Widget _kartu(BuildContext context, double tinggiKartu) {
+  /// Stack of balance cards.
+  Widget _card(BuildContext context, double heightCard) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(Spacing.lg, Spacing.lg, Spacing.lg, 0),
-      child: TumpukanSaldo(
-        kartu: _susunKartu(context),
-        tinggiKartu: tinggiKartu,
-        tersembunyi: _sembunyikan,
-        onToggleSembunyi: _toggleSembunyi,
+      child: BalanceCarousel(
+        card: _composeCard(context),
+        heightCard: heightCard,
+        hidden: _hide,
+        onToggleHide: _toggleHide,
       ),
     );
   }
 
-  /// Daftar target dan transaksi. Bisa digulir sendiri, dan tarik ke bawah
-  /// berarti minta cadangan manual ke cloud.
-  Widget _daftar() {
+  /// List of targets and transactions. It can scroll itself, and drag it down
+  /// means request a manual backup to the cloud.
+  Widget _list() {
     final tema = Theme.of(context);
-    final adaDompet =
-        (ref.watch(dompetAktifProvider).value ?? const <Dompet>[]).isNotEmpty;
+    final availableWallet =
+        (ref.watch(walletActiveProvider).value ?? const <Wallet>[]).isNotEmpty;
 
     return RefreshIndicator(
       onRefresh: () async {
-        await backupManualKeCloud(context, ref);
+        await backupManualToCloud(context, ref);
       },
       child: ListView(
-        // Daftar yang isinya pendek tetap bisa ditarik.
+        // Lists that are short in content can still be withdrawn.
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
           Spacing.lg,
           Spacing.xl,
           Spacing.lg,
-          // Ruang ekstra agar kartu terakhir bisa digulir melewati tombol
-          // tengah, bukan berhenti di bawahnya.
+          // Extra space for the last card to scroll past the button
+          // middle, not stopping below it.
           Spacing.xxl + 64,
         ),
         children: [
-          // Tanpa dompet, tidak ada yang bisa dicatat. Beranda menyebutkan itu
-          // di sini beserta jalan keluarnya, bukan menampilkan Rp0 tanpa
-          // penjelasan.
-          if (!adaDompet) ...[
-            KosongSeksi(
+          // Without a wallet, there is nothing to note. The homepage says that
+          // here along with the solution, instead of displaying IDR 0 without
+          // explanation.
+          if (!availableWallet) ...[
+            EmptySection(
               ikon: Icons.account_balance_wallet_outlined,
-              judul: 'Belum ada dompet',
-              keterangan: 'Dompet dipakai untuk mencatat ke mana uang masuk dan keluar.',
-              aksi: 'Buat dompet',
-              onAksi: () => tampilkanFormDompet(context),
+              title: 'Belum ada dompet',
+              description: 'Dompet dipakai untuk mencatat ke mana uang masuk dan keluar.',
+              action: 'Buat dompet',
+              onAction: () => showFormWallet(context),
             ),
             const SizedBox(height: Spacing.lg),
           ],
-          // Aktivitas hari ini lebih dulu: itu yang dibuka berulang kali.
-          // Target tabungan tetap di bawahnya, bukan menghalangi daftar.
-          KepalaSeksi(
-            judul: _hari.isSameDayAs(DateTime.now())
+          // Today's activity comes first: it's the one that opens repeatedly.
+          // The savings target remains below it, not in the way of the list.
+          HeadSection(
+            title: _day.isSameDayAs(DateTime.now())
                 ? 'Transaksi Hari Ini'
-                : labelHari(_hari),
-            aksi: 'Lihat semua',
-            onAksi: () => _buka(const HistoryPage(), 'Riwayat'),
+                : labelDay(_day),
+            action: 'Lihat semua',
+            onAction: () => _open(const HistoryPage(), 'Riwayat'),
           ),
           Row(
             children: [
               IconButton(
-                onPressed: () => _geserHari(-1),
+                onPressed: () => _slideDay(-1),
                 icon: const Icon(Icons.chevron_left),
                 tooltip: 'Hari sebelumnya',
                 visualDensity: VisualDensity.compact,
               ),
               Expanded(
                 child: Text(
-                  formatTanggalPendek(_hari),
+                  formatDateShort(_day),
                   textAlign: TextAlign.center,
                   style: tema.textTheme.labelMedium,
                 ),
               ),
               IconButton(
-                onPressed: _hari.isBefore(DateTime.now())
-                    ? () => _geserHari(1)
+                onPressed: _day.isBefore(DateTime.now())
+                    ? () => _slideDay(1)
                     : null,
                 icon: const Icon(Icons.chevron_right),
                 tooltip: 'Hari berikutnya',
@@ -235,14 +235,14 @@ class _HomePageState extends ConsumerState<HomePage> {
             ],
           ),
           const SizedBox(height: Spacing.xs),
-          _DaftarTransaksi(hari: _hari, tersembunyi: _sembunyikan),
+          _ListTransaction(day: _day, hidden: _hide),
           const SizedBox(height: Spacing.xl),
-          KepalaSeksi(
-            judul: 'Target Tabungan',
-            aksi: 'Kelola',
-            onAksi: () => _buka(const GoalFormPage(), 'Target tabungan'),
+          HeadSection(
+            title: 'Target Tabungan',
+            action: 'Kelola',
+            onAction: () => _open(const GoalFormPage(), 'Target tabungan'),
           ),
-          const _DaftarTarget(),
+          const _ListTarget(),
         ],
       ),
     );
@@ -255,50 +255,47 @@ class _HomePageState extends ConsumerState<HomePage> {
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
-          builder: (context, batas) {
-            // Beranda mendatar (HP diputar) hanya punya ~360 dp tinggi. Kartu
-            // dan daftar ditumpuk vertikal membuat daftar tidak kebagian ruang
-            // sama sekali, jadi di mode ini keduanya diletakkan berdampingan.
-            final mendatar =
-                batas.maxWidth > batas.maxHeight && batas.maxHeight < 560;
+          builder: (context, limit) {
+            // The horizontal homepage (phone rotated) only has ~360 dp high. Card
+            // and the list is stacked vertically so the list doesn't take up space
+            // at all, so in this mode the two are placed side by side.
+            final horizontal =
+                limit.maxWidth > limit.maxHeight && limit.maxHeight < 560;
 
-            // Tinggi kartu dipatok karena isinya berupa teks yang ikut
-            // membesar mengikuti skala huruf perangkat. Tanpa penyesuaian ini,
-            // isi kartu meluber pada skala 1,5× dan 2× (10 dan 48 dp).
-            // Batas atasnya 1,35 supaya kartu tidak memakan seluruh layar.
-            final faktorTeks = MediaQuery.textScalerOf(context)
+            // The height of the card is set because the content is in the form of accompanying text
+            // enlarges according to the device's letter scale. Without this adjustment,
+            // card contents overflow at 1.5× and 2× scale (10 and 48 dp).
+            // The upper limit is 1.35 so the cards don't take up the entire screen.
+            final factorText = MediaQuery.textScalerOf(context)
                 .scale(1.0)
                 .clamp(1.0, 1.35);
 
-            if (mendatar) {
-              final lebarKiri = (batas.maxWidth * 0.46).clamp(280.0, 460.0);
+            if (horizontal) {
+              final widthLeft = (limit.maxWidth * 0.46).clamp(280.0, 460.0);
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
-                    width: lebarKiri,
+                    width: widthLeft,
                     child: Column(
-                      children: [
-                        _kepala(tema),
-                        _kartu(context, 132 * faktorTeks),
-                      ],
+                      children: [_head(tema), _card(context, 132 * factorText)],
                     ),
                   ),
                   const VerticalDivider(width: 1),
-                  Expanded(child: _daftar()),
+                  Expanded(child: _list()),
                 ],
               );
             }
 
-            // Di layar pendek kartu ikut mengecil supaya daftar tetap dapat
-            // ruang untuk digulir.
-            final tinggiKartu =
-                (batas.maxHeight * 0.30).clamp(128.0, 178.0) * faktorTeks;
+            // On the short screen the cards also shrink so that the list remains visible
+            // space to scroll.
+            final heightCard =
+                (limit.maxHeight * 0.30).clamp(128.0, 178.0) * factorText;
             return Column(
               children: [
-                _kepala(tema),
-                _kartu(context, tinggiKartu),
-                Expanded(child: _daftar()),
+                _head(tema),
+                _card(context, heightCard),
+                Expanded(child: _list()),
               ],
             );
           },
@@ -309,44 +306,44 @@ class _HomePageState extends ConsumerState<HomePage> {
 }
 
 extension on DateTime {
-  bool isSameDayAs(DateTime lain) =>
-      year == lain.year && month == lain.month && day == lain.day;
+  bool isSameDayAs(DateTime other) =>
+      year == other.year && month == other.month && day == other.day;
 }
 
-/// Target tabungan di Beranda: deret kartu ringkas yang digeser ke samping.
+/// Savings targets on Home: a row of compact cards that slide to the side.
 ///
-/// Tiga kartu bertumpuk vertikal menghabiskan tinggi layar dan mendorong
-/// transaksi hari ini ke bawah. Deret mendatar memuat semua target tanpa
-/// memanjangkan Beranda, dan hanya memakan satu baris tinggi.
-class _DaftarTarget extends ConsumerWidget {
-  const _DaftarTarget();
+/// Three vertically stacked cards take up the height of the screen and push
+/// today's transactions down. The horizontal series contains all targets without
+/// lengthens the Porch, and only takes up one row high.
+class _ListTarget extends ConsumerWidget {
+  const _ListTarget();
 
-  /// Lebar satu kartu mengikuti layar supaya kartu berikutnya tetap mengintip,
-  /// sehingga jelas deretnya bisa digeser.
-  double _lebarKartu(BuildContext context) =>
+  /// The width of one card follows the screen so that the next card remains visible,
+  /// so it is clear that the series can be shifted.
+  double _widthCard(BuildContext context) =>
       (MediaQuery.sizeOf(context).width * 0.72).clamp(230.0, 320.0);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final target = ref.watch(targetProvider);
-    final progres = ref.watch(progresTargetProvider);
+    final progress = ref.watch(progressTargetProvider);
 
     return target.when(
       loading: () => const SizedBox.shrink(),
       error: (_, _) => const SizedBox.shrink(),
-      data: (daftar) {
-        if (daftar.isEmpty) {
-          return const KosongSeksi(
+      data: (list) {
+        if (list.isEmpty) {
+          return const EmptySection(
             ikon: Icons.savings_outlined,
-            judul: 'Belum ada target tabungan',
+            title: 'Belum ada target tabungan',
           );
         }
 
-        final peta = {
-          for (final p in progres.value ?? const <ProgresTarget>[])
-            p.goalId: p.terkumpul,
+        final map = {
+          for (final p in progress.value ?? const <GoalProgress>[])
+            p.goalId: p.collected,
         };
-        final lebar = _lebarKartu(context);
+        final width = _widthCard(context);
 
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -354,17 +351,17 @@ class _DaftarTarget extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (var i = 0; i < daftar.length; i++) ...[
+              for (var i = 0; i < list.length; i++) ...[
                 if (i > 0) const SizedBox(width: Spacing.sm),
                 SizedBox(
-                  width: lebar,
-                  child: _KartuTarget(
-                    target: daftar[i],
-                    terkumpul: peta[daftar[i].id] ?? 0,
-                    onTap: () => tampilkanDanaTarget(
+                  width: width,
+                  child: _CardTarget(
+                    target: list[i],
+                    collected: map[list[i].id] ?? 0,
+                    onTap: () => showFundTarget(
                       context,
-                      daftar[i],
-                      terkumpul: peta[daftar[i].id] ?? 0,
+                      list[i],
+                      collected: map[list[i].id] ?? 0,
                     ),
                   ),
                 ),
@@ -377,27 +374,27 @@ class _DaftarTarget extends ConsumerWidget {
   }
 }
 
-/// Satu kartu target pada deret Beranda.
-class _KartuTarget extends StatelessWidget {
-  const _KartuTarget({
+/// One target card in the Home series.
+class _CardTarget extends StatelessWidget {
+  const _CardTarget({
     required this.target,
-    required this.terkumpul,
+    required this.collected,
     required this.onTap,
   });
 
-  final TargetTabungan target;
-  final int terkumpul;
+  final SavingsGoal target;
+  final int collected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final persen = target.targetNominal <= 0
+    final percent = target.targetNominal <= 0
         ? 0.0
-        : (terkumpul / target.targetNominal).clamp(0.0, 1.0);
-    final adaDana = terkumpul > 0;
+        : (collected / target.targetNominal).clamp(0.0, 1.0);
+    final availableFund = collected > 0;
 
-    return KartuLembut(
+    return SoftCard(
       padding: const EdgeInsets.all(Spacing.md),
       onTap: onTap,
       child: Column(
@@ -410,10 +407,10 @@ class _KartuTarget extends StatelessWidget {
                 height: 34,
                 decoration: BoxDecoration(
                   color: tema.colorScheme.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(Radii.kecil),
+                  borderRadius: BorderRadius.circular(Radii.small),
                 ),
                 child: Icon(
-                  ikonDari(target.ikon),
+                  iconFrom(target.ikon),
                   size: 18,
                   color: tema.colorScheme.primary,
                 ),
@@ -433,11 +430,11 @@ class _KartuTarget extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      adaDana
-                          ? '${(persen * 100).round()}% terkumpul'
+                      availableFund
+                          ? '${(percent * 100).round()}% terkumpul'
                           : 'Belum ada dana',
                       style: tema.textTheme.bodySmall?.copyWith(
-                        color: adaDana
+                        color: availableFund
                             ? tema.colorScheme.primary
                             : tema.colorScheme.onSurfaceVariant,
                       ),
@@ -455,12 +452,12 @@ class _KartuTarget extends StatelessWidget {
           ),
           const SizedBox(height: Spacing.sm),
           ClipRRect(
-            borderRadius: BorderRadius.circular(Radii.kecil),
-            child: LinearProgressIndicator(value: persen, minHeight: 6),
+            borderRadius: BorderRadius.circular(Radii.small),
+            child: LinearProgressIndicator(value: percent, minHeight: 6),
           ),
           const SizedBox(height: Spacing.xs),
           Text(
-            '${formatRupiah(terkumpul)} dari '
+            '${formatRupiah(collected)} dari '
             '${formatRupiah(target.targetNominal)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -472,38 +469,38 @@ class _KartuTarget extends StatelessWidget {
   }
 }
 
-class _DaftarTransaksi extends ConsumerWidget {
-  const _DaftarTransaksi({required this.hari, required this.tersembunyi});
+class _ListTransaction extends ConsumerWidget {
+  const _ListTransaction({required this.day, required this.hidden});
 
-  final DateTime hari;
-  final bool tersembunyi;
+  final DateTime day;
+  final bool hidden;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final transaksi = ref.watch(transaksiHariProvider(hari));
+    final transaction = ref.watch(transactionDayProvider(day));
 
-    return transaksi.when(
+    return transaction.when(
       loading: () => const Padding(
         padding: EdgeInsets.all(Spacing.lg),
         child: Center(child: CircularProgressIndicator()),
       ),
       error: (_, _) => const Text('Transaksi tidak dapat dimuat.'),
-      data: (baris) {
-        // Baris penyesuaian saldo bukan arus kas. Ia tetap ada di Riwayat,
-        // tetapi Beranda menampilkan uang masuk/keluar hari itu saja supaya
-        // daftar dan lencana Masuk/Keluar di kartu saldo tidak bertentangan.
+      data: (row) {
+        // The balance adjustment line is not a cash flow. It's still in History,
+        // but the Homepage displays money in/out for that day only so that
+        // the register and the In/Out badge on the balance card do not conflict.
         final kas = [
-          for (final b in baris)
-            if (b.transaksi.sumber != SumberTransaksi.penyesuaian) b,
+          for (final b in row)
+            if (b.transaction.sumber != TransactionSource.adjustment) b,
         ];
         if (kas.isEmpty) {
-          return const KosongSeksi(
+          return const EmptySection(
             ikon: Icons.receipt_long_outlined,
-            judul: 'Belum ada transaksi',
+            title: 'Belum ada transaksi',
           );
         }
-        if (tersembunyi) {
-          return KartuLembut(
+        if (hidden) {
+          return SoftCard(
             child: Text(
               'Nominal disembunyikan.',
               style: Theme.of(context).textTheme.bodySmall,
@@ -515,13 +512,13 @@ class _DaftarTransaksi extends ConsumerWidget {
           children: [
             for (final b in kas)
               TransactionTile(
-                baris: b,
-                // Baris di Beranda juga membuka form ubah, sama seperti di
-                // Riwayat. Tanpa ini barisnya tampak bisa ditekan tetapi diam.
+                row: b,
+                // The line on Home also opens the change form, the same as in
+                // History. Without this the line appears to be compressible but silent.
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) =>
-                        AddTransactionPage(transaksiId: b.transaksi.id),
+                        AddTransactionPage(transactionId: b.transaction.id),
                     fullscreenDialog: true,
                   ),
                 ),
@@ -533,29 +530,29 @@ class _DaftarTransaksi extends ConsumerWidget {
   }
 }
 
-/// Jam berjalan (jam:menit:detik) di sebelah tanggal.
+/// The running clock (hours:minutes:seconds) next to the date.
 ///
-/// Dipisah menjadi widget sendiri supaya hanya bagian ini yang dibangun ulang
-/// setiap detik, bukan seluruh Beranda.
-class _JamBerjalan extends StatefulWidget {
-  const _JamBerjalan();
+/// Split into its own widget so that only this part is rebuilt
+/// every second, not the entire Homepage.
+class _HourRunning extends StatefulWidget {
+  const _HourRunning();
 
   @override
-  State<_JamBerjalan> createState() => _JamBerjalanState();
+  State<_HourRunning> createState() => _HourRunningState();
 }
 
-class _JamBerjalanState extends State<_JamBerjalan> {
+class _HourRunningState extends State<_HourRunning> {
   late Timer _timer;
-  DateTime _sekarang = DateTime.now();
+  DateTime _now = DateTime.now();
 
   @override
   void initState() {
     super.initState();
-    // Menit saja: detik yang berdetak tiap detik memicu repaint terus-menerus
-    // tanpa menambah informasi yang berguna di kepala Beranda.
+    // Just minutes: the ticking seconds each trigger a continuous repaint
+    // without adding any useful information to the Home page.
     _timer = Timer.periodic(const Duration(minutes: 1), (_) {
       if (!mounted) return;
-      setState(() => _sekarang = DateTime.now());
+      setState(() => _now = DateTime.now());
     });
   }
 
@@ -570,27 +567,27 @@ class _JamBerjalanState extends State<_JamBerjalan> {
     String dua(int nilai) => nilai.toString().padLeft(2, '0');
 
     return Text(
-      '${dua(_sekarang.hour)}:${dua(_sekarang.minute)}',
+      '${dua(_now.hour)}:${dua(_now.minute)}',
       style: Theme.of(context).textTheme.bodySmall
           ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
     );
   }
 }
 
-/// Penanda kecil saat perangkat tidak terhubung internet.
+/// A small indicator when the device is not connected to the internet.
 ///
-/// Aplikasi tetap berfungsi penuh secara lokal; lencana ini menjelaskan kenapa
-/// cadangan otomatis sedang dijeda. Hilang sendiri begitu koneksi kembali.
-class _LencanaOffline extends ConsumerWidget {
-  const _LencanaOffline();
+/// The app remains fully functional locally; This badge explains why
+/// automatic backup is paused. Disappears on its own once connection returns.
+class _BadgeOffline extends ConsumerWidget {
+  const _BadgeOffline();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final koneksi = ref.watch(koneksiProvider);
+    final connection = ref.watch(connectionProvider);
     final tema = Theme.of(context);
 
     return ValueListenableBuilder<bool>(
-      valueListenable: koneksi.online,
+      valueListenable: connection.online,
       builder: (_, online, _) {
         if (online) return const SizedBox.shrink();
         return Padding(

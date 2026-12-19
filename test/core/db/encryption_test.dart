@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-/// Membuktikan bahwa build SQLite yang dipakai benar-benar SQLCipher.
+/// Proving that the SQLite build used is really SQLCipher.
 ///
-/// Tanpa SQLCipher, `PRAGMA key` diabaikan dan isi tabel akan terbaca sebagai
-/// teks polos di dalam berkas database.
+/// Without SQLCipher, `PRAGMA key` is ignored and the contents of the table will be read as
+/// plain text in the database file.
 void main() {
   test('database dengan PRAGMA key tidak menyimpan teks polos', () {
     final dir = Directory.systemTemp.createTempSync('acisku_spike');
@@ -23,9 +23,9 @@ void main() {
     db.close();
 
     final bytes = File(path).readAsBytesSync();
-    final teks = String.fromCharCodes(bytes.where((b) => b >= 32 && b < 127));
+    final text = String.fromCharCodes(bytes.where((b) => b >= 32 && b < 127));
     expect(
-      teks.contains('gaji-bulanan-rahasia'),
+      text.contains('gaji-bulanan-rahasia'),
       isFalse,
       reason: 'Isi tabel terbaca sebagai teks polos. SQLCipher tidak aktif.',
     );
@@ -42,13 +42,13 @@ void main() {
     db.execute('CREATE TABLE rahasia (isi TEXT)');
     db.close();
 
-    final salah = sqlite3.open(path);
-    salah.execute("PRAGMA key = 'kunci-salah';");
+    final wrong = sqlite3.open(path);
+    wrong.execute("PRAGMA key = 'kunci-salah';");
     expect(
-      () => salah.select('SELECT * FROM rahasia'),
+      () => wrong.select('SELECT * FROM rahasia'),
       throwsA(isA<SqliteException>()),
     );
-    salah.close();
+    wrong.close();
 
     dir.deleteSync(recursive: true);
   });

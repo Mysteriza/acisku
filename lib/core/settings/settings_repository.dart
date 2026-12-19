@@ -1,290 +1,291 @@
 import 'dart:convert';
 
 import '../db/app_database.dart';
-import 'pengingat.dart';
+import 'reminder.dart';
 
-/// Kunci-kunci `app_meta`. Semua nilai di sini bukan rahasia.
+/// `app_meta` keys. All the values ​​here are not secret.
 abstract final class MetaKey {
   static const tema = 'tema';
-  static const biometrikAktif = 'biometrik_aktif';
-  static const autoLockDetik = 'auto_lock_detik';
-  static const onboardingSelesai = 'onboarding_selesai';
+  static const biometricActive = 'biometrik_aktif';
+  static const autoLockSecond = 'auto_lock_detik';
+  static const onboardingDone = 'onboarding_selesai';
 
-  /// Izin notifikasi dan mikrofon sudah pernah diminta (boleh ditolak).
-  static const izinDiminta = 'izin_diminta';
-  static const pengingatAktif = 'pengingat_aktif';
-  static const pengingatJam = 'pengingat_jam';
-  static const pengingatMenit = 'pengingat_menit';
-  static const pengingatPesan = 'pengingat_pesan';
-  static const pengingatDaftar = 'pengingat_daftar_v1';
-  static const ringkasanMalamAktif = 'ringkasan_malam_aktif';
-  static const ringkasanMalamJam = 'ringkasan_malam_jam';
-  static const ringkasanMalamMenit = 'ringkasan_malam_menit';
-  static const backupTerakhir = 'backup_terakhir';
-  static const sidikCadangan = 'backup_sidik_v1';
+  /// Notification and microphone permissions have already been requested (may be denied).
+  static const permissionRequested = 'izin_diminta';
+  static const reminderActive = 'pengingat_aktif';
+  static const reminderHour = 'pengingat_jam';
+  static const reminderMinute = 'pengingat_menit';
+  static const reminderMessage = 'pengingat_pesan';
+  static const reminderList = 'pengingat_daftar_v1';
+  static const summaryNightActive = 'ringkasan_malam_aktif';
+  static const summaryNightHour = 'ringkasan_malam_jam';
+  static const summaryNightMinute = 'ringkasan_malam_menit';
+  static const backupLast = 'backup_terakhir';
+  static const fingerprintBackup = 'backup_sidik_v1';
 
-  /// Kegagalan cadangan yang tidak akan pulih sendiri, sebagai JSON
+  /// Backup failure that will not recover itself, as JSON
   /// (`pesan`, `waktu`).
   ///
-  /// Hanya kegagalan permanen yang dicatat: jaringan mati adalah keadaan biasa
-  /// dan tidak perlu dikejar pengguna. Token yang dicabut, sebaliknya, membuat
-  /// setiap cadangan berikutnya ikut gagal — dan dulu itu terjadi tanpa satu
-  /// pun pemberitahuan.
-  static const backupGagal = 'backup_gagal_v1';
+  /// Only permanent failures are recorded: network failure is the usual state
+  /// and no need to chase users. Revoked tokens, on the other hand, create
+  /// every subsequent backup failed as well — and that used to happen without one
+  /// also notification.
+  static const backupFailed = 'backup_gagal_v1';
 
-  /// Daftar sumber AI (penyedia, nama, model, urutan) sebagai JSON.
+  /// List of AI sources (provider, name, model, sequence) as JSON.
   ///
-  /// **Sengaja tidak ikut cadangan**: kuncinya ada di Android Keystore, jadi
-  /// memulihkan daftar ini di perangkat lain hanya menghasilkan sumber yang
-  /// tidak bisa dipakai.
-  static const sumberAi = 'sumber_ai_v1';
-  static const saldoTersembunyi = 'saldo_tersembunyi';
+  /// **Deliberately didn't back up**: the key is in the Android Keystore, so
+  /// restoring this list on another device only results in that source
+  /// can't be used.
+  static const sourceAi = 'sumber_ai_v1';
+  static const balanceHidden = 'saldo_tersembunyi';
 
-  /// Apakah dana target tabungan ikut dijumlahkan ke Total Saldo.
-  static const sertakanTargetDiTotal = 'sertakan_target_di_total';
+  /// Are the savings target funds added to the Total Balance?
+  static const includeTargetsInTotal = 'sertakan_target_di_total';
 
-  /// Banner privasi Asisten sudah ditutup sekali oleh pengguna.
-  static const privasiAsisten = 'privasi_asisten_v1';
+  /// The Assistant privacy banner has already been closed once by the user.
+  static const privacyAssistant = 'privasi_asisten_v1';
 
-  /// Sakelar "Baca notifikasi bank".
+  /// "Read bank notifications" switch.
   ///
-  /// Nilainya juga ditulis ke penyimpanan milik widget karena sisi Android
-  /// (`NotifikasiBankService`) membacanya tanpa Flutter. **Database adalah
-  /// sumber kebenaran**: nilainya ikut dicadangkan, lalu disalin ke sisi
-  /// Android saat aplikasi jalan dan sesudah pemulihan.
-  static const bacaBankAktif = 'baca_bank_aktif';
+  /// The value is also written to the widget's own storage because of the Android side
+  /// (`BankNotificationService`) read it without Flutter. **Database is
+  /// source of truth**: the value is also backed up, then copied to the side
+  /// Android while the application is running and after recovery.
+  static const readBankActive = 'baca_bank_aktif';
 
-  /// Sakelar "Mode debugging". Sama seperti [bacaBankAktif], nilainya disalin
-  /// ke berkas penanda yang dibaca sebelum database terbuka.
-  static const debugAktif = 'debug_aktif';
+  /// "Debugging mode" switch. Just like [readActiveBank], the value is copied
+  /// to a bookmark file that is read before the database is opened.
+  static const debugActive = 'debug_aktif';
 }
 
-/// Preferensi aplikasi yang tersimpan di database lokal.
+/// Application preferences stored in local database.
 class SettingsRepository {
   SettingsRepository(this._db);
 
   final AppDatabase _db;
 
-  Future<String?> _baca(String kunci) => _db.bacaMeta(kunci);
+  Future<String?> _read(String kunci) => _db.readMeta(kunci);
 
-  Future<void> _tulis(String kunci, String nilai) =>
-      _db.tulisMeta(kunci, nilai);
+  Future<void> _write(String kunci, String nilai) =>
+      _db.writeMeta(kunci, nilai);
 
-  Future<bool> _bacaBool(String kunci, {bool bawaan = false}) async {
-    final nilai = await _baca(kunci);
+  Future<bool> _readBool(String kunci, {bool bawaan = false}) async {
+    final nilai = await _read(kunci);
     if (nilai == null) return bawaan;
     return nilai == '1';
   }
 
-  /// Sama seperti [_bacaBool], tetapi membedakan "belum disimpan" dari "mati".
-  Future<bool?> _bacaBoolAtauNull(String kunci) async {
-    final nilai = await _baca(kunci);
+  /// Same as [_readBool], but differentiates "unsaved" from "dead".
+  Future<bool?> _readBoolOrNull(String kunci) async {
+    final nilai = await _read(kunci);
     if (nilai == null) return null;
     return nilai == '1';
   }
 
-  Future<void> _tulisBool(String kunci, bool nilai) =>
-      _tulis(kunci, nilai ? '1' : '0');
+  Future<void> _writeBool(String kunci, bool nilai) =>
+      _write(kunci, nilai ? '1' : '0');
 
-  Future<int> _bacaInt(String kunci, {int bawaan = 0}) async {
-    final nilai = await _baca(kunci);
+  Future<int> _readInt(String kunci, {int bawaan = 0}) async {
+    final nilai = await _read(kunci);
     return int.tryParse(nilai ?? '') ?? bawaan;
   }
 
-  // Tema
-  Future<String> tema() async => await _baca(MetaKey.tema) ?? 'sistem';
-  Future<void> setTema(String nilai) => _tulis(MetaKey.tema, nilai);
+  // Theme
+  Future<String> tema() async => await _read(MetaKey.tema) ?? 'sistem';
+  Future<void> setTema(String nilai) => _write(MetaKey.tema, nilai);
 
-  // Biometrik
-  Future<bool> biometrikAktif() =>
-      _bacaBool(MetaKey.biometrikAktif, bawaan: false);
-  Future<void> setBiometrikAktif(bool nilai) =>
-      _tulisBool(MetaKey.biometrikAktif, nilai);
+  // Biometrics
+  Future<bool> biometricActive() =>
+      _readBool(MetaKey.biometricActive, bawaan: false);
+  Future<void> setBiometricActive(bool nilai) =>
+      _writeBool(MetaKey.biometricActive, nilai);
 
-  // Auto-lock dalam detik. 0 berarti segera.
-  Future<int> autoLockDetik() async =>
-      await _bacaInt(MetaKey.autoLockDetik, bawaan: 0);
-  Future<void> setAutoLockDetik(int nilai) =>
-      _tulis(MetaKey.autoLockDetik, '$nilai');
+  // Auto-lock in seconds. 0 means immediately.
+  Future<int> autoLockSecond() async =>
+      await _readInt(MetaKey.autoLockSecond, bawaan: 0);
+  Future<void> setAutoLockSecond(int nilai) =>
+      _write(MetaKey.autoLockSecond, '$nilai');
 
   // Onboarding
-  Future<bool> onboardingSelesai() =>
-      _bacaBool(MetaKey.onboardingSelesai, bawaan: false);
-  Future<void> setOnboardingSelesai(bool nilai) =>
-      _tulisBool(MetaKey.onboardingSelesai, nilai);
+  Future<bool> onboardingDone() =>
+      _readBool(MetaKey.onboardingDone, bawaan: false);
+  Future<void> setOnboardingDone(bool nilai) =>
+      _writeBool(MetaKey.onboardingDone, nilai);
 
-  Future<bool> izinDiminta() => _bacaBool(MetaKey.izinDiminta, bawaan: false);
-  Future<void> setIzinDiminta(bool nilai) =>
-      _tulisBool(MetaKey.izinDiminta, nilai);
+  Future<bool> permissionRequested() =>
+      _readBool(MetaKey.permissionRequested, bawaan: false);
+  Future<void> setPermissionRequested(bool nilai) =>
+      _writeBool(MetaKey.permissionRequested, nilai);
 
-  // Pengingat harian
-  Future<bool> pengingatAktif() =>
-      _bacaBool(MetaKey.pengingatAktif, bawaan: false);
-  Future<void> setPengingatAktif(bool nilai) =>
-      _tulisBool(MetaKey.pengingatAktif, nilai);
+  // Daily reminder
+  Future<bool> reminderActive() =>
+      _readBool(MetaKey.reminderActive, bawaan: false);
+  Future<void> setReminderActive(bool nilai) =>
+      _writeBool(MetaKey.reminderActive, nilai);
 
-  Future<({int jam, int menit})> pengingatWaktu() async => (
-    jam: await _bacaInt(MetaKey.pengingatJam, bawaan: 20),
-    menit: await _bacaInt(MetaKey.pengingatMenit, bawaan: 0),
+  Future<({int hour, int minute})> reminderTime() async => (
+    hour: await _readInt(MetaKey.reminderHour, bawaan: 20),
+    minute: await _readInt(MetaKey.reminderMinute, bawaan: 0),
   );
 
-  Future<void> setPengingatWaktu(int jam, int menit) async {
-    await _tulis(MetaKey.pengingatJam, '$jam');
-    await _tulis(MetaKey.pengingatMenit, '$menit');
+  Future<void> setReminderTime(int hour, int minute) async {
+    await _write(MetaKey.reminderHour, '$hour');
+    await _write(MetaKey.reminderMinute, '$minute');
   }
 
-  Future<bool> privasiAsistenDibaca() =>
-      _bacaBool(MetaKey.privasiAsisten, bawaan: false);
+  Future<bool> privacyAssistantRead() =>
+      _readBool(MetaKey.privacyAssistant, bawaan: false);
 
-  Future<void> setPrivasiAsistenDibaca(bool nilai) =>
-      _tulisBool(MetaKey.privasiAsisten, nilai);
+  Future<void> setPrivacyAssistantRead(bool nilai) =>
+      _writeBool(MetaKey.privacyAssistant, nilai);
 
-  // Ringkasan saldo harian. Terpisah dari daftar pengingat karena isinya
-  // dihitung dari data, bukan pesan tetap yang ditulis pengguna.
-  Future<bool> ringkasanMalamAktif() =>
-      _bacaBool(MetaKey.ringkasanMalamAktif, bawaan: false);
+  // Daily balance summary. Separate from the reminder list because of its content
+  // calculated from data, not user-written fixed messages.
+  Future<bool> summaryNightActive() =>
+      _readBool(MetaKey.summaryNightActive, bawaan: false);
 
-  Future<void> setRingkasanMalamAktif(bool nilai) =>
-      _tulisBool(MetaKey.ringkasanMalamAktif, nilai);
+  Future<void> setSummaryNightActive(bool nilai) =>
+      _writeBool(MetaKey.summaryNightActive, nilai);
 
-  Future<({int jam, int menit})> ringkasanMalamWaktu() async => (
-    jam: await _bacaInt(MetaKey.ringkasanMalamJam, bawaan: 21),
-    menit: await _bacaInt(MetaKey.ringkasanMalamMenit, bawaan: 0),
+  Future<({int hour, int minute})> summaryNightTime() async => (
+    hour: await _readInt(MetaKey.summaryNightHour, bawaan: 21),
+    minute: await _readInt(MetaKey.summaryNightMinute, bawaan: 0),
   );
 
-  Future<void> setRingkasanMalamWaktu(int jam, int menit) async {
-    await _tulis(MetaKey.ringkasanMalamJam, '$jam');
-    await _tulis(MetaKey.ringkasanMalamMenit, '$menit');
+  Future<void> setSummaryNightTime(int hour, int minute) async {
+    await _write(MetaKey.summaryNightHour, '$hour');
+    await _write(MetaKey.summaryNightMinute, '$minute');
   }
 
-  Future<String> pengingatPesan() async =>
-      await _baca(MetaKey.pengingatPesan) ??
+  Future<String> reminderMessage() async =>
+      await _read(MetaKey.reminderMessage) ??
       'Sudah catat pengeluaran hari ini?';
 
-  Future<void> setPengingatPesan(String pesan) =>
-      _tulis(MetaKey.pengingatPesan, pesan);
+  Future<void> setReminderMessage(String message) =>
+      _write(MetaKey.reminderMessage, message);
 
-  /// Daftar pengingat harian, terurut menurut jam.
+  /// List of daily reminders, sorted by hour.
   ///
-  /// Pengingat tunggal versi lama dimigrasikan otomatis menjadi satu entri,
-  /// jadi jadwal yang sudah ada tidak hilang saat aplikasi diperbarui.
-  Future<List<Pengingat>> pengingatDaftar() async {
-    final mentah = await _baca(MetaKey.pengingatDaftar);
-    if (mentah != null) {
+  /// Older single reminders are automatically migrated to a single entry,
+  /// so existing schedules are not lost when the application is updated.
+  Future<List<Reminder>> reminderList() async {
+    final raw = await _read(MetaKey.reminderList);
+    if (raw != null) {
       try {
-        final data = jsonDecode(mentah);
+        final data = jsonDecode(raw);
         if (data is List) {
-          final hasil = <Pengingat>[];
+          final results = <Reminder>[];
           for (final item in data) {
-            final p = Pengingat.dari(item);
-            if (p != null) hasil.add(p);
+            final p = Reminder.from(item);
+            if (p != null) results.add(p);
           }
-          hasil.sort((a, b) => a.menitHariIni.compareTo(b.menitHariIni));
-          return hasil;
+          results.sort((a, b) => a.minuteDayThis.compareTo(b.minuteDayThis));
+          return results;
         }
       } on FormatException {
-        // Nilai rusak: mulai dari daftar kosong, jangan gagalkan halaman.
+        // Broken values: start from an empty list, do not fail the page.
       }
     }
 
-    if (await pengingatAktif()) {
-      final waktu = await pengingatWaktu();
-      final lama = Pengingat(
+    if (await reminderActive()) {
+      final time = await reminderTime();
+      final lama = Reminder(
         id: 'lama',
-        jam: waktu.jam,
-        menit: waktu.menit,
-        pesan: await pengingatPesan(),
+        hour: time.hour,
+        minute: time.minute,
+        message: await reminderMessage(),
       );
-      await setPengingatDaftar([lama]);
+      await setReminderList([lama]);
       return [lama];
     }
 
     return const [];
   }
 
-  Future<void> setPengingatDaftar(List<Pengingat> daftar) {
-    final urut = [...daftar]
-      ..sort((a, b) => a.menitHariIni.compareTo(b.menitHariIni));
-    return _tulis(
-      MetaKey.pengingatDaftar,
-      jsonEncode([for (final p in urut) p.toJson()]),
+  Future<void> setReminderList(List<Reminder> list) {
+    final sort = [...list]
+      ..sort((a, b) => a.minuteDayThis.compareTo(b.minuteDayThis));
+    return _write(
+      MetaKey.reminderList,
+      jsonEncode([for (final p in sort) p.toJson()]),
     );
   }
 
-  // Cadangan
-  Future<DateTime?> backupTerakhir() async {
-    final nilai = await _bacaInt(MetaKey.backupTerakhir);
+  // Reserve
+  Future<DateTime?> backupLast() async {
+    final nilai = await _readInt(MetaKey.backupLast);
     if (nilai <= 0) return null;
     return DateTime.fromMillisecondsSinceEpoch(nilai);
   }
 
-  Future<void> setBackupTerakhir(DateTime waktu) =>
-      _tulis(MetaKey.backupTerakhir, '${waktu.millisecondsSinceEpoch}');
+  Future<void> setBackupLast(DateTime time) =>
+      _write(MetaKey.backupLast, '${time.millisecondsSinceEpoch}');
 
-  /// Sidik isi cadangan yang terakhir berhasil dikirim.
+  /// The contents of the last successfully sent backup.
   ///
-  /// Dipakai untuk melewati pengiriman saat isi database tidak berubah sejak
-  /// cadangan terakhir.
-  Future<String?> sidikCadangan() => _baca(MetaKey.sidikCadangan);
-  Future<void> setSidikCadangan(String nilai) =>
-      _tulis(MetaKey.sidikCadangan, nilai);
+  /// Used to skip sending when the contents of the database have not changed since
+  /// final backup.
+  Future<String?> fingerprintBackup() => _read(MetaKey.fingerprintBackup);
+  Future<void> setFingerprintBackup(String nilai) =>
+      _write(MetaKey.fingerprintBackup, nilai);
 
-  /// Kegagalan cadangan terakhir yang tidak akan pulih sendiri, atau `null`.
-  Future<({String pesan, DateTime waktu})?> backupGagal() async {
-    final mentah = await _baca(MetaKey.backupGagal);
-    if (mentah == null || mentah.isEmpty) return null;
+  /// Last backup failure that will not recover itself, or `null`.
+  Future<({String message, DateTime time})?> backupFailed() async {
+    final raw = await _read(MetaKey.backupFailed);
+    if (raw == null || raw.isEmpty) return null;
     try {
-      final isi = jsonDecode(mentah);
+      final isi = jsonDecode(raw);
       if (isi is! Map) return null;
-      final pesan = isi['pesan'];
+      final message = isi['pesan'];
       final cap = isi['waktu'];
-      if (pesan is! String || cap is! int) return null;
-      return (pesan: pesan, waktu: DateTime.fromMillisecondsSinceEpoch(cap));
+      if (message is! String || cap is! int) return null;
+      return (message: message, time: DateTime.fromMillisecondsSinceEpoch(cap));
     } on FormatException {
       return null;
     }
   }
 
-  Future<void> setBackupGagal(String pesan) => _tulis(
-    MetaKey.backupGagal,
+  Future<void> setBackupFailed(String message) => _write(
+    MetaKey.backupFailed,
     jsonEncode({
-      'pesan': pesan,
+      'pesan': message,
       'waktu': DateTime.now().millisecondsSinceEpoch,
     }),
   );
 
-  Future<void> hapusBackupGagal() => _tulis(MetaKey.backupGagal, '');
+  Future<void> deleteBackupFailed() => _write(MetaKey.backupFailed, '');
 
-  // Sumber AI
-  Future<String?> sumberAi() => _baca(MetaKey.sumberAi);
-  Future<void> setSumberAi(String json) => _tulis(MetaKey.sumberAi, json);
+  // AI Source
+  Future<String?> sourceAi() => _read(MetaKey.sourceAi);
+  Future<void> setSourceAi(String json) => _write(MetaKey.sourceAi, json);
 
-  // Preferensi sesi yang tetap disimpan karena berguna antar pembukaan
-  Future<bool> saldoTersembunyi() =>
-      _bacaBool(MetaKey.saldoTersembunyi, bawaan: false);
-  Future<void> setSaldoTersembunyi(bool nilai) =>
-      _tulisBool(MetaKey.saldoTersembunyi, nilai);
+  // Persistent session preferences are saved as they are useful between openings
+  Future<bool> balanceHidden() =>
+      _readBool(MetaKey.balanceHidden, bawaan: false);
+  Future<void> setBalanceHidden(bool nilai) =>
+      _writeBool(MetaKey.balanceHidden, nilai);
 
-  // Perhitungan total: target tabungan dihitung seperti dompet secara bawaan.
-  Future<bool> sertakanTargetDiTotal() =>
-      _bacaBool(MetaKey.sertakanTargetDiTotal, bawaan: true);
-  Future<void> setSertakanTargetDiTotal(bool nilai) =>
-      _tulisBool(MetaKey.sertakanTargetDiTotal, nilai);
+  // Total calculation: savings target is calculated like a wallet by default.
+  Future<bool> includeTargetsInTotal() =>
+      _readBool(MetaKey.includeTargetsInTotal, bawaan: true);
+  Future<void> setIncludeTargetsInTotal(bool nilai) =>
+      _writeBool(MetaKey.includeTargetsInTotal, nilai);
 
-  // Sakelar fitur yang juga dibaca sisi Android
-  Future<bool> bacaBankAktif() =>
-      _bacaBool(MetaKey.bacaBankAktif, bawaan: false);
+  // A feature switch that is also read Android side
+  Future<bool> readBankActive() =>
+      _readBool(MetaKey.readBankActive, bawaan: false);
 
-  /// Nilai tersimpan, atau `null` bila belum pernah disimpan.
-  Future<bool?> bacaBankTersimpan() => _bacaBoolAtauNull(MetaKey.bacaBankAktif);
+  /// Saved value, or `null` if it has not been saved.
+  Future<bool?> readBankSaved() => _readBoolOrNull(MetaKey.readBankActive);
 
-  Future<void> setBacaBankAktif(bool nilai) =>
-      _tulisBool(MetaKey.bacaBankAktif, nilai);
+  Future<void> setReadBankActive(bool nilai) =>
+      _writeBool(MetaKey.readBankActive, nilai);
 
-  Future<bool> debugAktif() => _bacaBool(MetaKey.debugAktif, bawaan: false);
+  Future<bool> debugActive() => _readBool(MetaKey.debugActive, bawaan: false);
 
-  Future<bool?> debugTersimpan() => _bacaBoolAtauNull(MetaKey.debugAktif);
+  Future<bool?> debugSaved() => _readBoolOrNull(MetaKey.debugActive);
 
-  Future<void> setDebugAktif(bool nilai) =>
-      _tulisBool(MetaKey.debugAktif, nilai);
+  Future<void> setDebugActive(bool nilai) =>
+      _writeBool(MetaKey.debugActive, nilai);
 }

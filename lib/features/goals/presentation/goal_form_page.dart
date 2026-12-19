@@ -3,20 +3,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/format/format.dart';
-import '../../../core/format/ikon.dart';
+import '../../../core/format/icons.dart';
 import '../../../core/format/rupiah_input_formatter.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
-import '../../../core/widgets/komponen.dart';
-import '../../../core/widgets/konfirmasi_hapus.dart';
+import '../../../core/widgets/components.dart';
+import '../../../core/widgets/delete_confirmation.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 import '../data/goal_repository.dart';
-import 'dana_target.dart';
+import 'target_funds.dart';
 
-/// Kelola semua target tabungan: setoran, penarikan, riwayat, dan penyetelan
-/// saldo. Daftarnya berhalaman sepuluh item supaya tetap ringan walau targetnya
-/// ratusan.
+/// Manage all savings targets: deposits, withdrawals, history and setup
+/// balance. The list is ten pages long so that it remains light despite the target
+/// hundreds.
 class GoalFormPage extends ConsumerStatefulWidget {
   const GoalFormPage({super.key});
 
@@ -25,14 +25,14 @@ class GoalFormPage extends ConsumerStatefulWidget {
 }
 
 class _GoalFormPageState extends ConsumerState<GoalFormPage> {
-  static const int _perHalaman = 10;
+  static const int _perPage = 10;
 
-  int _halaman = 0;
+  int _page = 0;
 
   @override
   Widget build(BuildContext context) {
     final target = ref.watch(targetProvider);
-    final progres = ref.watch(progresTargetProvider);
+    final progress = ref.watch(progressTargetProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Kelola Target')),
@@ -49,47 +49,47 @@ class _GoalFormPageState extends ConsumerState<GoalFormPage> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) =>
             const Center(child: Text('Target tidak dapat dimuat.')),
-        data: (daftar) {
-          if (daftar.isEmpty) {
+        data: (list) {
+          if (list.isEmpty) {
             return const Center(child: Text('Belum ada target tabungan.'));
           }
 
-          final petaTarget = {
-            for (final p in progres.value ?? const <ProgresTarget>[])
-              p.goalId: p.terkumpul,
+          final mapTarget = {
+            for (final p in progress.value ?? const <GoalProgress>[])
+              p.goalId: p.collected,
           };
-          final totalHalaman = (daftar.length / _perHalaman).ceil();
-          // Daftar bisa menyusut (target dihapus) selagi halaman ini terbuka.
-          final halaman = _halaman.clamp(0, totalHalaman - 1);
-          final mulai = halaman * _perHalaman;
-          final potong = daftar.skip(mulai).take(_perHalaman).toList();
+          final totalPage = (list.length / _perPage).ceil();
+          // The list may shrink (targets are removed) while this page is open.
+          final page = _page.clamp(0, totalPage - 1);
+          final start = page * _perPage;
+          final potong = list.skip(start).take(_perPage).toList();
 
           return Column(
             children: [
               Expanded(
                 child: ListView.builder(
-                  // Ruang bawah harus melewati tombol tambah target yang
-                  // mengambang: tanpa ini tombol hapus pada kartu terakhir
-                  // tertutup FAB dan tidak bisa disentuh sama sekali.
+                  // The bottom space must pass through the add target button
+                  // floating: without this the delete button on the last card
+                  // covered FAB and cannot be touched at all.
                   padding: const EdgeInsets.fromLTRB(
                     Spacing.lg,
                     Spacing.lg,
                     Spacing.lg,
-                    Spacing.targetSentuh + Spacing.xxl,
+                    Spacing.targetTouch + Spacing.xxl,
                   ),
                   itemCount: potong.length,
-                  itemBuilder: (_, i) => _KartuTarget(
+                  itemBuilder: (_, i) => _CardTarget(
                     goal: potong[i],
-                    terkumpul: petaTarget[potong[i].id] ?? 0,
+                    collected: mapTarget[potong[i].id] ?? 0,
                   ),
                 ),
               ),
-              if (totalHalaman > 1)
-                _NavigasiHalaman(
-                  halaman: halaman,
-                  totalHalaman: totalHalaman,
-                  jumlahTarget: daftar.length,
-                  onPilih: (baru) => setState(() => _halaman = baru),
+              if (totalPage > 1)
+                _NavigationPage(
+                  page: page,
+                  totalPage: totalPage,
+                  amountTarget: list.length,
+                  onSelect: (baru) => setState(() => _page = baru),
                 ),
             ],
           );
@@ -99,19 +99,19 @@ class _GoalFormPageState extends ConsumerState<GoalFormPage> {
   }
 }
 
-/// Kontrol halaman di kaki daftar target.
-class _NavigasiHalaman extends StatelessWidget {
-  const _NavigasiHalaman({
-    required this.halaman,
-    required this.totalHalaman,
-    required this.jumlahTarget,
-    required this.onPilih,
+/// Page controls at the foot of the target list.
+class _NavigationPage extends StatelessWidget {
+  const _NavigationPage({
+    required this.page,
+    required this.totalPage,
+    required this.amountTarget,
+    required this.onSelect,
   });
 
-  final int halaman;
-  final int totalHalaman;
-  final int jumlahTarget;
-  final ValueChanged<int> onPilih;
+  final int page;
+  final int totalPage;
+  final int amountTarget;
+  final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -120,34 +120,32 @@ class _NavigasiHalaman extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        // Tombol tambah target mengambang di sudut kanan bawah dan menutupi
-        // panah "halaman berikutnya"; kaki halaman dinaikkan melewati tinggi
-        // tombol itu supaya panahnya tetap bisa disentuh.
+        // The add target button floats in the bottom right corner and covers
+        // “next page” arrow; the foot of the yard is raised above the height
+        // the button so that the arrows can still be touched.
         padding: const EdgeInsets.fromLTRB(
           Spacing.lg,
           0,
           Spacing.lg,
-          Spacing.targetSentuh + Spacing.xl,
+          Spacing.targetTouch + Spacing.xl,
         ),
         child: Row(
           children: [
             IconButton(
-              onPressed: halaman > 0 ? () => onPilih(halaman - 1) : null,
+              onPressed: page > 0 ? () => onSelect(page - 1) : null,
               icon: const Icon(Icons.chevron_left),
               tooltip: 'Halaman sebelumnya',
             ),
             Expanded(
               child: Text(
-                'Halaman ${halaman + 1} dari $totalHalaman · '
-                '$jumlahTarget target',
+                'Halaman ${page + 1} dari $totalPage · '
+                '$amountTarget target',
                 textAlign: TextAlign.center,
                 style: tema.textTheme.labelMedium,
               ),
             ),
             IconButton(
-              onPressed: halaman < totalHalaman - 1
-                  ? () => onPilih(halaman + 1)
-                  : null,
+              onPressed: page < totalPage - 1 ? () => onSelect(page + 1) : null,
               icon: const Icon(Icons.chevron_right),
               tooltip: 'Halaman berikutnya',
             ),
@@ -158,19 +156,19 @@ class _NavigasiHalaman extends StatelessWidget {
   }
 }
 
-/// Satu kartu target beserta aksi dana yang tersedia.
-class _KartuTarget extends ConsumerWidget {
-  const _KartuTarget({required this.goal, required this.terkumpul});
+/// One target card along with available action funds.
+class _CardTarget extends ConsumerWidget {
+  const _CardTarget({required this.goal, required this.collected});
 
-  final TargetTabungan goal;
-  final int terkumpul;
+  final SavingsGoal goal;
+  final int collected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tema = Theme.of(context);
-    final rasio = goal.targetNominal == 0
+    final ratio = goal.targetNominal == 0
         ? 0.0
-        : (terkumpul / goal.targetNominal).clamp(0.0, 1.0);
+        : (collected / goal.targetNominal).clamp(0.0, 1.0);
 
     return Card(
       margin: const EdgeInsets.only(bottom: Spacing.md),
@@ -181,22 +179,22 @@ class _KartuTarget extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Icon(ikonDari(goal.ikon), size: 18),
+                Icon(iconFrom(goal.ikon), size: 18),
                 const SizedBox(width: Spacing.xs),
                 Expanded(
                   child: Text(goal.nama, style: tema.textTheme.bodyMedium),
                 ),
                 Text(
-                  '${(rasio * 100).toStringAsFixed(2)}%',
+                  '${(ratio * 100).toStringAsFixed(2)}%',
                   style: tema.textTheme.labelMedium,
                 ),
               ],
             ),
             const SizedBox(height: Spacing.sm),
-            LinearProgressIndicator(value: rasio, minHeight: 6),
+            LinearProgressIndicator(value: ratio, minHeight: 6),
             const SizedBox(height: Spacing.sm),
             Text(
-              '${formatRupiah(terkumpul)} dari '
+              '${formatRupiah(collected)} dari '
               '${formatRupiah(goal.targetNominal)}',
               style: tema.textTheme.bodySmall,
             ),
@@ -206,30 +204,30 @@ class _KartuTarget extends ConsumerWidget {
               children: [
                 TextButton(
                   onPressed: () =>
-                      tampilkanDanaTarget(context, goal, terkumpul: terkumpul),
+                      showFundTarget(context, goal, collected: collected),
                   child: const Text('Tambah'),
                 ),
                 TextButton(
-                  onPressed: terkumpul <= 0
+                  onPressed: collected <= 0
                       ? null
-                      : () => tampilkanDanaTarget(
+                      : () => showFundTarget(
                           context,
                           goal,
-                          arah: ArahDana.keluar,
-                          terkumpul: terkumpul,
+                          direction: FundDirection.outflow,
+                          collected: collected,
                         ),
                   child: const Text('Tarik'),
                 ),
                 TextButton(
-                  onPressed: () => tampilkanRiwayatTarget(context, goal),
+                  onPressed: () => showHistoryTarget(context, goal),
                   child: const Text('Riwayat'),
                 ),
                 TextButton(
-                  onPressed: () => tampilkanDanaTarget(
+                  onPressed: () => showFundTarget(
                     context,
                     goal,
-                    arah: ArahDana.setel,
-                    terkumpul: terkumpul,
+                    direction: FundDirection.set,
+                    collected: collected,
                   ),
                   child: const Text('Setel saldo'),
                 ),
@@ -241,32 +239,29 @@ class _KartuTarget extends ConsumerWidget {
                 tooltip: 'Hapus target',
                 onPressed: () async {
                   final repo = await ref.read(goalRepositoryProvider.future);
-                  // Dana yang kembali dihitung per dompet supaya pengguna tahu
-                  // ke mana uangnya pergi sebelum menghapus.
-                  final kembali = await repo.danaKembaliPerDompet(goal.id);
-                  final totalKembali = kembali.values.fold<int>(
-                    0,
-                    (a, b) => a + b,
-                  );
-                  final tanpaAsal = terkumpul - totalKembali;
+                  // Returned funds are calculated per wallet so users know
+                  // where the money went before deleting.
+                  final back = await repo.fundBackPerWallet(goal.id);
+                  final totalBack = back.values.fold<int>(0, (a, b) => a + b);
+                  final withoutOrigin = collected - totalBack;
 
                   if (!context.mounted) return;
-                  final yakin = await konfirmasiSederhana(
+                  final yakin = await confirmSimple(
                     context,
-                    judul: 'Hapus target?',
-                    pesan: [
-                      if (totalKembali > 0)
-                        '${formatRupiah(totalKembali)} kembali ke '
-                            '${kembali.length} dompet asalnya.',
-                      if (tanpaAsal > 0)
-                        '${formatRupiah(tanpaAsal)} berasal dari dana tanpa '
+                    title: 'Hapus target?',
+                    message: [
+                      if (totalBack > 0)
+                        '${formatRupiah(totalBack)} kembali ke '
+                            '${back.length} dompet asalnya.',
+                      if (withoutOrigin > 0)
+                        '${formatRupiah(withoutOrigin)} berasal dari dana tanpa '
                             'asal dompet, jadi tidak kembali ke dompet mana pun.',
                       'Riwayat target ini ikut dihapus.',
                     ].join(' '),
                   );
                   if (!yakin) return;
-                  await repo.hapus(goal.id);
-                  await sinkronkanWidget(ref);
+                  await repo.delete(goal.id);
+                  await syncWidget(ref);
                 },
                 icon: Icon(Icons.delete_outline, color: tema.colorScheme.error),
               ),
@@ -286,42 +281,42 @@ class _SheetTarget extends ConsumerStatefulWidget {
 }
 
 class _SheetTargetState extends ConsumerState<_SheetTarget> {
-  final _nama = TextEditingController();
+  final _name = TextEditingController();
   final _target = TextEditingController();
-  final _danaAwal = TextEditingController();
-  String _ikon = 'savings';
-  bool _ikonTerbuka = false;
-  bool _sibuk = false;
+  final _fundStart = TextEditingController();
+  String _icon = 'savings';
+  bool _iconOpen = false;
+  bool _busy = false;
 
   @override
   void dispose() {
-    _nama.dispose();
+    _name.dispose();
     _target.dispose();
-    _danaAwal.dispose();
+    _fundStart.dispose();
     super.dispose();
   }
 
-  Future<void> _simpan() async {
-    final nama = _nama.text.trim();
+  Future<void> _save() async {
+    final nama = _name.text.trim();
     final nominal = parseRupiah(_target.text) ?? 0;
-    if (nama.isEmpty || nominal <= 0 || _sibuk) return;
+    if (nama.isEmpty || nominal <= 0 || _busy) return;
 
-    setState(() => _sibuk = true);
+    setState(() => _busy = true);
     final repo = await ref.read(goalRepositoryProvider.future);
-    final id = await repo.simpan(
+    final id = await repo.save(
       nama: nama,
       targetNominal: nominal,
-      ikon: _ikon,
+      ikon: _icon,
       warna: 0xFF1E6B4E,
     );
 
-    // Dana yang sudah dimiliki dicatat sebagai setoran tanpa dompet, supaya
-    // progres langsung benar tanpa memotong saldo dompet mana pun.
-    final danaAwal = parseRupiah(_danaAwal.text) ?? 0;
-    if (danaAwal > 0) {
-      await repo.tambahDana(goalId: id, nominal: danaAwal);
+    // Funds already owned are recorded as deposits without a wallet, so that
+    // progress is instantly correct without deducting any wallet balance.
+    final fundStart = parseRupiah(_fundStart.text) ?? 0;
+    if (fundStart > 0) {
+      await repo.addFund(goalId: id, nominal: fundStart);
     }
-    await sinkronkanWidget(ref);
+    await syncWidget(ref);
 
     if (mounted) Navigator.of(context).pop();
   }
@@ -343,7 +338,7 @@ class _SheetTargetState extends ConsumerState<_SheetTarget> {
             Text('Target baru', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: Spacing.lg),
             TextField(
-              controller: _nama,
+              controller: _name,
               maxLength: 60,
               decoration: const InputDecoration(labelText: 'Nama target'),
             ),
@@ -354,7 +349,7 @@ class _SheetTargetState extends ConsumerState<_SheetTarget> {
               decoration: const InputDecoration(labelText: 'Nominal target'),
             ),
             TextField(
-              controller: _danaAwal,
+              controller: _fundStart,
               keyboardType: TextInputType.number,
               inputFormatters: const [RupiahInputFormatter()],
               decoration: const InputDecoration(
@@ -365,29 +360,29 @@ class _SheetTargetState extends ConsumerState<_SheetTarget> {
               ),
             ),
             const SizedBox(height: Spacing.sm),
-            BagianLipat(
-              judul: 'Ikon',
-              ringkasan: 'Ketuk untuk memilih',
-              pratinjau: PetakIkon(
-                ikon: _ikon,
-                aktif: true,
-                onTap: () => setState(() => _ikonTerbuka = !_ikonTerbuka),
+            PartFold(
+              title: 'Ikon',
+              summary: 'Ketuk untuk memilih',
+              preview: PlotIcon(
+                ikon: _icon,
+                active: true,
+                onTap: () => setState(() => _iconOpen = !_iconOpen),
               ),
-              terbuka: _ikonTerbuka,
-              onToggle: () => setState(() => _ikonTerbuka = !_ikonTerbuka),
-              anak: PemilihIkon(
-                aktif: _ikon,
-                daftar: ikonTargetTabungan,
-                onPilih: (nama) => setState(() {
-                  _ikon = nama;
-                  _ikonTerbuka = false;
+              open: _iconOpen,
+              onToggle: () => setState(() => _iconOpen = !_iconOpen),
+              child: SelectorIcon(
+                active: _icon,
+                list: iconTargetSavings,
+                onSelect: (nama) => setState(() {
+                  _icon = nama;
+                  _iconOpen = false;
                 }),
               ),
             ),
             const SizedBox(height: Spacing.lg),
             FilledButton(
-              onPressed: _sibuk ? null : _simpan,
-              child: Text(_sibuk ? 'Menyimpan…' : 'Simpan'),
+              onPressed: _busy ? null : _save,
+              child: Text(_busy ? 'Menyimpan…' : 'Simpan'),
             ),
           ],
         ),

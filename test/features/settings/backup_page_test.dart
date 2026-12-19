@@ -12,51 +12,51 @@ import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
-class _TokenUji implements PenyimpananToken {
+class _TokenUji implements StorageToken {
   @override
-  Future<String?> baca() async => 'token-uji';
+  Future<String?> read() async => 'token-uji';
 
   @override
-  Future<void> tulis(String nilai) async {}
+  Future<void> write(String nilai) async {}
 
   @override
-  Future<void> hapus() async {}
+  Future<void> delete() async {}
 }
 
 void main() {
   late AppDatabase db;
 
   setUpAll(() => initializeDateFormatting(kLocaleId));
-  setUp(() => db = AppDatabase.memori());
+  setUp(() => db = AppDatabase.memory());
   tearDown(() => db.close());
 
   testWidgets('label status cloud tidak terpotong walau waktunya panjang', (
     tester,
   ) async {
-    final pengaturan = SettingsRepository(db);
-    await pengaturan.setBackupTerakhir(DateTime(2026, 10, 25, 22, 7));
+    final settings = SettingsRepository(db);
+    await settings.setBackupLast(DateTime(2026, 10, 25, 22, 7));
 
-    final layanan = BackupService(
+    final service = BackupService(
       db,
       BackupRemote(
         urlServer: 'https://cadangan.test',
-        klien: MockClient((_) async => http.Response('{"backups":[]}', 200)),
-        penyimpanan: _TokenUji(),
+        client: MockClient((_) async => http.Response('{"backups":[]}', 200)),
+        storage: _TokenUji(),
       ),
-      pengaturan,
+      settings,
     );
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [backupServiceProvider.overrideWith((ref) async => layanan)],
+        overrides: [backupServiceProvider.overrideWith((ref) async => service)],
         child: const MaterialApp(home: BackupPage()),
       ),
     );
     await tester.pumpAndSettle();
 
     final label = tester.getSize(find.text('Terakhir backup ke cloud'));
-    // Satu baris teks label tingginya di bawah 30 px. Kalau label terhimpit
-    // nilai panjang, tingginya berlipat mengikuti jumlah baris.
+    // A single line of label text is under 30 px high. If the label is squeezed
+    // length value, the height multiplies according to the number of rows.
     expect(label.height, lessThan(30));
     expect(find.textContaining('2026'), findsOneWidget);
   });

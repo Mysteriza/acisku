@@ -8,71 +8,69 @@ import '../../core/stream_providers.dart';
 import '../notifications/notification_service.dart';
 import 'home_widget_service.dart';
 
-/// Batas waktu penyegaran widget.
+/// Widget refresh timeout.
 ///
-/// Kanal platform bisa tidak pernah menjawab (plugin tidak terpasang, layar
-/// utama tidak siap). Tanpa batas ini, pemanggil yang menunggunya ikut
-/// menggantung: lembar dompet tidak pernah tertutup dan tombol Simpan terkunci
-/// padahal datanya sudah tersimpan.
-const Duration _batasSegarkan = Duration(seconds: 3);
+/// Platform channels can never answer (plugin not installed, screen
+/// main not ready). Without this limit, the summoner who was waiting for him came along
+/// hanging: the wallet sheet never closes and the Save button is locked
+/// even though the data is already saved.
+const Duration _limitRefresh = Duration(seconds: 3);
 
-/// Menyegarkan angka pada widget layar utama dari database.
+/// Refreshes the numbers on the home screen widget from the database.
 ///
-/// Dipanggil saat aplikasi dibuka dan setelah setiap perubahan yang
-/// memengaruhi saldo, supaya widget tidak pernah menampilkan angka basi.
+/// Called when the application is opened and after each change
+/// affects the balance, so that the widget never displays stale numbers.
 ///
-/// **Kegagalan di sini tidak boleh menggagalkan penyimpanan.** Widget hanyalah
-/// tampilan tambahan: datanya sudah tersimpan sebelum fungsi ini dipanggil, jadi
-/// galat maupun kelambatan dilaporkan ke log dan tidak dilempar ke pemanggil.
-Future<void> sinkronkanWidget(WidgetRef ref) async {
+/// **Failure here should not fail the save.** Widgets are just that
+/// additional display: the data is already saved before this function is called, so
+/// errors or delays are reported to the log and not thrown to the caller.
+Future<void> syncWidget(WidgetRef ref) async {
   try {
-    await _segarkan(ref).timeout(_batasSegarkan);
+    await _refresh(ref).timeout(_limitRefresh);
   } on TimeoutException {
-    LogDebug.instance.peringatan(
+    LogDebug.instance.warning(
       'Widget gagal disegarkan: tidak menjawab dalam '
-      '${_batasSegarkan.inSeconds} detik.',
+      '${_limitRefresh.inSeconds} detik.',
     );
-  } on Object catch (galat) {
-    // Dicatat, bukan didiamkan: widget yang basi tetap perlu diketahui.
-    LogDebug.instance.peringatan(
-      'Widget gagal disegarkan: ${galat.runtimeType}',
-    );
+  } on Object catch (error) {
+    // Note it down, not ignore it: stale widgets are still worth noting.
+    LogDebug.instance.warning('Widget gagal disegarkan: ${error.runtimeType}');
   }
 }
 
-Future<void> _segarkan(WidgetRef ref) async {
+Future<void> _refresh(WidgetRef ref) async {
   final db = await ref.read(appDatabaseProvider.future);
-  final ringkasan = await db.watchRingkasanHari(DateTime.now()).first;
-  final komponen = await bacaKomponenSaldo(ref);
-  final totalSaldo = totalKomponenSaldo(komponen);
-  await HomeWidgetService.sinkronkan(
-    totalSaldo: totalSaldo,
-    pengeluaranHariIni: ringkasan.keluar,
-    pemasukanHariIni: ringkasan.masuk,
+  final summary = await db.watchSummaryDay(DateTime.now()).first;
+  final components = await readComponentsBalance(ref);
+  final totalBalance = totalComponentsBalance(components);
+  await HomeWidgetService.sync(
+    totalBalance: totalBalance,
+    expenseDayThis: summary.outflow,
+    incomeDayThis: summary.inflow,
   );
-  await _jadwalkanRingkasanMalam(ref, komponen);
+  await _scheduleitSummaryNight(ref, components);
 }
 
-/// Menjaga isi ringkasan saldo mengikuti saldo terakhir.
+/// Maintain the contents of the balance summary following the last balance.
 ///
-/// Fungsi ini ikut berjalan setiap kali angka widget disegarkan — setelah
-/// transaksi disimpan, dompet diubah, atau aplikasi dibuka — sehingga notifikasi
-/// 21:00 tidak membawa saldo kemarin.
-Future<void> _jadwalkanRingkasanMalam(
+/// This function also runs every time the widget number is refreshed — after
+/// transactions are saved, wallets are changed, or apps are opened — resulting in notifications
+/// 21:00 does not carry yesterday's balance.
+Future<void> _scheduleitSummaryNight(
   WidgetRef ref,
-  List<KomponenSaldo> saldo,
+  List<ComponentsBalance> balance,
 ) async {
   try {
     final repo = await ref.read(settingsRepositoryProvider.future);
-    if (!await repo.ringkasanMalamAktif()) return;
-    final waktu = await repo.ringkasanMalamWaktu();
-    await NotificationService().jadwalkanRingkasanMalam(
-      jam: waktu.jam,
-      menit: waktu.menit,
-      saldo: saldo,
+    if (!await repo.summaryNightActive()) return;
+    final time = await repo.summaryNightTime();
+    await NotificationService().scheduleNightlySummary(
+      hour: time.hour,
+      minute: time.minute,
+      balance: balance,
     );
   } on Object {
-    // Ringkasan hanya pelengkap; kegagalannya tidak boleh menggagalkan
-    // penyimpanan data atau penyegaran widget.
+    // The summary is just a supplement; failure should not derail
+    // data saving or widget refresh.
   }
 }

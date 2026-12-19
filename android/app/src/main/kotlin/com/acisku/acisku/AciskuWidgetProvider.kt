@@ -11,16 +11,15 @@ import es.antonborri.home_widget.HomeWidgetPlugin
 import java.time.LocalDate
 
 /**
- * Widget 4x2 ringkas: Masuk hari ini, Keluar hari ini, dan tombol Catat
- * Transaksi.
+ * Compact 4x2 widget: Sign in today, Log out today and Note buttons
+ * Transactions.
  *
- * Widget sengaja **tidak** menampilkan total saldo: angkanya terbaca siapa pun
- * yang melihat layar utama tanpa membuka aplikasi, dan total gabungan bukan
- * informasi yang dibutuhkan untuk mencatat transaksi.
+ * The widget deliberately **doesn't** display the total balance: the numbers are unreadable to anyone
+ * which sees the home screen without opening the app, and the combined total is not
+ * information required to record transactions.
  *
- * Hanya ringkasan yang sudah diformat Dart yang ditampilkan, jadi format Rupiah
- * selalu identik dengan yang ada di aplikasi.
- */
+ * Only Dart formatted summaries are displayed, so Rupiah format
+ * always identical to the one in the application. */
 class AciskuWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(
         context: Context,
@@ -28,46 +27,46 @@ class AciskuWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         val data = HomeWidgetPlugin.getData(context)
-        val bukaAplikasi = HomeWidgetLaunchIntent.getActivity(
+        val openApp = HomeWidgetLaunchIntent.getActivity(
             context,
             MainActivity::class.java,
         )
-        val bukaTambah = HomeWidgetLaunchIntent.getActivity(
+        val openAdd = HomeWidgetLaunchIntent.getActivity(
             context,
             MainActivity::class.java,
-            AksiWidget.uri(context, "add"),
+            WidgetAction.uri(context, "add"),
         )
-        // Angka masuk/keluar hanya berlaku untuk tanggal yang tertulis. Setelah
-        // tengah malam angka kemarin tidak boleh tampil sebagai "hari ini".
-        val angkaHariIni = data.getString("w_tanggal", null)?.let {
+        // The entry/exit figures are only valid for the date written. After
+        // midnight yesterday's number should not appear as "today's".
+        val dateMatchesToday = data.getString("w_tanggal", null)?.let {
             it == LocalDate.now().toString()
         } ?: false
-        val nol = context.getString(R.string.widget_nominal_nol)
+        val zero = context.getString(R.string.widget_nominal_nol)
 
-        for (id in appWidgetIds) {
+        for (widgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.acisku_widget)
             views.setTextViewText(
                 R.id.widget_total,
-                data.getString("w_total_saldo", nol),
+                data.getString("w_total_saldo", zero),
             )
             views.setTextViewText(
                 R.id.widget_keluar,
-                if (angkaHariIni) data.getString("w_pengeluaran_hari_ini", nol) else nol,
+                if (dateMatchesToday) data.getString("w_pengeluaran_hari_ini", zero) else zero,
             )
             views.setTextViewText(
                 R.id.widget_masuk,
-                if (angkaHariIni) data.getString("w_pemasukan_hari_ini", nol) else nol,
+                if (dateMatchesToday) data.getString("w_pemasukan_hari_ini", zero) else zero,
             )
 
-            views.setOnClickPendingIntent(R.id.widget_akar, bukaAplikasi)
-            views.setOnClickPendingIntent(R.id.widget_tambah, bukaTambah)
-            appWidgetManager.updateAppWidget(id, views)
+            views.setOnClickPendingIntent(R.id.widget_akar, openApp)
+            views.setOnClickPendingIntent(R.id.widget_tambah, openAdd)
+            appWidgetManager.updateAppWidget(widgetId, views)
         }
     }
 
     companion object {
-        /** Menyusun ulang semua widget setelah tema sistem berubah. */
-        fun perbaruiSemua(context: Context) {
+        /** Reordered all widgets after system theme changed. */
+        fun refreshAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(
                 ComponentName(context, AciskuWidgetProvider::class.java),

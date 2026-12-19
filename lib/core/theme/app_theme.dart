@@ -2,192 +2,189 @@ import 'package:material_ui/material_ui.dart';
 
 import 'metrics.dart';
 
-/// Tema terang Acisku.
+/// Acisku's bright theme.
 ThemeData buildLightTheme() {
   const tinta = AciskuPalette.tinta;
-  const tintaRedup = AciskuPalette.tintaRedup;
+  const tintaDim = AciskuPalette.tintaDim;
 
   const scheme = ColorScheme(
     brightness: Brightness.light,
-    primary: AciskuPalette.hijauTua,
+    primary: AciskuPalette.greenTua,
     onPrimary: Colors.white,
-    primaryContainer: AciskuPalette.permukaanTinggi,
-    onPrimaryContainer: AciskuPalette.hijauTua,
-    secondary: AciskuPalette.hijau,
+    primaryContainer: AciskuPalette.surfaceHeight,
+    onPrimaryContainer: AciskuPalette.greenTua,
+    secondary: AciskuPalette.green,
     onSecondary: Colors.white,
-    secondaryContainer: AciskuPalette.permukaanTinggi,
+    secondaryContainer: AciskuPalette.surfaceHeight,
     onSecondaryContainer: tinta,
-    error: AciskuPalette.bahaya,
+    error: AciskuPalette.danger,
     onError: Colors.white,
-    surface: AciskuPalette.latar,
+    surface: AciskuPalette.background,
     onSurface: tinta,
-    surfaceContainerLowest: AciskuPalette.latar,
-    surfaceContainerLow: AciskuPalette.permukaan,
-    surfaceContainer: AciskuPalette.permukaan,
-    surfaceContainerHigh: AciskuPalette.permukaanTinggi,
-    surfaceContainerHighest: AciskuPalette.permukaanTinggi,
-    onSurfaceVariant: tintaRedup,
-    outline: AciskuPalette.garis,
-    outlineVariant: AciskuPalette.garis,
+    surfaceContainerLowest: AciskuPalette.background,
+    surfaceContainerLow: AciskuPalette.surface,
+    surfaceContainer: AciskuPalette.surface,
+    surfaceContainerHigh: AciskuPalette.surfaceHeight,
+    surfaceContainerHighest: AciskuPalette.surfaceHeight,
+    onSurfaceVariant: tintaDim,
+    outline: AciskuPalette.line,
+    outlineVariant: AciskuPalette.line,
   );
 
   return _base(
     scheme: scheme,
     tinta: tinta,
-    tintaRedup: tintaRedup,
-    latar: AciskuPalette.latar,
-    permukaan: AciskuPalette.permukaan,
-    garis: AciskuPalette.garis,
-    aksen: AciskuPalette.hijauTua,
-    onAksen: Colors.white,
+    tintaDim: tintaDim,
+    background: AciskuPalette.background,
+    surface: AciskuPalette.surface,
+    line: AciskuPalette.line,
+    accent: AciskuPalette.greenTua,
+    onAccent: Colors.white,
   );
 }
 
-/// Tema gelap Acisku.
+/// My Acis dark theme.
 ThemeData buildDarkTheme() {
-  const tinta = AciskuPalette.tintaGelap;
-  const tintaRedup = AciskuPalette.tintaRedupGelap;
+  const tinta = AciskuPalette.tintaDark;
+  const tintaDim = AciskuPalette.tintaDimDark;
 
   const scheme = ColorScheme(
     brightness: Brightness.dark,
-    primary: AciskuPalette.hijauGelap,
-    onPrimary: AciskuPalette.latarGelap,
-    primaryContainer: AciskuPalette.permukaanTinggiGelap,
+    primary: AciskuPalette.greenDark,
+    onPrimary: AciskuPalette.backgroundDark,
+    primaryContainer: AciskuPalette.surfaceHeightDark,
     onPrimaryContainer: tinta,
-    secondary: AciskuPalette.hijauGelap,
-    onSecondary: AciskuPalette.latarGelap,
-    secondaryContainer: AciskuPalette.permukaanTinggiGelap,
+    secondary: AciskuPalette.greenDark,
+    onSecondary: AciskuPalette.backgroundDark,
+    secondaryContainer: AciskuPalette.surfaceHeightDark,
     onSecondaryContainer: tinta,
-    error: AciskuPalette.tanahLiatGelap,
-    onError: AciskuPalette.latarGelap,
-    surface: AciskuPalette.latarGelap,
+    error: AciskuPalette.tanahClayDark,
+    onError: AciskuPalette.backgroundDark,
+    surface: AciskuPalette.backgroundDark,
     onSurface: tinta,
-    surfaceContainerLowest: AciskuPalette.latarGelap,
-    surfaceContainerLow: AciskuPalette.permukaanGelap,
-    surfaceContainer: AciskuPalette.permukaanGelap,
-    surfaceContainerHigh: AciskuPalette.permukaanTinggiGelap,
-    surfaceContainerHighest: AciskuPalette.permukaanTinggiGelap,
-    onSurfaceVariant: tintaRedup,
-    outline: AciskuPalette.garisGelap,
-    outlineVariant: AciskuPalette.garisGelap,
+    surfaceContainerLowest: AciskuPalette.backgroundDark,
+    surfaceContainerLow: AciskuPalette.surfaceDark,
+    surfaceContainer: AciskuPalette.surfaceDark,
+    surfaceContainerHigh: AciskuPalette.surfaceHeightDark,
+    surfaceContainerHighest: AciskuPalette.surfaceHeightDark,
+    onSurfaceVariant: tintaDim,
+    outline: AciskuPalette.lineDark,
+    outlineVariant: AciskuPalette.lineDark,
   );
 
   return _base(
     scheme: scheme,
     tinta: tinta,
-    tintaRedup: tintaRedup,
-    latar: AciskuPalette.latarGelap,
-    permukaan: AciskuPalette.permukaanGelap,
-    garis: AciskuPalette.garisGelap,
-    aksen: AciskuPalette.hijauGelap,
-    onAksen: AciskuPalette.latarGelap,
+    tintaDim: tintaDim,
+    background: AciskuPalette.backgroundDark,
+    surface: AciskuPalette.surfaceDark,
+    line: AciskuPalette.lineDark,
+    accent: AciskuPalette.greenDark,
+    onAccent: AciskuPalette.backgroundDark,
   );
 }
 
 ThemeData _base({
   required ColorScheme scheme,
   required Color tinta,
-  required Color tintaRedup,
-  required Color latar,
-  required Color permukaan,
-  required Color garis,
-  required Color aksen,
-  required Color onAksen,
+  required Color tintaDim,
+  required Color background,
+  required Color surface,
+  required Color line,
+  required Color accent,
+  required Color onAccent,
 }) {
-  final sudutKontrol = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(Radii.kontrol),
+  final cornerControl = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(Radii.control),
   );
 
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: latar,
+    scaffoldBackgroundColor: background,
     splashColor: tinta.withValues(alpha: 0.10),
     highlightColor: Colors.transparent,
     hoverColor: tinta.withValues(alpha: 0.04),
-    textTheme: buildTextTheme(tinta: tinta, tintaRedup: tintaRedup),
-    // Kedalaman dibangun dari garis dan warna permukaan, bukan bayangan.
+    textTheme: buildTextTheme(tinta: tinta, tintaDim: tintaDim),
+    // Depth is built from surface lines and colors, not shadows.
     cardTheme: CardThemeData(
       elevation: 0,
-      color: permukaan,
+      color: surface,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.kartu),
-        side: BorderSide(color: garis),
+        borderRadius: BorderRadius.circular(Radii.card),
+        side: BorderSide(color: line),
       ),
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: latar,
+      backgroundColor: background,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleTextStyle: buildTextTheme(
         tinta: tinta,
-        tintaRedup: tintaRedup,
+        tintaDim: tintaDim,
       ).headlineSmall,
     ),
-    dividerTheme: DividerThemeData(color: garis, thickness: 1, space: 1),
+    dividerTheme: DividerThemeData(color: line, thickness: 1, space: 1),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: aksen,
-        foregroundColor: onAksen,
-        minimumSize: const Size.fromHeight(Spacing.targetSentuh),
-        textStyle: buildTextTheme(
-          tinta: tinta,
-          tintaRedup: tintaRedup,
-        ).labelLarge,
-        shape: sudutKontrol,
+        backgroundColor: accent,
+        foregroundColor: onAccent,
+        minimumSize: const Size.fromHeight(Spacing.targetTouch),
+        textStyle: buildTextTheme(tinta: tinta, tintaDim: tintaDim).labelLarge,
+        shape: cornerControl,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: tinta,
-        side: BorderSide(color: garis),
-        minimumSize: const Size.fromHeight(Spacing.targetSentuh),
-        shape: sudutKontrol,
+        side: BorderSide(color: line),
+        minimumSize: const Size.fromHeight(Spacing.targetTouch),
+        shape: cornerControl,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: aksen),
+      style: TextButton.styleFrom(foregroundColor: accent),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: permukaan,
+      fillColor: surface,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: Spacing.lg,
         vertical: Spacing.md,
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Radii.kontrol),
-        borderSide: BorderSide(color: garis),
+        borderRadius: BorderRadius.circular(Radii.control),
+        borderSide: BorderSide(color: line),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Radii.kontrol),
-        borderSide: BorderSide(color: garis),
+        borderRadius: BorderRadius.circular(Radii.control),
+        borderSide: BorderSide(color: line),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(Radii.kontrol),
-        borderSide: BorderSide(color: aksen, width: 2),
+        borderRadius: BorderRadius.circular(Radii.control),
+        borderSide: BorderSide(color: accent, width: 2),
       ),
-      hintStyle: TextStyle(color: tintaRedup, fontFamily: kFontFamily),
+      hintStyle: TextStyle(color: tintaDim, fontFamily: kFontFamily),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: tinta,
       contentTextStyle: TextStyle(
-        color: latar,
+        color: background,
         fontFamily: kFontFamily,
         fontSize: 14,
       ),
-      shape: sudutKontrol,
+      shape: cornerControl,
     ),
-    // Lembar bawah harus punya permukaan sendiri. Sebelumnya latarnya
-    // transparan, sehingga isi lembar tampak menumpuk di atas halaman di
-    // belakangnya.
+    // The bottom sheet must have its own surface. Previously the background
+    // transparent, so that the contents of the sheet appear to stack on top of the page on
+    // behind him.
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: permukaan,
-      modalBackgroundColor: permukaan,
+      backgroundColor: surface,
+      modalBackgroundColor: surface,
       surfaceTintColor: Colors.transparent,
       modalBarrierColor: tinta.withValues(alpha: 0.42),
       elevation: 0,
@@ -195,99 +192,99 @@ ThemeData _base({
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(Radii.sheet),
         ),
-        side: BorderSide(color: garis),
+        side: BorderSide(color: line),
       ),
     ),
-    // InkSparkle terbaca sebagai kilatan putih terang di atas permukaan gelap,
-    // jadi diganti ripple yang memakai warna tinta tema.
+    // InkSparkle reads as a bright white flash on a dark surface,
+    // So it was replaced by Ripple which uses the theme ink color.
     splashFactory: InkRipple.splashFactory,
   );
 }
 
-/// Warna Acisku, disalin persis dari `DESIGN.md`.
+/// Acisku color, copied exactly from `DESIGN.md`.
 ///
-/// Nilai di sini sudah diuji kontrasnya. Mengubah satu hex tanpa menghitung
-/// ulang kontras akan merusak keterbacaan.
+/// The values here have been tested for contrast. Changes one hex without counting
+/// Resetting the contrast will damage readability.
 abstract final class AciskuPalette {
-  // Tema terang
-  static const Color latar = Color(0xFFFBF8F2);
-  static const Color permukaan = Color(0xFFF5F0E6);
-  static const Color permukaanTinggi = Color(0xFFEDE6D8);
-  static const Color garis = Color(0xFFDED6C6);
+  // Bright theme
+  static const Color background = Color(0xFFFBF8F2);
+  static const Color surface = Color(0xFFF5F0E6);
+  static const Color surfaceHeight = Color(0xFFEDE6D8);
+  static const Color line = Color(0xFFDED6C6);
   static const Color tinta = Color(0xFF121A16);
-  static const Color tintaRedup = Color(0xFF5C6A62);
-  static const Color hijauTua = Color(0xFF17513C);
-  static const Color hijau = Color(0xFF1E6B4E);
-  static const Color hijauTerang = Color(0xFF2A8462);
-  static const Color tanahLiat = Color(0xFFB4553C);
-  static const Color bahaya = Color(0xFFA93B32);
+  static const Color tintaDim = Color(0xFF5C6A62);
+  static const Color greenTua = Color(0xFF17513C);
+  static const Color green = Color(0xFF1E6B4E);
+  static const Color greenBright = Color(0xFF2A8462);
+  static const Color tanahClay = Color(0xFFB4553C);
+  static const Color danger = Color(0xFFA93B32);
 
-  // Tema gelap: netral abu-abu. Hijau hanya dipakai sebagai aksen tipis,
-  // supaya tidak ada nuansa neon di layar gelap.
-  static const Color latarGelap = Color(0xFF121316);
-  static const Color permukaanGelap = Color(0xFF1A1C20);
-  static const Color permukaanTinggiGelap = Color(0xFF23262B);
-  static const Color garisGelap = Color(0xFF2E3238);
-  static const Color tintaGelap = Color(0xFFE8E9EB);
-  static const Color tintaRedupGelap = Color(0xFFA0A4AB);
-  static const Color hijauGelap = Color(0xFF8FB59A);
-  static const Color tanahLiatGelap = Color(0xFFE0A18F);
+  // Dark theme: neutral gray. Green is only used as a thin accent,
+  // so that there are no neon nuances on a dark screen.
+  static const Color backgroundDark = Color(0xFF121316);
+  static const Color surfaceDark = Color(0xFF1A1C20);
+  static const Color surfaceHeightDark = Color(0xFF23262B);
+  static const Color lineDark = Color(0xFF2E3238);
+  static const Color tintaDark = Color(0xFFE8E9EB);
+  static const Color tintaDimDark = Color(0xFFA0A4AB);
+  static const Color greenDark = Color(0xFF8FB59A);
+  static const Color tanahClayDark = Color(0xFFE0A18F);
 }
 
-/// Satu keluarga huruf untuk seluruh aplikasi.
+/// One font family for the entire application.
 const String kFontFamily = 'PlusJakartaSans';
 
-/// Skala tipografi dari `DESIGN.md`.
-TextTheme buildTextTheme({required Color tinta, required Color tintaRedup}) {
-  TextStyle dasar({
-    required double ukuran,
+/// Typographic scale of `DESIGN.md`.
+TextTheme buildTextTheme({required Color tinta, required Color tintaDim}) {
+  TextStyle basic({
+    required double size,
     required FontWeight berat,
     Color? warna,
-    double? tinggiBaris,
-    double? spasiHuruf,
+    double? heightRow,
+    double? spaceLetters,
   }) {
     return TextStyle(
       fontFamily: kFontFamily,
-      fontSize: ukuran,
+      fontSize: size,
       fontWeight: berat,
       color: warna ?? tinta,
-      height: tinggiBaris,
-      letterSpacing: spasiHuruf,
+      height: heightRow,
+      letterSpacing: spaceLetters,
     );
   }
 
   return TextTheme(
-    // Saldo utama di kartu beranda.
-    displayLarge: dasar(
-      ukuran: 34,
+    // Main balance on home card.
+    displayLarge: basic(
+      size: 34,
       berat: FontWeight.w700,
-      tinggiBaris: 1.15,
-      spasiHuruf: -0.6,
+      heightRow: 1.15,
+      spaceLetters: -0.6,
     ).tabular,
-    // Nominal di kartu ringkasan dan baris transaksi.
-    titleLarge: dasar(
-      ukuran: 22,
+    // Amount in summary card and transaction line.
+    titleLarge: basic(
+      size: 22,
       berat: FontWeight.w700,
-      spasiHuruf: -0.3,
+      spaceLetters: -0.3,
     ).tabular,
-    // Judul layar.
-    headlineSmall: dasar(ukuran: 24, berat: FontWeight.w700, spasiHuruf: -0.4),
-    // Judul seksi.
-    titleMedium: dasar(ukuran: 15, berat: FontWeight.w600),
-    // Isi.
-    bodyMedium: dasar(ukuran: 15, berat: FontWeight.w400, tinggiBaris: 1.45),
-    // Nominal pada daftar (pengeluaran terbesar, baris transaksi).
-    bodyLarge: dasar(ukuran: 16, berat: FontWeight.w400, tinggiBaris: 1.4),
-    bodySmall: dasar(ukuran: 12, berat: FontWeight.w400, warna: tintaRedup),
-    // Label dan keterangan.
-    labelMedium: dasar(ukuran: 13, berat: FontWeight.w500, warna: tintaRedup),
-    // Tombol.
-    labelLarge: dasar(ukuran: 15, berat: FontWeight.w600),
+    // Screen title.
+    headlineSmall: basic(size: 24, berat: FontWeight.w700, spaceLetters: -0.4),
+    // Sexy title.
+    titleMedium: basic(size: 15, berat: FontWeight.w600),
+    // Contents.
+    bodyMedium: basic(size: 15, berat: FontWeight.w400, heightRow: 1.45),
+    // Amount on the list (largest expense, transaction line).
+    bodyLarge: basic(size: 16, berat: FontWeight.w400, heightRow: 1.4),
+    bodySmall: basic(size: 12, berat: FontWeight.w400, warna: tintaDim),
+    // Labels and descriptions.
+    labelMedium: basic(size: 13, berat: FontWeight.w500, warna: tintaDim),
+    // Button.
+    labelLarge: basic(size: 15, berat: FontWeight.w600),
   );
 }
 
 extension TabularNums on TextStyle {
-  /// Angka rata kolom. Dipakai setiap kali nominal ditampilkan.
+  /// Column average number. Used whenever the nominal value is displayed.
   TextStyle get tabular =>
       copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 }

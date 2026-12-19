@@ -4,17 +4,17 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
-/// `CHECK` di tingkat database adalah penjaga terakhir: UI dan repository bisa
-/// saja lupa memeriksa, tetapi SQLite tidak. Uji ini membuktikan penjaganya
-/// benar-benar terpasang dan benar-benar menolak.
+/// `CHECK` at the database level is the final guard: the UI and the repository can
+/// just forgot to check, but SQLite doesn't. This test proves the keeper
+/// completely plugged in and completely resisted.
 void main() {
   late AppDatabase db;
   late String walletId;
-  late String kategoriKeluar;
-  late String kategoriMasuk;
+  late String categoryOutflow;
+  late String categoryInflow;
 
   setUp(() async {
-    db = AppDatabase.memori();
+    db = AppDatabase.memory();
     walletId = 'w1';
     await db
         .into(db.wallets)
@@ -26,11 +26,11 @@ void main() {
             diubahPada: 1,
           ),
         );
-    kategoriKeluar = 'k1';
-    kategoriMasuk = 'k2';
+    categoryOutflow = 'k1';
+    categoryInflow = 'k2';
     for (final (id, tipe) in [
-      (kategoriKeluar, TipeTransaksi.pengeluaran),
-      (kategoriMasuk, TipeTransaksi.pemasukan),
+      (categoryOutflow, TransactionType.expense),
+      (categoryInflow, TransactionType.income),
     ]) {
       await db
           .into(db.categories)
@@ -50,10 +50,7 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<int> sisip({
-    required int nominal,
-    required String tipe,
-  }) {
+  Future<int> insert({required int nominal, required String tipe}) {
     return db
         .into(db.transactions)
         .insert(
@@ -62,7 +59,7 @@ void main() {
             tipe: tipe,
             nominal: nominal,
             walletId: Value(walletId),
-            categoryId: kategoriKeluar,
+            categoryId: categoryOutflow,
             terjadiPada: 1,
             dibuatPada: 1,
             diubahPada: 1,
@@ -71,15 +68,15 @@ void main() {
   }
 
   test('skema memuat CHECK pada transactions dan transfers', () async {
-    final baris = await db
+    final row = await db
         .customSelect(
           "SELECT name, sql FROM sqlite_master WHERE type = 'table' "
           "AND name IN ('transactions', 'transfers')",
         )
         .get();
 
-    expect(baris, hasLength(2));
-    for (final b in baris) {
+    expect(row, hasLength(2));
+    for (final b in row) {
       expect(
         b.read<String>('sql'),
         contains('CHECK'),
@@ -90,27 +87,27 @@ void main() {
 
   test('nominal nol ditolak database', () async {
     await expectLater(
-      sisip(nominal: 0, tipe: TipeTransaksi.pengeluaran),
+      insert(nominal: 0, tipe: TransactionType.expense),
       throwsA(isA<SqliteException>()),
     );
   });
 
   test('nominal negatif ditolak database', () async {
     await expectLater(
-      sisip(nominal: -5000, tipe: TipeTransaksi.pengeluaran),
+      insert(nominal: -5000, tipe: TransactionType.expense),
       throwsA(isA<SqliteException>()),
     );
   });
 
   test('jenis transaksi asing ditolak database', () async {
     await expectLater(
-      sisip(nominal: 5000, tipe: 'transfer'),
+      insert(nominal: 5000, tipe: 'transfer'),
       throwsA(isA<SqliteException>()),
     );
   });
 
   test('nominal positif dengan jenis yang sah diterima', () async {
-    await sisip(nominal: 5000, tipe: TipeTransaksi.pengeluaran);
+    await insert(nominal: 5000, tipe: TransactionType.expense);
     expect(await db.select(db.transactions).get(), hasLength(1));
   });
 
@@ -163,7 +160,7 @@ void main() {
   });
 
   test('mengubah nominal menjadi nol juga ditolak', () async {
-    await sisip(nominal: 5000, tipe: TipeTransaksi.pengeluaran);
+    await insert(nominal: 5000, tipe: TransactionType.expense);
     final id = (await db.select(db.transactions).getSingle()).id;
 
     await expectLater(

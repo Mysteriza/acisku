@@ -4,20 +4,20 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/metrics.dart';
-import '../../../core/widgets/konfirmasi_hapus.dart';
-import '../../../core/widgets/medan_rahasia.dart';
-import '../../../services/ai/pengirim_ai.dart';
-import '../../../services/ai/sumber_ai.dart';
-import '../../../services/ai/sumber_ai_repository.dart';
+import '../../../core/widgets/delete_confirmation.dart';
+import '../../../core/widgets/secret_field.dart';
+import '../../../services/ai/ai_sender.dart';
+import '../../../services/ai/ai_source.dart';
+import '../../../services/ai/ai_source_repository.dart';
 
-/// Pengaturan sumber AI untuk Asisten.
+/// AI source settings for Assistant.
 ///
-/// Pengguna bisa menyimpan beberapa sumber (Google, Groq, OpenRouter,
-/// DeepSeek). Urutan daftar adalah urutan percobaan: sumber paling atas dipakai
-/// lebih dulu, dan sumber yang baru gagal dilewati sebentar sehingga satu kunci
-/// yang kuotanya habis tidak memperlambat setiap pertanyaan.
+/// Users can save several sources (Google, Groq, OpenRouter,
+/// DeepSeek). The order of the list is trial order: the top source is used
+/// first, and the new source fails briefly so that one locks
+/// where the quota has run out does not slow down every question.
 ///
-/// Kunci disimpan di Android Keystore per sumber dan tidak pernah ikut cadangan.
+/// Keys are stored in the Android Keystore per source and are never backed up.
 class AiSettingsPage extends ConsumerStatefulWidget {
   const AiSettingsPage({super.key});
 
@@ -26,117 +26,120 @@ class AiSettingsPage extends ConsumerStatefulWidget {
 }
 
 class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
-  bool _sibuk = false;
+  bool _busy = false;
 
-  Future<SumberAiRepository> _repo() =>
-      ref.read(sumberAiRepositoryProvider.future);
+  Future<SourceAiRepository> _repo() =>
+      ref.read(sourceAiRepositoryProvider.future);
 
-  void _pesan(String teks) {
+  void _message(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(teks)));
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  void _segarkan() {
-    ref.invalidate(daftarSumberAiProvider);
-    ref.invalidate(adaKunciAiProvider);
+  void _refresh() {
+    ref.invalidate(listSourceAiProvider);
+    ref.invalidate(availableKeyAiProvider);
   }
 
-  Future<void> _tambah() async {
-    final hasil = await showModalBottomSheet<({SumberAi sumber, String kunci})>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const _LembarSumber(),
-    );
-    if (hasil == null || !mounted) return;
+  Future<void> _add() async {
+    final results =
+        await showModalBottomSheet<({SourceAi sumber, String kunci})>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (_) => const _SheetSource(),
+        );
+    if (results == null || !mounted) return;
 
-    setState(() => _sibuk = true);
+    setState(() => _busy = true);
     try {
       final repo = await _repo();
-      await repo.simpan(hasil.sumber);
-      await repo.simpanKunci(hasil.sumber.id, hasil.kunci);
-      _segarkan();
-      _pesan('${hasil.sumber.label} ditambahkan.');
+      await repo.save(results.sumber);
+      await repo.saveKey(results.sumber.id, results.kunci);
+      _refresh();
+      _message('${results.sumber.label} ditambahkan.');
     } on Object {
-      _pesan('Sumber tidak bisa disimpan. Coba lagi.');
+      _message('Sumber tidak bisa disimpan. Coba lagi.');
     } finally {
-      if (mounted) setState(() => _sibuk = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _ubah(SumberAi sumber) async {
-    final hasil = await showModalBottomSheet<({SumberAi sumber, String kunci})>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => _LembarSumber(awal: sumber),
-    );
-    if (hasil == null || !mounted) return;
+  Future<void> _edit(SourceAi sumber) async {
+    final results =
+        await showModalBottomSheet<({SourceAi sumber, String kunci})>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (_) => _SheetSource(start: sumber),
+        );
+    if (results == null || !mounted) return;
 
-    setState(() => _sibuk = true);
+    setState(() => _busy = true);
     try {
       final repo = await _repo();
-      await repo.simpan(hasil.sumber);
-      // Kunci hanya ditimpa bila yang baru diisi.
-      if (hasil.kunci.isNotEmpty) {
-        await repo.simpanKunci(hasil.sumber.id, hasil.kunci);
+      await repo.save(results.sumber);
+      // The key is only overwritten when a new one is filled.
+      if (results.kunci.isNotEmpty) {
+        await repo.saveKey(results.sumber.id, results.kunci);
       }
-      _segarkan();
-      _pesan('${hasil.sumber.label} diperbarui.');
+      _refresh();
+      _message('${results.sumber.label} diperbarui.');
     } on Object {
-      _pesan('Sumber tidak bisa disimpan. Coba lagi.');
+      _message('Sumber tidak bisa disimpan. Coba lagi.');
     } finally {
-      if (mounted) setState(() => _sibuk = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _ubahAktif(SumberAi sumber, bool aktif) async {
-    await (await _repo()).simpan(sumber.salin(aktif: aktif));
-    _segarkan();
+  Future<void> _editActive(SourceAi sumber, bool active) async {
+    await (await _repo()).save(sumber.copy(active: active));
+    _refresh();
   }
 
-  Future<void> _hapus(SumberAi sumber) async {
-    final yakin = await konfirmasiSederhana(
+  Future<void> _delete(SourceAi sumber) async {
+    final yakin = await confirmSimple(
       context,
-      judul: 'Hapus ${sumber.label}?',
-      pesan: 'Kuncinya ikut dihapus dari perangkat. Sumber lain tidak berubah.',
+      title: 'Hapus ${sumber.label}?',
+      message:
+          'Kuncinya ikut dihapus dari perangkat. Sumber lain tidak berubah.',
     );
     if (!yakin || !mounted) return;
 
-    await (await _repo()).hapus(sumber.id);
-    _segarkan();
-    _pesan('${sumber.label} dihapus.');
+    await (await _repo()).delete(sumber.id);
+    _refresh();
+    _message('${sumber.label} dihapus.');
   }
 
-  Future<void> _uji(SumberAi sumber) async {
-    setState(() => _sibuk = true);
+  Future<void> _uji(SourceAi sumber) async {
+    setState(() => _busy = true);
     try {
       final repo = await _repo();
       final kunci = await repo.kunci(sumber.id);
       if (kunci == null) {
-        _pesan('Kunci ${sumber.label} belum diisi.');
+        _message('Kunci ${sumber.label} belum diisi.');
         return;
       }
-      final rotasi = await ref.read(rotasiAiProvider.future);
-      await rotasi.uji(sumber, kunci);
-      _pesan('${sumber.label} menjawab. Kuncinya bisa dipakai.');
-    } on GalatSumberAi catch (galat) {
-      _pesan(galat.pesan);
-    } on AciskuFailure catch (galat) {
-      _pesan(galat.pesan);
+      final rotation = await ref.read(rotationAiProvider.future);
+      await rotation.uji(sumber, kunci);
+      _message('${sumber.label} menjawab. Kuncinya bisa dipakai.');
+    } on ErrorSourceAi catch (error) {
+      _message(error.message);
+    } on AciskuFailure catch (error) {
+      _message(error.message);
     } on Object {
-      _pesan('Uji koneksi gagal. Periksa koneksi internet.');
+      _message('Uji koneksi gagal. Periksa koneksi internet.');
     } finally {
-      if (mounted) setState(() => _sibuk = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final daftar = ref.watch(daftarSumberAiProvider);
+    final list = ref.watch(listSourceAiProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Asisten AI')),
@@ -151,7 +154,7 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
             style: tema.textTheme.bodySmall,
           ),
           const SizedBox(height: Spacing.sm),
-          daftar.when(
+          list.when(
             loading: () => const LinearProgressIndicator(),
             error: (_, _) => Text(
               'Daftar sumber tidak terbaca.',
@@ -165,13 +168,13 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
                     'menjawab.',
                     style: tema.textTheme.bodySmall,
                   ),
-                for (final sumber in isi) _barisSumber(tema, sumber),
+                for (final sumber in isi) _rowSource(tema, sumber),
               ],
             ),
           ),
           const SizedBox(height: Spacing.sm),
           FilledButton.icon(
-            onPressed: _sibuk ? null : _tambah,
+            onPressed: _busy ? null : _add,
             icon: const Icon(Icons.add),
             label: const Text('Tambah sumber'),
           ),
@@ -188,32 +191,32 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
     );
   }
 
-  Widget _barisSumber(ThemeData tema, SumberAi sumber) {
-    // Nama bawaan sumber sama dengan nama penyedia; menuliskannya dua kali
-    // hanya menambah baris tanpa menambah keterangan.
-    final keterangan = sumber.label == sumber.penyedia.nama
+  Widget _rowSource(ThemeData tema, SourceAi sumber) {
+    // The source default name is the same as the provider name; write it twice
+    // just add lines without adding information.
+    final description = sumber.label == sumber.provider.nama
         ? sumber.model
-        : '${sumber.penyedia.nama} · ${sumber.model}';
+        : '${sumber.provider.nama} · ${sumber.model}';
 
     return Card(
       margin: const EdgeInsets.only(bottom: Spacing.sm),
       child: ListTile(
         title: Text(sumber.label),
-        subtitle: Text(keterangan),
-        onTap: _sibuk ? null : () => _ubah(sumber),
+        subtitle: Text(description),
+        onTap: _busy ? null : () => _edit(sumber),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Switch(
-              value: sumber.aktif,
-              onChanged: _sibuk ? null : (nilai) => _ubahAktif(sumber, nilai),
+              value: sumber.active,
+              onChanged: _busy ? null : (nilai) => _editActive(sumber, nilai),
             ),
             PopupMenuButton<String>(
               tooltip: 'Pilihan lain',
-              onSelected: (pilihan) => switch (pilihan) {
+              onSelected: (option) => switch (option) {
                 'uji' => _uji(sumber),
-                'ubah' => _ubah(sumber),
-                _ => _hapus(sumber),
+                'ubah' => _edit(sumber),
+                _ => _delete(sumber),
               },
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'uji', child: Text('Uji koneksi')),
@@ -228,46 +231,46 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
   }
 }
 
-/// Formulir tambah/ubah satu sumber.
+/// One source add/change form.
 ///
-/// Penyedia tidak bisa diganti saat mengubah: mengganti penyedia berarti kunci
-/// lama tidak berlaku lagi, dan lebih jujur meminta pengguna menambah sumber
-/// baru daripada menimpa yang lama diam-diam.
-class _LembarSumber extends ConsumerStatefulWidget {
-  const _LembarSumber({this.awal});
+/// Provider cannot be changed when changing: changing provider means lock
+/// old is no longer valid, and it is more honest to ask users to add sources
+/// new rather than overwriting the old silently.
+class _SheetSource extends ConsumerStatefulWidget {
+  const _SheetSource({this.start});
 
-  final SumberAi? awal;
+  final SourceAi? start;
 
   @override
-  ConsumerState<_LembarSumber> createState() => _LembarSumberState();
+  ConsumerState<_SheetSource> createState() => _SheetSourceState();
 }
 
-class _LembarSumberState extends ConsumerState<_LembarSumber> {
-  late PenyediaAi _penyedia = widget.awal?.penyedia ?? PenyediaAi.google;
+class _SheetSourceState extends ConsumerState<_SheetSource> {
+  late ProviderAi _provider = widget.start?.provider ?? ProviderAi.google;
   late final TextEditingController _label = TextEditingController(
-    text: widget.awal?.label ?? '',
+    text: widget.start?.label ?? '',
   );
   late final TextEditingController _model = TextEditingController(
-    text: widget.awal?.model ?? _penyedia.contohModel,
+    text: widget.start?.model ?? _provider.exampleModel,
   );
-  final _kunci = TextEditingController();
-  bool _sembunyi = true;
+  final _key = TextEditingController();
+  bool _hide = true;
 
-  /// Kunci yang tersimpan untuk sumber ini, dibaca saat mengubah.
-  String? _kunciTersimpan;
+  /// Stored key for this resource, read when modifying.
+  String? _keySaved;
 
-  bool get _baru => widget.awal == null;
+  bool get _baru => widget.start == null;
 
   @override
   void initState() {
     super.initState();
-    final id = widget.awal?.id;
+    final id = widget.start?.id;
     if (id != null) {
       ref
-          .read(sumberAiRepositoryProvider.future)
+          .read(sourceAiRepositoryProvider.future)
           .then((repo) => repo.kunci(id))
           .then((nilai) {
-            if (mounted) setState(() => _kunciTersimpan = nilai);
+            if (mounted) setState(() => _keySaved = nilai);
           });
     }
   }
@@ -276,34 +279,34 @@ class _LembarSumberState extends ConsumerState<_LembarSumber> {
   void dispose() {
     _label.dispose();
     _model.dispose();
-    _kunci.dispose();
+    _key.dispose();
     super.dispose();
   }
 
-  void _pilihPenyedia(PenyediaAi? baru) {
-    if (baru == null || baru == _penyedia) return;
+  void _selectProvider(ProviderAi? baru) {
+    if (baru == null || baru == _provider) return;
     setState(() {
-      _penyedia = baru;
-      // Nama model lama tidak berlaku untuk penyedia lain.
-      _model.text = baru.contohModel;
+      _provider = baru;
+      // Older model names are not valid for other providers.
+      _model.text = baru.exampleModel;
     });
   }
 
-  void _simpan() {
+  void _save() {
     final model = _model.text.trim();
-    if (_penyedia.galatModel(model) != null) return;
-    final kunci = _kunci.text.trim();
+    if (_provider.errorModel(model) != null) return;
+    final kunci = _key.text.trim();
     if (_baru && kunci.length < 8) return;
 
     final label = _label.text.trim().isEmpty
-        ? _penyedia.nama
+        ? _provider.nama
         : _label.text.trim();
-    final sumber = SumberAi(
-      id: widget.awal?.id ?? 'ai-${DateTime.now().microsecondsSinceEpoch}',
-      penyedia: _penyedia,
+    final sumber = SourceAi(
+      id: widget.start?.id ?? 'ai-${DateTime.now().microsecondsSinceEpoch}',
+      provider: _provider,
       label: label,
       model: model,
-      aktif: widget.awal?.aktif ?? true,
+      active: widget.start?.active ?? true,
     );
     Navigator.of(context).pop((sumber: sumber, kunci: kunci));
   }
@@ -311,9 +314,9 @@ class _LembarSumberState extends ConsumerState<_LembarSumber> {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final galatModel = _penyedia.galatModel(_model.text);
-    final siap =
-        galatModel == null && (!_baru || _kunci.text.trim().length >= 8);
+    final errorModel = _provider.errorModel(_model.text);
+    final ready =
+        errorModel == null && (!_baru || _key.text.trim().length >= 8);
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -332,18 +335,18 @@ class _LembarSumberState extends ConsumerState<_LembarSumber> {
           ),
           const SizedBox(height: Spacing.md),
           if (_baru)
-            DropdownButtonFormField<PenyediaAi>(
-              initialValue: _penyedia,
+            DropdownButtonFormField<ProviderAi>(
+              initialValue: _provider,
               decoration: const InputDecoration(labelText: 'Penyedia'),
               items: [
-                for (final p in PenyediaAi.values)
+                for (final p in ProviderAi.values)
                   DropdownMenuItem(value: p, child: Text(p.nama)),
               ],
-              onChanged: _pilihPenyedia,
+              onChanged: _selectProvider,
             )
           else
             Text(
-              'Penyedia: ${_penyedia.nama}',
+              'Penyedia: ${_provider.nama}',
               style: tema.textTheme.bodyMedium,
             ),
           const SizedBox(height: Spacing.sm),
@@ -351,7 +354,7 @@ class _LembarSumberState extends ConsumerState<_LembarSumber> {
             controller: _label,
             decoration: InputDecoration(
               labelText: 'Nama sumber (opsional)',
-              hintText: _penyedia.nama,
+              hintText: _provider.nama,
             ),
           ),
           const SizedBox(height: Spacing.sm),
@@ -361,43 +364,43 @@ class _LembarSumberState extends ConsumerState<_LembarSumber> {
             enableSuggestions: false,
             decoration: InputDecoration(
               labelText: 'Nama model',
-              errorText: galatModel,
+              errorText: errorModel,
             ),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: Spacing.sm),
           TextField(
-            controller: _kunci,
-            obscureText: _sembunyi,
+            controller: _key,
+            obscureText: _hide,
             autocorrect: false,
             enableSuggestions: false,
             decoration: InputDecoration(
               labelText: _baru ? 'Kunci API' : 'Kunci API baru (opsional)',
-              hintText: 'Dibuat di ${_penyedia.alamatKunci}',
+              hintText: 'Dibuat di ${_provider.addressKey}',
               suffixIcon: IconButton(
-                tooltip: _sembunyi ? 'Tampilkan' : 'Sembunyikan',
+                tooltip: _hide ? 'Tampilkan' : 'Sembunyikan',
                 icon: Icon(
-                  _sembunyi
+                  _hide
                       ? Icons.visibility_outlined
                       : Icons.visibility_off_outlined,
                 ),
-                onPressed: () => setState(() => _sembunyi = !_sembunyi),
+                onPressed: () => setState(() => _hide = !_hide),
               ),
             ),
             onChanged: (_) => setState(() {}),
           ),
-          if (!_baru && _kunciTersimpan != null) ...[
+          if (!_baru && _keySaved != null) ...[
             const SizedBox(height: Spacing.md),
-            MedanRahasia(
+            SecretField(
               label: 'Kunci tersimpan',
-              nilai: _kunciTersimpan,
-              keterangan:
+              nilai: _keySaved,
+              description:
                   'Kosongkan kolom di atas untuk mempertahankan kunci '
                   'ini. Ketuk mata atau salin untuk memakainya di tempat lain.',
             ),
           ],
           const SizedBox(height: Spacing.sm),
-          Text(_penyedia.catatanPrivasi, style: tema.textTheme.bodySmall),
+          Text(_provider.notePrivacy, style: tema.textTheme.bodySmall),
           const SizedBox(height: Spacing.md),
           Row(
             children: [
@@ -410,7 +413,7 @@ class _LembarSumberState extends ConsumerState<_LembarSumber> {
               const SizedBox(width: Spacing.sm),
               Expanded(
                 child: FilledButton(
-                  onPressed: siap ? _simpan : null,
+                  onPressed: ready ? _save : null,
                   child: const Text('Simpan'),
                 ),
               ),

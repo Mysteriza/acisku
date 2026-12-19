@@ -8,63 +8,61 @@ import '../../../core/format/format.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
-import '../../../core/widgets/komponen.dart';
+import '../../../core/widgets/components.dart';
 import '../../transactions/presentation/add_transaction_page.dart';
 import '../data/report_repository.dart';
-import '../domain/laporan.dart';
-import '../domain/periode.dart';
+import '../domain/period.dart';
+import '../domain/report.dart';
 
-final _periodeProvider = StateProvider.autoDispose<PeriodeLaporan>(
-  (ref) => PeriodeLaporan.bulanIni,
+final _periodProvider = StateProvider.autoDispose<PeriodReport>(
+  (ref) => PeriodReport.monthThis,
 );
 
-final _filterProvider = StateProvider.autoDispose<FilterLaporan>(
-  (ref) => const FilterLaporan(),
+final _filterProvider = StateProvider.autoDispose<FilterReport>(
+  (ref) => const FilterReport(),
 );
 
-/// Rentang pilihan pengguna untuk mode [PeriodeLaporan.khusus].
-final _khususProvider = StateProvider.autoDispose<RentangPeriode?>(
-  (ref) => null,
-);
+/// User selection range for [Custom.ReportPeriod] mode.
+final _specialProvider = StateProvider.autoDispose<RangePeriod?>((ref) => null);
 
-final _laporanProvider = FutureProvider.autoDispose<Laporan>((ref) async {
-  final periode = ref.watch(_periodeProvider);
+final _reportProvider = FutureProvider.autoDispose<Report>((ref) async {
+  final period = ref.watch(_periodProvider);
   final filter = ref.watch(_filterProvider);
-  final khusus = ref.watch(_khususProvider);
-  // Angka laporan dihitung sekali jalan, jadi tanpa penanda revisi ini laporan
-  // yang sudah tampil tetap memakai data saat pertama dibuka. Tab Laporan tidak
-  // pernah dilepas selama aplikasi hidup (IndexedStack), sehingga tanpa pemicu
-  // ini angka basi bertahan sampai pengguna mengganti periode.
-  await ref.watch(revisiLaporanProvider.future);
+  final special = ref.watch(_specialProvider);
+  // The report figures are calculated in one go, so this report is without revision markers
+  // those that have appeared still use the data when first opened. The Reports tab does not
+  // never released during application life (IndexedStack), so without triggering
+  // These stale numbers persist until the user changes the period.
+  await ref.watch(revisionReportProvider.future);
   final repo = await ref.watch(reportRepositoryProvider.future);
 
-  return repo.hitung(
-    rentang: hitungRentang(periode, khusus: khusus),
+  return repo.compute(
+    range: computeRange(period, special: special),
     filter: filter,
   );
 });
 
-/// Laporan keuangan: ringkasan angka, perbandingan periode, donut kategori,
-/// tren, dan pengeluaran terbesar.
+/// Financial reports: summary of figures, period comparisons, donut categories,
+/// trends, and biggest expenses.
 class ReportsPage extends ConsumerWidget {
   const ReportsPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tema = Theme.of(context);
-    final periode = ref.watch(_periodeProvider);
+    final period = ref.watch(_periodProvider);
     final filter = ref.watch(_filterProvider);
-    final khusus = ref.watch(_khususProvider);
-    final laporan = ref.watch(_laporanProvider);
+    final special = ref.watch(_specialProvider);
+    final report = ref.watch(_reportProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Laporan'),
         actions: [
           IconButton(
-            onPressed: () => _bukaFilter(context, ref),
+            onPressed: () => _openFilter(context, ref),
             icon: Badge(
-              isLabelVisible: !filter.kosong,
+              isLabelVisible: !filter.empty,
               child: const Icon(Icons.tune),
             ),
             tooltip: 'Filter laporan',
@@ -75,38 +73,36 @@ class ReportsPage extends ConsumerWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
-            // Tiga periode yang paling sering dipakai tampil langsung; sisanya
-            // lewat satu pil "Lainnya" agar deretan tidak pecah 4+3 dengan tepi
-            // kanan menggantung.
+            // The three most frequently used periods appear live; the rest
+            // pass one "Other" pill so that the row does not break 4+3 with edges
+            // right hanging.
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
                   for (final (i, p) in const [
-                    PeriodeLaporan.hariIni,
-                    PeriodeLaporan.tujuhHari,
-                    PeriodeLaporan.bulanIni,
+                    PeriodReport.dayThis,
+                    PeriodReport.sevenDay,
+                    PeriodReport.monthThis,
                   ].indexed) ...[
                     if (i > 0) const SizedBox(width: Spacing.sm),
-                    _PilPeriode(
+                    _PilPeriod(
                       label: p.label,
-                      aktif: periode == p,
-                      onTap: () => _pilihPeriode(context, ref, p),
+                      active: period == p,
+                      onTap: () => _selectPeriod(context, ref, p),
                     ),
                   ],
                   const SizedBox(width: Spacing.sm),
-                  _PilPeriode(
-                    label: _periodeTambahan(periode)
-                        ? periode.label
-                        : 'Lainnya',
-                    aktif: _periodeTambahan(periode),
-                    onTap: () => _pilihPeriodeTambahan(context, ref, periode),
+                  _PilPeriod(
+                    label: _periodAdditional(period) ? period.label : 'Lainnya',
+                    active: _periodAdditional(period),
+                    onTap: () => _selectPeriodAdditional(context, ref, period),
                   ),
                 ],
               ),
             ),
           ),
-          if (periode == PeriodeLaporan.khusus && khusus != null)
+          if (period == PeriodReport.special && special != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 Spacing.lg,
@@ -117,14 +113,14 @@ class ReportsPage extends ConsumerWidget {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  '${formatTanggalPendek(khusus.awal)} – '
-                  '${formatTanggalPendek(khusus.akhir)}'
+                  '${formatDateShort(special.start)} – '
+                  '${formatDateShort(special.end)}'
                   '  ·  ubah',
                   style: tema.textTheme.labelSmall,
                 ),
               ),
             ),
-          if (!filter.kosong)
+          if (!filter.empty)
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 Spacing.lg,
@@ -132,10 +128,10 @@ class ReportsPage extends ConsumerWidget {
                 Spacing.lg,
                 0,
               ),
-              child: _ChipFilterAktif(filter: filter, ref: ref),
+              child: _ChipFilterActive(filter: filter, ref: ref),
             ),
           Expanded(
-            child: laporan.when(
+            child: report.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (_, _) => Center(
                 child: Text(
@@ -144,16 +140,16 @@ class ReportsPage extends ConsumerWidget {
                 ),
               ),
               data: (data) {
-                if (data.kosong) {
-                  // Keadaan kosong ditaruh di tengah sisa ruang supaya halaman
-                  // tidak menyisakan separuh layar kosong di bawah.
+                if (data.empty) {
+                  // The empty state is placed in the middle of the remaining space for the page
+                  // leaving no empty half of the screen below.
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.all(Spacing.lg),
-                      child: KosongSeksi(
+                      child: EmptySection(
                         ikon: Icons.bar_chart_outlined,
-                        judul: 'Belum ada transaksi',
-                        keterangan:
+                        title: 'Belum ada transaksi',
+                        description:
                             'Tidak ada catatan pada periode ini. Coba ganti '
                             'periode atau hapus filter.',
                       ),
@@ -167,7 +163,7 @@ class ReportsPage extends ConsumerWidget {
                     Spacing.lg,
                     Spacing.xxl + 64,
                   ),
-                  children: [_IsiLaporan(laporan: data)],
+                  children: [_IsiReport(report: data)],
                 );
               },
             ),
@@ -177,112 +173,109 @@ class ReportsPage extends ConsumerWidget {
     );
   }
 
-  static bool _periodeTambahan(PeriodeLaporan periode) => const [
-    PeriodeLaporan.bulanLalu,
-    PeriodeLaporan.tigaBulan,
-    PeriodeLaporan.duaBelasBulan,
-    PeriodeLaporan.khusus,
-  ].contains(periode);
+  static bool _periodAdditional(PeriodReport period) => const [
+    PeriodReport.monthLalu,
+    PeriodReport.tigaMonth,
+    PeriodReport.duaTwelveMonth,
+    PeriodReport.special,
+  ].contains(period);
 
-  /// Memilih periode di luar tiga preset utama.
-  Future<void> _pilihPeriodeTambahan(
+  /// Selects a period outside the three main presets.
+  Future<void> _selectPeriodAdditional(
     BuildContext context,
     WidgetRef ref,
-    PeriodeLaporan aktif,
+    PeriodReport active,
   ) async {
-    final pilihan = await showModalBottomSheet<PeriodeLaporan>(
+    final option = await showModalBottomSheet<PeriodReport>(
       context: context,
-      builder: (konteks) => SafeArea(
+      builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final p in const [
-              PeriodeLaporan.bulanLalu,
-              PeriodeLaporan.tigaBulan,
-              PeriodeLaporan.duaBelasBulan,
-              PeriodeLaporan.khusus,
+              PeriodReport.monthLalu,
+              PeriodReport.tigaMonth,
+              PeriodReport.duaTwelveMonth,
+              PeriodReport.special,
             ])
               ListTile(
                 title: Text(p.label),
-                trailing: p == aktif ? const Icon(Icons.check) : null,
-                onTap: () => Navigator.pop(konteks, p),
+                trailing: p == active ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(ctx, p),
               ),
           ],
         ),
       ),
     );
-    if (pilihan == null || !context.mounted) return;
-    await _pilihPeriode(context, ref, pilihan);
+    if (option == null || !context.mounted) return;
+    await _selectPeriod(context, ref, option);
   }
 
-  /// Periode khusus menuntut dua tanggal, jadi picker dibuka lebih dulu.
-  /// Bila pengguna membatalkan, periode sebelumnya tetap dipakai.
-  Future<void> _pilihPeriode(
+  /// The special period demands two dates, so the picker opens first.
+  /// If the user cancels, the previous period remains in use.
+  Future<void> _selectPeriod(
     BuildContext context,
     WidgetRef ref,
-    PeriodeLaporan periode,
+    PeriodReport period,
   ) async {
-    if (periode != PeriodeLaporan.khusus) {
-      ref.read(_periodeProvider.notifier).state = periode;
+    if (period != PeriodReport.special) {
+      ref.read(_periodProvider.notifier).state = period;
       return;
     }
 
-    final sekarang = awalHari(DateTime.now());
-    final rentangLama = ref.read(_khususProvider);
-    final terpilih = await showDateRangePicker(
+    final now = startDay(DateTime.now());
+    final rangeLama = ref.read(_specialProvider);
+    final chosen = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2000),
-      lastDate: sekarang,
-      initialDateRange: rentangLama == null
+      lastDate: now,
+      initialDateRange: rangeLama == null
           ? DateTimeRange(
-              start: sekarang.subtract(const Duration(days: 29)),
-              end: sekarang,
+              start: now.subtract(const Duration(days: 29)),
+              end: now,
             )
-          : DateTimeRange(start: rentangLama.awal, end: rentangLama.akhir),
+          : DateTimeRange(start: rangeLama.start, end: rangeLama.end),
       locale: const Locale('id', 'ID'),
     );
-    if (terpilih == null || !context.mounted) return;
+    if (chosen == null || !context.mounted) return;
 
-    ref.read(_khususProvider.notifier).state = RentangPeriode(
-      awal: awalHari(terpilih.start),
-      akhir: akhirHari(terpilih.end),
+    ref.read(_specialProvider.notifier).state = RangePeriod(
+      start: startDay(chosen.start),
+      end: endDay(chosen.end),
     );
-    ref.read(_periodeProvider.notifier).state = PeriodeLaporan.khusus;
+    ref.read(_periodProvider.notifier).state = PeriodReport.special;
   }
 
-  Future<void> _bukaFilter(BuildContext context, WidgetRef ref) async {
-    final awal = ref.read(_filterProvider);
-    var tipe = awal.tipe;
-    var wallet = awal.walletId;
-    final kategori = {...awal.categoryIds};
+  Future<void> _openFilter(BuildContext context, WidgetRef ref) async {
+    final start = ref.read(_filterProvider);
+    var tipe = start.tipe;
+    var selectedWalletId = start.walletId;
+    final category = {...start.categoryIds};
 
-    final tersimpan = await showModalBottomSheet<FilterLaporan>(
+    final saved = await showModalBottomSheet<FilterReport>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (konteks) => StatefulBuilder(
-        builder: (konteks, setState) {
-          final dompet = ref.watch(dompetSemuaProvider);
-          final daftarKategori = ref.watch(kategoriSemuaProvider);
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) {
+          final wallets = ref.watch(walletAllProvider);
+          final listCategory = ref.watch(categoryAllProvider);
 
           return Padding(
             padding: EdgeInsets.fromLTRB(
               Spacing.lg,
               0,
               Spacing.lg,
-              MediaQuery.of(konteks).viewInsets.bottom + Spacing.lg,
+              MediaQuery.of(ctx).viewInsets.bottom + Spacing.lg,
             ),
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Filter',
-                    style: Theme.of(konteks).textTheme.titleMedium,
-                  ),
+                  Text('Filter', style: Theme.of(ctx).textTheme.titleMedium),
                   const SizedBox(height: Spacing.md),
-                  Text('Tipe', style: Theme.of(konteks).textTheme.labelMedium),
+                  Text('Tipe', style: Theme.of(ctx).textTheme.labelMedium),
                   const SizedBox(height: Spacing.xs),
                   Wrap(
                     spacing: Spacing.sm,
@@ -303,51 +296,47 @@ class ReportsPage extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: Spacing.md),
-                  Text(
-                    'Dompet',
-                    style: Theme.of(konteks).textTheme.labelMedium,
-                  ),
+                  Text('Dompet', style: Theme.of(ctx).textTheme.labelMedium),
                   const SizedBox(height: Spacing.xs),
-                  dompet.maybeWhen(
-                    data: (daftar) => Wrap(
+                  wallets.maybeWhen(
+                    data: (list) => Wrap(
                       spacing: Spacing.sm,
                       runSpacing: Spacing.sm,
                       children: [
                         ChoiceChip(
                           label: const Text('Semua'),
-                          selected: wallet == null,
-                          onSelected: (_) => setState(() => wallet = null),
+                          selected: selectedWalletId == null,
+                          onSelected: (_) =>
+                              setState(() => selectedWalletId = null),
                         ),
-                        for (final d in daftar)
+                        for (final d in list)
                           ChoiceChip(
                             label: Text(d.nama),
-                            selected: wallet == d.id,
-                            onSelected: (_) => setState(() => wallet = d.id),
+                            selected: selectedWalletId == d.id,
+                            onSelected: (_) =>
+                                setState(() => selectedWalletId = d.id),
                           ),
                       ],
                     ),
                     orElse: () => const SizedBox.shrink(),
                   ),
                   const SizedBox(height: Spacing.md),
-                  Text(
-                    'Kategori',
-                    style: Theme.of(konteks).textTheme.labelMedium,
-                  ),
+                  Text('Kategori', style: Theme.of(ctx).textTheme.labelMedium),
                   const SizedBox(height: Spacing.xs),
-                  daftarKategori.maybeWhen(
-                    data: (daftar) => Wrap(
+                  listCategory.maybeWhen(
+                    data: (list) => Wrap(
                       spacing: Spacing.sm,
                       runSpacing: Spacing.sm,
                       children: [
-                        for (final k in daftar)
+                        for (final k in list)
                           FilterChip(
                             label: Text(k.nama),
-                            selected: kategori.contains(k.id),
-                            onSelected: (pilih) => setState(() {
-                              if (pilih) {
-                                kategori.add(k.id);
+                            selected: category.contains(k.id),
+                            onSelected: (select) => setState(() {
+                              if (select) {
+                                category.add(k.id);
                               } else {
-                                kategori.remove(k.id);
+                                category.remove(k.id);
                               }
                             }),
                           ),
@@ -362,8 +351,8 @@ class ReportsPage extends ConsumerWidget {
                         child: OutlinedButton(
                           onPressed: () => setState(() {
                             tipe = null;
-                            wallet = null;
-                            kategori.clear();
+                            selectedWalletId = null;
+                            category.clear();
                           }),
                           child: const Text('Bersihkan'),
                         ),
@@ -372,11 +361,11 @@ class ReportsPage extends ConsumerWidget {
                       Expanded(
                         child: FilledButton(
                           onPressed: () => Navigator.pop(
-                            konteks,
-                            FilterLaporan(
-                              walletId: wallet,
+                            ctx,
+                            FilterReport(
+                              walletId: selectedWalletId,
                               tipe: tipe,
-                              categoryIds: kategori.toList(),
+                              categoryIds: category.toList(),
                             ),
                           ),
                           child: const Text('Terapkan'),
@@ -392,22 +381,22 @@ class ReportsPage extends ConsumerWidget {
       ),
     );
 
-    if (tersimpan != null) {
-      ref.read(_filterProvider.notifier).state = tersimpan;
+    if (saved != null) {
+      ref.read(_filterProvider.notifier).state = saved;
     }
   }
 }
 
-/// Ringkasan filter aktif dalam bentuk chip yang bisa dilepas satu per satu.
-class _ChipFilterAktif extends StatelessWidget {
-  const _ChipFilterAktif({required this.filter, required this.ref});
+/// Summary of active filters in the form of chips that can be removed individually.
+class _ChipFilterActive extends StatelessWidget {
+  const _ChipFilterActive({required this.filter, required this.ref});
 
-  final FilterLaporan filter;
+  final FilterReport filter;
   final WidgetRef ref;
 
   @override
   Widget build(BuildContext context) {
-    void ubah(FilterLaporan baru) =>
+    void edit(FilterReport baru) =>
         ref.read(_filterProvider.notifier).state = baru;
 
     return Wrap(
@@ -419,8 +408,8 @@ class _ChipFilterAktif extends StatelessWidget {
             label: Text(
               filter.tipe == 'pengeluaran' ? 'Pengeluaran' : 'Pemasukan',
             ),
-            onDeleted: () => ubah(
-              FilterLaporan(
+            onDeleted: () => edit(
+              FilterReport(
                 walletId: filter.walletId,
                 categoryIds: filter.categoryIds,
               ),
@@ -429,15 +418,15 @@ class _ChipFilterAktif extends StatelessWidget {
         if (filter.walletId != null)
           InputChip(
             label: const Text('Satu dompet'),
-            onDeleted: () => ubah(
-              FilterLaporan(tipe: filter.tipe, categoryIds: filter.categoryIds),
+            onDeleted: () => edit(
+              FilterReport(tipe: filter.tipe, categoryIds: filter.categoryIds),
             ),
           ),
         if (filter.categoryIds.isNotEmpty)
           InputChip(
             label: Text('${filter.categoryIds.length} kategori'),
-            onDeleted: () => ubah(
-              FilterLaporan(tipe: filter.tipe, walletId: filter.walletId),
+            onDeleted: () => edit(
+              FilterReport(tipe: filter.tipe, walletId: filter.walletId),
             ),
           ),
       ],
@@ -445,21 +434,21 @@ class _ChipFilterAktif extends StatelessWidget {
   }
 }
 
-class _IsiLaporan extends StatelessWidget {
-  const _IsiLaporan({required this.laporan});
+class _IsiReport extends StatelessWidget {
+  const _IsiReport({required this.report});
 
-  final Laporan laporan;
+  final Report report;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final persen = laporan.perubahanPersen;
-    final tabungan = laporan.tingkatTabungan;
-    final satuHari = laporan.jumlahHari <= 1;
-    final kategoriLain = laporan.perKategori.length > 5
-        ? laporan.perKategori
+    final percent = report.changePercent;
+    final savings = report.rateSavings;
+    final oneDay = report.amountDay <= 1;
+    final categoryOther = report.perCategory.length > 5
+        ? report.perCategory
               .skip(5)
-              .fold<int>(0, (jumlah, k) => jumlah + k.total)
+              .fold<int>(0, (amount, k) => amount + k.total)
         : 0;
 
     return Column(
@@ -470,7 +459,7 @@ class _IsiLaporan extends StatelessWidget {
             Expanded(
               child: _Angka(
                 label: 'Pemasukan',
-                nilai: laporan.pemasukan,
+                nilai: report.income,
                 warna: tema.colorScheme.secondary,
               ),
             ),
@@ -478,45 +467,43 @@ class _IsiLaporan extends StatelessWidget {
             Expanded(
               child: _Angka(
                 label: 'Pengeluaran',
-                nilai: laporan.pengeluaran,
+                nilai: report.expense,
                 warna: tema.colorScheme.error,
               ),
             ),
           ],
         ),
         const SizedBox(height: Spacing.md),
-        // Dua baris berisi dua kartu, bukan satu kartu lebar yang memutus
-        // irama. Sisa uang tidak diulang: total saldo sudah ada di Beranda,
-        // dan yang lebih informatif adalah porsinya terhadap pemasukan.
+        // Two rows contain two cards, not one wide card disconnecting
+        // rhythm. The remaining money is not repeated: the total balance is already on Home,
+        // and what is more informative is the share of income.
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: _Metrik(
+                child: _Metric(
                   label: 'Tingkat tabungan',
-                  nilai: tabungan == null ? '—' : '$tabungan%',
-                  warna: tabungan == null
+                  nilai: savings == null ? '—' : '$savings%',
+                  warna: savings == null
                       ? tema.colorScheme.onSurfaceVariant
-                      : (tabungan < 0
+                      : (savings < 0
                             ? tema.colorScheme.error
                             : tema.colorScheme.primary),
-                  keterangan: tabungan == null
+                  description: savings == null
                       ? 'Tanpa pemasukan'
-                      : (tabungan < 0
-                            ? 'Melebihi pemasukan'
-                            : 'Dari pemasukan'),
+                      : (savings < 0 ? 'Melebihi pemasukan' : 'Dari pemasukan'),
                 ),
               ),
               const SizedBox(width: Spacing.md),
               Expanded(
                 child: _Angka(
                   label: 'Rata-rata/transaksi',
-                  nilai: laporan.rataPerTransaksi ?? 0,
+                  nilai: report.rataPerTransaction ?? 0,
                   warna: tema.colorScheme.onSurfaceVariant,
-                  keterangan: laporan.jumlahPengeluaran == 0
+                  description: report.amountExpense == 0
                       ? 'Belum ada pengeluaran'
-                      : '${laporan.jumlahPengeluaran} transaksi',
+                      : '${report.amountExpense} transaksi',
                 ),
               ),
             ],
@@ -529,21 +516,21 @@ class _IsiLaporan extends StatelessWidget {
             children: [
               Expanded(
                 child: _Angka(
-                  // Satu hari tidak punya rata-rata harian yang berguna:
-                  // angkanya sama dengan total. Pengeluaran terbesar lebih
-                  // memberi tahu ke mana uang pergi.
-                  label: satuHari ? 'Pengeluaran terbesar' : 'Rata-rata/hari',
-                  nilai: satuHari
-                      ? (laporan.terbesar.isEmpty
+                  // One day has no useful daily average:
+                  // the number is the same as the total. The biggest expense is more
+                  // tells where the money goes.
+                  label: oneDay ? 'Pengeluaran terbesar' : 'Rata-rata/hari',
+                  nilai: oneDay
+                      ? (report.biggest.isEmpty
                             ? 0
-                            : laporan.terbesar.first.nominal)
-                      : laporan.rataHarian,
+                            : report.biggest.first.nominal)
+                      : report.rataDaily,
                   warna: tema.colorScheme.onSurfaceVariant,
-                  keterangan: satuHari
-                      ? (laporan.terbesar.isEmpty
+                  description: oneDay
+                      ? (report.biggest.isEmpty
                             ? 'Belum ada pengeluaran'
-                            : laporan.terbesar.first.kategori)
-                      : '${laporan.jumlahHari} hari kalender',
+                            : report.biggest.first.category)
+                      : '${report.amountDay} hari kalender',
                 ),
               ),
               const SizedBox(width: Spacing.md),
@@ -552,7 +539,7 @@ class _IsiLaporan extends StatelessWidget {
                   padding: const EdgeInsets.all(Spacing.md),
                   decoration: BoxDecoration(
                     color: tema.colorScheme.surfaceContainer,
-                    borderRadius: BorderRadius.circular(Radii.kontrol),
+                    borderRadius: BorderRadius.circular(Radii.control),
                     border: Border.all(color: tema.colorScheme.outline),
                   ),
                   child: Column(
@@ -561,20 +548,20 @@ class _IsiLaporan extends StatelessWidget {
                       Text('Transaksi', style: tema.textTheme.labelMedium),
                       const SizedBox(height: Spacing.xs),
                       Text(
-                        '${laporan.jumlahTransaksi}',
+                        '${report.amountTransaction}',
                         style: tema.textTheme.titleLarge,
                       ),
                       const SizedBox(height: Spacing.xs),
                       Text(
-                        persen == null
+                        percent == null
                             ? 'Belum ada pembanding'
-                            : '${persen > 0 ? '+' : ''}$persen% '
+                            : '${percent > 0 ? '+' : ''}$percent% '
                                   'vs periode lalu',
                         style: tema.textTheme.labelMedium?.copyWith(
-                          // Pengeluaran naik = peringatan; turun = kabar baik.
-                          color: persen == null
+                          // Rising spending = warning; down = good news.
+                          color: percent == null
                               ? tema.colorScheme.onSurfaceVariant
-                              : (persen > 0
+                              : (percent > 0
                                     ? tema.colorScheme.error
                                     : tema.colorScheme.secondary),
                         ),
@@ -587,7 +574,7 @@ class _IsiLaporan extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Spacing.xl),
-        if (laporan.perKategori.isNotEmpty) ...[
+        if (report.perCategory.isNotEmpty) ...[
           Text('Pengeluaran per kategori', style: tema.textTheme.titleMedium),
           const SizedBox(height: Spacing.md),
           SizedBox(
@@ -597,18 +584,18 @@ class _IsiLaporan extends StatelessWidget {
                 sectionsSpace: 2,
                 centerSpaceRadius: 48,
                 sections: [
-                  for (final (i, k) in laporan.perKategori.take(5).indexed)
+                  for (final (i, k) in report.perCategory.take(5).indexed)
                     PieChartSectionData(
                       value: k.total.toDouble(),
-                      color: _warnaGrafik(tema, i),
+                      color: _colorGraph(tema, i),
                       radius: 32,
                       showTitle: false,
                     ),
-                  if (laporan.perKategori.length > 5)
+                  if (report.perCategory.length > 5)
                     PieChartSectionData(
-                      value: laporan.perKategori
+                      value: report.perCategory
                           .skip(5)
-                          .fold<int>(0, (jumlah, k) => jumlah + k.total)
+                          .fold<int>(0, (amount, k) => amount + k.total)
                           .toDouble(),
                       color: tema.colorScheme.outlineVariant,
                       radius: 32,
@@ -619,7 +606,7 @@ class _IsiLaporan extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Spacing.md),
-          for (final (i, k) in laporan.perKategori.take(5).indexed)
+          for (final (i, k) in report.perCategory.take(5).indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: Spacing.xs),
               child: Row(
@@ -628,7 +615,7 @@ class _IsiLaporan extends StatelessWidget {
                     width: 10,
                     height: 10,
                     decoration: BoxDecoration(
-                      color: _warnaGrafik(tema, i),
+                      color: _colorGraph(tema, i),
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -636,13 +623,13 @@ class _IsiLaporan extends StatelessWidget {
                   Expanded(child: Text(k.nama)),
                   Text(
                     '${formatRupiah(k.total)}  '
-                    '(${_persenBagian(k.total, laporan.pengeluaran)})',
+                    '(${_percentPart(k.total, report.expense)})',
                     style: tema.textTheme.bodyMedium,
                   ),
                 ],
               ),
             ),
-          if (kategoriLain > 0)
+          if (categoryOther > 0)
             Padding(
               padding: const EdgeInsets.only(bottom: Spacing.xs),
               child: Row(
@@ -658,8 +645,8 @@ class _IsiLaporan extends StatelessWidget {
                   const SizedBox(width: Spacing.sm),
                   const Expanded(child: Text('Kategori lain')),
                   Text(
-                    '${formatRupiah(kategoriLain)}  '
-                    '(${_persenBagian(kategoriLain, laporan.pengeluaran)})',
+                    '${formatRupiah(categoryOther)}  '
+                    '(${_percentPart(categoryOther, report.expense)})',
                     style: tema.textTheme.bodyMedium,
                   ),
                 ],
@@ -667,22 +654,22 @@ class _IsiLaporan extends StatelessWidget {
             ),
           const SizedBox(height: Spacing.xl),
         ],
-        if (laporan.tren.isNotEmpty) ...[
-          // Hanya pengeluaran yang digrafikkan. Pemasukan bisa puluhan kali
-          // lebih besar dari pengeluaran, dan menaruh keduanya pada satu skala
-          // membuat batang pengeluaran nyaris tak terlihat.
+        if (report.trend.isNotEmpty) ...[
+          // Only expenses are graphed. Income can be dozens of times
+          // greater than expenditure, and puts both on one scale
+          // making the dispensing rod almost invisible.
           Text('Tren pengeluaran', style: tema.textTheme.titleMedium),
           const SizedBox(height: Spacing.md),
-          SizedBox(height: 180, child: _GrafikTren(titik: laporan.tren)),
+          SizedBox(height: 180, child: _GraphTrend(point: report.trend)),
           const SizedBox(height: Spacing.xl),
         ],
         Text('Pengeluaran terbesar', style: tema.textTheme.titleMedium),
         const SizedBox(height: Spacing.sm),
-        for (final t in laporan.terbesar)
+        for (final t in report.biggest)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(t.kategori),
-            subtitle: Text(formatTanggalPendek(t.waktu)),
+            title: Text(t.category),
+            subtitle: Text(formatDateShort(t.time)),
             trailing: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisAlignment: MainAxisAlignment.center,
@@ -694,7 +681,7 @@ class _IsiLaporan extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  _persenBagian(t.nominal, laporan.pengeluaran),
+                  _percentPart(t.nominal, report.expense),
                   style: tema.textTheme.labelMedium,
                 ),
               ],
@@ -702,7 +689,8 @@ class _IsiLaporan extends StatelessWidget {
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 settings: const RouteSettings(name: 'Ubah transaksi'),
-                builder: (_) => AddTransactionPage(transaksiId: t.transaksiId),
+                builder: (_) =>
+                    AddTransactionPage(transactionId: t.transactionId),
               ),
             ),
           ),
@@ -711,31 +699,31 @@ class _IsiLaporan extends StatelessWidget {
   }
 }
 
-/// Grafik batang tren. Periode sampai 31 hari memakai batang harian, periode
-/// lebih panjang memakai batang bulanan supaya tetap terbaca.
-class _GrafikTren extends StatelessWidget {
-  const _GrafikTren({required this.titik});
+/// Trend bar graph. Period up to 31 days using daily bars, period
+/// longer using monthly bars to keep it readable.
+class _GraphTrend extends StatelessWidget {
+  const _GraphTrend({required this.point});
 
-  final List<TitikTren> titik;
+  final List<PointTrend> point;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final bulanan = titik.first.bulanan;
-    final format = DateFormat(bulanan ? 'MMM' : 'd/M', kLocaleId);
-    final maksimum = titik.fold<int>(
+    final monthly = point.first.monthly;
+    final format = DateFormat(monthly ? 'MMM' : 'd/M', kLocaleId);
+    final maximum = point.fold<int>(
       1,
-      (nilai, t) => t.keluar > nilai ? t.keluar : nilai,
+      (nilai, t) => t.outflow > nilai ? t.outflow : nilai,
     );
 
     return BarChart(
       BarChartData(
         alignment: BarChartAlignment.spaceAround,
-        maxY: maksimum * 1.2,
+        maxY: maximum * 1.2,
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
-            getTooltipItem: (grup, _, batang, _) => BarTooltipItem(
-              formatRupiah(batang.toY.round()),
+            getTooltipItem: (group, _, stem, _) => BarTooltipItem(
+              formatRupiah(stem.toY.round()),
               tema.textTheme.bodySmall ?? const TextStyle(),
             ),
           ),
@@ -757,15 +745,15 @@ class _GrafikTren extends StatelessWidget {
               showTitles: true,
               reservedSize: 24,
               getTitlesWidget: (nilai, meta) {
-                final indeks = nilai.toInt();
-                if (indeks < 0 || indeks >= titik.length) {
+                final index = nilai.toInt();
+                if (index < 0 || index >= point.length) {
                   return const SizedBox.shrink();
                 }
-                // Label tiap batang akan bertumpuk untuk periode panjang.
-                final langkah = (titik.length / 6).ceil();
-                if (indeks % langkah != 0) return const SizedBox.shrink();
+                // The labels of each bar will accumulate over a long period.
+                final step = (point.length / 6).ceil();
+                if (index % step != 0) return const SizedBox.shrink();
                 return Text(
-                  format.format(titik[indeks].tanggal),
+                  format.format(point[index].date),
                   style: tema.textTheme.labelSmall,
                 );
               },
@@ -773,13 +761,13 @@ class _GrafikTren extends StatelessWidget {
           ),
         ),
         barGroups: [
-          for (var i = 0; i < titik.length; i++)
+          for (var i = 0; i < point.length; i++)
             BarChartGroupData(
               x: i,
               barRods: [
                 BarChartRodData(
-                  toY: titik[i].keluar.toDouble(),
-                  width: titik.length > 20 ? 6 : 12,
+                  toY: point[i].outflow.toDouble(),
+                  width: point.length > 20 ? 6 : 12,
                   color: tema.colorScheme.error,
                   borderRadius: BorderRadius.circular(3),
                 ),
@@ -791,17 +779,17 @@ class _GrafikTren extends StatelessWidget {
   }
 }
 
-/// Pil periode. Menggantikan ChoiceChip yang terlalu tinggi untuk deretan
-/// tujuh pilihan.
-class _PilPeriode extends StatelessWidget {
-  const _PilPeriode({
+/// Period pills. Replaces a ChoiceChip that is too tall for the lineup
+/// seven choices.
+class _PilPeriod extends StatelessWidget {
+  const _PilPeriod({
     required this.label,
-    required this.aktif,
+    required this.active,
     required this.onTap,
   });
 
   final String label;
-  final bool aktif;
+  final bool active;
   final VoidCallback onTap;
 
   @override
@@ -810,30 +798,30 @@ class _PilPeriode extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.kontrol),
+      borderRadius: BorderRadius.circular(Radii.control),
       child: Container(
         padding: const EdgeInsets.symmetric(
           horizontal: Spacing.md,
           vertical: Spacing.sm,
         ),
-        // Tanpa `alignment`, Container tidak melebar mengikuti sisa baris,
-        // sehingga pil bisa berderet rapat di dalam Wrap.
+        // Without `alignment`, the Container does not expand along the rest of the line,
+        // so that the pills can be lined up tightly inside the Wrap.
         decoration: BoxDecoration(
-          color: aktif
+          color: active
               ? tema.colorScheme.primaryContainer
               : tema.colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(Radii.kontrol),
+          borderRadius: BorderRadius.circular(Radii.control),
           border: Border.all(
-            color: aktif ? tema.colorScheme.primary : tema.colorScheme.outline,
+            color: active ? tema.colorScheme.primary : tema.colorScheme.outline,
           ),
         ),
         child: Text(
           label,
           style: tema.textTheme.labelMedium?.copyWith(
-            color: aktif
+            color: active
                 ? tema.colorScheme.primary
                 : tema.colorScheme.onSurfaceVariant,
-            fontWeight: aktif ? FontWeight.w600 : FontWeight.w500,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
           ),
         ),
       ),
@@ -846,41 +834,41 @@ class _Angka extends StatelessWidget {
     required this.label,
     required this.nilai,
     required this.warna,
-    this.keterangan,
+    this.description,
   });
 
   final String label;
   final int nilai;
   final Color warna;
 
-  /// Satu baris penjelas di bawah angka, mis. "12 hari kalender".
-  final String? keterangan;
+  /// One explanatory line below the number, e.g. "12 calendar days".
+  final String? description;
 
   @override
-  Widget build(BuildContext context) => _Metrik(
+  Widget build(BuildContext context) => _Metric(
     label: label,
     nilai: formatRupiah(nilai),
     warna: warna,
-    keterangan: keterangan,
+    description: description,
   );
 }
 
-/// Satu kartu metrik: label kecil, nilai besar, keterangan pendek.
+/// One metric card: small label, large value, short description.
 ///
-/// Dipakai semua angka di ringkasan supaya padding, ukuran label, ukuran
-/// nilai, dan tinggi kartu selalu sama; perbedaan hanya pada isinya.
-class _Metrik extends StatelessWidget {
-  const _Metrik({
+/// Used all the numbers in the summary for padding, label size, size
+/// the value, and height of the cards are always the same; the only difference is in the content.
+class _Metric extends StatelessWidget {
+  const _Metric({
     required this.label,
     required this.nilai,
     required this.warna,
-    this.keterangan,
+    this.description,
   });
 
   final String label;
   final String nilai;
   final Color warna;
-  final String? keterangan;
+  final String? description;
 
   @override
   Widget build(BuildContext context) {
@@ -889,7 +877,7 @@ class _Metrik extends StatelessWidget {
       padding: const EdgeInsets.all(Spacing.md),
       decoration: BoxDecoration(
         color: tema.colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(Radii.kontrol),
+        borderRadius: BorderRadius.circular(Radii.control),
         border: Border.all(color: tema.colorScheme.outline),
       ),
       child: Column(
@@ -905,9 +893,9 @@ class _Metrik extends StatelessWidget {
               style: tema.textTheme.titleLarge?.copyWith(color: warna),
             ),
           ),
-          if (keterangan != null) ...[
+          if (description != null) ...[
             const SizedBox(height: Spacing.xs),
-            Text(keterangan!, style: tema.textTheme.bodySmall),
+            Text(description!, style: tema.textTheme.bodySmall),
           ],
         ],
       ),
@@ -915,25 +903,25 @@ class _Metrik extends StatelessWidget {
   }
 }
 
-/// Persentase bagian terhadap total, dengan "<1%" untuk nilai kecil.
+/// Percentage of share to total, with "<1%" for small values.
 ///
-/// Membulatkan 0,4% menjadi "0%" membuat kategori yang jelas ada terlihat
-/// seperti tidak punya pengeluaran.
-String _persenBagian(int bagian, int total) {
+/// Rounding 0.4% to "0%" makes the obvious categories that exist visible
+/// like having no expenses.
+String _percentPart(int part, int total) {
   if (total <= 0) return '0%';
-  final persen = bagian / total * 100;
-  if (persen > 0 && persen < 1) return '<1%';
-  return '${persen.round()}%';
+  final percent = part / total * 100;
+  if (percent > 0 && percent < 1) return '<1%';
+  return '${percent.round()}%';
 }
 
-/// Warna irisan grafik.
+/// Graphic slice color.
 ///
-/// Kategori boleh punya warna bebas untuk ikonnya, tetapi donut dan legendanya
-/// memakai satu ramp dari palet aplikasi supaya laporan tidak keluar dari
-/// identitas hijau dan tanah liat.
-Color _warnaGrafik(ThemeData tema, int indeks) {
-  const terang = [0xFF17513C, 0xFFB4553C, 0xFF2A8462, 0xFF7FA890, 0xFF4C7A6E];
-  const gelap = [0xFF8FB59A, 0xFFE0A18F, 0xFF6FA383, 0xFFB7C9BE, 0xFF4C7A6E];
-  final palet = tema.brightness == Brightness.dark ? gelap : terang;
-  return Color(palet[indeks % palet.length]);
+/// Categories can have free colors for their icons, but donuts and legends
+/// Use one ramp from the application palette so the report doesn't exit
+/// identity of green and clay.
+Color _colorGraph(ThemeData tema, int index) {
+  const bright = [0xFF17513C, 0xFFB4553C, 0xFF2A8462, 0xFF7FA890, 0xFF4C7A6E];
+  const dark = [0xFF8FB59A, 0xFFE0A18F, 0xFF6FA383, 0xFFB7C9BE, 0xFF4C7A6E];
+  final palet = tema.brightness == Brightness.dark ? dark : bright;
+  return Color(palet[index % palet.length]);
 }

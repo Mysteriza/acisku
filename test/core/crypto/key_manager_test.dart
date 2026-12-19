@@ -16,11 +16,11 @@ void main() {
   });
 
   test('acakHex menghasilkan panjang dua kali jumlah byte', () {
-    expect(acakHex(32).length, 64);
-    expect(acakHex(16).length, 32);
+    expect(randomHex(32).length, 64);
+    expect(randomHex(16).length, 32);
   });
 
   test('acakHex berbeda setiap pemanggilan', () {
-    expect(acakHex(32), isNot(acakHex(32)));
+    expect(randomHex(32), isNot(randomHex(32)));
   });
 }

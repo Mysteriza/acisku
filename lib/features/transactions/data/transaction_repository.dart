@@ -7,28 +7,28 @@ import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/format/format.dart';
 
-/// Baris transaksi lengkap dengan kategori dan sumber dananya, supaya UI tidak
-/// perlu query tambahan per baris.
+/// The transaction line is complete with category and source of funds, so that the UI doesn't
+/// need additional query per row.
 ///
-/// Tepat satu dari [dompet] atau [tabungan] terisi: pengeluaran bisa dibayar
-/// dari saldo dompet atau dari dana target tabungan.
-typedef BarisTransaksi = ({
-  Transaksi transaksi,
-  Kategori kategori,
-  Dompet? dompet,
-  TargetTabungan? tabungan,
+/// Exactly one of [wallet] or [savings] is filled: expenses can be paid
+/// from wallet balance or from target savings funds.
+typedef RowTransaction = ({
+  Transaction transaction,
+  Category category,
+  Wallet? wallet,
+  SavingsGoal? savings,
 });
 
-/// Satu catatan yang pernah dipakai, beserta kategori terakhir untuk catatan
-/// itu. Dipakai sebagai isian cepat dan sebagai sumber belajar kategori.
+/// One note that has been used, along with the last category for the note
+/// that. Used as a quick fill-in and as a category learning resource.
 ///
-/// [kategoriId] `null` berarti catatan itu milik pemindahan dana, yang memang
-/// tidak berkategori.
-class CatatanRiwayat {
-  const CatatanRiwayat({required this.catatan, this.kategoriId});
+/// [categoryId] `null` means the record belongs to a funds transfer, which it does
+/// uncategorized.
+class NoteHistory {
+  const NoteHistory({required this.catatan, this.categoryId});
 
   final String catatan;
-  final String? kategoriId;
+  final String? categoryId;
 }
 
 class TransactionRepository {
@@ -37,10 +37,10 @@ class TransactionRepository {
   final AppDatabase _db;
   static const Uuid _uuid = Uuid();
 
-  /// Dasar semua kueri baris transaksi: kategori wajib ada, sedangkan sumber
-  /// dana bisa dompet **atau** tabungan — karena itu kedua join-nya outer.
-  /// Inner join akan menghilangkan seluruh pengeluaran dari tabungan.
-  JoinedSelectStatement<HasResultSet, dynamic> _dasar() {
+  /// The basis of all transaction row queries: category is required, while source
+  /// funds can be wallet **or** savings — that's why the two joins are outer.
+  /// Inner join will eliminate all expenses from savings.
+  JoinedSelectStatement<HasResultSet, dynamic> _basic() {
     return _db.select(_db.transactions).join([
       innerJoin(
         _db.categories,
@@ -57,39 +57,39 @@ class TransactionRepository {
     ]);
   }
 
-  List<BarisTransaksi> _petakan(List<TypedResult> baris) {
-    return baris
+  List<RowTransaction> _mapit(List<TypedResult> row) {
+    return row
         .map(
           (r) => (
-            transaksi: r.readTable(_db.transactions),
-            kategori: r.readTable(_db.categories),
-            dompet: r.readTableOrNull(_db.wallets),
-            tabungan: r.readTableOrNull(_db.savingGoals),
+            transaction: r.readTable(_db.transactions),
+            category: r.readTable(_db.categories),
+            wallet: r.readTableOrNull(_db.wallets),
+            savings: r.readTableOrNull(_db.savingGoals),
           ),
         )
         .toList();
   }
 
-  /// Transaksi pada satu hari lokal.
-  Stream<List<BarisTransaksi>> watchHari(DateTime hari) {
-    final awal = DateTime(hari.year, hari.month, hari.day);
-    final akhir = DateTime(hari.year, hari.month, hari.day, 23, 59, 59, 999);
+  /// Transactions on one local day.
+  Stream<List<RowTransaction>> watchDay(DateTime day) {
+    final start = DateTime(day.year, day.month, day.day);
+    final end = DateTime(day.year, day.month, day.day, 23, 59, 59, 999);
 
-    final kueri = _dasar()
+    final query = _basic()
       ..where(
         _db.transactions.dihapusPada.isNull() &
             _db.transactions.terjadiPada.isBetweenValues(
-              awal.millisecondsSinceEpoch,
-              akhir.millisecondsSinceEpoch,
+              start.millisecondsSinceEpoch,
+              end.millisecondsSinceEpoch,
             ),
       )
       ..orderBy([OrderingTerm.desc(_db.transactions.terjadiPada)]);
 
-    return kueri.watch().map(_petakan);
+    return query.watch().map(_mapit);
   }
 
-  /// Pencarian dan filter untuk layar Riwayat.
-  Stream<List<BarisTransaksi>> cari({
+  /// Search and filter for the History screen.
+  Stream<List<RowTransaction>> search({
     String? kata,
     String? tipe,
     String? walletId,
@@ -98,99 +98,99 @@ class TransactionRepository {
     int? maxNominal,
     int limit = 50,
   }) {
-    final kueri = _dasar()..where(_db.transactions.dihapusPada.isNull());
+    final query = _basic()..where(_db.transactions.dihapusPada.isNull());
 
     if (tipe != null && tipe.isNotEmpty) {
-      kueri.where(_db.transactions.tipe.equals(tipe));
+      query.where(_db.transactions.tipe.equals(tipe));
     }
     if (walletId != null && walletId.isNotEmpty) {
-      kueri.where(_db.transactions.walletId.equals(walletId));
+      query.where(_db.transactions.walletId.equals(walletId));
     }
     if (categoryIds.isNotEmpty) {
-      kueri.where(_db.transactions.categoryId.isIn(categoryIds));
+      query.where(_db.transactions.categoryId.isIn(categoryIds));
     }
     if (minNominal != null) {
-      kueri.where(_db.transactions.nominal.isBiggerOrEqualValue(minNominal));
+      query.where(_db.transactions.nominal.isBiggerOrEqualValue(minNominal));
     }
     if (maxNominal != null) {
-      kueri.where(_db.transactions.nominal.isSmallerOrEqualValue(maxNominal));
+      query.where(_db.transactions.nominal.isSmallerOrEqualValue(maxNominal));
     }
     if (kata != null && kata.trim().isNotEmpty) {
       final pola = '%${kata.trim()}%';
-      kueri.where(
+      query.where(
         _db.transactions.catatan.like(pola) |
             _db.categories.nama.like(pola) |
             _db.wallets.nama.like(pola),
       );
     }
 
-    kueri
+    query
       ..orderBy([OrderingTerm.desc(_db.transactions.terjadiPada)])
       ..limit(limit);
 
-    return kueri.watch().map(_petakan);
+    return query.watch().map(_mapit);
   }
 
-  Future<Transaksi?> cariSatu(String id) => (_db.select(
+  Future<Transaction?> searchOne(String id) => (_db.select(
     _db.transactions,
   )..where((t) => t.id.equals(id))).getSingleOrNull();
 
-  /// Jenis untuk catatan pindah dana.
+  /// Type for fund transfer records.
   ///
-  /// Pemindahan tinggal di tabelnya sendiri, jadi nilai ini tidak pernah masuk
-  /// kolom `tipe` tabel transaksi; ia hanya dipakai sebagai kunci riwayat
-  /// catatan supaya Pengeluaran, Pemasukan, dan Transfer tidak bercampur.
-  static const String tipeTransfer = 'transfer';
+  /// The move lives in its own table, so this value is never entered
+  /// column `tipe` transaction table; it is only used as a history key
+  /// Note that Expenditures, Inputs and Transfers do not mix.
+  static const String typeTransfer = 'transfer';
 
-  bool _pindahDana(String tipe) => tipe == tipeTransfer;
+  bool _moveFund(String tipe) => tipe == typeTransfer;
 
-  /// Berapa baris aktif yang memakai catatan ini, **hanya untuk jenis itu**.
+  /// How many active rows use this record, **only for that type**.
   ///
-  /// Catatan yang teksnya sama pada Pengeluaran dan Pemasukan adalah dua entri
-  /// berbeda, jadi hitungannya pun dipisah.
-  Future<int> jumlahCatatan(String catatan, {required String tipe}) async {
-    if (_pindahDana(tipe)) {
-      final kueri = _db.selectOnly(_db.transfers)
+  /// Notes that have the same text on Expenditures and Income are two entries
+  /// different, so the calculations are separated.
+  Future<int> amountNote(String catatan, {required String tipe}) async {
+    if (_moveFund(tipe)) {
+      final query = _db.selectOnly(_db.transfers)
         ..addColumns([_db.transfers.id.count()])
         ..where(
           _db.transfers.catatan.equals(catatan) &
               _db.transfers.dihapusPada.isNull(),
         );
-      final hasil = await kueri.getSingle();
-      return hasil.read(_db.transfers.id.count()) ?? 0;
+      final results = await query.getSingle();
+      return results.read(_db.transfers.id.count()) ?? 0;
     }
 
-    final kueri = _db.selectOnly(_db.transactions)
+    final query = _db.selectOnly(_db.transactions)
       ..addColumns([_db.transactions.id.count()])
       ..where(
         _db.transactions.catatan.equals(catatan) &
             _db.transactions.tipe.equals(tipe) &
             _db.transactions.dihapusPada.isNull(),
       );
-    final hasil = await kueri.getSingle();
-    return hasil.read(_db.transactions.id.count()) ?? 0;
+    final results = await query.getSingle();
+    return results.read(_db.transactions.id.count()) ?? 0;
   }
 
-  /// Mengganti teks catatan pada baris jenis itu yang memakainya.
+  /// Replaces the note text on the row of the type that uses it.
   ///
-  /// Catatan bukan entitas tersendiri, jadi mengganti namanya hanya bisa
-  /// dilakukan dengan mengganti teksnya. Nominal, dompet, kategori, dan tanggal
-  /// tidak tersentuh, dan jenis lain tidak ikut berubah.
-  Future<int> gantiCatatan({
+  /// Notes are not separate entities, so renaming them is only possible
+  /// This is done by changing the text. Amount, wallet, category and date
+  /// untouched, and other types do not change.
+  Future<int> replaceNote({
     required String lama,
     required String baru,
     required String tipe,
   }) async {
-    final rapi = baru.trim();
-    final sekarang = DateTime.now().millisecondsSinceEpoch;
+    final neat = baru.trim();
+    final now = DateTime.now().millisecondsSinceEpoch;
 
-    if (_pindahDana(tipe)) {
+    if (_moveFund(tipe)) {
       return (_db.update(
         _db.transfers,
       )..where((t) => t.catatan.equals(lama) & t.dihapusPada.isNull())).write(
         TransfersCompanion(
-          catatan: Value(rapi.isEmpty ? null : rapi),
-          diubahPada: Value(sekarang),
+          catatan: Value(neat.isEmpty ? null : neat),
+          diubahPada: Value(now),
         ),
       );
     }
@@ -203,26 +203,26 @@ class TransactionRepository {
         ))
         .write(
           TransactionsCompanion(
-            catatan: Value(rapi.isEmpty ? null : rapi),
-            diubahPada: Value(sekarang),
+            catatan: Value(neat.isEmpty ? null : neat),
+            diubahPada: Value(now),
           ),
         );
   }
 
-  /// Menghapus teks catatan dari baris jenis itu yang memakainya.
+  /// Removes the note text from the row of the type that uses it.
   ///
-  /// Barisnya tetap ada; hanya catatannya yang dikosongkan.
-  Future<int> hapusCatatan(String catatan, {required String tipe}) async {
+  /// The line remains; only the notes are left blank.
+  Future<int> deleteNote(String catatan, {required String tipe}) async {
     LogDebug.instance.info('[aksi] hapus catatan ($tipe).');
-    final sekarang = DateTime.now().millisecondsSinceEpoch;
+    final now = DateTime.now().millisecondsSinceEpoch;
 
-    if (_pindahDana(tipe)) {
+    if (_moveFund(tipe)) {
       return (_db.update(_db.transfers)
             ..where((t) => t.catatan.equals(catatan) & t.dihapusPada.isNull()))
           .write(
             TransfersCompanion(
               catatan: const Value(null),
-              diubahPada: Value(sekarang),
+              diubahPada: Value(now),
             ),
           );
     }
@@ -236,26 +236,26 @@ class TransactionRepository {
         .write(
           TransactionsCompanion(
             catatan: const Value(null),
-            diubahPada: Value(sekarang),
+            diubahPada: Value(now),
           ),
         );
   }
 
-  /// Catatan jenis [tipe] beserta kategori terakhirnya, terbaru dulu.
+  /// Note the type [type] along with the final category, newest first.
   ///
-  /// Sumbernya tabel yang menyimpan transaksinya, jadi catatan ikut hilang saat
-  /// barisnya dihapus dan tidak ada daftar terpisah yang bisa basi. Untuk
-  /// [tipeTransfer] sumbernya tabel `transfers`, yang tidak punya kategori.
+  /// The source is the table that stores the transactions, so the records are lost when
+  /// the rows are deleted and there is no separate list that can get stale. For
+  /// [Transfertype] is the source table `transfers`, which has no category.
   ///
-  /// `category_id` adalah kolom telanjang dengan satu agregat `MAX()`, dan
-  /// SQLite menjamin kolom telanjang diambil dari baris yang menghasilkan nilai
-  /// maksimum — yaitu kategori dari pemakaian terakhir, bukan sembarang baris.
-  Stream<List<CatatanRiwayat>> watchCatatanRiwayat({
+  /// `category_id` is a naked column with one aggregate `MAX()`, and
+  /// SQLite guarantees that the naked column is taken from the row that returned the value
+  /// maximum — that is the category of last usage, not just any row.
+  Stream<List<NoteHistory>> watchNoteHistory({
     required String tipe,
-    int batas = 50,
-    String? kategoriId,
+    int limit = 50,
+    String? categoryId,
   }) {
-    if (_pindahDana(tipe)) {
+    if (_moveFund(tipe)) {
       return _db
           .customSelect(
             '''
@@ -268,19 +268,19 @@ GROUP BY catatan
 ORDER BY terakhir DESC
 LIMIT ?
 ''',
-            variables: [Variable<int>(batas)],
+            variables: [Variable<int>(limit)],
             readsFrom: {_db.transfers},
           )
           .watch()
           .map(
-            (baris) => [
-              for (final b in baris)
-                CatatanRiwayat(catatan: b.read<String>('catatan')),
+            (row) => [
+              for (final b in row)
+                NoteHistory(catatan: b.read<String>('catatan')),
             ],
           );
     }
 
-    final saringKategori = kategoriId == null ? '' : 'AND category_id = ?';
+    final filterOutCategory = categoryId == null ? '' : 'AND category_id = ?';
 
     return _db
         .customSelect(
@@ -292,41 +292,41 @@ WHERE dihapus_pada IS NULL
   AND tipe = ?
   AND catatan IS NOT NULL
   AND TRIM(catatan) <> ''
-  $saringKategori
+  $filterOutCategory
 GROUP BY catatan
 ORDER BY terakhir DESC
 LIMIT ?
 ''',
           variables: [
             Variable<String>(tipe),
-            if (kategoriId != null) Variable<String>(kategoriId),
-            Variable<int>(batas),
+            if (categoryId != null) Variable<String>(categoryId),
+            Variable<int>(limit),
           ],
           readsFrom: {_db.transactions},
         )
         .watch()
         .map(
-          (baris) => [
-            for (final b in baris)
-              CatatanRiwayat(
+          (row) => [
+            for (final b in row)
+              NoteHistory(
                 catatan: b.read<String>('catatan'),
-                kategoriId: b.read<String>('category_id'),
+                categoryId: b.read<String>('category_id'),
               ),
           ],
         );
   }
 
-  /// Menyimpan transaksi baru atau memperbarui yang sudah ada.
+  /// Save new transactions or update existing ones.
   ///
-  /// [walletId] dan [goalId] saling meniadakan: tepat satu harus diisi.
-  /// Pengeluaran boleh dibayar dari tabungan, dengan syarat dananya cukup —
-  /// diperiksa **di dalam** transaksi database supaya dua penyimpanan yang
-  /// berjalan berdekatan tidak sama-sama lolos.
+  /// [walletId] and [goalId] cancel each other out: exactly one must be entered.
+  /// Expenses may be paid from savings, provided there are sufficient funds —
+  /// checked **inside** the database transaction so that the two stores are
+  /// Walking close to each other doesn't make them both pass.
   ///
-  /// [id] pada baris yang sedang diubah tidak dihitung sebagai pemakaian saat
-  /// memeriksa sisa dana tabungan: mengubah nominal 30.000 menjadi 60.000 pada
-  /// tabungan 100.000 harus boleh, karena 30.000 milik baris itu sendiri.
-  Future<String> simpan({
+  /// [id] on the row being modified does not count as current usage
+  /// check remaining savings funds: change the nominal value of 30,000 to 60,000 on
+  /// savings of 100,000 should be allowed, because 30,000 belongs to the line itself.
+  Future<String> save({
     String? id,
     required String tipe,
     required int nominal,
@@ -335,7 +335,7 @@ LIMIT ?
     required String categoryId,
     String? catatan,
     required DateTime terjadiPada,
-    String sumber = SumberTransaksi.manual,
+    String sumber = TransactionSource.manual,
   }) async {
     LogDebug.instance.info(
       '[aksi] simpan transaksi $tipe${id == null ? ' baru' : ' (ubah)'}.',
@@ -352,7 +352,7 @@ LIMIT ?
         'Transaksi harus punya tepat satu sumber dana: dompet atau tabungan.',
       );
     }
-    if (goalId != null && tipe != TipeTransaksi.pengeluaran) {
+    if (goalId != null && tipe != TransactionType.expense) {
       throw ArgumentError.value(
         tipe,
         'tipe',
@@ -361,16 +361,16 @@ LIMIT ?
       );
     }
 
-    final sekarang = DateTime.now().millisecondsSinceEpoch;
-    final waktu = terjadiPada.millisecondsSinceEpoch;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final time = terjadiPada.millisecondsSinceEpoch;
 
     return _db.transaction(() async {
       if (goalId != null) {
-        final tersedia = await danaTabungan(goalId, kecualiTransaksi: id);
-        if (nominal > tersedia) {
-          throw DanaTidakCukupFailure(
+        final available = await fundSavings(goalId, exceptTransaction: id);
+        if (nominal > available) {
+          throw FundNotEnoughFailure(
             'Dana tabungan tidak cukup. Tersisa '
-            '${formatRupiah(tersedia)}.',
+            '${formatRupiah(available)}.',
           );
         }
       }
@@ -388,10 +388,10 @@ LIMIT ?
                 goalId: Value(goalId),
                 categoryId: categoryId,
                 catatan: Value(catatan),
-                terjadiPada: waktu,
+                terjadiPada: time,
                 sumber: Value(sumber),
-                dibuatPada: sekarang,
-                diubahPada: sekarang,
+                dibuatPada: now,
+                diubahPada: now,
               ),
             );
         return baru;
@@ -405,21 +405,21 @@ LIMIT ?
           goalId: Value(goalId),
           categoryId: Value(categoryId),
           catatan: Value(catatan),
-          terjadiPada: Value(waktu),
-          diubahPada: Value(sekarang),
+          terjadiPada: Value(time),
+          diubahPada: Value(now),
         ),
       );
       return id;
     });
   }
 
-  /// Dana tabungan yang masih bisa dipakai.
+  /// Savings funds that can still be used.
   ///
-  /// Saldo target = jumlah setoran aktif − pengeluaran yang dibayar dari target
-  /// itu. [kecualiTransaksi] dipakai saat mengubah baris: nominal baris itu
-  /// dianggap belum terpakai sehingga perubahan naik tetap bisa disimpan.
-  Future<int> danaTabungan(String goalId, {String? kecualiTransaksi}) async {
-    final hasil = await _db
+  /// Target balance = active deposit amount − expenses paid from the target
+  /// that. [exceptTransaction] is used when changing a row: the amount of that row
+  /// considered unused so that changes can still be saved.
+  Future<int> fundSavings(String goalId, {String? exceptTransaction}) async {
+    final results = await _db
         .customSelect(
           '''
 SELECT
@@ -433,27 +433,24 @@ SELECT
           variables: [
             Variable<String>(goalId),
             Variable<String>(goalId),
-            Variable<String>(kecualiTransaksi),
-            Variable<String>(kecualiTransaksi),
+            Variable<String>(exceptTransaction),
+            Variable<String>(exceptTransaction),
           ],
           readsFrom: {_db.savingContributions, _db.transactions},
         )
         .getSingle();
-    return hasil.read<int>('tersedia');
+    return results.read<int>('tersedia');
   }
 
-  Future<void> hapus(String id) async {
+  Future<void> delete(String id) async {
     LogDebug.instance.info('[aksi] hapus transaksi.');
-    final sekarang = DateTime.now().millisecondsSinceEpoch;
+    final now = DateTime.now().millisecondsSinceEpoch;
     await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
-      TransactionsCompanion(
-        dihapusPada: Value(sekarang),
-        diubahPada: Value(sekarang),
-      ),
+      TransactionsCompanion(dihapusPada: Value(now), diubahPada: Value(now)),
     );
   }
 
-  Future<String> simpanTransfer({
+  Future<String> saveTransfer({
     String? id,
     required String dariWalletId,
     required String keWalletId,
@@ -464,9 +461,9 @@ SELECT
     LogDebug.instance.info(
       '[aksi] simpan transfer${id == null ? ' baru' : ' (ubah)'}.',
     );
-    // Transfer ke dompet yang sama tidak mengubah saldo apa pun, tetapi
-    // meninggalkan dua baris riwayat yang membingungkan. UI sudah menolaknya;
-    // pemeriksaan di sini menutup jalur lain (impor, kode masa depan).
+    // Transfers to the same wallet do not change any balance, however
+    // leaving behind two confusing lines of history. UI has rejected it;
+    // checking here closes other paths (import, future code).
     if (dariWalletId == keWalletId) {
       throw ArgumentError.value(
         keWalletId,
@@ -482,8 +479,8 @@ SELECT
       );
     }
 
-    final sekarang = DateTime.now().millisecondsSinceEpoch;
-    final waktu = terjadiPada.millisecondsSinceEpoch;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final time = terjadiPada.millisecondsSinceEpoch;
 
     if (id == null) {
       final baru = _uuid.v4();
@@ -496,9 +493,9 @@ SELECT
               keWalletId: keWalletId,
               nominal: nominal,
               catatan: Value(catatan),
-              terjadiPada: waktu,
-              dibuatPada: sekarang,
-              diubahPada: sekarang,
+              terjadiPada: time,
+              dibuatPada: now,
+              diubahPada: now,
             ),
           );
       return baru;
@@ -510,28 +507,28 @@ SELECT
         keWalletId: Value(keWalletId),
         nominal: Value(nominal),
         catatan: Value(catatan),
-        terjadiPada: Value(waktu),
-        diubahPada: Value(sekarang),
+        terjadiPada: Value(time),
+        diubahPada: Value(now),
       ),
     );
     return id;
   }
 
-  /// Tanggal transaksi paling awal, dipakai sebagai batas geser hari.
-  Future<DateTime?> tanggalTerawal() async {
-    final hasil = await _db
+  /// The earliest transaction date is used as a sliding day limit.
+  Future<DateTime?> dateEarliest() async {
+    final results = await _db
         .customSelect(
           'SELECT MIN(terjadi_pada) AS awal FROM transactions WHERE dihapus_pada IS NULL',
           readsFrom: {_db.transactions},
         )
         .getSingle();
-    final nilai = hasil.data['awal'];
+    final nilai = results.data['awal'];
     if (nilai is! int) return null;
     return DateTime.fromMillisecondsSinceEpoch(nilai);
   }
 
-  /// Hapus permanen semua transaksi (reset, bukan soft delete).
-  Future<void> hapusSemua() async {
+  /// Permanently delete all transactions (reset, not soft delete).
+  Future<void> deleteAll() async {
     LogDebug.instance.info('[aksi] hapus semua transaksi.');
     await _db.delete(_db.transactions).go();
     await _db.delete(_db.transfers).go();

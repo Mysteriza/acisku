@@ -10,16 +10,16 @@ import '../../../core/format/format.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
-import '../../../core/widgets/konfirmasi_hapus.dart';
-import '../../../services/ai/asisten_prompt.dart';
-import '../../../services/ai/sumber_ai.dart';
+import '../../../core/widgets/delete_confirmation.dart';
+import '../../../services/ai/ai_source.dart';
+import '../../../services/ai/assistant_prompt.dart';
 import '../../settings/presentation/ai_settings_page.dart';
 import '../domain/chat_message.dart';
 
-/// Percakapan Asisten AI.
+/// Conversational AI Assistant.
 ///
-/// Riwayat hanya di memori: bertahan selama aplikasi terbuka dan hilang saat
-/// aplikasi ditutup, sesuai permintaan pemilik produk.
+/// History only in memory: persists as long as the application is open and disappears when
+/// the application is closed, as requested by the product owner.
 class AssistantPage extends ConsumerStatefulWidget {
   const AssistantPage({super.key});
 
@@ -30,29 +30,29 @@ class AssistantPage extends ConsumerStatefulWidget {
 class _AssistantPageState extends ConsumerState<AssistantPage> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
-  final List<ChatMessage> _pesan = [];
-  bool _sibuk = false;
-  bool _privasiDitampilkan = false;
+  final List<ChatMessage> _message = [];
+  bool _busy = false;
+  bool _privacyShown = false;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_muatPrivasi());
+    unawaited(_loadPrivacy());
   }
 
-  /// Banner privasi hanya muncul sekali. Tanpa ini, kalimat yang sama harus
-  /// ditutup ulang setiap kali halaman dibuka.
-  Future<void> _muatPrivasi() async {
+  /// The privacy banner only appears once. Without this, the same sentence should be
+  /// closes again every time the page is opened.
+  Future<void> _loadPrivacy() async {
     final repo = await ref.read(settingsRepositoryProvider.future);
-    final sudah = await repo.privasiAsistenDibaca();
-    if (!mounted || !sudah) return;
-    setState(() => _privasiDitampilkan = true);
+    final already = await repo.privacyAssistantRead();
+    if (!mounted || !already) return;
+    setState(() => _privacyShown = true);
   }
 
-  Future<void> _tutupPrivasi() async {
-    setState(() => _privasiDitampilkan = true);
+  Future<void> _closePrivacy() async {
+    setState(() => _privacyShown = true);
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setPrivasiAsistenDibaca(true);
+    await repo.setPrivacyAssistantRead(true);
   }
 
   @override
@@ -62,22 +62,22 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     super.dispose();
   }
 
-  Future<Map<String, dynamic>> _konteks() async {
+  Future<Map<String, dynamic>> _ctx() async {
     final db = await ref.read(appDatabaseProvider.future);
-    final saldo = await db.watchSaldoSemua().first;
-    final progres = await (await ref.read(goalRepositoryProvider.future))
-        .watchProgres()
+    final balance = await db.watchBalanceAll().first;
+    final progress = await (await ref.read(goalRepositoryProvider.future))
+        .watchProgress()
         .first;
     final repo = await ref.read(settingsRepositoryProvider.future);
-    final hitungTarget = await repo.sertakanTargetDiTotal();
-    final komponen = susunKomponenSaldo(
-      saldo,
-      progres,
-      sertakanTarget: hitungTarget,
+    final computeTarget = await repo.includeTargetsInTotal();
+    final components = composeComponentsBalance(
+      balance,
+      progress,
+      includeTargets: computeTarget,
     );
-    final hariIni = await db.watchRingkasanHari(DateTime.now()).first;
-    final awalBulan = DateTime(DateTime.now().year, DateTime.now().month);
-    final bulan = await db
+    final dayThis = await db.watchSummaryDay(DateTime.now()).first;
+    final startMonth = DateTime(DateTime.now().year, DateTime.now().month);
+    final month = await db
         .customSelect(
           '''
 SELECT
@@ -88,11 +88,11 @@ WHERE dihapus_pada IS NULL
   AND sumber != 'penyesuaian'
   AND terjadi_pada >= ?
 ''',
-          variables: [Variable.withInt(awalBulan.millisecondsSinceEpoch)],
+          variables: [Variable.withInt(startMonth.millisecondsSinceEpoch)],
         )
         .getSingle();
 
-    final topKategori = await db
+    final topCategory = await db
         .customSelect(
           '''
 SELECT c.nama AS nama, SUM(t.nominal) AS total
@@ -102,11 +102,11 @@ WHERE t.dihapus_pada IS NULL
   AND t.tipe='pengeluaran' AND t.terjadi_pada >= ?
 GROUP BY c.id ORDER BY total DESC LIMIT 5
 ''',
-          variables: [Variable.withInt(awalBulan.millisecondsSinceEpoch)],
+          variables: [Variable.withInt(startMonth.millisecondsSinceEpoch)],
         )
         .get();
 
-    final terakhir = await db.customSelect('''
+    final last = await db.customSelect('''
 SELECT t.tipe, t.nominal, t.catatan, t.terjadi_pada, c.nama AS kategori
 FROM transactions t JOIN categories c ON c.id = t.category_id
 WHERE t.dihapus_pada IS NULL
@@ -115,22 +115,22 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
 ''').get();
 
     return {
-      'tanggal_hari_ini': formatTanggalPanjang(DateTime.now()),
-      'total_saldo': totalKomponenSaldo(komponen),
-      'saldo_per_dompet': {for (final s in saldo) s.nama: s.saldo},
-      'target_dihitung_ke_total': hitungTarget,
-      'saldo_per_target': {for (final p in progres) p.nama: p.terkumpul},
-      'hari_ini': {'pemasukan': hariIni.masuk, 'pengeluaran': hariIni.keluar},
+      'tanggal_hari_ini': formatDateLength(DateTime.now()),
+      'total_saldo': totalComponentsBalance(components),
+      'saldo_per_dompet': {for (final s in balance) s.nama: s.balance},
+      'target_dihitung_ke_total': computeTarget,
+      'saldo_per_target': {for (final p in progress) p.nama: p.collected},
+      'hari_ini': {'pemasukan': dayThis.inflow, 'pengeluaran': dayThis.outflow},
       'bulan_ini': {
-        'pemasukan': bulan.read<int>('masuk'),
-        'pengeluaran': bulan.read<int>('keluar'),
+        'pemasukan': month.read<int>('masuk'),
+        'pengeluaran': month.read<int>('keluar'),
       },
       'kategori_pengeluaran_teratas': [
-        for (final r in topKategori)
+        for (final r in topCategory)
           {'kategori': r.read<String>('nama'), 'total': r.read<int>('total')},
       ],
       'transaksi_terakhir': [
-        for (final r in terakhir)
+        for (final r in last)
           {
             'tipe': r.read<String>('tipe'),
             'nominal': r.read<int>('nominal'),
@@ -144,103 +144,101 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
     };
   }
 
-  Future<void> _kirim() async {
-    final teks = _input.text.trim();
-    if (teks.isEmpty || _sibuk) return;
+  Future<void> _send() async {
+    final text = _input.text.trim();
+    if (text.isEmpty || _busy) return;
 
     setState(() {
-      _pesan.add(ChatMessage.pengguna(teks));
-      _sibuk = true;
+      _message.add(ChatMessage.user(text));
+      _busy = true;
       _input.clear();
     });
-    _gulirKeBawah();
+    _scrollToBottom();
 
     try {
       LogDebug.instance.info('[ai] kirim pertanyaan.');
-      final rotasi = await ref.read(rotasiAiProvider.future);
+      final rotation = await ref.read(rotationAiProvider.future);
 
-      // Sumber AI berputar: kunci yang bermasalah dilewati, sumber berikutnya
-      // dipakai. Jawaban membawa sumbernya supaya layar bisa menyebut siapa
-      // yang menjawab — pengguna berhak tahu data keuangannya dikirim ke mana.
-      final jawaban = await rotasi.tanya(
-        permintaan: PermintaanAi(
-          prompt: teks,
-          riwayat: _pesan.where((p) => !p.gagal).take(20).toList(),
-          systemInstruction: promptSistemAsisten(await _konteks()),
+      // AI source rotates: problematic key skipped, next source
+      // used. Answers bring up the source so the screen can say who
+      // who answered — users have the right to know where their financial data is being sent.
+      final answer = await rotation.ask(
+        request: RequestAi(
+          prompt: text,
+          history: _message.where((p) => !p.failed).take(20).toList(),
+          systemInstruction: promptSystemAssistant(await _ctx()),
           maxToken: 320,
-          suhu: 0.7,
+          temperature: 0.7,
         ),
       );
 
       if (!mounted) return;
-      final sumber = jawaban.sumber;
+      final sumber = answer.sumber;
       LogDebug.instance.info(
-        '[ai] jawaban dari ${sumber?.penyedia.nama ?? 'sumber lama'}.',
+        '[ai] jawaban dari ${sumber?.provider.nama ?? 'sumber lama'}.',
       );
       setState(() {
-        _pesan.add(
-          ChatMessage.asisten(
-            jawaban.teks,
-            penjawab: sumber == null
+        _message.add(
+          ChatMessage.assistant(
+            answer.text,
+            responder: sumber == null
                 ? null
-                : '${sumber.penyedia.nama} · ${sumber.model}',
+                : '${sumber.provider.nama} · ${sumber.model}',
           ),
         );
-        _sibuk = false;
+        _busy = false;
       });
     } on AciskuFailure catch (e) {
-      LogDebug.instance.galat('[ai] gagal', e);
+      LogDebug.instance.error('[ai] gagal', e);
       if (!mounted) return;
       setState(() {
-        _pesan.add(ChatMessage.galat(e.pesan));
-        _sibuk = false;
+        _message.add(ChatMessage.error(e.message));
+        _busy = false;
       });
     }
-    _gulirKeBawah();
+    _scrollToBottom();
   }
 
-  void _gulirKeBawah() {
+  void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
       _scroll.animateTo(
         _scroll.position.maxScrollExtent,
-        duration: Motion.standar,
+        duration: Motion.standard,
         curve: Curves.easeOutCubic,
       );
     });
   }
 
-  /// Menghapus percakapan selalu lewat konfirmasi: riwayat tidak bisa
-  /// dikembalikan, dan salah ketuk tidak boleh menghapusnya diam-diam.
-  Future<void> _hapusPercakapan() async {
-    final yakin = await konfirmasiSederhana(
+  /// Deleting a conversation always goes through confirmation: history is not possible
+  /// returned, and a wrong tap should not delete it silently.
+  Future<void> _deleteConversation() async {
+    final yakin = await confirmSimple(
       context,
-      judul: 'Hapus percakapan?',
-      pesan:
+      title: 'Hapus percakapan?',
+      message:
           'Seluruh riwayat percakapan akan hilang. Catatan keuangan dan saldo '
           'tidak terpengaruh.',
     );
     if (!yakin || !mounted) return;
-    setState(_pesan.clear);
+    setState(_message.clear);
   }
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final kunci = ref.watch(adaKunciAiProvider);
-    // Tombol tambah yang menonjol di bilah navigasi bisa menutupi kolom input,
-    // jadi bagian bawahnya diberi ruang selama papan ketik tertutup. Saat
-    // mengetik, tombol itu disembunyikan oleh kerangka aplikasi.
-    final papanKetikTerbuka = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final ruangBawah = papanKetikTerbuka
-        ? Spacing.md
-        : TombolTambah.ruangKonten;
+    final kunci = ref.watch(availableKeyAiProvider);
+    // A prominent plus button in the navigation bar can cover the input field,
+    // so the bottom is given space as long as the keyboard is closed. Moment
+    // typing, the button is hidden by the application framework.
+    final boardTypeOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final spaceBottom = boardTypeOpen ? Spacing.md : AddButton.spaceContent;
 
-    // Di HP mendatar atau saat papan ketik terbuka, tinggi layar tinggal
-    // sedikit. Baris tetap seperti pengumuman privasi lalu ditumpuk di atas
-    // kolom input sehingga saling menimpa; lebih baik disembunyikan.
-    final ruangSempit =
-        papanKetikTerbuka || MediaQuery.sizeOf(context).height < 460;
+    // On a horizontal cellphone or when the keyboard is open, the screen height remains
+    // little. Fixed rows like privacy announcements then stacked on top
+    // input fields so that they overwrite each other; better hidden.
+    final spaceNarrow =
+        boardTypeOpen || MediaQuery.sizeOf(context).height < 460;
 
     return Scaffold(
       appBar: AppBar(
@@ -248,7 +246,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
         actions: [
           IconButton(
             tooltip: 'Hapus percakapan',
-            onPressed: _pesan.isEmpty ? null : _hapusPercakapan,
+            onPressed: _message.isEmpty ? null : _deleteConversation,
             icon: const Icon(Icons.delete_sweep_outlined),
           ),
         ],
@@ -256,38 +254,38 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
       body: kunci.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => const Center(child: Text('Status AI tidak terbaca.')),
-        data: (adaKunci) {
-          if (!adaKunci) {
-            // Saat HP mendatar tinggi badan tinggal sedikit, sehingga isi
-            // yang terpusat meluber ke bawah dan tertutup tombol tambah di
-            // atas bilah navigasi. Isinya dibuat bisa digulir dan ruang
-            // tombol tetap disisakan di bawah, sama seperti daftar saran.
-            final ukuranLambang = ruangSempit ? 56.0 : 88.0;
+        data: (availableKey) {
+          if (!availableKey) {
+            // When the cellphone is horizontal, there is only a little height left, so fill it up
+            // the central one spills down and is covered by the add on button
+            // top of the navigation bar. The contents are made scrollable and spaceable
+            // the button remains at the bottom, just like the list of suggestions.
+            final sizeSymbol = spaceNarrow ? 56.0 : 88.0;
             return LayoutBuilder(
-              builder: (context, batas) => SingleChildScrollView(
+              builder: (context, limit) => SingleChildScrollView(
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: batas.maxHeight),
+                  constraints: BoxConstraints(minHeight: limit.maxHeight),
                   child: Center(
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(
                         Spacing.xl,
                         Spacing.xl,
                         Spacing.xl,
-                        ruangBawah,
+                        spaceBottom,
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
-                            width: ukuranLambang,
-                            height: ukuranLambang,
+                            width: sizeSymbol,
+                            height: sizeSymbol,
                             decoration: BoxDecoration(
                               color: tema.colorScheme.surfaceContainerHigh,
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
                               Icons.auto_awesome_outlined,
-                              size: ukuranLambang * 0.41,
+                              size: sizeSymbol * 0.41,
                               color: tema.colorScheme.primary,
                             ),
                           ),
@@ -314,10 +312,10 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                                 builder: (_) => const AiSettingsPage(),
                               ),
                             ),
-                            // Tema memberi minimumSize selebar layar; tombol
-                            // ajakan di tengah cukup selebar isinya.
+                            // The theme gives a minimumSize as wide as the screen; button
+                            // the invitation in the middle is quite as wide as the content.
                             style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, Spacing.targetSentuh),
+                              minimumSize: const Size(0, Spacing.targetTouch),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: Spacing.lg,
                               ),
@@ -337,19 +335,19 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
           return Column(
             children: [
               Expanded(
-                child: _pesan.isEmpty
-                    ? _SaranAwal(
-                        onPilih: (teks) {
-                          _input.text = teks;
-                          _kirim();
+                child: _message.isEmpty
+                    ? _SaranStart(
+                        onSelect: (text) {
+                          _input.text = text;
+                          _send();
                         },
                       )
                     : ListView.builder(
                         controller: _scroll,
                         padding: const EdgeInsets.all(Spacing.lg),
-                        itemCount: _pesan.length + (_sibuk ? 1 : 0),
+                        itemCount: _message.length + (_busy ? 1 : 0),
                         itemBuilder: (_, i) {
-                          if (i >= _pesan.length) {
+                          if (i >= _message.length) {
                             return const Padding(
                               padding: EdgeInsets.all(Spacing.md),
                               child: Center(
@@ -363,11 +361,11 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                               ),
                             );
                           }
-                          return _Gelembung(pesan: _pesan[i]);
+                          return _Bubble(message: _message[i]);
                         },
                       ),
               ),
-              if (!_privasiDitampilkan && !ruangSempit)
+              if (!_privacyShown && !spaceNarrow)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
                   child: Row(
@@ -380,7 +378,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                         ),
                       ),
                       TextButton(
-                        onPressed: _tutupPrivasi,
+                        onPressed: _closePrivacy,
                         child: const Text('Tutup'),
                       ),
                     ],
@@ -393,7 +391,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                     Spacing.lg,
                     Spacing.sm,
                     Spacing.lg,
-                    ruangBawah,
+                    spaceBottom,
                   ),
                   child: Row(
                     children: [
@@ -401,7 +399,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                         child: TextField(
                           controller: _input,
                           textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _kirim(),
+                          onSubmitted: (_) => _send(),
                           decoration: const InputDecoration(
                             hintText: 'Tulis pertanyaan soal uangmu',
                           ),
@@ -409,7 +407,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                       ),
                       const SizedBox(width: Spacing.sm),
                       IconButton.filled(
-                        onPressed: _sibuk ? null : _kirim,
+                        onPressed: _busy ? null : _send,
                         icon: const Icon(Icons.send),
                         tooltip: 'Kirim',
                       ),
@@ -425,10 +423,10 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
   }
 }
 
-class _SaranAwal extends StatelessWidget {
-  const _SaranAwal({required this.onPilih});
+class _SaranStart extends StatelessWidget {
+  const _SaranStart({required this.onSelect});
 
-  final ValueChanged<String> onPilih;
+  final ValueChanged<String> onSelect;
 
   static const _saran = [
     'Pengeluaran gue bulan ini berapa?',
@@ -439,12 +437,12 @@ class _SaranAwal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    // Terpusat saat ada ruang, bisa digulir saat papan ketik mengambil tinggi
-    // layar — tanpa ini, saran bawaan meluber di layar pendek.
+    // Centered when there is space, scrollable when the keyboard takes height
+    // screen — without this, the built-in suggestions spill over the short screen.
     return LayoutBuilder(
-      builder: (context, batas) => SingleChildScrollView(
+      builder: (context, limit) => SingleChildScrollView(
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: batas.maxHeight),
+          constraints: BoxConstraints(minHeight: limit.maxHeight),
           child: Center(
             child: Padding(
               padding: const EdgeInsets.all(Spacing.xl),
@@ -467,7 +465,7 @@ class _SaranAwal extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(bottom: Spacing.sm),
                       child: OutlinedButton(
-                        onPressed: () => onPilih(s),
+                        onPressed: () => onSelect(s),
                         child: Text(s),
                       ),
                     ),
@@ -481,18 +479,18 @@ class _SaranAwal extends StatelessWidget {
   }
 }
 
-class _Gelembung extends StatelessWidget {
-  const _Gelembung({required this.pesan});
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.message});
 
-  final ChatMessage pesan;
+  final ChatMessage message;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final dariSaya = pesan.dariPengguna;
-    final penjawab = pesan.penjawab;
+    final fromSaya = message.fromUser;
+    final responder = message.responder;
 
-    final gelembung = Container(
+    final bubble = Container(
       padding: const EdgeInsets.symmetric(
         horizontal: Spacing.md,
         vertical: Spacing.sm,
@@ -501,22 +499,22 @@ class _Gelembung extends StatelessWidget {
         maxWidth: MediaQuery.of(context).size.width * 0.82,
       ),
       decoration: BoxDecoration(
-        color: pesan.gagal
+        color: message.failed
             ? tema.colorScheme.errorContainer
-            : dariSaya
+            : fromSaya
             ? tema.colorScheme.primary
             : tema.colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(Radii.kartu),
-        border: dariSaya || pesan.gagal
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: fromSaya || message.failed
             ? null
             : Border.all(color: tema.colorScheme.outline),
       ),
       child: Text(
-        pesan.teks,
+        message.text,
         style: tema.textTheme.bodyMedium?.copyWith(
-          color: dariSaya
+          color: fromSaya
               ? tema.colorScheme.onPrimary
-              : pesan.gagal
+              : message.failed
               ? tema.colorScheme.onErrorContainer
               : tema.colorScheme.onSurface,
         ),
@@ -524,17 +522,17 @@ class _Gelembung extends StatelessWidget {
     );
 
     return Align(
-      alignment: dariSaya ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: fromSaya ? Alignment.centerRight : Alignment.centerLeft,
       child: Padding(
         padding: const EdgeInsets.only(bottom: Spacing.sm),
-        // Penyebut sumber diletakkan di atas gelembung, bukan di dalamnya:
-        // kalau menyatu, pengguna mengira penyedia ikut "berbicara".
+        // The source denominator is placed above the bubble, not inside it:
+        // if combined, the user thinks the provider is "talking" too.
         child: Column(
-          crossAxisAlignment: dariSaya
+          crossAxisAlignment: fromSaya
               ? CrossAxisAlignment.end
               : CrossAxisAlignment.start,
           children: [
-            if (penjawab != null) ...[
+            if (responder != null) ...[
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -545,7 +543,7 @@ class _Gelembung extends StatelessWidget {
                   ),
                   const SizedBox(width: Spacing.xs),
                   Text(
-                    penjawab,
+                    responder,
                     style: tema.textTheme.bodySmall?.copyWith(
                       color: tema.colorScheme.onSurfaceVariant,
                     ),
@@ -554,7 +552,7 @@ class _Gelembung extends StatelessWidget {
               ),
               const SizedBox(height: Spacing.xs),
             ],
-            gelembung,
+            bubble,
           ],
         ),
       ),

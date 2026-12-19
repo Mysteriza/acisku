@@ -14,55 +14,55 @@ import 'services/widget_bridge/home_widget_service.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Mode debugging dibaca paling awal supaya galat saat pembukaan aplikasi
-  // ikut tercatat, bukan hanya kejadian setelah database terbuka.
+  // Debugging mode is read first so that errors occur when opening the application
+  // also recorded, not just events after the database is open.
   final log = LogDebug.instance;
-  await log.muat();
-  _pasangPenangkapGalat(log);
+  await log.load();
+  _installCatcherError(log);
   log.info('Aplikasi dibuka.');
 
-  // Tidak ditunggu: layar kunci harus tampil pada frame pertama. Formatter
-  // tanggal Indonesia hanya dipakai setelah layar terbuka.
+  // No wait: the lock screen should appear on the first frame. Formatter
+  // Indonesian date is only used after the screen is open.
   unawaited(initializeDateFormatting(kLocaleId));
 
-  // Pengingat yang diketuk harus mendarat di formulir catat, bukan Beranda.
-  // Detail peluncuran hanya dilaporkan sekali, jadi dibaca sebelum layar
-  // pertama; init ini belum memuat data zona waktu. Kegagalan di sini tidak
-  // boleh menahan aplikasi dibuka.
+  // Tapping reminders should land in the notes form, not Home.
+  // Launch details are only reported once, so they are read before the screen
+  // first; This init doesn't load timezone data yet. Failure here is not
+  // can hold the application open.
   try {
-    await NotificationService().siapkan();
-  } on Object catch (galat, jejak) {
-    log.galat('Notifikasi gagal disiapkan', galat, jejak);
+    await NotificationService().prepare();
+  } on Object catch (error, trace) {
+    log.error('Notifikasi gagal disiapkan', error, trace);
   }
 
   runApp(const ProviderScope(child: AciskuApp()));
 
-  // Widget layar utama hanya perlu disiapkan setelah frame pertama tampil,
-  // supaya tidak ada panggilan platform yang menahan pembukaan aplikasi.
+  // The home screen widget only needs to be set up after the first frame appears,
+  // so that there are no platform calls holding up the application.
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    unawaited(HomeWidgetService.siapkan());
+    unawaited(HomeWidgetService.prepare());
   });
 }
 
-/// Meneruskan galat yang tidak tertangani ke `debug.log`.
+/// Forwards unhandled errors to `debug.log`.
 ///
-/// Perilaku bawaan Flutter (cetak ke konsol) tetap berjalan lewat
-/// [galatBawaan], jadi tidak ada informasi yang hilang saat mode debugging
-/// mati.
-void _pasangPenangkapGalat(LogDebug log) {
-  final galatBawaan = FlutterError.onError;
+/// Flutter's default behavior (print to console) still works through
+/// [DefaultError], so no information is lost in debugging mode
+/// dead.
+void _installCatcherError(LogDebug log) {
+  final errorDefault = FlutterError.onError;
 
   FlutterError.onError = (detail) {
-    log.galat(
+    log.error(
       'Galat kerangka: ${detail.library}',
       detail.exception,
       detail.stack,
     );
-    galatBawaan?.call(detail);
+    errorDefault?.call(detail);
   };
 
-  PlatformDispatcher.instance.onError = (kesalahan, jejak) {
-    log.galat('Galat tak tertangani', kesalahan, jejak);
+  PlatformDispatcher.instance.onError = (error, trace) {
+    log.error('Galat tak tertangani', error, trace);
     return false;
   };
 }

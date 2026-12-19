@@ -6,42 +6,42 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
-/// Setiap commit SQLite membayar fsync pada mode jurnal bawaan. WAL memisahkan
-/// pembaca dari penulis, dan `synchronous = NORMAL` menghapus fsync kedua.
+/// Each SQLite commit pays fsync in the built-in journal mode. WAL separates
+/// reader from the writer, and `synchronous = NORMAL` removes the second fsync.
 ///
-/// Uji ini menjalankan daftar PRAGMA yang sama dengan yang dipakai aplikasi
-/// pada database sungguhan, lalu memeriksa keadaan yang benar-benar berlaku —
-/// bukan hanya bahwa teksnya ada di dalam daftar.
+/// This test runs the same PRAGMA list that the application uses
+/// on a real database, then checking the state that actually applies —
+/// not just that the text is in the list.
 void main() {
   test('daftar PRAGMA membawa key, WAL, dan synchronous NORMAL', () {
-    final daftar = pragmaAwal(formatPragmaKey('00'));
-    expect(daftar, contains('PRAGMA journal_mode = WAL;'));
-    expect(daftar, contains('PRAGMA synchronous = NORMAL;'));
-    // Kunci wajib berbentuk string berkutip berisi literal hex; tanpa kutip,
-    // PRAGMA-nya syntax error (dan itulah yang dulu terjadi).
-    expect(daftar.first, '''PRAGMA key = "x'00'";''');
+    final list = pragmaStart(formatPragmaKey('00'));
+    expect(list, contains('PRAGMA journal_mode = WAL;'));
+    expect(list, contains('PRAGMA synchronous = NORMAL;'));
+    // The key must be a quoted string containing hex literals; without quotes,
+    // The PRAGMA syntax error (and that's what used to happen).
+    expect(list.first, '''PRAGMA key = "x'00'";''');
   });
 
   test('WAL benar-benar aktif setelah PRAGMA dijalankan', () async {
     final dir = await Directory.systemTemp.createTemp('acisku_pragma');
-    final berkas = p.join(dir.path, 'uji.db');
+    final file = p.join(dir.path, 'uji.db');
 
-    final db = sqlite3.open(berkas);
+    final db = sqlite3.open(file);
     addTearDown(() {
       db.close();
       try {
         dir.deleteSync(recursive: true);
       } on Object {
-        // Berkas sementara yang tertinggal tidak menggagalkan uji.
+        // Lingering temporary files do not fail the test.
       }
     });
 
-    for (final sql in pragmaAwal(formatPragmaKey('00'))) {
+    for (final sql in pragmaStart(formatPragmaKey('00'))) {
       db.execute(sql);
     }
 
     final mode = db.select('PRAGMA journal_mode');
-    final sinkron = db.select('PRAGMA synchronous');
+    final sync = db.select('PRAGMA synchronous');
 
     expect(
       (mode.single.values.first as String).toLowerCase(),
@@ -50,15 +50,15 @@ void main() {
     );
     expect(
       // 1 = NORMAL.
-      sinkron.single.values.first,
+      sync.single.values.first,
       1,
       reason: 'synchronous harus NORMAL, bukan FULL (2)',
     );
 
-    // WAL baru membuat berkas pendamping setelah ada penulisan; kehadirannya
-    // membuktikan jalur tulis memang melewati WAL, bukan jurnal bawaan.
+    // WAL only creates accompanying files after writing; his presence
+    // proves the write path does go through WAL, not the default journal.
     db.execute('CREATE TABLE uji (nilai INTEGER)');
     db.execute('INSERT INTO uji VALUES (1)');
-    expect(File('$berkas-wal').existsSync(), isTrue);
+    expect(File('$file-wal').existsSync(), isTrue);
   });
 }

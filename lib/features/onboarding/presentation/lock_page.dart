@@ -3,23 +3,23 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/backup/cadangan_kripto.dart';
+import '../../../core/backup/backup_crypto.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/app_lock_controller.dart';
-import '../../../core/security/kunci_cadangan.dart';
+import '../../../core/security/backup_key.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/pin_pad.dart';
 
-/// Layar kunci. Dirender pada frame pertama, tanpa splash.
+/// Lock screen. Rendered on the first frame, without splash.
 ///
-/// Sidik jari adalah cara utama: dialog diminta **sekali** secara otomatis,
-/// setelah jeda singkat agar transisi ke layar kunci selesai dulu. Setelah itu
-/// dialog hanya muncul bila pengguna menekan tombolnya sendiri — dengan begitu
-/// menutup dialog tidak pernah memicu dialog baru.
+/// Fingerprinting is the main way: dialogue is requested **once** automatically,
+/// after a short pause for the transition to the lock screen to complete first. After that
+/// the dialog only appears when the user presses the button itself — that way
+/// closing a dialog never triggers a new dialog.
 class LockPage extends ConsumerStatefulWidget {
-  const LockPage({super.key, required this.onTerbuka});
+  const LockPage({super.key, required this.onOpen});
 
-  final VoidCallback onTerbuka;
+  final VoidCallback onOpen;
 
   @override
   ConsumerState<LockPage> createState() => _LockPageState();
@@ -27,35 +27,35 @@ class LockPage extends ConsumerStatefulWidget {
 
 class _LockPageState extends ConsumerState<LockPage>
     with WidgetsBindingObserver {
-  static const int panjangPin = 6;
+  static const int lengthPin = 6;
 
-  /// Jeda singkat setelah aplikasi benar-benar di depan, supaya dialog
-  /// biometrik tidak diminta saat transisi layar masih berjalan.
-  static const Duration _jedaOtomatis = Duration(milliseconds: 700);
+  /// A short pause after the application is completely up front, to allow for dialogue
+  /// biometrics are not requested while the screen transition is still in progress.
+  static const Duration _pauseAutomatically = Duration(milliseconds: 700);
 
   String _pin = '';
-  String? _galat;
-  bool _sibuk = false;
-  int _sisaDetik = 0;
+  String? _error;
+  bool _busy = false;
+  int _remainingSecond = 0;
   Timer? _timer;
 
-  /// Sidik jari siap dipakai (diaktifkan di pengaturan + perangkat mendukung).
-  bool _biometrikSiap = false;
+  /// Fingerprint ready to use (enabled in settings + device supports).
+  bool _biometricReady = false;
 
-  /// Sedang menampilkan dialog. Mencegah dua permintaan sekaligus, dan selalu
-  /// dikembalikan ke `false` agar tombol tidak pernah "mati" permanen.
-  bool _meminta = false;
+  /// Is showing dialogue. Prevent two requests at once, and always
+  /// returned to `false` so the button never goes "off" permanently.
+  bool _requesting = false;
 
-  /// Percobaan otomatis hanya sekali per sesi kunci.
-  bool _otomatisDipakai = false;
+  /// Automatic retry only once per key session.
+  bool _automaticallyUsed = false;
 
-  bool _terbuka = false;
+  bool _open = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _mulai());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
   @override
@@ -65,208 +65,206 @@ class _LockPageState extends ConsumerState<LockPage>
     super.dispose();
   }
 
-  /// Percobaan otomatis menunggu aplikasi benar-benar di depan.
+  /// Automated trials wait for the application to be completely up front.
   ///
-  /// Saat aplikasi dibuka, animasi sistem bisa masih berjalan; meminta sidik
-  /// jari saat itu membuat dialognya langsung ditutup OS. Pemintaannya ditunda
-  /// sebentar dan tetap dijaga `_otomatisDipakai`, jadi tidak bisa berulang.
+  /// When the application is opened, the system animation may still be running; ask for fingerprints
+  /// finger at that time makes the OS immediately close the dialog. The request was postponed
+  /// for a while and keep it `_otomatisDipakai`, so it can't be repeated.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted && !_terbuka) {
-      unawaited(_cobaBiometrikTertunda());
+    if (state == AppLifecycleState.resumed && mounted && !_open) {
+      unawaited(_tryBiometricDelayed());
     }
   }
 
-  /// Minta sidik jari sekali setelah aplikasi stabil di depan.
-  Future<void> _cobaBiometrikTertunda() async {
-    await Future<void>.delayed(_jedaOtomatis);
-    if (!mounted || _terbuka) return;
-    await _cobaBiometrik(otomatis: true);
+  /// Request fingerprint once once app is stable on front.
+  Future<void> _tryBiometricDelayed() async {
+    await Future<void>.delayed(_pauseAutomatically);
+    if (!mounted || _open) return;
+    await _tryBiometric(automatically: true);
   }
 
-  /// `true` bila aplikasi sedang di depan dan benar-benar terlihat.
-  bool get _diDepan {
+  /// `true` when the application is in front and completely visible.
+  bool get _inFront {
     final status = WidgetsBinding.instance.lifecycleState;
     return status == null || status == AppLifecycleState.resumed;
   }
 
-  Future<void> _mulai() async {
-    final sisa = await ref.read(pinHasherProvider).sisaTerkunci();
-    if (sisa > Duration.zero) _mulaiHitung(sisa.inSeconds);
+  Future<void> _start() async {
+    final remaining = await ref.read(pinHasherProvider).remainingLocked();
+    if (remaining > Duration.zero) _startCompute(remaining.inSeconds);
 
-    if (!await _siapkanBiometrik()) return;
+    if (!await _prepareBiometric()) return;
 
-    // Bila sudah di depan sekarang, tunggu sebentar lalu minta sekali. Bila
-    // belum, `didChangeAppLifecycleState` yang akan memicunya setelah layar
-    // benar-benar aktif.
-    await Future<void>.delayed(_jedaOtomatis);
-    if (!mounted || _terbuka) return;
-    await _cobaBiometrik(otomatis: true);
+    // If you are in front now, wait a moment and then ask once. When
+    // not yet, `didChangeAppLifecycleState` that will trigger it after the screen
+    // really active.
+    await Future<void>.delayed(_pauseAutomatically);
+    if (!mounted || _open) return;
+    await _tryBiometric(automatically: true);
   }
 
-  void _mulaiHitung(int detik) {
+  void _startCompute(int second) {
     _timer?.cancel();
-    setState(() => _sisaDetik = detik);
+    setState(() => _remainingSecond = second);
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
-      if (_sisaDetik <= 1) {
+      if (_remainingSecond <= 1) {
         t.cancel();
         setState(() {
-          _sisaDetik = 0;
-          _galat = null;
+          _remainingSecond = 0;
+          _error = null;
         });
       } else {
-        setState(() => _sisaDetik--);
+        setState(() => _remainingSecond--);
       }
     });
   }
 
-  Future<bool> _siapkanBiometrik() async {
-    final pengaturan = await ref.read(settingsRepositoryProvider.future);
-    if (!await pengaturan.biometrikAktif()) return false;
-    if (!await ref.read(biometricServiceProvider).tersedia()) return false;
-    if (mounted && !_biometrikSiap) setState(() => _biometrikSiap = true);
+  Future<bool> _prepareBiometric() async {
+    final settings = await ref.read(settingsRepositoryProvider.future);
+    if (!await settings.biometricActive()) return false;
+    if (!await ref.read(biometricServiceProvider).available()) return false;
+    if (mounted && !_biometricReady) setState(() => _biometricReady = true);
     return true;
   }
 
-  Future<void> _cobaBiometrik({bool otomatis = false}) async {
-    if (_meminta || _terbuka) return;
-    if (_sibuk || _sisaDetik > 0) return;
+  Future<void> _tryBiometric({bool automatically = false}) async {
+    if (_requesting || _open) return;
+    if (_busy || _remainingSecond > 0) return;
 
-    if (otomatis) {
-      if (_otomatisDipakai) return;
-      // Dialog sidik jari yang diminta saat aplikasi belum di depan akan
-      // langsung ditutup sistem, lalu pengguna harus memindai dua kali.
-      // Percobaan otomatis menunggu sampai benar-benar terlihat.
-      if (!_diDepan) return;
-      _otomatisDipakai = true;
+    if (automatically) {
+      if (_automaticallyUsed) return;
+      // The fingerprint dialog requested when the application is not yet in front will be
+      // the system immediately closes, then the user has to scan twice.
+      // The autotest waits until it is actually visible.
+      if (!_inFront) return;
+      _automaticallyUsed = true;
     }
 
-    if (!_biometrikSiap && !await _siapkanBiometrik()) return;
+    if (!_biometricReady && !await _prepareBiometric()) return;
 
-    _meminta = true;
-    final layanan = ref.read(biometricServiceProvider);
-    var berhasil = false;
+    _requesting = true;
+    final service = ref.read(biometricServiceProvider);
+    var success = false;
     try {
-      berhasil = await layanan.minta();
+      success = await service.request();
     } finally {
-      _meminta = false;
+      _requesting = false;
     }
 
     if (!mounted) return;
-    if (berhasil) {
-      _terbuka = true;
-      await ref.read(pinHasherProvider).resetGagal();
-      widget.onTerbuka();
+    if (success) {
+      _open = true;
+      await ref.read(pinHasherProvider).resetFailed();
+      widget.onOpen();
       return;
     }
 
-    // Hanya kegagalan teknis yang diberitahukan; pengguna yang menutup dialog
-    // sendiri cukup melanjutkan dengan PIN tanpa pesan.
-    final pesan = layanan.pesanGalat;
-    if (pesan != null && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$pesan Pakai PIN di bawah.')));
+    // Only technical failures are notified; user who closes the dialog
+    // yourself, just continue with the PIN without a message.
+    final message = service.messageError;
+    if (message != null && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$message Pakai PIN di bawah.')));
     }
   }
 
-  /// Menyiapkan kunci cadangan dari hash PIN yang tersimpan.
+  /// Prepare a backup key from a stored PIN hash.
   ///
-  /// Hash-nya sudah ada di Keystore, jadi turunannya lewat HKDF saja — tidak
-  /// ada Argon2id yang harus dijalankan ulang dan PIN tidak perlu diingat lagi
-  /// saat mencadangkan.
-  Future<void> _simpanKunciCadangan() async {
-    final bahan = await ref.read(pinHasherProvider).bahanCadangan();
+  /// The hash is already in Keystore, so just deriving it via HKDF — no
+  /// there is Argon2id which must be re-run and the PIN no longer needs to be remembered
+  /// when backing up.
+  Future<void> _saveBackupKey() async {
+    final bahan = await ref.read(pinHasherProvider).bahanBackup();
     if (bahan == null) return;
-    final kunci = await KunciCadangan.dariHashPin(
-      bahan.hash,
-      pinSalt: bahan.salt,
-    );
+    final kunci = await BackupKey.fromHashPin(bahan.hash, pinSalt: bahan.salt);
     if (!mounted) return;
-    ref.read(kunciCadanganProvider.notifier).simpan(kunci);
+    ref.read(backupKeyProvider.notifier).save(kunci);
   }
 
-  Future<void> _ketik(String digit) async {
-    if (_sibuk || _sisaDetik > 0) return;
-    if (_pin.length >= panjangPin) return;
+  Future<void> _type(String digit) async {
+    if (_busy || _remainingSecond > 0) return;
+    if (_pin.length >= lengthPin) return;
 
     final baru = '$_pin$digit';
     setState(() {
       _pin = baru;
-      _galat = null;
+      _error = null;
     });
 
-    if (baru.length == panjangPin) await _periksa(baru);
+    if (baru.length == lengthPin) await _check(baru);
   }
 
-  void _hapus() {
-    if (_sibuk || _pin.isEmpty) return;
+  void _delete() {
+    if (_busy || _pin.isEmpty) return;
     setState(() => _pin = _pin.substring(0, _pin.length - 1));
   }
 
-  Future<void> _periksa(String pin) async {
-    setState(() => _sibuk = true);
+  Future<void> _check(String pin) async {
+    setState(() => _busy = true);
     final hasher = ref.read(pinHasherProvider);
-    final cocok = await hasher.verify(pin);
+    final suitable = await hasher.verify(pin);
 
     if (!mounted) return;
 
-    if (cocok) {
-      _terbuka = true;
-      await hasher.resetGagal();
-      // Kunci cadangan disiapkan dari hash PIN yang tersimpan, supaya
-      // mencadangkan tidak perlu meminta PIN lagi selama sesi ini. Disiapkan
-      // SEBELUM halaman ini ditutup: setelah `onTerbuka` layar kunci dibuang,
-      // jadi `ref` sudah tidak sah lagi.
-      await _simpanKunciCadangan();
-      widget.onTerbuka();
+    if (suitable) {
+      _open = true;
+      await hasher.resetFailed();
+      // The backup key is prepared from the stored PIN hash, so that
+      // backing up no need to ask for the PIN again during this session. Prepared
+      // BEFORE this page is closed: after `onTerbuka` lock screen is removed,
+      // so `ref` is no longer valid.
+      await _saveBackupKey();
+      widget.onOpen();
       return;
     }
 
-    final jeda = await hasher.catatGagal();
+    final pause = await hasher.recordFailed();
     if (!mounted) return;
     setState(() {
       _pin = '';
-      _sibuk = false;
-      _galat = jeda > 0
-          ? 'Terlalu banyak percobaan. Tunggu $jeda detik.'
+      _busy = false;
+      _error = pause > 0
+          ? 'Terlalu banyak percobaan. Tunggu $pause detik.'
           : 'PIN salah. Coba lagi.';
     });
-    if (jeda > 0) _mulaiHitung(jeda);
+    if (pause > 0) _startCompute(pause);
   }
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
 
-    // Keluar dari aplikasi hanya diizinkan dari Beranda (dengan konfirmasi),
-    // jadi tombol kembali di layar kunci tidak menutup aplikasi.
+    // Exiting the app is only permitted from Home (with confirmation),
+    // so the back button on the lock screen doesn't close the app.
     return PopScope(
       canPop: false,
       child: Scaffold(
         body: SafeArea(
           child: LayoutBuilder(
-            builder: (context, batas) {
-              // Saat HP diputar mendatar, tinggi layar hanya ~390 dp. Logo dan
-              // jarak besar membuat baris angka terbawah keluar layar, jadi
-              // dalam mode ini tampilan dipadatkan.
-              final pendek = batas.maxHeight < 560;
+            builder: (context, limit) {
+              // When the cellphone is rotated horizontally, the screen height is only ~390 dp. Logos and
+              // large gaps make the bottom row of numbers go off the screen, so
+              // in this mode the display is compressed.
+              final short = limit.maxHeight < 560;
 
               return Center(
                 child: SingleChildScrollView(
-                  // Ruang bawah ekstra di mode mendatar: baris angka terakhir
-                  // kalau tidak diberi jarak akan tertutup bilah navigasi
-                  // gestur yang mengambang di tepi bawah layar.
+                  // Extra bottom space in landscape mode: last row of numbers
+                  // If there is no spacing, the navigation bar will be closed
+                  // floating gesture at the bottom edge of the screen.
                   padding: EdgeInsets.fromLTRB(
                     Spacing.lg,
                     Spacing.lg,
                     Spacing.lg,
-                    pendek ? Spacing.xxl : Spacing.lg,
+                    short ? Spacing.xxl : Spacing.lg,
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (!pendek) ...[
+                      if (!short) ...[
                         Image.asset(
                           'assets/branding/logo.png',
                           width: 64,
@@ -277,25 +275,25 @@ class _LockPageState extends ConsumerState<LockPage>
                       Text('Masukkan PIN', style: tema.textTheme.headlineSmall),
                       const SizedBox(height: Spacing.xs),
                       Text(
-                        _sisaDetik > 0
-                            ? 'Coba lagi dalam $_sisaDetik detik'
+                        _remainingSecond > 0
+                            ? 'Coba lagi dalam $_remainingSecond detik'
                             : 'Acisku terkunci',
                         style: tema.textTheme.bodySmall,
                       ),
-                      SizedBox(height: pendek ? Spacing.sm : Spacing.xl),
+                      SizedBox(height: short ? Spacing.sm : Spacing.xl),
                       PinPad(
-                        panjang: panjangPin,
-                        terisi: _pin.length,
-                        galat: _galat,
-                        nonaktif: _sibuk || _sisaDetik > 0,
-                        ukuranTombol: pendek ? 48 : 72,
-                        padat: pendek,
-                        onKetik: _ketik,
-                        onHapus: _hapus,
-                        // Tombol sidik jari menempati slot kosong di kiri angka
-                        // 0, jadi tidak ada ruang terbuang di papan angka.
-                        onBiometrik: _biometrikSiap && !_sibuk
-                            ? () => _cobaBiometrik()
+                        length: lengthPin,
+                        filled: _pin.length,
+                        error: _error,
+                        disabled: _busy || _remainingSecond > 0,
+                        sizeButton: short ? 48 : 72,
+                        dense: short,
+                        onType: _type,
+                        onDelete: _delete,
+                        // The fingerprint button occupies the empty slot to the left of the numbers
+                        // 0, so there is no wasted space on the number pad.
+                        onBiometric: _biometricReady && !_busy
+                            ? () => _tryBiometric()
                             : null,
                       ),
                     ],

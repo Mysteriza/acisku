@@ -6,128 +6,128 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/format/format.dart';
-import '../../core/settings/pengingat.dart';
+import '../../core/settings/reminder.dart';
 
-/// Saldo satu dompet untuk badan notifikasi ringkasan.
-typedef SaldoRingkasan = ({String nama, int saldo});
+/// One wallet balance for summary notification body.
+typedef BalanceSummary = ({String nama, int balance});
 
-/// Teks ringkasan: satu baris per dompet, lalu totalnya.
-String teksRingkasanSaldo(List<SaldoRingkasan> saldo) {
-  final total = saldo.fold<int>(0, (jumlah, baris) => jumlah + baris.saldo);
-  if (saldo.isEmpty) {
+/// Summary text: one line per wallet, then the total.
+String balanceSummaryText(List<BalanceSummary> balance) {
+  final total = balance.fold<int>(0, (amount, row) => amount + row.balance);
+  if (balance.isEmpty) {
     return 'Belum ada dompet. Total: ${formatRupiah(total)}';
   }
   return [
-    for (final baris in saldo) '${baris.nama}: ${formatRupiah(baris.saldo)}',
+    for (final row in balance) '${row.nama}: ${formatRupiah(row.balance)}',
     'Total: ${formatRupiah(total)}',
   ].join('\n');
 }
 
-/// Pengingat harian. Jumlahnya mengikuti daftar yang dibuat pengguna.
+/// Daily reminder. The numbers follow user-generated lists.
 class NotificationService {
   NotificationService({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
 
-  /// Id notifikasi pengingat memakai rentang tetap supaya mudah dibatalkan
-  /// seluruhnya sebelum menyusun jadwal baru.
-  static const int _idAwal = 1001;
-  static const int _idAkhir = 1100;
+  /// Reminder notification id uses a fixed range so it's easy to cancel
+  /// completely before drawing up a new schedule.
+  static const int _idStart = 1001;
+  static const int _idEnd = 1100;
   static const String _kanal = 'acisku_pengingat';
 
-  /// Id tetap untuk ringkasan saldo malam; di luar rentang pengingat.
-  static const int idRingkasanMalam = 900;
-  static const String _kanalRingkasan = 'acisku_ringkasan';
+  /// Fixed ID for nightly balance summary; outside the reminder range.
+  static const int idSummaryNight = 900;
+  static const String _kanalSummary = 'acisku_ringkasan';
 
-  /// Payload notifikasi pengingat: ketukannya membuka formulir catat.
-  static const String aksiTambah = 'tambah';
+  /// Reminder notification payload: tapping it opens the notes form.
+  static const String actionAdd = 'tambah';
 
-  /// Ketukan yang datang saat aplikasi sudah berjalan.
-  static final StreamController<String> _ketukan =
+  /// The knock that comes when the application is already running.
+  static final StreamController<String> _knock =
       StreamController<String>.broadcast();
 
-  /// Ketukan notifikasi yang belum dikerjakan.
+  /// Undone notification taps.
   ///
-  /// Disimpan di memori supaya ketukan tidak hilang saat aplikasi sempat
-  /// terkunci: kerangka aplikasi dibuang ketika kunci, lalu dibentuk ulang
-  /// setelah PIN benar dan membaca aksi yang sama.
-  static String? _aksiTertunda;
+  /// Stored in memory so the tap doesn't disappear when the application has time
+  /// locked: the application framework is discarded upon lock, then rebuilt
+  /// after the PIN is correct and reading the same action.
+  static String? _actionDelayed;
 
-  static Stream<String> get ketukan => _ketukan.stream;
+  static Stream<String> get knock => _knock.stream;
 
-  /// Aksi yang menunggu dikerjakan, atau `null` bila tidak ada.
-  static String? aksiMenunggu() => _aksiTertunda;
+  /// Actions waiting to be performed, or `null` if none exist.
+  static String? actionWaiting() => _actionDelayed;
 
-  /// Menandai aksi sudah dikerjakan sehingga tidak diulang.
-  static void selesaikanAksi() => _aksiTertunda = null;
+  /// Mark actions as done so they are not repeated.
+  static void finishAction() => _actionDelayed = null;
 
-  static String? _aksiDariPayload(String? payload) =>
-      payload == aksiTambah ? aksiTambah : null;
+  static String? _actionFromPayload(String? payload) =>
+      payload == actionAdd ? actionAdd : null;
 
-  bool _siap = false;
-  bool _zonaSiap = false;
+  bool _ready = false;
+  bool _zonaReady = false;
 
-  /// Menyiapkan plugin dan membaca ketukan yang membuka aplikasi.
+  /// Setting up the plugin and reading the tap that opens the app.
   ///
-  /// Dipanggil sejak `main()`: detail peluncuran hanya dilaporkan sekali, jadi
-  /// harus dibaca sebelum layar pertama tampil. Data zona waktu belum disentuh
-  /// di sini — itu baru dibutuhkan saat pengingat dijadwalkan.
-  Future<void> siapkan() async {
-    if (_siap) return;
+  /// Called since `main()`: launch details are only reported once, so
+  /// must be read before the first screen appears. Time zone data has not been touched
+  /// here — it's only needed when the reminder is scheduled.
+  Future<void> prepare() async {
+    if (_ready) return;
 
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     await _plugin.initialize(
       settings: const InitializationSettings(android: android),
-      onDidReceiveNotificationResponse: (respons) {
-        final aksi = _aksiDariPayload(respons.payload);
-        if (aksi == null) return;
-        _aksiTertunda = aksi;
-        _ketukan.add(aksi);
+      onDidReceiveNotificationResponse: (response) {
+        final action = _actionFromPayload(response.payload);
+        if (action == null) return;
+        _actionDelayed = action;
+        _knock.add(action);
       },
     );
 
     try {
-      final peluncuran = await _plugin.getNotificationAppLaunchDetails();
-      if (peluncuran?.didNotificationLaunchApp ?? false) {
-        final aksi = _aksiDariPayload(
-          peluncuran?.notificationResponse?.payload,
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp ?? false) {
+        final action = _actionFromPayload(
+          launch?.notificationResponse?.payload,
         );
-        if (aksi != null) _aksiTertunda = aksi;
+        if (action != null) _actionDelayed = action;
       }
     } on Object {
-      // Tanpa detail peluncuran aplikasi tetap jalan; paling jauh pengingat
-      // yang diketuk hanya membuka Beranda seperti biasa.
+      // Without details the application launch continues; most distant reminder
+      // tapping just opens Home as usual.
     }
 
-    _siap = true;
+    _ready = true;
   }
 
-  /// Data zona waktu hanya dibutuhkan saat menyusun jadwal, bukan saat aplikasi
-  /// dibuka — memuatnya lebih awal menunda layar pertama tanpa manfaat.
-  Future<void> _siapkanZona() async {
-    if (_zonaSiap) return;
+  /// Time zone data is only needed when creating a schedule, not during the application
+  /// opened — loading it early delays the first screen for no benefit.
+  Future<void> _prepareZona() async {
+    if (_zonaReady) return;
 
     tzdata.initializeTimeZones();
-    // Zona waktu diambil dari perangkat. Dokumentasi `timezone` menyatakan
-    // paket itu tidak bisa membaca zona perangkat sendiri dan menyarankan
-    // `flutter_timezone`; mematok "Asia/Jakarta" membuat pengingat berbunyi
-    // pada jam yang salah begitu pengguna berada di zona lain.
-    tz.setLocalLocation(tz.getLocation(await _namaZonaPerangkat()));
-    _zonaSiap = true;
+    // The time zone is taken from the device. `timezone` documentation states
+    // the package can't read the device's own zone and suggest
+    // `flutter_timezone`; setting "Asia/Jakarta" makes the reminder sound
+    // at the wrong time once the user is in another zone.
+    tz.setLocalLocation(tz.getLocation(await _nameZonaDevice()));
+    _zonaReady = true;
   }
 
-  /// Nama zona waktu perangkat, mis. `Asia/Jakarta`.
+  /// Device time zone name, e.g. `Asia/Jakarta`.
   ///
-  /// Bila platform tidak menjawab, jadwal memakai offset perangkat saat ini
-  /// sebagai gantinya — bukan zona tetap — supaya jam pengingat tetap mengikuti
-  /// pengguna, bukan pabrik.
-  Future<String> _namaZonaPerangkat() async {
+  /// If the platform does not respond, the schedule uses the current device offset
+  /// instead — not a fixed zone — so that the reminder clock keeps track
+  /// users, not factories.
+  Future<String> _nameZonaDevice() async {
     try {
       final zona = await FlutterTimezone.getLocalTimezone();
       if (zona.identifier.isNotEmpty) return zona.identifier;
     } on Object {
-      // Dibiarkan: cadangan di bawah tetap menghasilkan jadwal yang benar.
+      // Left: the backup below still produces the correct schedule.
     }
 
     final offset = DateTime.now().timeZoneOffset;
@@ -137,7 +137,7 @@ class NotificationService {
     return 'UTC';
   }
 
-  Future<bool> mintaIzin() async {
+  Future<bool> requestPermission() async {
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -145,13 +145,13 @@ class NotificationService {
     return await android?.requestNotificationsPermission() ?? false;
   }
 
-  /// Meminta izin alarm presisi (Android 12+).
+  /// Request precision alarm permission (Android 12+).
   ///
-  /// Mengikuti alur resmi Android: periksa dengan `canScheduleExactAlarms()`,
-  /// lalu buka layar "Alarm & pengingat" bila belum diizinkan. Mengembalikan
-  /// `true` bila jadwal presisi boleh dipakai.
-  Future<bool> mintaIzinPresisi() async {
-    await siapkan();
+  /// Following the official Android flow: check with `canScheduleExactAlarms()`,
+  /// then go to the "Alarms & reminders" screen if not already allowed. Return
+  /// `true` if a precision schedule may be used.
+  Future<bool> requestPermissionPrecision() async {
+    await prepare();
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -159,17 +159,17 @@ class NotificationService {
     if (android == null) return false;
 
     if (await canScheduleExact()) return true;
-    final diberikan = await android.requestExactAlarmsPermission() ?? false;
-    return diberikan || await canScheduleExact();
+    final given = await android.requestExactAlarmsPermission() ?? false;
+    return given || await canScheduleExact();
   }
 
-  /// Apakah Android mengizinkan jadwal presisi saat ini.
+  /// Does Android allow precision schedules at this time.
   ///
-  /// `false` berarti pengingat tetap dijadwalkan dengan mode tidak presisi
-  /// (Android boleh menundanya sampai satu jam), jadi layar Pengingat memberi
-  /// tahu pengguna dan menawarkan tombol untuk mengaktifkannya.
+  /// `false` means the reminder remains scheduled in imprecise mode
+  /// (Android can delay it up to an hour), so the Reminder screen gives
+  /// knows the user and offers a button to activate it.
   Future<bool> canScheduleExact() async {
-    await siapkan();
+    await prepare();
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -177,12 +177,12 @@ class NotificationService {
     return await android?.canScheduleExactNotifications() ?? false;
   }
 
-  /// Menyusun ulang seluruh pengingat: jadwal lama dibatalkan lebih dulu,
-  /// lalu setiap pengingat aktif dijadwalkan harian pada jamnya sendiri.
-  Future<void> jadwalkanDaftar(List<Pengingat> daftar) async {
-    await siapkan();
-    await _siapkanZona();
-    for (var id = _idAwal; id <= _idAkhir; id++) {
+  /// Reorder all reminders: old schedules are canceled first,
+  /// then each active reminder is scheduled daily at its own hour.
+  Future<void> scheduleitList(List<Reminder> list) async {
+    await prepare();
+    await _prepareZona();
+    for (var id = _idStart; id <= _idEnd; id++) {
       await _plugin.cancel(id: id);
     }
 
@@ -190,37 +190,39 @@ class NotificationService {
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
-    // Presisi bila diizinkan; kalau tidak, jadwal tetap dibuat dengan mode
-    // tidak presisi supaya pengingat tidak hilang sama sekali.
+    // Precision where permitted; Otherwise, the schedule remains fashioned
+    // not precise so that the reminder doesn't disappear completely.
     final mode = await android?.canScheduleExactNotifications() == true
         ? AndroidScheduleMode.exactAllowWhileIdle
         : AndroidScheduleMode.inexactAllowWhileIdle;
 
-    final aktif = [
-      for (final p in daftar)
-        if (p.aktif) p,
-    ]..sort((a, b) => a.menitHariIni.compareTo(b.menitHariIni));
+    final active = [
+      for (final p in list)
+        if (p.active) p,
+    ]..sort((a, b) => a.minuteDayThis.compareTo(b.minuteDayThis));
 
-    for (var i = 0; i < aktif.length && i < _idAkhir - _idAwal; i++) {
-      final p = aktif[i];
-      final sekarang = tz.TZDateTime.now(tz.local);
-      var jadwal = tz.TZDateTime(
+    for (var i = 0; i < active.length && i < _idEnd - _idStart; i++) {
+      final p = active[i];
+      final now = tz.TZDateTime.now(tz.local);
+      var schedule = tz.TZDateTime(
         tz.local,
-        sekarang.year,
-        sekarang.month,
-        sekarang.day,
-        p.jam,
-        p.menit,
+        now.year,
+        now.month,
+        now.day,
+        p.hour,
+        p.minute,
       );
-      if (!jadwal.isAfter(sekarang)) {
-        jadwal = jadwal.add(const Duration(days: 1));
+      if (!schedule.isAfter(now)) {
+        schedule = schedule.add(const Duration(days: 1));
       }
 
       await _plugin.zonedSchedule(
-        id: _idAwal + i,
+        id: _idStart + i,
         title: 'Acisku',
-        body: p.pesan.isEmpty ? 'Sudah catat pengeluaran hari ini?' : p.pesan,
-        scheduledDate: jadwal,
+        body: p.message.isEmpty
+            ? 'Sudah catat pengeluaran hari ini?'
+            : p.message,
+        scheduledDate: schedule,
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             _kanal,
@@ -232,38 +234,38 @@ class NotificationService {
         ),
         androidScheduleMode: mode,
         matchDateTimeComponents: DateTimeComponents.time,
-        // Ketukan pengingat mendarat di formulir catat, bukan Beranda.
-        payload: aksiTambah,
+        // Reminder taps land on the notes form, not Home.
+        payload: actionAdd,
       );
     }
   }
 
-  /// Menjadwalkan ringkasan saldo pada jam yang dipilih pengguna.
+  /// Schedule balance summaries at user-selected hours.
   ///
-  /// Isi notifikasi disusun saat penjadwalan, bukan saat berbunyi. Karena itu
-  /// pemanggil wajib menjadwalkan ulang setiap kali saldo berubah atau halaman
-  /// pengaturan dibuka; `widget_sync` melakukannya setelah setiap perubahan
-  /// yang memengaruhi saldo.
-  Future<void> jadwalkanRingkasanMalam({
-    required int jam,
-    required int menit,
-    required List<SaldoRingkasan> saldo,
+  /// The content of the notification is compiled when scheduling, not when it sounds. Because of that
+  /// the caller is obliged to reschedule every time the balance changes or page
+  /// settings opened; `widget_sync` does it after every change
+  /// which affects the balance.
+  Future<void> scheduleNightlySummary({
+    required int hour,
+    required int minute,
+    required List<BalanceSummary> balance,
   }) async {
-    await siapkan();
-    await _siapkanZona();
-    await _plugin.cancel(id: idRingkasanMalam);
+    await prepare();
+    await _prepareZona();
+    await _plugin.cancel(id: idSummaryNight);
 
-    final sekarang = tz.TZDateTime.now(tz.local);
-    var jadwal = tz.TZDateTime(
+    final now = tz.TZDateTime.now(tz.local);
+    var schedule = tz.TZDateTime(
       tz.local,
-      sekarang.year,
-      sekarang.month,
-      sekarang.day,
-      jam,
-      menit,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
     );
-    if (!jadwal.isAfter(sekarang)) {
-      jadwal = jadwal.add(const Duration(days: 1));
+    if (!schedule.isAfter(now)) {
+      schedule = schedule.add(const Duration(days: 1));
     }
 
     final android = _plugin
@@ -274,21 +276,21 @@ class NotificationService {
         ? AndroidScheduleMode.exactAllowWhileIdle
         : AndroidScheduleMode.inexactAllowWhileIdle;
 
-    final badan = teksRingkasanSaldo(saldo);
+    final badan = balanceSummaryText(balance);
     await _plugin.zonedSchedule(
-      id: idRingkasanMalam,
+      id: idSummaryNight,
       title: 'Ringkasan saldo',
       body: badan,
-      scheduledDate: jadwal,
+      scheduledDate: schedule,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          _kanalRingkasan,
+          _kanalSummary,
           'Ringkasan saldo malam',
           channelDescription: 'Sisa saldo tiap dompet dan totalnya',
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
-          // Saldo tidak ditampilkan di layar kunci: notifikasi ini memuat
-          // data keuangan dan bisa dibaca orang lain yang memegang perangkat.
+          // Balance is not displayed on the lock screen: this notification is loading
+          // financial data and can be read by other people holding the device.
           visibility: NotificationVisibility.private,
           styleInformation: BigTextStyleInformation(
             badan,
@@ -302,21 +304,21 @@ class NotificationService {
     );
   }
 
-  Future<void> batalkanRingkasanMalam() async {
-    await siapkan();
-    await _plugin.cancel(id: idRingkasanMalam);
+  Future<void> cancelSummaryNight() async {
+    await prepare();
+    await _plugin.cancel(id: idSummaryNight);
   }
 
-  Future<void> batalkan() async {
-    await siapkan();
-    for (var id = _idAwal; id <= _idAkhir; id++) {
+  Future<void> cancel() async {
+    await prepare();
+    for (var id = _idStart; id <= _idEnd; id++) {
       await _plugin.cancel(id: id);
     }
-    await _plugin.cancel(id: idRingkasanMalam);
+    await _plugin.cancel(id: idSummaryNight);
   }
 
-  Future<int> jumlahTerjadwal() async {
-    await siapkan();
+  Future<int> amountScheduled() async {
+    await prepare();
     return (await _plugin.pendingNotificationRequests()).length;
   }
 }

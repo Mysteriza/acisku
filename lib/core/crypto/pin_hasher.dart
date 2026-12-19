@@ -5,27 +5,27 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'key_manager.dart';
 
-/// Hasil satu percobaan PIN.
-class HasilCobaPin {
-  const HasilCobaPin({required this.cocok, this.jeda = Duration.zero});
+/// Results of one PIN attempt.
+class ResultsTryPin {
+  const ResultsTryPin({required this.suitable, this.pause = Duration.zero});
 
-  final bool cocok;
+  final bool suitable;
 
-  /// Jeda yang berlaku sesudah percobaan ini, baik karena PIN salah baru
-  /// dicatat maupun karena percobaan sebelumnya masih mengunci.
-  final Duration jeda;
+  /// The pause that occurs after this attempt, either due to a new incorrect PIN
+  /// noted or because the previous attempt was still locked.
+  final Duration pause;
 }
 
-/// PIN disimpan sebagai hash Argon2id. Salt acak per instalasi.///
-/// Parameter mengikuti rekomendasi OWASP untuk Argon2id: memori 19 MiB,
-/// 2 iterasi, paralelisme 1. Nilai lebih tinggi akan memperlambat pembukaan
-/// aplikasi di perangkat menengah tanpa manfaat nyata, karena kunci database
-/// sendiri sudah dilindungi Android Keystore.
+/// The PIN is stored as an Argon2id hash. Random salt per installation.///
+/// Parameters follow OWASP recommendations for Argon2id: 19 MiB memory,
+/// 2 iterations, parallelism 1. Higher values will slow down the opening
+/// applications on mid-range devices without any real benefit, due to database locks
+/// itself is protected by Android Keystore.
 class PinHasher {
-  PinHasher({FlutterSecureStorage? penyimpanan})
-    : _penyimpanan = penyimpanan ?? const FlutterSecureStorage();
+  PinHasher({FlutterSecureStorage? storage})
+    : _storage = storage ?? const FlutterSecureStorage();
 
-  final FlutterSecureStorage _penyimpanan;
+  final FlutterSecureStorage _storage;
 
   static final Argon2id _argon = Argon2id(
     memory: 19456,
@@ -34,27 +34,27 @@ class PinHasher {
     hashLength: 32,
   );
 
-  /// Parameter Argon2id bawaan, dipakai bila perangkat belum mencatat apa pun.
-  static const int _memoriBawaan = 19456;
-  static const int _iterasiBawaan = 2;
-  static const int _paralelBawaan = 1;
+  /// The default Argon2id parameter, used when the device has not logged anything.
+  static const int _memoryDefault = 19456;
+  static const int _iterationDefault = 2;
+  static const int _parallelDefault = 1;
 
-  /// Jeda yang dipakai bila catatan penguncian ada tetapi tidak terbaca.
-  static const Duration _jedaRusak = Duration(seconds: 30);
+  /// The pause is used if the locking note is present but not readable.
+  static const Duration _pauseBroken = Duration(seconds: 30);
 
-  Future<bool> sudahDiatur() async {
-    final hash = await _penyimpanan.read(key: KunciAman.pinHash);
+  Future<bool> isConfigured() async {
+    final hash = await _storage.read(key: SecureKeys.pinHash);
     return hash != null && hash.isNotEmpty;
   }
 
-  /// Hash dan salt PIN yang tersimpan, atau `null` bila PIN tidak dipakai.
+  /// Hash and salt the stored PIN, or `null` if the PIN is not used.
   ///
-  /// Dipakai menurunkan kunci cadangan: pengguna sudah membuka aplikasi (PIN
-  /// atau sidik jari), jadi mencadangkan tidak perlu menanyakan PIN lagi. Hash
-  /// ini sendiri tidak pernah keluar dari perangkat.
-  Future<({List<int> hash, List<int> salt})?> bahanCadangan() async {
-    final hashB64 = await _penyimpanan.read(key: KunciAman.pinHash);
-    final saltB64 = await _penyimpanan.read(key: KunciAman.pinSalt);
+  /// Used to lower the backup key: the user has opened the application (PIN
+  /// or fingerprint), so backing up doesn't require asking for the PIN again. Hash
+  /// This itself never leaves the device.
+  Future<({List<int> hash, List<int> salt})?> bahanBackup() async {
+    final hashB64 = await _storage.read(key: SecureKeys.pinHash);
+    final saltB64 = await _storage.read(key: SecureKeys.pinSalt);
     if (hashB64 == null || saltB64 == null) return null;
 
     try {
@@ -65,175 +65,169 @@ class PinHasher {
   }
 
   Future<void> setPin(String pin) async {
-    await setPinDenganSalt(pin, salt: acakByte(16));
+    await setPinWithSalt(pin, salt: randomByte(16));
   }
 
-  /// Menyimpan [pin] dengan salt dan parameter Argon2id tertentu.
+  /// Saves [pin] with a specific salt and Argon2id parameters.
   ///
-  /// Dipakai saat memulihkan cadangan di perangkat baru: salt dan parameter
-  /// diambil dari amplop cadangan, sehingga hash PIN di perangkat ini identik
-  /// dengan hash yang dipakai membuat cadangan itu. Akibatnya kunci cadangan
-  /// perangkat ini sama dengan kunci cadangan asal — mencadangkan maupun
-  /// memulihkan berikutnya tidak perlu menanyakan PIN lagi.
-  Future<void> setPinDenganSalt(
+  /// Used when restoring a backup on a new device: salt and parameters
+  /// taken from a spare envelope, so that the PIN hashes on these devices are identical
+  /// with the hash used to create that backup. As a result the spare key
+  /// This device is the same as the original backup key — both backup and
+  /// next restore no need to ask PIN again.
+  Future<void> setPinWithSalt(
     String pin, {
     required List<int> salt,
-    int memori = _memoriBawaan,
-    int iterasi = _iterasiBawaan,
-    int paralel = _paralelBawaan,
+    int memory = _memoryDefault,
+    int iteration = _iterationDefault,
+    int parallel = _parallelDefault,
   }) async {
-    final hash = await _hitung(pin, salt, memori, iterasi, paralel);
-    await _penyimpanan.write(
-      key: KunciAman.pinSalt,
-      value: base64.encode(salt),
+    final hash = await _compute(pin, salt, memory, iteration, parallel);
+    await _storage.write(key: SecureKeys.pinSalt, value: base64.encode(salt));
+    await _storage.write(
+      key: SecureKeys.pinParam,
+      value: '$memory,$iteration,$parallel',
     );
-    await _penyimpanan.write(
-      key: KunciAman.pinParam,
-      value: '$memori,$iterasi,$paralel',
-    );
-    await _penyimpanan.write(
-      key: KunciAman.pinHash,
-      value: base64.encode(hash),
-    );
+    await _storage.write(key: SecureKeys.pinHash, value: base64.encode(hash));
   }
 
   Future<bool> verify(String pin) async {
-    final saltB64 = await _penyimpanan.read(key: KunciAman.pinSalt);
-    final hashB64 = await _penyimpanan.read(key: KunciAman.pinHash);
+    final saltB64 = await _storage.read(key: SecureKeys.pinSalt);
+    final hashB64 = await _storage.read(key: SecureKeys.pinHash);
     if (saltB64 == null || hashB64 == null) return false;
 
-    final parameter = await _bacaParameter();
-    final hasil = await _hitung(
+    final parameter = await _readParameter();
+    final results = await _compute(
       pin,
       base64.decode(saltB64),
-      parameter.memori,
-      parameter.iterasi,
-      parameter.paralel,
+      parameter.memory,
+      parameter.iteration,
+      parameter.parallel,
     );
-    return samaWaktu(hasil, base64.decode(hashB64));
+    return samaTime(results, base64.decode(hashB64));
   }
 
-  Future<void> hapus() async {
-    await _penyimpanan.delete(key: KunciAman.pinSalt);
-    await _penyimpanan.delete(key: KunciAman.pinHash);
-    await _penyimpanan.delete(key: KunciAman.pinParam);
-    await _penyimpanan.delete(key: KunciAman.pinGagalBerturut);
-    await _penyimpanan.delete(key: KunciAman.pinTerkunciSampai);
+  Future<void> delete() async {
+    await _storage.delete(key: SecureKeys.pinSalt);
+    await _storage.delete(key: SecureKeys.pinHash);
+    await _storage.delete(key: SecureKeys.pinParam);
+    await _storage.delete(key: SecureKeys.pinFailedSuccessively);
+    await _storage.delete(key: SecureKeys.pinLockedUntil);
   }
 
-  /// Mencatat percobaan PIN yang gagal dan mengembalikan lama jeda dalam
-  /// detik. 0 berarti masih boleh mencoba lagi segera.
-  Future<int> catatGagal() async {
-    final teks = await _penyimpanan.read(key: KunciAman.pinGagalBerturut);
-    final jumlah = (int.tryParse(teks ?? '') ?? 0) + 1;
+  /// Logs failed PIN attempts and restores the delay time in
+  /// sec. 0 means you can try again soon.
+  Future<int> recordFailed() async {
+    final text = await _storage.read(key: SecureKeys.pinFailedSuccessively);
+    final amount = (int.tryParse(text ?? '') ?? 0) + 1;
 
-    final jeda = switch (jumlah) {
+    final pause = switch (amount) {
       < 5 => 0,
       < 10 => 30,
       < 15 => 300,
       _ => 900,
     };
 
-    await _penyimpanan.write(key: KunciAman.pinGagalBerturut, value: '$jumlah');
-    if (jeda > 0) {
-      final sampai = DateTime.now()
-          .add(Duration(seconds: jeda))
+    await _storage.write(
+      key: SecureKeys.pinFailedSuccessively,
+      value: '$amount',
+    );
+    if (pause > 0) {
+      final until = DateTime.now()
+          .add(Duration(seconds: pause))
           .millisecondsSinceEpoch;
-      await _penyimpanan.write(
-        key: KunciAman.pinTerkunciSampai,
-        value: '$sampai',
-      );
+      await _storage.write(key: SecureKeys.pinLockedUntil, value: '$until');
     }
-    return jeda;
+    return pause;
   }
 
-  /// Sisa waktu sebelum PIN boleh dicoba lagi.
-  Future<Duration> sisaTerkunci() async {
-    final teks = await _penyimpanan.read(key: KunciAman.pinTerkunciSampai);
-    if (teks == null) return Duration.zero;
-    final sampai = int.tryParse(teks);
-    // Nilai rusak diperlakukan sebagai masih terkunci, bukan sebagai bebas:
-    // keadaan yang tidak terbaca tidak boleh membuka jalan menebak PIN.
-    if (sampai == null) return _jedaRusak;
-    final sisa = DateTime.fromMillisecondsSinceEpoch(sampai)
+  /// The remaining time before the PIN can be tried again.
+  Future<Duration> remainingLocked() async {
+    final text = await _storage.read(key: SecureKeys.pinLockedUntil);
+    if (text == null) return Duration.zero;
+    final until = int.tryParse(text);
+    // Corrupted values are treated as still locked, not as free:
+    // unreadable conditions should not open the way to guessing the PIN.
+    if (until == null) return _pauseBroken;
+    final remaining = DateTime.fromMillisecondsSinceEpoch(until)
         .difference(DateTime.now());
-    return sisa.isNegative ? Duration.zero : sisa;
+    return remaining.isNegative ? Duration.zero : remaining;
   }
 
-  /// Satu percobaan PIN lewat penguncian yang sama untuk semua layar.
+  /// One PIN attempt via the same lock for all screens.
   ///
-  /// [verify] hanya memeriksa kebenaran PIN. Setiap pemanggil yang lupa membaca
-  /// [sisaTerkunci] dan mencatat kegagalan lewat [catatGagal] akan membuka
-  /// jalan menebak tanpa batas — itulah yang dulu terjadi pada dialog tampilkan
-  /// rahasia. Karena itu jalur yang dipakai UI adalah metode ini, bukan
+  /// [verify] only checks the correctness of the PIN. Any caller who forgets to read
+  /// [remainLocked] and logging failure via [recordFailure] will unlock
+  /// endless avenues of guessing — that's what used to happen in show dialogue
+  /// secret. Therefore the path that the UI uses is this method, right
   /// [verify].
-  Future<HasilCobaPin> cobaPin(String pin) async {
-    final sisa = await sisaTerkunci();
-    if (sisa > Duration.zero) {
-      return HasilCobaPin(cocok: false, jeda: sisa);
+  Future<ResultsTryPin> tryPin(String pin) async {
+    final remaining = await remainingLocked();
+    if (remaining > Duration.zero) {
+      return ResultsTryPin(suitable: false, pause: remaining);
     }
-    final cocok = await verify(pin);
-    if (cocok) {
-      await resetGagal();
-      return const HasilCobaPin(cocok: true);
+    final suitable = await verify(pin);
+    if (suitable) {
+      await resetFailed();
+      return const ResultsTryPin(suitable: true);
     }
-    final detik = await catatGagal();
-    return HasilCobaPin(cocok: false, jeda: Duration(seconds: detik));
+    final second = await recordFailed();
+    return ResultsTryPin(suitable: false, pause: Duration(seconds: second));
   }
 
-  Future<void> resetGagal() async {
-    await _penyimpanan.delete(key: KunciAman.pinGagalBerturut);
-    await _penyimpanan.delete(key: KunciAman.pinTerkunciSampai);
+  Future<void> resetFailed() async {
+    await _storage.delete(key: SecureKeys.pinFailedSuccessively);
+    await _storage.delete(key: SecureKeys.pinLockedUntil);
   }
 
-  Future<List<int>> _hitung(
+  Future<List<int>> _compute(
     String pin,
     List<int> salt, [
-    int memori = _memoriBawaan,
-    int iterasi = _iterasiBawaan,
-    int paralel = _paralelBawaan,
+    int memory = _memoryDefault,
+    int iteration = _iterationDefault,
+    int parallel = _parallelDefault,
   ]) async {
     final argon =
-        memori == _memoriBawaan &&
-            iterasi == _iterasiBawaan &&
-            paralel == _paralelBawaan
+        memory == _memoryDefault &&
+            iteration == _iterationDefault &&
+            parallel == _parallelDefault
         ? _argon
         : Argon2id(
-            memory: memori,
-            iterations: iterasi,
-            parallelism: paralel,
+            memory: memory,
+            iterations: iteration,
+            parallelism: parallel,
             hashLength: 32,
           );
     final kunci = await argon.deriveKeyFromPassword(password: pin, nonce: salt);
     return kunci.extractBytes();
   }
 
-  /// Parameter Argon2id yang dipakai hash PIN tersimpan.
-  Future<({int memori, int iterasi, int paralel})> _bacaParameter() async {
-    final teks = await _penyimpanan.read(key: KunciAman.pinParam);
-    final bagian = teks?.split(',');
-    if (bagian == null || bagian.length != 3) {
+  /// Argon2id parameters used to hash the stored PIN.
+  Future<({int memory, int iteration, int parallel})> _readParameter() async {
+    final text = await _storage.read(key: SecureKeys.pinParam);
+    final part = text?.split(',');
+    if (part == null || part.length != 3) {
       return (
-        memori: _memoriBawaan,
-        iterasi: _iterasiBawaan,
-        paralel: _paralelBawaan,
+        memory: _memoryDefault,
+        iteration: _iterationDefault,
+        parallel: _parallelDefault,
       );
     }
 
     return (
-      memori: int.tryParse(bagian[0]) ?? _memoriBawaan,
-      iterasi: int.tryParse(bagian[1]) ?? _iterasiBawaan,
-      paralel: int.tryParse(bagian[2]) ?? _paralelBawaan,
+      memory: int.tryParse(part[0]) ?? _memoryDefault,
+      iteration: int.tryParse(part[1]) ?? _iterationDefault,
+      parallel: int.tryParse(part[2]) ?? _parallelDefault,
     );
   }
 }
 
-/// Perbandingan yang tidak membocorkan panjang kecocokan lewat waktu eksekusi.
-bool samaWaktu(List<int> a, List<int> b) {
+/// A comparison that does not leak match length through execution time.
+bool samaTime(List<int> a, List<int> b) {
   if (a.length != b.length) return false;
-  var beda = 0;
+  var different = 0;
   for (var i = 0; i < a.length; i++) {
-    beda |= a[i] ^ b[i];
+    different |= a[i] ^ b[i];
   }
-  return beda == 0;
+  return different == 0;
 }

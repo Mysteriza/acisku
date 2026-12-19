@@ -2,71 +2,71 @@ import 'dart:math';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-/// Nama kunci di secure storage. Nilai rahasia tidak pernah masuk database.
-abstract final class KunciAman {
-  static const String kunciDatabase = 'db_key_v1';
+/// The name of the key in secure storage. The secret value never enters the database.
+abstract final class SecureKeys {
+  static const String keyDatabase = 'db_key_v1';
   static const String pinHash = 'pin_hash_v1';
   static const String pinSalt = 'pin_salt_v1';
 
-  /// Parameter Argon2id yang dipakai menghitung [pinHash], ditulis sebagai
+  /// The Argon2id parameter used to calculate [pinHash], is written as
   /// `memori,iterasi,paralel`.
   ///
-  /// Disimpan karena PIN bisa diadopsi dari amplop cadangan yang parameternya
-  /// berbeda dengan versi aplikasi ini. Tanpa nilai ini, PIN hasil pemulihan
-  /// tidak bisa diverifikasi dan pengguna terkunci di luar aplikasinya sendiri.
+  /// Saved because the PIN can be adopted from a spare envelope with parameters
+  /// different from this version of the application. Without this value, PIN recovery results
+  /// cannot be verified and the user is locked out of the application itself.
   static const String pinParam = 'pin_param_v1';
 
-  static const String kunciAi = 'gemini_api_key_v1';
-  static const String pinGagalBerturut = 'pin_gagal_v1';
-  static const String pinTerkunciSampai = 'pin_terkunci_v1';
+  static const String keyAi = 'gemini_api_key_v1';
+  static const String pinFailedSuccessively = 'pin_gagal_v1';
+  static const String pinLockedUntil = 'pin_terkunci_v1';
 }
 
-/// Mengelola kunci database yang disimpan di Android Keystore.
+/// Manage database keys stored in Android Keystore.
 class KeyManager {
-  KeyManager({FlutterSecureStorage? penyimpanan})
-    : _penyimpanan = penyimpanan ?? const FlutterSecureStorage();
+  KeyManager({FlutterSecureStorage? storage})
+    : _storage = storage ?? const FlutterSecureStorage();
 
-  final FlutterSecureStorage _penyimpanan;
+  final FlutterSecureStorage _storage;
 
-  /// Kunci database 32 byte dalam bentuk hex, dibuat sekali saat instalasi.
-  Future<String> kunciDatabase() async {
-    final tersimpan = await _penyimpanan.read(key: KunciAman.kunciDatabase);
-    if (tersimpan != null && tersimpan.length == 64) return tersimpan;
+  /// 32 byte database key in hex form, created once during installation.
+  Future<String> keyDatabase() async {
+    final saved = await _storage.read(key: SecureKeys.keyDatabase);
+    if (saved != null && saved.length == 64) return saved;
 
-    final baru = acakHex(32);
-    await _penyimpanan.write(key: KunciAman.kunciDatabase, value: baru);
+    final baru = randomHex(32);
+    await _storage.write(key: SecureKeys.keyDatabase, value: baru);
     return baru;
   }
 
-  /// Bentuk yang diterima `PRAGMA key`. Raw key menghindari PBKDF2 SQLCipher
-  /// karena kunci ini sudah acak penuh, bukan passphrase manusia.
+  /// Accepted form `PRAGMA key`. Raw key circumvents PBKDF2 SQLCipher
+  /// because this key is fully random, not a human passphrase.
   ///
-  /// Nilainya harus berupa *string* berkutip yang memuat literal `x'…'`.
-  /// Menulis `PRAGMA key = x'…'` tanpa kutip menghasilkan syntax error karena
-  /// pragma tidak menerima blob literal.
-  Future<String> pragmaKey() async => formatPragmaKey(await kunciDatabase());
+  /// The value must be a quoted *string* containing the literal `x'…'`.
+  /// Writing `PRAGMA key = x'…'` without quotes produces a syntax error because
+  /// pragma does not accept blob literals.
+  Future<String> pragmaKey() async => formatPragmaKey(await keyDatabase());
 
-  Future<bool> hapusKunciDatabase() async {
-    await _penyimpanan.delete(key: KunciAman.kunciDatabase);
+  Future<bool> deleteKeyDatabase() async {
+    await _storage.delete(key: SecureKeys.keyDatabase);
     return true;
   }
 }
 
-/// Byte acak kriptografis dalam bentuk hex.
-String acakHex(int panjangByte) {
-  final acak = Random.secure();
-  final byte = List<int>.generate(panjangByte, (_) => acak.nextInt(256));
+/// Cryptographic random bytes in hex form.
+String randomHex(int lengthByte) {
+  final random = Random.secure();
+  final byte = List<int>.generate(lengthByte, (_) => random.nextInt(256));
   return byte.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
 }
 
-/// Byte acak kriptografis.
-List<int> acakByte(int panjang) {
-  final acak = Random.secure();
-  return List<int>.generate(panjang, (_) => acak.nextInt(256));
+/// Cryptographic random bytes.
+List<int> randomByte(int length) {
+  final random = Random.secure();
+  return List<int>.generate(length, (_) => random.nextInt(256));
 }
 
-/// Membungkus hex kunci menjadi nilai `PRAGMA key` yang sah.
+/// Wraps the hex key into a valid `PRAGMA key` value.
 ///
-/// Keluarannya berbentuk `"x'hex'"`, yaitu string berkutip berisi literal hex.
-/// Dipisah dari [KeyManager] supaya formatnya bisa diuji tanpa secure storage.
+/// The output is of the form `"x'hex'"`, which is a quoted string containing hex literals.
+/// Separated from [KeyManager] so the format can be tested without secure storage.
 String formatPragmaKey(String hex) => '"x\'$hex\'"';

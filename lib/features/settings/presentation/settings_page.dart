@@ -8,11 +8,11 @@ import '../../../core/debug/log_debug.dart';
 import '../../../core/format/format.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/app_lock_controller.dart';
-import '../../../core/settings/preferensi_runtime.dart';
+import '../../../core/settings/runtime_preferences.dart';
 import '../../../core/theme/metrics.dart';
-import '../../../core/widgets/konfirmasi_hapus.dart';
+import '../../../core/widgets/delete_confirmation.dart';
 import '../../../services/notifications/notification_service.dart';
-import '../../../services/permissions/izin_service.dart';
+import '../../../services/permissions/permission_service.dart';
 import '../../../services/widget_bridge/home_widget_service.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 import '../../categories/presentation/category_page.dart';
@@ -24,7 +24,7 @@ import 'debug_log_page.dart';
 import 'pin_page.dart';
 import 'reminder_page.dart';
 
-/// Pengaturan aplikasi.
+/// Application settings.
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
@@ -34,40 +34,40 @@ class SettingsPage extends ConsumerStatefulWidget {
 
 class _SettingsPageState extends ConsumerState<SettingsPage>
     with WidgetsBindingObserver {
-  /// Pilihan kunci otomatis, dalam detik. Lima menit sengaja tidak ada:
-  /// jeda selama itu terasa seperti aplikasi yang tidak pernah mengunci.
-  static const List<int> _opsiKunci = [0, 15, 30, 60, 120, 180];
+  /// Auto lock selection, in seconds. Five minutes deliberately missing:
+  /// a pause that long feels like the app never locks.
+  static const List<int> _optionsKey = [0, 15, 30, 60, 120, 180];
 
-  bool _biometrik = false;
+  bool _biometric = false;
   int _autoLock = 0;
-  bool _muat = false;
-  bool _pinAktif = false;
-  bool _bacaBank = false;
+  bool _load = false;
+  bool _pinActive = false;
+  bool _readBank = false;
   bool _debug = false;
-  bool _sertakanTarget = true;
-  DateTime? _terakhirBackup;
+  bool _includeTarget = true;
+  DateTime? _lastBackup;
 
-  /// Pesan kegagalan cadangan yang tidak akan pulih sendiri (mis. token
-  /// dicabut). `null` berarti tidak ada masalah yang perlu ditampilkan.
-  String? _backupGagal;
+  /// Backup failure messages that will not restore themselves (e.g. token
+  /// revoked). `null` means there are no issues to display.
+  String? _backupFailed;
 
-  /// Pengguna sedang diantar ke Pengaturan Android untuk memberi akses
-  /// notifikasi; setelah kembali, sakelar disobek lagi sekali.
-  bool _menungguAkses = false;
+  /// Users are being taken to Android Settings to grant access
+  /// notification; after returning, the switch was torn again once.
+  bool _waitingAccess = false;
 
-  /// Nilai tersimpan yang tidak lagi ada di daftar pilihan dipetakan ke
-  /// pilihan terdekat di bawahnya. Tanpa ini, setelan lama (mis. 5 menit)
-  /// membuat dropdown tidak menemukan itemnya dan halaman gagal dibangun.
-  static int _kunciTerdekat(int detik) {
-    if (_opsiKunci.contains(detik)) return detik;
-    return _opsiKunci.lastWhere((o) => o <= detik, orElse: () => 0);
+  /// Stored values that are no longer in the selection list are mapped to
+  /// nearest option below it. Without this, long settings (e.g. 5 minutes)
+  /// makes the dropdown not find its item and the page fails to build.
+  static int _keyNearest(int second) {
+    if (_optionsKey.contains(second)) return second;
+    return _optionsKey.lastWhere((o) => o <= second, orElse: () => 0);
   }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _muatPreferensi();
+    _loadPreferences();
   }
 
   @override
@@ -80,54 +80,52 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed || !mounted) return;
 
-    if (_menungguAkses) {
-      _menungguAkses = false;
-      unawaited(_setBacaBank(true));
+    if (_waitingAccess) {
+      _waitingAccess = false;
+      unawaited(_setReadBank(true));
       return;
     }
-    // Akses notifikasi bisa dicabut dari luar; sakelar tidak boleh terus
-    // terlihat menyala saat fiturnya sebenarnya berhenti bekerja.
-    if (_bacaBank) unawaited(_periksaAksesBank());
+    // Notification access can be revoked from outside; the switch should not stay on
+    // appears to be on when the feature actually stops working.
+    if (_readBank) unawaited(_checkAccessBank());
   }
 
-  Future<void> _periksaAksesBank() async {
-    final status = await IzinService().status();
-    if (!mounted || status == null || status.aksesNotifikasi) return;
+  Future<void> _checkAccessBank() async {
+    final status = await PermissionService().status();
+    if (!mounted || status == null || status.accessNotification) return;
 
-    await _simpanBacaBank(false);
-    LogDebug.instance.peringatan(
-      'Akses notifikasi dicabut; pembacaan bank mati.',
-    );
+    await _saveReadBank(false);
+    LogDebug.instance.warning('Akses notifikasi dicabut; pembacaan bank mati.');
     if (!mounted) return;
-    setState(() => _bacaBank = false);
+    setState(() => _readBank = false);
   }
 
-  /// Menyimpan sakelar ke database **dan** ke tempat yang dibaca Android.
+  /// Saves the switch to the database **and** to where Android reads it.
   ///
-  /// Database yang dicadangkan; penyimpanan widget yang dibaca
-  /// `NotifikasiBankService`. Keduanya harus berisi nilai yang sama.
-  Future<void> _simpanBacaBank(bool nilai) async {
+  /// Backed up database; storage of read widgets
+  /// `BankNotificationService`. Both must contain the same value.
+  Future<void> _saveReadBank(bool nilai) async {
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setBacaBankAktif(nilai);
-    await HomeWidgetService.setBacaBank(nilai);
+    await repo.setReadBankActive(nilai);
+    await HomeWidgetService.setReadBank(nilai);
   }
 
-  Future<void> _setBacaBank(bool nilai) async {
+  Future<void> _setReadBank(bool nilai) async {
     if (!nilai) {
-      await _simpanBacaBank(false);
+      await _saveReadBank(false);
       LogDebug.instance.info('Baca notifikasi bank dimatikan.');
-      if (mounted) setState(() => _bacaBank = false);
+      if (mounted) setState(() => _readBank = false);
       return;
     }
 
-    final izin = IzinService();
-    final status = await izin.status();
-    if (status?.aksesNotifikasi != true) {
-      // Akses notifikasi tidak punya dialog izin, jadi pengguna diantar ke
-      // layar Pengaturan Android. Sakelar dinyalakan setelah akses diberikan.
-      _menungguAkses = await izin.bukaAksesNotifikasi();
+    final permission = PermissionService();
+    final status = await permission.status();
+    if (status?.accessNotification != true) {
+      // Notification access has no permission dialog, so users are taken to
+      // Android Settings screen. The switch is turned on once access is granted.
+      _waitingAccess = await permission.openAccessNotification();
       if (!mounted) return;
-      if (!_menungguAkses) {
+      if (!_waitingAccess) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Layar akses notifikasi tidak bisa dibuka.'),
@@ -137,21 +135,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       return;
     }
 
-    await _simpanBacaBank(true);
+    await _saveReadBank(true);
     LogDebug.instance.info('Baca notifikasi bank dinyalakan.');
-    if (mounted) setState(() => _bacaBank = true);
+    if (mounted) setState(() => _readBank = true);
   }
 
   Future<void> _setDebug(bool nilai) async {
-    await LogDebug.instance.setAktif(nilai);
-    await HomeWidgetService.setDebugAktif(LogDebug.instance.aktif);
+    await LogDebug.instance.setActive(nilai);
+    await HomeWidgetService.setDebugActive(LogDebug.instance.active);
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setDebugAktif(LogDebug.instance.aktif);
+    await repo.setDebugActive(LogDebug.instance.active);
     if (!mounted) return;
-    setState(() => _debug = LogDebug.instance.aktif);
+    setState(() => _debug = LogDebug.instance.active);
   }
 
-  Future<void> _muatPreferensi() async {
+  Future<void> _loadPreferences() async {
     final repo = await ref.read(settingsRepositoryProvider.future);
 
     final tema = await repo.tema();
@@ -163,46 +161,46 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       };
     }
 
-    final bio = await repo.biometrikAktif();
-    final tersimpan = await repo.autoLockDetik();
-    final lock = _kunciTerdekat(tersimpan);
-    // Setelan lama dirapikan sekali di sini, supaya nilai tersimpan selalu
-    // sama dengan salah satu pilihan yang ditampilkan.
-    if (lock != tersimpan) await repo.setAutoLockDetik(lock);
-    final terakhirBackup = await repo.backupTerakhir();
-    final gagalBackup = await repo.backupGagal();
-    final pinAktif = await ref.read(pinHasherProvider).sudahDiatur();
-    final sertakanTarget = await repo.sertakanTargetDiTotal();
-    ref.read(sertakanTargetTotalProvider.notifier).state = sertakanTarget;
+    final bio = await repo.biometricActive();
+    final saved = await repo.autoLockSecond();
+    final lock = _keyNearest(saved);
+    // Old settings are tidied up once here, so that the values are always saved
+    // the same as one of the options displayed.
+    if (lock != saved) await repo.setAutoLockSecond(lock);
+    final lastBackup = await repo.backupLast();
+    final failedBackup = await repo.backupFailed();
+    final pinActive = await ref.read(pinHasherProvider).isConfigured();
+    final includeTargets = await repo.includeTargetsInTotal();
+    ref.read(includeTargetsInTotalProvider.notifier).state = includeTargets;
 
-    // Nilai dari database disalin ke sisi Android dulu, lalu dibaca kembali:
-    // itulah sumber kebenaran, termasuk sesudah pemulihan cadangan.
-    await terapkanSakelarAndroid(ref);
-    final bacaBank = await repo.bacaBankAktif();
-    final debug = await repo.debugAktif();
+    // The values from the database are copied to the Android side first, then read back:
+    // that's the source of truth, including after backup restore.
+    await applySwitchAndroid(ref);
+    final readBank = await repo.readBankActive();
+    final debug = await repo.debugActive();
     if (!mounted) return;
     setState(() {
-      _biometrik = bio;
+      _biometric = bio;
       _autoLock = lock;
-      _terakhirBackup = terakhirBackup;
-      _backupGagal = gagalBackup?.pesan;
-      _pinAktif = pinAktif;
-      _bacaBank = bacaBank;
+      _lastBackup = lastBackup;
+      _backupFailed = failedBackup?.message;
+      _pinActive = pinActive;
+      _readBank = readBank;
       _debug = debug;
-      _sertakanTarget = sertakanTarget;
-      _muat = true;
+      _includeTarget = includeTargets;
+      _load = true;
     });
   }
 
-  Future<void> _setSertakanTarget(bool nilai) async {
+  Future<void> _setIncludeTarget(bool nilai) async {
     LogDebug.instance.info(
       '[setelan] target tabungan di Total Saldo: ${nilai ? 'ya' : 'tidak'}.',
     );
-    setState(() => _sertakanTarget = nilai);
-    ref.read(sertakanTargetTotalProvider.notifier).state = nilai;
+    setState(() => _includeTarget = nilai);
+    ref.read(includeTargetsInTotalProvider.notifier).state = nilai;
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setSertakanTargetDiTotal(nilai);
-    await sinkronkanWidget(ref);
+    await repo.setIncludeTargetsInTotal(nilai);
+    await syncWidget(ref);
   }
 
   Future<void> _setTema(ThemeMode mode) async {
@@ -216,8 +214,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     });
   }
 
-  Future<void> _setBiometrik(bool nilai) async {
-    if (nilai && !await ref.read(biometricServiceProvider).tersedia()) {
+  Future<void> _setBiometric(bool nilai) async {
+    if (nilai && !await ref.read(biometricServiceProvider).available()) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -227,68 +225,68 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       return;
     }
     LogDebug.instance.info('[setelan] biometrik ${nilai ? 'nyala' : 'mati'}.');
-    setState(() => _biometrik = nilai);
+    setState(() => _biometric = nilai);
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setBiometrikAktif(nilai);
+    await repo.setBiometricActive(nilai);
   }
 
-  Future<void> _setAutoLock(int detik) async {
-    LogDebug.instance.info('[setelan] kunci otomatis $detik detik.');
-    setState(() => _autoLock = detik);
+  Future<void> _setAutoLock(int second) async {
+    LogDebug.instance.info('[setelan] kunci otomatis $second detik.');
+    setState(() => _autoLock = second);
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setAutoLockDetik(detik);
+    await repo.setAutoLockSecond(second);
   }
 
-  /// Menghapus isi database lokal.
+  /// Delete the contents of the local database.
   ///
-  /// Cadangan di server tidak ikut dihapus: server tidak menyediakan endpoint
-  /// hapus, dan cadangan lama otomatis berganti sendiri saat pengguna kembali
-  /// mencatat transaksi.
-  Future<void> _bersihkan({required bool denganKunci}) async {
+  /// Backups on the server are not deleted: the server does not provide an endpoint
+  /// delete it, and the old backup automatically replaces itself when the user returns
+  /// record transactions.
+  Future<void> _cleanit({required bool withKey}) async {
     final db = await ref.read(appDatabaseProvider.future);
-    // Satu transaksi untuk seluruh tabel. Sebelumnya tujuh `delete` terpisah:
-    // proses yang mati di antaranya meninggalkan setoran terhapus sementara
-    // transaksinya masih ada, dan saldo dompet menjadi salah permanen.
-    await db.hapusSeluruhData();
+    // One transaction for the entire table. Previously seven separate `delete`:
+    // dead processes in between leave deposits temporarily deleted
+    // the transaction still exists, and the wallet balance is permanently incorrect.
+    await db.deleteEntireData();
 
-    await ref.read(pinHasherProvider).hapus();
+    await ref.read(pinHasherProvider).delete();
     await ref
         .read(settingsRepositoryProvider.future)
         .then((repo) => repo.setTema('sistem'));
-    ref.read(sertakanTargetTotalProvider.notifier).state = true;
+    ref.read(includeTargetsInTotalProvider.notifier).state = true;
 
-    // Jadwal notifikasi hidup di sistem, bukan di database: tanpa ini pengingat
-    // lama tetap berbunyi walau daftarnya sudah ikut terhapus.
-    await NotificationService().jadwalkanDaftar(const []);
+    // The notification schedule lives in the system, not in the database: without this a reminder
+    // It keeps ringing for a long time even though the list has been deleted.
+    await NotificationService().scheduleitList(const []);
 
-    if (denganKunci) {
-      // Kunci dan berkasnya harus pergi bersama. Berkas yang tertinggal dengan
-      // kunci baru tidak akan pernah bisa dibuka, dan aplikasi akan gagal
-      // membuka database setiap kali dijalankan.
+    if (withKey) {
+      // The key and file must go together. Files left with
+      // the new lock will never be unlocked, and the application will fail
+      // opens the database every time it is run.
       await db.close();
-      await ref.read(keyManagerProvider).hapusKunciDatabase();
-      await hapusBerkasDatabase();
+      await ref.read(keyManagerProvider).deleteKeyDatabase();
+      await deleteFileDatabase();
     }
 
-    // Koneksi lama sudah tidak sah (berkasnya dihapus atau isinya dikosongkan),
-    // jadi semua provider dibuang dan gerbang aplikasi memeriksa ulang dari awal.
+    // The old connection is no longer valid (its files were deleted or its contents were emptied),
+    // so all providers are discarded and the application gateway rechecks from the beginning.
     ref.invalidate(appDatabaseProvider);
-    ref.read(pembaruanKeamananProvider.notifier).state++;
+    ref.read(updateSecurityProvider.notifier).state++;
     ref.read(navigatorKeyProvider).currentState?.popUntil((r) => r.isFirst);
   }
 
-  Future<void> _hapusAkun() async {
-    final lanjut = await konfirmasiHapus(
+  Future<void> _deleteAccount() async {
+    final next = await confirmDelete(
       context,
-      judul: 'Hapus seluruh data Acisku?',
-      pesan:
+      title: 'Hapus seluruh data Acisku?',
+      message:
           'Seluruh transaksi, dompet, kategori, target, PIN, dan kunci '
           'database di perangkat ini akan dihapus. Cadangan yang sudah '
           'terkirim ke server tetap ada, jadi data masih bisa dipulihkan.',
     );
-    if (!lanjut || !mounted) return;
+    if (!next || !mounted) return;
 
-    await _bersihkan(denganKunci: true);
+    await _cleanit(withKey: true);
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -302,16 +300,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   }
 
   Future<void> _resetData() async {
-    final lanjut = await konfirmasiHapus(
+    final next = await confirmDelete(
       context,
-      judul: 'Reset seluruh catatan?',
-      pesan:
+      title: 'Reset seluruh catatan?',
+      message:
           'Semua transaksi, dompet, kategori, dan target dihapus, tetapi PIN '
           'tetap. Cadangan terakhir di server tidak disentuh.',
     );
-    if (!lanjut || !mounted) return;
+    if (!next || !mounted) return;
 
-    await _bersihkan(denganKunci: false);
+    await _cleanit(withKey: false);
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -334,7 +332,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           Spacing.xxl + 64,
         ),
         children: [
-          _Judul('Tampilan', tema),
+          _Title('Tampilan', tema),
           SegmentedButton<ThemeMode>(
             segments: const [
               ButtonSegment(value: ThemeMode.system, label: Text('Sistem')),
@@ -342,15 +340,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
               ButtonSegment(value: ThemeMode.dark, label: Text('Gelap')),
             ],
             selected: {mode},
-            onSelectionChanged: (pilihan) => _setTema(pilihan.first),
+            onSelectionChanged: (option) => _setTema(option.first),
           ),
           const SizedBox(height: Spacing.lg),
 
-          _Judul('Privasi', tema),
-          _Tautan(
+          _Title('Privasi', tema),
+          _Link(
             ikon: Icons.pin_outlined,
-            judul: 'PIN aplikasi',
-            keterangan: _pinAktif
+            title: 'PIN aplikasi',
+            description: _pinActive
                 ? 'Aktif · bisa diganti atau dimatikan'
                 : 'Tidak aktif · Acisku terbuka tanpa kunci',
             onTap: () async {
@@ -360,28 +358,28 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                   builder: (_) => const PinPage(),
                 ),
               );
-              if (mounted) await _muatPreferensi();
+              if (mounted) await _loadPreferences();
             },
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            // Warna teks ditulis eksplisit: sakelar yang nonaktif membuat
-            // ListTile meredupkan teksnya sampai sulit dibaca, padahal
-            // keterangannya justru yang menjelaskan cara mengaktifkannya.
+            // The text color is written explicitly: the disabled switch makes
+            // ListTile dims the text until it's hard to read, though
+            // the description actually explains how to activate it.
             title: Text(
               'Buka dengan sidik jari',
               style: tema.textTheme.bodyMedium,
             ),
             subtitle: Text(
-              _pinAktif
+              _pinActive
                   ? 'PIN tetap dipakai sebagai cadangan.'
                   : 'Aktifkan PIN dulu untuk memakai sidik jari.',
               style: tema.textTheme.bodySmall?.copyWith(
                 color: tema.colorScheme.onSurfaceVariant,
               ),
             ),
-            value: _biometrik,
-            onChanged: _muat && _pinAktif ? _setBiometrik : null,
+            value: _biometric,
+            onChanged: _load && _pinActive ? _setBiometric : null,
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -390,10 +388,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             trailing: DropdownButton<int>(
               value: _autoLock,
               isDense: true,
-              // DropdownButton membawa garis bawah sendiri; di sini semua
-              // kontrol lain tanpa garis, jadi garis itu dibuang.
+              // DropdownButton carries its own underscore; here all
+              // the other control is without a line, so the line is discarded.
               underline: const SizedBox.shrink(),
-              onChanged: _muat ? (nilai) => _setAutoLock(nilai ?? 0) : null,
+              onChanged: _load ? (nilai) => _setAutoLock(nilai ?? 0) : null,
               items: const [
                 DropdownMenuItem(value: 0, child: Text('Segera')),
                 DropdownMenuItem(value: 15, child: Text('15 detik')),
@@ -406,24 +404,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           ),
           const SizedBox(height: Spacing.lg),
 
-          _Judul('Perhitungan', tema),
+          _Title('Perhitungan', tema),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Hitung tabungan di Total Saldo'),
             subtitle: Text(
-              _sertakanTarget
+              _includeTarget
                   ? 'Saldo target tabungan ikut dijumlahkan, seperti dompet.'
                   : 'Total hanya dari saldo dompet.',
             ),
-            value: _sertakanTarget,
-            onChanged: _muat ? _setSertakanTarget : null,
+            value: _includeTarget,
+            onChanged: _load ? _setIncludeTarget : null,
           ),
           const SizedBox(height: Spacing.lg),
 
-          _Judul('Data', tema),
-          _Tautan(
+          _Title('Data', tema),
+          _Link(
             ikon: Icons.account_balance_wallet_outlined,
-            judul: 'Dompet',
+            title: 'Dompet',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 settings: const RouteSettings(name: 'Dompet'),
@@ -431,9 +429,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
               ),
             ),
           ),
-          _Tautan(
+          _Link(
             ikon: Icons.category_outlined,
-            judul: 'Kategori',
+            title: 'Kategori',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 settings: const RouteSettings(name: 'Kategori'),
@@ -441,9 +439,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
               ),
             ),
           ),
-          _Tautan(
+          _Link(
             ikon: Icons.savings_outlined,
-            judul: 'Target tabungan',
+            title: 'Target tabungan',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 settings: const RouteSettings(name: 'Target tabungan'),
@@ -451,18 +449,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
               ),
             ),
           ),
-          _Tautan(
+          _Link(
             ikon: Icons.backup_outlined,
-            judul: 'Cadangan dan pemulihan',
-            // Kegagalan permanen didahulukan: "terakhir backup 3 hari lalu"
-            // terdengar normal, padahal sejak itu setiap cadangan ditolak.
-            keterangan: _backupGagal != null
-                ? 'Cadangan gagal: $_backupGagal'
-                : _terakhirBackup == null
+            title: 'Cadangan dan pemulihan',
+            // Permanent failure takes precedence: "last backup 3 days ago"
+            // sounds normal, but since then every backup has been rejected.
+            description: _backupFailed != null
+                ? 'Cadangan gagal: $_backupFailed'
+                : _lastBackup == null
                 ? 'Belum pernah backup ke cloud'
                 : 'Terakhir backup: '
-                      '${formatTanggalLengkap(_terakhirBackup!)} · '
-                      '${formatJam(_terakhirBackup!)}',
+                      '${formatDateComplete(_lastBackup!)} · '
+                      '${formatHour(_lastBackup!)}',
             onTap: () async {
               await Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -470,13 +468,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                   builder: (_) => const BackupPage(),
                 ),
               );
-              // Waktu cadangan bisa berubah dari halaman itu.
-              if (mounted) await _muatPreferensi();
+              // Reserve times may change from that page.
+              if (mounted) await _loadPreferences();
             },
           ),
-          _Tautan(
+          _Link(
             ikon: Icons.notifications_outlined,
-            judul: 'Pengingat harian',
+            title: 'Pengingat harian',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 settings: const RouteSettings(name: 'Pengingat'),
@@ -488,16 +486,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             contentPadding: EdgeInsets.zero,
             title: const Text('Baca notifikasi bank'),
             subtitle: Text(
-              _bacaBank
+              _readBank
                   ? 'Transaksi Jago dan BRI ditawarkan untuk dicatat.'
                   : 'Tawarkan pencatatan dari notifikasi Jago dan BRI.',
             ),
-            value: _bacaBank,
-            onChanged: _muat ? _setBacaBank : null,
+            value: _readBank,
+            onChanged: _load ? _setReadBank : null,
           ),
           const SizedBox(height: Spacing.lg),
 
-          _Judul('Lanjutan', tema),
+          _Title('Lanjutan', tema),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Mode debugging'),
@@ -508,10 +506,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             value: _debug,
             onChanged: _setDebug,
           ),
-          _Tautan(
+          _Link(
             ikon: Icons.bug_report_outlined,
-            judul: 'Log debug',
-            keterangan: _debug
+            title: 'Log debug',
+            description: _debug
                 ? 'Terbuka untuk dibaca dan disalin'
                 : 'Nyalakan Mode debugging untuk mulai mencatat',
             onTap: () => Navigator.of(context).push(
@@ -523,11 +521,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           ),
           const SizedBox(height: Spacing.lg),
 
-          _Judul('Asisten AI', tema),
-          _Tautan(
+          _Title('Asisten AI', tema),
+          _Link(
             ikon: Icons.auto_awesome_outlined,
-            judul: 'Sumber AI',
-            keterangan: 'Google AI, Groq, OpenRouter, DeepSeek',
+            title: 'Sumber AI',
+            description: 'Google AI, Groq, OpenRouter, DeepSeek',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 settings: const RouteSettings(name: 'Sumber AI'),
@@ -545,7 +543,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             ),
           ),
           TextButton(
-            onPressed: _hapusAkun,
+            onPressed: _deleteAccount,
             child: Text(
               'Hapus seluruh data dan cadangan',
               style: TextStyle(color: tema.colorScheme.error),
@@ -557,44 +555,44 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   }
 }
 
-class _Judul extends StatelessWidget {
-  const _Judul(this.teks, this.tema);
+class _Title extends StatelessWidget {
+  const _Title(this.text, this.tema);
 
-  final String teks;
+  final String text;
   final ThemeData tema;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: Spacing.sm),
-      child: Text(teks, style: tema.textTheme.titleMedium),
+      child: Text(text, style: tema.textTheme.titleMedium),
     );
   }
 }
 
-class _Tautan extends StatelessWidget {
-  const _Tautan({
+class _Link extends StatelessWidget {
+  const _Link({
     required this.ikon,
-    required this.judul,
+    required this.title,
     required this.onTap,
-    this.keterangan,
+    this.description,
   });
 
   final IconData ikon;
-  final String judul;
-  final String? keterangan;
+  final String title;
+  final String? description;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      // Tanpa ini ikon berdiri 8 px lebih ke dalam daripada judul seksi.
+      // Without this the icon stands 8 px further in than the section title.
       minLeadingWidth: 0,
       horizontalTitleGap: Spacing.md,
       leading: Icon(ikon),
-      title: Text(judul),
-      subtitle: keterangan == null ? null : Text(keterangan!),
+      title: Text(title),
+      subtitle: description == null ? null : Text(description!),
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
     );

@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/debug/log_debug.dart';
 import '../../../core/theme/metrics.dart';
 
-/// Isi `debug.log` apa adanya.
+/// Fill in `debug.log` as is.
 ///
-/// Ditampilkan per baris, bukan satu blok teks: berkas ini bisa mencapai
-/// ratusan kilobita, dan satu `Text` sebesar itu membuat halaman tersendat.
+/// Displayed per line, not a block of text: this file can reach
+/// hundreds of kilobytes, and one `Text` that big makes the page stutter.
 class DebugLogPage extends StatefulWidget {
   const DebugLogPage({super.key});
 
@@ -18,58 +18,58 @@ class DebugLogPage extends StatefulWidget {
 class _DebugLogPageState extends State<DebugLogPage> {
   final LogDebug _log = LogDebug.instance;
 
-  bool _memuat = true;
-  String _lokasi = '';
-  List<String> _baris = const [];
+  bool _loading = true;
+  String _location = '';
+  List<String> _row = const [];
 
   @override
   void initState() {
     super.initState();
-    _muat();
+    _load();
   }
 
-  Future<void> _muat() async {
-    setState(() => _memuat = true);
-    // Penulisan diantrekan; tunggu satu putaran supaya baris terakhir ikut
-    // terbaca.
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    // Writes are queued; wait one turn for the last row to follow
+    // read.
     await Future<void>.delayed(const Duration(milliseconds: 120));
-    final isi = await _log.baca();
-    final lokasi = await _log.lokasi();
+    final isi = await _log.read();
+    final location = await _log.location();
     if (!mounted) return;
 
     setState(() {
-      _baris = isi
+      _row = isi
           .split('\n')
           .where((b) => b.trim().isNotEmpty)
           .toList()
           .reversed
           .toList();
-      _lokasi = lokasi ?? 'Tidak tersedia';
-      _memuat = false;
+      _location = location ?? 'Tidak tersedia';
+      _loading = false;
     });
   }
 
-  Future<void> _salin() async {
-    final teks = (await _log.baca()).trim();
+  Future<void> _copy() async {
+    final text = (await _log.read()).trim();
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
 
-    if (teks.isEmpty) {
+    if (text.isEmpty) {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(const SnackBar(content: Text('Log masih kosong.')));
       return;
     }
 
-    await Clipboard.setData(ClipboardData(text: teks));
+    await Clipboard.setData(ClipboardData(text: text));
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text('Log disalin.')));
   }
 
-  Future<void> _hapus() async {
-    await _log.kosongkan();
-    await _muat();
+  Future<void> _delete() async {
+    await _log.clear();
+    await _load();
   }
 
   @override
@@ -81,27 +81,27 @@ class _DebugLogPageState extends State<DebugLogPage> {
         title: const Text('Log debug'),
         actions: [
           IconButton(
-            onPressed: _memuat ? null : _muat,
+            onPressed: _loading ? null : _load,
             icon: const Icon(Icons.refresh),
             tooltip: 'Muat ulang',
           ),
           IconButton(
-            onPressed: _memuat ? null : _salin,
+            onPressed: _loading ? null : _copy,
             icon: const Icon(Icons.copy_all_outlined),
             tooltip: 'Salin semua',
           ),
           IconButton(
-            onPressed: _memuat ? null : _hapus,
+            onPressed: _loading ? null : _delete,
             icon: const Icon(Icons.delete_outline),
             tooltip: 'Hapus log',
           ),
         ],
       ),
-      body: _log.aktif ? _isi(tema) : _nonaktif(tema),
+      body: _log.active ? _isi(tema) : _disabled(tema),
     );
   }
 
-  Widget _nonaktif(ThemeData tema) {
+  Widget _disabled(ThemeData tema) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(Spacing.lg),
@@ -116,14 +116,14 @@ class _DebugLogPageState extends State<DebugLogPage> {
   }
 
   Widget _isi(ThemeData tema) {
-    if (_memuat) {
+    if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
 
     return Column(
       children: [
         Expanded(
-          child: _baris.isEmpty
+          child: _row.isEmpty
               ? Center(
                   child: Text(
                     'Belum ada catatan.',
@@ -135,11 +135,11 @@ class _DebugLogPageState extends State<DebugLogPage> {
                     horizontal: Spacing.md,
                     vertical: Spacing.sm,
                   ),
-                  itemCount: _baris.length,
+                  itemCount: _row.length,
                   itemBuilder: (_, i) => Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: SelectableText(
-                      _baris[i],
+                      _row[i],
                       style: tema.textTheme.bodySmall?.copyWith(
                         fontFamily: 'monospace',
                         height: 1.35,
@@ -158,7 +158,7 @@ class _DebugLogPageState extends State<DebugLogPage> {
           ),
           color: tema.colorScheme.surfaceContainerHighest,
           child: SelectableText(
-            _lokasi,
+            _location,
             style: tema.textTheme.bodySmall?.copyWith(
               color: tema.colorScheme.onSurfaceVariant,
             ),

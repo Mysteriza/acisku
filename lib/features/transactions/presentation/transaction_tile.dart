@@ -2,29 +2,29 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/tables.dart';
 import '../../../core/format/format.dart';
-import '../../../core/format/ikon.dart';
+import '../../../core/format/icons.dart';
 import '../../../core/theme/metrics.dart';
 import '../data/transaction_repository.dart';
 
-/// Satu baris transaksi di Beranda dan Riwayat.
+/// One transaction line in Home and History.
 class TransactionTile extends StatelessWidget {
-  const TransactionTile({super.key, required this.baris, this.onTap});
+  const TransactionTile({super.key, required this.row, this.onTap});
 
-  final BarisTransaksi baris;
+  final RowTransaction row;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final pemasukan = baris.transaksi.tipe == TipeTransaksi.pemasukan;
-    final penyesuaian = baris.transaksi.sumber == SumberTransaksi.penyesuaian;
-    final warna = penyesuaian
+    final income = row.transaction.tipe == TransactionType.income;
+    final adjustment = row.transaction.sumber == TransactionSource.adjustment;
+    final warna = adjustment
         ? tema.colorScheme.onSurfaceVariant
-        : (pemasukan ? tema.colorScheme.secondary : tema.colorScheme.error);
+        : (income ? tema.colorScheme.secondary : tema.colorScheme.error);
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.kontrol),
+      borderRadius: BorderRadius.circular(Radii.control),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           vertical: Spacing.md,
@@ -36,13 +36,13 @@ class TransactionTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: Color(baris.kategori.warna).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(Radii.kontrol),
+                color: Color(row.category.warna).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(Radii.control),
               ),
               child: Icon(
-                ikonDari(baris.kategori.ikon),
+                iconFrom(row.category.ikon),
                 size: 20,
-                color: Color(baris.kategori.warna),
+                color: Color(row.category.warna),
               ),
             ),
             const SizedBox(width: Spacing.md),
@@ -51,7 +51,7 @@ class TransactionTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    baris.kategori.nama,
+                    row.category.nama,
                     style: tema.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -61,14 +61,14 @@ class TransactionTile extends StatelessWidget {
                       Expanded(
                         child: Text(
                           [
-                            // Sumber dana bisa dompet atau tabungan. Nama target
-                            // disebut apa adanya supaya jelas uangnya diambil
-                            // dari mana.
-                            baris.dompet?.nama ??
-                                baris.tabungan?.nama ??
+                            // The source of funds can be a wallet or savings. Target name
+                            // stated as is so that it is clear that the money was taken
+                            // from where.
+                            row.wallet?.nama ??
+                                row.savings?.nama ??
                                 'Sumber dihapus',
-                            if (baris.transaksi.catatan?.isNotEmpty ?? false)
-                              baris.transaksi.catatan!,
+                            if (row.transaction.catatan?.isNotEmpty ?? false)
+                              row.transaction.catatan!,
                           ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -76,13 +76,13 @@ class TransactionTile extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: Spacing.sm),
-                      // Jam punya tempat sendiri dan tidak ikut dipotong:
-                      // kalau digabung dalam satu baris, dompet dan catatan
-                      // yang panjang mendorongnya sampai tersisa "09…".
+                      // The clock has its own place and is not included in the cut:
+                      // if combined in one line, wallet and note
+                      // the long one pushes it until we are left with "09…".
                       Text(
-                        formatJam(
+                        formatHour(
                           DateTime.fromMillisecondsSinceEpoch(
-                            baris.transaksi.terjadiPada,
+                            row.transaction.terjadiPada,
                           ),
                         ),
                         style: tema.textTheme.bodySmall?.copyWith(
@@ -96,14 +96,11 @@ class TransactionTile extends StatelessWidget {
             ),
             const SizedBox(width: Spacing.sm),
             Text(
-              // Penyesuaian bukan pemasukan/pengeluaran: tandanya "±" dan
-              // warnanya netral supaya tidak terbaca sebagai belanja.
-              penyesuaian
-                  ? '±${formatRupiah(baris.transaksi.nominal)}'
-                  : formatRupiahBertanda(
-                      baris.transaksi.nominal,
-                      pemasukan: pemasukan,
-                    ),
+              // Non-income/expenditure adjustments: the sign is "±" and
+              // the colors are neutral so it doesn't read as shopping.
+              adjustment
+                  ? '±${formatRupiah(row.transaction.nominal)}'
+                  : formatRupiahMarked(row.transaction.nominal, income: income),
               style: tema.textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: warna,

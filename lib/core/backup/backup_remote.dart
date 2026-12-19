@@ -6,102 +6,98 @@ import 'package:http/http.dart' as http;
 
 import '../errors/failure.dart';
 
-/// Alamat dasar server cadangan.
+/// Backup server base address.
 ///
-/// Kosong secara bawaan: repo publik tidak membawa alamat server pribadi.
-/// Isi lewat `--dart-define=ACISKU_BACKUP_URL=https://...` saat build.
-const String urlServerCadangan = String.fromEnvironment('ACISKU_BACKUP_URL');
+/// Empty by default: public repos do not carry private server addresses.
+/// Fill in via `--dart-define=ACISKU_BACKUP_URL=https://...` during build.
+const String urlServerBackup = String.fromEnvironment('ACISKU_BACKUP_URL');
 
-/// Waktu tunggu setiap permintaan ke server cadangan.
-const Duration batasWaktuCadangan = Duration(seconds: 15);
+/// The timeout of each request to the backup server.
+const Duration limitTimeBackup = Duration(seconds: 15);
 
-/// Batas ukuran isi cadangan yang mau diunduh dan dipulihkan.
+/// Limit the size of the backup content that can be downloaded and restored.
 ///
-/// Cadangan normal berukuran puluhan kilobyte; batas ini mencegah server (atau
-/// koneksi yang dibajak) mengirim ratusan megabyte sampai memori penuh.
-const int batasUkuranCadangan = 16 * 1024 * 1024;
+/// Normal backups are tens of kilobytes in size; This limit prevents the server (or
+/// hijacked connection) send hundreds of megabytes until the memory is full.
+const int limitSizeBackup = 16 * 1024 * 1024;
 
-/// Batas badan balasan `POST /backup` yang mau dibaca sebelum dihentikan.
+/// Limit of `POST /backup` reply body to be read before terminating.
 ///
-/// Isi balasan pengiriman tidak pernah dipakai. Angka ini menjaga agar server
-/// tidak bisa memaksa aplikasi membaca badan tanpa henti setelah statusnya
-/// diketahui.
-const int batasBalasanKirim = 64 * 1024;
+/// The contents of the delivery reply have never been used. This number keeps the server in order
+/// can't force the app to read the body endlessly after the state
+/// known.
+const int limitResponseSend = 64 * 1024;
 
-/// Token yang dikirim saat build:
+/// Token sent during build:
 ///
 /// ```powershell
 /// flutter build apk --release --dart-define-from-file=acisku.token.json
 /// ```
 ///
-/// Dipakai hanya untuk mengisi penyimpanan aman pada instalasi baru; token
-/// yang sudah ada di perangkat tidak pernah ditimpa.
-const String tokenDariBuild = String.fromEnvironment('ACISKU_BACKUP_TOKEN');
+/// Used only to fill secure storage on new installations; tokens
+/// those already on the device are never overwritten.
+const String tokenFromBuild = String.fromEnvironment('ACISKU_BACKUP_TOKEN');
 
-/// Tempat menyimpan token cadangan.
+/// A place to store reserve tokens.
 ///
-/// Dipisah sebagai antarmuka supaya pengiriman dan pemulihan bisa diuji tanpa
+/// Separated as an interface so delivery and recovery can be tested without
 /// Android Keystore.
-abstract class PenyimpananToken {
-  Future<String?> baca();
-  Future<void> tulis(String nilai);
-  Future<void> hapus();
+abstract class StorageToken {
+  Future<String?> read();
+  Future<void> write(String nilai);
+  Future<void> delete();
 }
 
-/// Penyimpanan token di Android Keystore lewat `flutter_secure_storage`.
+/// Token storage in Android Keystore via `flutter_secure_storage`.
 ///
-/// Token punya namespace Keystore sendiri, terpisah dari kunci database dan
-/// PIN, sehingga kegagalan pada salah satu tidak ikut menghapus yang lain.
-/// `resetOnError: false` dipakai supaya kegagalan dekripsi menjadi galat, bukan
-/// pembersihan otomatis yang menghilangkan token tanpa jejak.
-class PenyimpananTokenAman implements PenyimpananToken {
-  PenyimpananTokenAman([FlutterSecureStorage? penyimpanan])
-    : _penyimpanan = penyimpanan ?? const FlutterSecureStorage(aOptions: _opsi);
+/// Tokens have their own Keystore namespace, separate from database keys and
+/// PIN, so that failure in one does not delete the other.
+/// `resetOnError: false` is used to make decryption failure an error, right?
+/// automatic cleaning that removes tokens without a trace.
+class StorageTokenAman implements StorageToken {
+  StorageTokenAman([FlutterSecureStorage? storage])
+    : _storage = storage ?? const FlutterSecureStorage(aOptions: _options);
 
   static const String kunci = 'backup_token_v1';
 
-  static const AndroidOptions _opsi = AndroidOptions(
+  static const AndroidOptions _options = AndroidOptions(
     storageNamespace: 'acisku_cadangan',
     resetOnError: false,
   );
 
-  final FlutterSecureStorage _penyimpanan;
+  final FlutterSecureStorage _storage;
 
   @override
-  Future<String?> baca() => _penyimpanan.read(key: kunci);
+  Future<String?> read() => _storage.read(key: kunci);
 
   @override
-  Future<void> tulis(String nilai) =>
-      _penyimpanan.write(key: kunci, value: nilai);
+  Future<void> write(String nilai) => _storage.write(key: kunci, value: nilai);
 
   @override
-  Future<void> hapus() => _penyimpanan.delete(key: kunci);
+  Future<void> delete() => _storage.delete(key: kunci);
 }
 
-/// Satu berkas cadangan yang tersimpan di server.
-class CadanganInfo {
-  const CadanganInfo({required this.id, this.waktu, this.ukuran});
+/// One backup file stored on the server.
+class BackupInfo {
+  const BackupInfo({required this.id, this.time, this.size});
 
   final String id;
-  final DateTime? waktu;
-  final int? ukuran;
+  final DateTime? time;
+  final int? size;
 }
 
-/// Klien server cadangan Acisku.
+/// Acisku backup server client.
 ///
-/// Semua kegagalan dilempar sebagai [RemoteBackupFailure] dengan pesan yang
-/// aman ditampilkan, sehingga lapisan UI tidak perlu menerjemahkan kode HTTP.
+/// All failures are thrown as [RemoteBackupFailure] with that message
+/// display safe, so the UI layer does not need to translate HTTP code.
 class BackupRemote {
-  BackupRemote({
-    http.Client? klien,
-    PenyimpananToken? penyimpanan,
-    String? urlServer,
-  }) : _klien = klien ?? http.Client(),
-       _penyimpanan = penyimpanan ?? PenyimpananTokenAman(),
-       _urlServer = urlServer ?? urlServerCadangan;
+  BackupRemote({http.Client? client, StorageToken? storage, String? urlServer})
+    : _client = client ?? http.Client(),
+      _storage = storage ?? StorageTokenAman(),
+      _urlServer = urlServer ?? urlServerBackup;
 
-  final http.Client _klien;
-  final PenyimpananToken _penyimpanan;
+  final http.Client _client;
+  final StorageToken _storage;
   final String _urlServer;
 
   String _server() {
@@ -113,54 +109,54 @@ class BackupRemote {
     return _urlServer;
   }
 
-  /// Mengisi penyimpanan aman dengan token dari build bila belum ada token.
+  /// Fill secure storage with tokens from the build if there are no tokens yet.
   ///
-  /// Mengembalikan `true` bila token dari build dipakai. Token yang sudah ada
-  /// tidak ditimpa, sehingga token yang diisi pengguna lewat aplikasi menang.
-  Future<bool> siapkanToken() async {
-    if (tokenDariBuild.isEmpty) return false;
+  /// Returns `true` when the token from the build is used. Existing token
+  /// is not overwritten, so the token that the user filled in via the application wins.
+  Future<bool> prepareToken() async {
+    if (tokenFromBuild.isEmpty) return false;
     try {
-      final ada = await _penyimpanan.baca();
-      if (ada != null && ada.isNotEmpty) return false;
-      await _penyimpanan.tulis(tokenDariBuild);
+      final available = await _storage.read();
+      if (available != null && available.isNotEmpty) return false;
+      await _storage.write(tokenFromBuild);
       return true;
     } on Object {
       return false;
     }
   }
 
-  /// Token yang sedang tersimpan, atau `null` bila belum diatur.
-  Future<String?> tokenTersimpan() async {
+  /// The currently stored token, or `null` if not already set.
+  Future<String?> tokenSaved() async {
     try {
-      return await _penyimpanan.baca();
+      return await _storage.read();
     } on Object {
       return null;
     }
   }
 
-  Future<bool> punyaToken() async {
-    final token = await tokenTersimpan();
+  Future<bool> haveToken() async {
+    final token = await tokenSaved();
     return token != null && token.isNotEmpty;
   }
 
-  /// Menyimpan token dari pengguna ke Android Keystore.
-  Future<void> simpanToken(String token) => _penyimpanan.tulis(token.trim());
+  /// Saves tokens from users to Android Keystore.
+  Future<void> saveToken(String token) => _storage.write(token.trim());
 
-  Future<void> hapusToken() => _penyimpanan.hapus();
+  Future<void> deleteToken() => _storage.delete();
 
-  /// Mengirim muatan cadangan dan menunggu hasilnya.
+  /// Send the backup payload and wait for the results.
   ///
-  /// Melempar [RemoteBackupFailure] bila token belum ada, server menolak, atau
-  /// jaringan gagal — pemanggil yang menentukan apakah pesannya ditampilkan.
-  Future<void> kirim(Map<String, Object?> muatan) async {
+  /// Throws [RemoteBackupFailure] if the token does not yet exist, the server refused, or
+  /// network failure — the caller determines whether the message is displayed.
+  Future<void> send(Map<String, Object?> payload) async {
     final token = await _token();
-    final permintaan = http.Request('POST', Uri.parse('${_server()}/backup'))
+    final request = http.Request('POST', Uri.parse('${_server()}/backup'))
       ..headers.addAll(_header(token))
-      ..body = jsonEncode(muatan);
+      ..body = jsonEncode(payload);
 
-    final http.StreamedResponse balasan;
+    final http.StreamedResponse response;
     try {
-      balasan = await _klien.send(permintaan).timeout(batasWaktuCadangan);
+      response = await _client.send(request).timeout(limitTimeBackup);
     } on TimeoutException {
       throw const RemoteBackupFailure(
         'Server cadangan tidak merespons. Coba lagi nanti.',
@@ -175,82 +171,80 @@ class BackupRemote {
       );
     }
 
-    // Badan balasan tidak dipakai. Tetap dibaca sedikit lalu dihentikan:
-    // `post` biasa menampung seluruh badan di memori, jadi server yang membalas
-    // ratusan megabyte bisa menghabiskan RAM walau isinya tidak pernah dibaca.
-    await _buangBadan(balasan);
+    // The reply body is not used. Keep reading for a bit then stop:
+    // `post` usually holds the entire body in memory, so the server replies
+    // hundreds of megabytes can use up RAM even if the contents are never read.
+    await _throwitawayBadan(response);
 
-    if (balasan.statusCode < 200 || balasan.statusCode >= 300) {
-      throw _galatStatus(balasan.statusCode);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _errorStatus(response.statusCode);
     }
   }
 
-  /// Membuang badan balasan tanpa menampungnya.
+  /// Discards the reply body without containing it.
   ///
-  /// Dibaca maksimal [batasBalasanKirim] lalu langganannya dibatalkan; sisa
-  /// badan tidak pernah masuk memori aplikasi.
-  Future<void> _buangBadan(http.StreamedResponse balasan) async {
-    final pembaca = StreamIterator<List<int>>(balasan.stream);
+  /// Maximum reads [limitReplySend] then the subscription is cancelled; remainder
+  /// body never enters application memory.
+  Future<void> _throwitawayBadan(http.StreamedResponse response) async {
+    final reader = StreamIterator<List<int>>(response.stream);
     var total = 0;
     try {
-      while (total < batasBalasanKirim && await pembaca.moveNext()) {
-        total += pembaca.current.length;
+      while (total < limitResponseSend && await reader.moveNext()) {
+        total += reader.current.length;
       }
     } on Object {
-      // Badan memang tidak dipakai; gagal membacanya bukan gagal mengirim.
+      // The body is not used; Failed to read it is not failed to send.
     } finally {
       try {
-        await pembaca.cancel();
+        await reader.cancel();
       } on Object {
-        // Sama: koneksi boleh ditutup paksa setelah status terbaca.
+        // Same: the connection may be forced to close after the status is read.
       }
     }
   }
 
-  /// Daftar cadangan di server, terbaru dulu.
-  Future<List<CadanganInfo>> daftar() async {
+  /// List of backups on the server, newest first.
+  Future<List<BackupInfo>> list() async {
     final token = await _token();
-    final teks = await _unduh(Uri.parse('${_server()}/backups'), token);
+    final text = await _download(Uri.parse('${_server()}/backups'), token);
 
-    final isi = _json(teks);
-    final baris = isi['backups'];
-    if (baris is! List) return const [];
+    final isi = _json(text);
+    final row = isi['backups'];
+    if (row is! List) return const [];
 
     return [
-      for (final item in baris.whereType<Map>())
+      for (final item in row.whereType<Map>())
         if (item['id'] != null)
-          CadanganInfo(
+          BackupInfo(
             id: item['id'].toString(),
-            waktu: _waktu(item['time']),
-            ukuran: item['bytes'] is num
-                ? (item['bytes'] as num).toInt()
-                : null,
+            time: _time(item['time']),
+            size: item['bytes'] is num ? (item['bytes'] as num).toInt() : null,
           ),
     ];
   }
 
-  /// Isi satu cadangan, apa adanya.
-  Future<Map<String, dynamic>> ambil(String id) async {
+  /// Fill one spare, as is.
+  Future<Map<String, dynamic>> fetch(String id) async {
     final token = await _token();
-    final teks = await _unduh(
+    final text = await _download(
       Uri.parse('${_server()}/backup/${Uri.encodeComponent(id)}'),
       token,
     );
-    return _json(teks);
+    return _json(text);
   }
 
-  /// Mengunduh isi balasan dengan batas yang benar-benar menghentikan bacaan.
+  /// Downloads the contents of replies with limits that completely stop reading.
   ///
-  /// Memeriksa panjang setelah seluruh badan masuk memori tidak membatasi apa
-  /// pun: server yang mengirim ratusan megabyte tetap menghabiskan memori lebih
-  /// dulu. Karena itu bacaan dilakukan potongan demi potongan dan berhenti
-  /// begitu melewati [batasUkuranCadangan].
-  Future<String> _unduh(Uri alamat, String token) async {
-    final http.StreamedResponse balasan;
+  /// Checking the length after the entire body enters memory does not limit what
+  /// pun: servers that send hundreds of megabytes still use up more memory
+  /// first. Therefore the reading is done piece by piece and stops
+  /// once it crosses [ReserveSizelimit].
+  Future<String> _download(Uri address, String token) async {
+    final http.StreamedResponse response;
     try {
-      balasan = await _klien
-          .send(http.Request('GET', alamat)..headers.addAll(_header(token)))
-          .timeout(batasWaktuCadangan);
+      response = await _client
+          .send(http.Request('GET', address)..headers.addAll(_header(token)))
+          .timeout(limitTimeBackup);
     } on TimeoutException {
       throw const RemoteBackupFailure(
         'Server cadangan tidak merespons. Coba lagi nanti.',
@@ -265,33 +259,33 @@ class BackupRemote {
       );
     }
 
-    if (balasan.statusCode < 200 || balasan.statusCode >= 300) {
-      throw _galatStatus(balasan.statusCode);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _errorStatus(response.statusCode);
     }
 
-    // Content-Length boleh dipakai lebih dulu supaya badan besar ditolak tanpa
-    // dibaca sama sekali; server boleh tidak mengirimnya.
-    final panjang = balasan.contentLength;
-    if (panjang != null && panjang > batasUkuranCadangan) {
+    // Content-Length can be used first so that large bodies are rejected without
+    // read at all; the server may not send it.
+    final length = response.contentLength;
+    if (length != null && length > limitSizeBackup) {
       throw const RemoteBackupFailure(
         'Isi cadangan terlalu besar untuk dipulihkan di perangkat ini.',
       );
     }
 
-    final potongan = <int>[];
+    final piece = <int>[];
     var total = 0;
-    await for (final bagian in balasan.stream) {
-      total += bagian.length;
-      if (total > batasUkuranCadangan) {
+    await for (final part in response.stream) {
+      total += part.length;
+      if (total > limitSizeBackup) {
         throw const RemoteBackupFailure(
           'Isi cadangan terlalu besar untuk dipulihkan di perangkat ini.',
         );
       }
-      potongan.addAll(bagian);
+      piece.addAll(part);
     }
 
     try {
-      return utf8.decode(potongan);
+      return utf8.decode(piece);
     } on FormatException {
       throw const RemoteBackupFailure(
         'Balasan server cadangan tidak dikenali.',
@@ -302,7 +296,7 @@ class BackupRemote {
   Future<String> _token() async {
     final String? token;
     try {
-      token = await _penyimpanan.baca();
+      token = await _storage.read();
     } on Object {
       throw const RemoteBackupFailure(
         'Token cadangan tidak bisa dibaca di perangkat ini.',
@@ -320,15 +314,15 @@ class BackupRemote {
     'Content-Type': 'application/json',
   };
 
-  /// Satu pintu untuk semua permintaan: seragamkan kegagalan jaringan dan kode
-  /// HTTP menjadi pesan berbahasa Indonesia.
-  RemoteBackupFailure _galatStatus(int status) {
+  /// One stop for all requests: uniformize network and code failures
+  /// HTTP becomes Indonesian language messages.
+  RemoteBackupFailure _errorStatus(int status) {
     return switch (status) {
-      // Token salah tidak akan menjadi benar dengan dicoba ulang, jadi
-      // kegagalannya dicatat dan ditampilkan sampai pengguna menggantinya.
+      // Incorrect tokens will not become correct with retries, so
+      // its failure is logged and displayed until the user replaces it.
       401 || 403 => const RemoteBackupFailure(
         'Token cadangan salah atau tidak berlaku.',
-        permanen: true,
+        permanent: true,
       ),
       404 => const RemoteBackupFailure('Cadangan tidak ditemukan di server.'),
       429 => const RemoteBackupFailure(
@@ -340,29 +334,29 @@ class BackupRemote {
     };
   }
 
-  Map<String, dynamic> _json(String teks) {
+  Map<String, dynamic> _json(String text) {
     try {
-      final isi = jsonDecode(teks);
+      final isi = jsonDecode(text);
       if (isi is Map<String, dynamic>) return isi;
       if (isi is Map) return isi.cast<String, dynamic>();
     } on FormatException {
-      // Jatuh ke galat di bawah.
+      // Fall into error below.
     }
     throw const RemoteBackupFailure('Balasan server cadangan tidak dikenali.');
   }
 
-  /// Server boleh mengirim waktu sebagai ISO-8601 atau epoch (detik/milidetik).
-  DateTime? _waktu(Object? nilai) {
+  /// The server can send the time as ISO-8601 or epoch (seconds/milliseconds).
+  DateTime? _time(Object? nilai) {
     if (nilai is num) {
       final angka = nilai.toInt();
-      final milidetik = angka > 100000000000 ? angka : angka * 1000;
-      return DateTime.fromMillisecondsSinceEpoch(milidetik);
+      final milliseconds = angka > 100000000000 ? angka : angka * 1000;
+      return DateTime.fromMillisecondsSinceEpoch(milliseconds);
     }
     if (nilai is String) {
-      final terurai = DateTime.tryParse(nilai);
-      if (terurai != null) return terurai.toLocal();
+      final parsed = DateTime.tryParse(nilai);
+      if (parsed != null) return parsed.toLocal();
       final angka = int.tryParse(nilai);
-      if (angka != null) return _waktu(angka);
+      if (angka != null) return _time(angka);
     }
     return null;
   }
