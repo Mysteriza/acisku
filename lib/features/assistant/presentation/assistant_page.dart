@@ -68,7 +68,13 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
     final progres = await (await ref.read(goalRepositoryProvider.future))
         .watchProgres()
         .first;
-    final komponen = susunKomponenSaldo(saldo, progres);
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    final hitungTarget = await repo.sertakanTargetDiTotal();
+    final komponen = susunKomponenSaldo(
+      saldo,
+      progres,
+      sertakanTarget: hitungTarget,
+    );
     final hariIni = await db.watchRingkasanHari(DateTime.now()).first;
     final awalBulan = DateTime(DateTime.now().year, DateTime.now().month);
     final bulan = await db
@@ -112,6 +118,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
       'tanggal_hari_ini': formatTanggalPanjang(DateTime.now()),
       'total_saldo': totalKomponenSaldo(komponen),
       'saldo_per_dompet': {for (final s in saldo) s.nama: s.saldo},
+      'target_dihitung_ke_total': hitungTarget,
       'saldo_per_target': {for (final p in progres) p.nama: p.terkumpul},
       'hari_ini': {'pemasukan': hariIni.masuk, 'pengeluaran': hariIni.keluar},
       'bulan_ini': {

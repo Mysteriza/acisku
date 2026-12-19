@@ -40,6 +40,9 @@ abstract final class MetaKey {
   static const sumberAi = 'sumber_ai_v1';
   static const saldoTersembunyi = 'saldo_tersembunyi';
 
+  /// Apakah dana target tabungan ikut dijumlahkan ke Total Saldo.
+  static const sertakanTargetDiTotal = 'sertakan_target_di_total';
+
   /// Banner privasi Asisten sudah ditutup sekali oleh pengguna.
   static const privasiAsisten = 'privasi_asisten_v1';
 
@@ -261,6 +264,12 @@ class SettingsRepository {
       _bacaBool(MetaKey.saldoTersembunyi, bawaan: false);
   Future<void> setSaldoTersembunyi(bool nilai) =>
       _tulisBool(MetaKey.saldoTersembunyi, nilai);
+
+  // Perhitungan total: target tabungan dihitung seperti dompet secara bawaan.
+  Future<bool> sertakanTargetDiTotal() =>
+      _bacaBool(MetaKey.sertakanTargetDiTotal, bawaan: true);
+  Future<void> setSertakanTargetDiTotal(bool nilai) =>
+      _tulisBool(MetaKey.sertakanTargetDiTotal, nilai);
 
   // Sakelar fitur yang juga dibaca sisi Android
   Future<bool> bacaBankAktif() =>

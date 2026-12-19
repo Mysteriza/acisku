@@ -14,6 +14,7 @@ import '../../../core/widgets/konfirmasi_hapus.dart';
 import '../../../services/notifications/notification_service.dart';
 import '../../../services/permissions/izin_service.dart';
 import '../../../services/widget_bridge/home_widget_service.dart';
+import '../../../services/widget_bridge/widget_sync.dart';
 import '../../categories/presentation/category_page.dart';
 import '../../goals/presentation/goal_form_page.dart';
 import '../../wallets/presentation/wallet_page.dart';
@@ -43,6 +44,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   bool _pinAktif = false;
   bool _bacaBank = false;
   bool _debug = false;
+  bool _sertakanTarget = true;
   DateTime? _terakhirBackup;
 
   /// Pesan kegagalan cadangan yang tidak akan pulih sendiri (mis. token
@@ -170,6 +172,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     final terakhirBackup = await repo.backupTerakhir();
     final gagalBackup = await repo.backupGagal();
     final pinAktif = await ref.read(pinHasherProvider).sudahDiatur();
+    final sertakanTarget = await repo.sertakanTargetDiTotal();
+    ref.read(sertakanTargetTotalProvider.notifier).state = sertakanTarget;
 
     // Nilai dari database disalin ke sisi Android dulu, lalu dibaca kembali:
     // itulah sumber kebenaran, termasuk sesudah pemulihan cadangan.
@@ -185,8 +189,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       _pinAktif = pinAktif;
       _bacaBank = bacaBank;
       _debug = debug;
+      _sertakanTarget = sertakanTarget;
       _muat = true;
     });
+  }
+
+  Future<void> _setSertakanTarget(bool nilai) async {
+    LogDebug.instance.info(
+      '[setelan] target tabungan di Total Saldo: ${nilai ? 'ya' : 'tidak'}.',
+    );
+    setState(() => _sertakanTarget = nilai);
+    ref.read(sertakanTargetTotalProvider.notifier).state = nilai;
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    await repo.setSertakanTargetDiTotal(nilai);
+    await sinkronkanWidget(ref);
   }
 
   Future<void> _setTema(ThemeMode mode) async {
@@ -239,6 +255,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     await ref
         .read(settingsRepositoryProvider.future)
         .then((repo) => repo.setTema('sistem'));
+    ref.read(sertakanTargetTotalProvider.notifier).state = true;
 
     // Jadwal notifikasi hidup di sistem, bukan di database: tanpa ini pengingat
     // lama tetap berbunyi walau daftarnya sudah ikut terhapus.
@@ -386,6 +403,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                 DropdownMenuItem(value: 180, child: Text('3 menit')),
               ],
             ),
+          ),
+          const SizedBox(height: Spacing.lg),
+
+          _Judul('Perhitungan', tema),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Hitung tabungan di Total Saldo'),
+            subtitle: Text(
+              _sertakanTarget
+                  ? 'Saldo target tabungan ikut dijumlahkan, seperti dompet.'
+                  : 'Total hanya dari saldo dompet.',
+            ),
+            value: _sertakanTarget,
+            onChanged: _muat ? _setSertakanTarget : null,
           ),
           const SizedBox(height: Spacing.lg),
 

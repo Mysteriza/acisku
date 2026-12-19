@@ -105,6 +105,14 @@ void main() {
       teksRingkasanSaldo(komponen),
       'Tunai: Rp800.000\nLiburan: Rp200.000\nTotal: Rp1.000.000',
     );
+
+    final tanpaTarget = susunKomponenSaldo(
+      await db.watchSaldoSemua().first,
+      progres,
+      sertakanTarget: false,
+    );
+    expect(totalKomponenSaldo(tanpaTarget), 800000);
+    expect(teksRingkasanSaldo(tanpaTarget), isNot(contains('Liburan')));
   });
 
   test('tarik, setel, dan hapus target menjaga Total Saldo', () async {

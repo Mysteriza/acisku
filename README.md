@@ -10,7 +10,7 @@ Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di d
 - **Dompet**: tunai, bank, e-wallet, dan dompet lain. Urutan kartu di Beranda bisa diatur, saldo awal dan saldo saat ini dapat diubah.
 - **Transaksi**: pemasukan, pengeluaran, dan transfer antar dompet. Riwayat mendukung pencarian, filter, dan subtotal harian.
 - **Input suara**: ucapan mengisi jumlah, jenis, dompet, kategori, dan catatan sekaligus. Penguraian berjalan lokal tanpa AI.
-- **Target tabungan**: target, tenggat, setoran, penarikan, dan riwayat. Dana bisa berasal dari dompet atau dicatat tanpa asal dompet. Saldo target dihitung ke Total Saldo seperti dompet.
+- **Target tabungan**: target, tenggat, setoran, penarikan, dan riwayat. Dana bisa berasal dari dompet atau dicatat tanpa asal dompet. Saldo target dihitung ke Total Saldo seperti dompet; bisa dimatikan lewat **Pengaturan → Perhitungan**.
 - **Laporan**: periode harian, 7 hari, bulanan, dan rentang khusus; filter; tingkat tabungan; perbandingan periode; donut kategori; tren; dan pengeluaran terbesar.
 - **Asisten AI**: tanya jawab tentang keuangan memakai data lokal sebagai konteks. Asisten hanya membaca, tidak mengubah catatan.
 - **Notifikasi bank**: transaksi dari notifikasi bank dapat diubah menjadi catatan. Aplikasi hanya membaca notifikasi setelah izin diberikan.

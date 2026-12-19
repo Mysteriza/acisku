@@ -20,10 +20,12 @@ typedef KomponenSaldo = ({String nama, int saldo});
 /// Dompet dan target sama-sama wadah uang, jadi keduanya masuk Total Saldo.
 List<KomponenSaldo> susunKomponenSaldo(
   List<SaldoDompet> dompet,
-  List<ProgresTarget> progres,
-) => [
+  List<ProgresTarget> progres, {
+  bool sertakanTarget = true,
+}) => [
   for (final d in dompet) (nama: d.nama, saldo: d.saldo),
-  for (final p in progres) (nama: p.nama, saldo: p.terkumpul),
+  if (sertakanTarget)
+    for (final p in progres) (nama: p.nama, saldo: p.terkumpul),
 ];
 
 int totalKomponenSaldo(List<KomponenSaldo> komponen) =>
@@ -34,7 +36,11 @@ final komponenSaldoProvider = Provider<List<KomponenSaldo>>((ref) {
   final dompet = ref.watch(saldoDompetProvider).value ?? const <SaldoDompet>[];
   final progres =
       ref.watch(progresTargetProvider).value ?? const <ProgresTarget>[];
-  return susunKomponenSaldo(dompet, progres);
+  return susunKomponenSaldo(
+    dompet,
+    progres,
+    sertakanTarget: ref.watch(sertakanTargetTotalProvider),
+  );
 });
 
 final totalSaldoProvider = Provider<int>(
@@ -48,7 +54,12 @@ Future<List<KomponenSaldo>> bacaKomponenSaldo(WidgetRef ref) async {
   final progres = await (await ref.read(goalRepositoryProvider.future))
       .watchProgres()
       .first;
-  return susunKomponenSaldo(dompet, progres);
+  final repo = await ref.read(settingsRepositoryProvider.future);
+  return susunKomponenSaldo(
+    dompet,
+    progres,
+    sertakanTarget: await repo.sertakanTargetDiTotal(),
+  );
 }
 
 final ringkasanHariProvider =

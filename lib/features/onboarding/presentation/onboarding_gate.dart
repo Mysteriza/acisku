@@ -201,9 +201,9 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
       return;
     }
 
-    // Tema tersimpan diterapkan sedini mungkin supaya layar pertama yang
-    // terlihat sudah memakai pilihan pengguna, bukan tema sistem.
-    await muatTemaTersimpan(ref);
+    // Preferensi tersimpan diterapkan sedini mungkin supaya layar pertama
+    // sudah memakai pilihan pengguna, termasuk perhitungan Total Saldo.
+    await muatPreferensiTersimpan(ref);
 
     if (!mounted) return;
     // Sudah punya PIN: layar kunci adalah tahap yang benar. Belum punya PIN dan

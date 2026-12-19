@@ -17,12 +17,14 @@ ThemeMode temaModeDari(String nilai) => switch (nilai) {
 /// Menerapkan tema yang tersimpan ke lapisan tampilan.
 ///
 /// Dipakai saat aplikasi dibuka dan sesudah pemulihan cadangan. Sebelumnya
-/// tema hanya dibaca ketika halaman Pengaturan dibuka, sehingga aplikasi
+/// preferensi hanya dibaca ketika halaman Pengaturan dibuka, sehingga aplikasi
 /// sempat tampil dengan tema sistem walau pengguna memilih gelap atau terang.
-Future<void> muatTemaTersimpan(WidgetRef ref) async {
+Future<void> muatPreferensiTersimpan(WidgetRef ref) async {
   final repo = await ref.read(settingsRepositoryProvider.future);
   final mode = temaModeDari(await repo.tema());
   ref.read(temaProvider.notifier).state = mode;
+  ref.read(sertakanTargetTotalProvider.notifier).state = await repo
+      .sertakanTargetDiTotal();
 }
 
 /// Menyusun ulang seluruh pengingat dari preferensi yang tersimpan.
@@ -80,7 +82,7 @@ Future<void> terapkanSakelarAndroid(WidgetRef ref) async {
 
 /// Menerapkan semua preferensi yang bisa berubah saat aplikasi berjalan.
 Future<void> terapkanPreferensiTersimpan(WidgetRef ref) async {
-  await muatTemaTersimpan(ref);
+  await muatPreferensiTersimpan(ref);
   await susunUlangPengingat(ref);
   await terapkanSakelarAndroid(ref);
 }

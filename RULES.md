@@ -624,11 +624,13 @@ Kalau sebuah kata tidak menambah informasi, hapus.
    urutan di memori atau mengurutkan ulang di UI saja.
 1. **Uang tidak boleh hilang atau muncul tanpa jejak.** Setiap operasi harus
    menjaga invarian: `Total Saldo = jumlah saldo semua dompet aktif + dana
-   terkumpul semua target tabungan aktif`. Target adalah wadah uang setara
+   terkumpul semua target tabungan aktif` bila **Pengaturan → Perhitungan →
+   Hitung tabungan di Total Saldo** menyala (bawaan menyala). Bila dimatikan,
+   total hanya jumlah saldo dompet aktif. Target adalah wadah uang setara
    dompet: setoran dari dompet memindahkan dana ke target, bukan
    menghilangkannya dari total; setoran tanpa dompet menambah total. Mengubah,
    menghapus, atau memindahkan data harus mengembalikan/menyesuaikan saldo
-   dengan benar.
+   dengan benar; pilihan ini tersimpan di `app_meta`.
 2. **Hapus = uang kembali.** Menghapus transaksi mengembalikan saldo; menghapus
    setoran target mengembalikan dana ke dompet asal.
 3. **Dompet dan kategori dihapus secara lunak** supaya riwayat tetap terbaca.

@@ -24,4 +24,17 @@ void main() {
     await repo.setSaldoTersembunyi(false);
     expect(await SettingsRepository(db).saldoTersembunyi(), isFalse);
   });
+
+  test(
+    'pilihan hitung target di Total Saldo bertahan dan bawaan menyala',
+    () async {
+      expect(await repo.sertakanTargetDiTotal(), isTrue);
+
+      await repo.setSertakanTargetDiTotal(false);
+      expect(await SettingsRepository(db).sertakanTargetDiTotal(), isFalse);
+
+      await repo.setSertakanTargetDiTotal(true);
+      expect(await SettingsRepository(db).sertakanTargetDiTotal(), isTrue);
+    },
+  );
 }

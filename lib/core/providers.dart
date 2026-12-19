@@ -140,3 +140,9 @@ final reportRepositoryProvider = FutureProvider<ReportRepository>((ref) async {
 /// Tema aktif. Dimuat dari database setelah layar pertama tampil, sehingga
 /// pembukaan aplikasi tidak tertahan menunggu disk.
 final temaProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
+
+/// Apakah saldo target tabungan ikut dihitung ke Total Saldo.
+///
+/// Cermin reaktif dari preferensi tersimpan; Beranda mendengarkan nilai ini
+/// supaya sakelar di Pengaturan langsung mengubah kartu Total Saldo.
+final sertakanTargetTotalProvider = StateProvider<bool>((ref) => true);
