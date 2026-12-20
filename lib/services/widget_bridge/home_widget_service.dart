@@ -11,9 +11,9 @@ import '../notifications/bank_parser.dart';
 class HomeWidgetService {
   static const String nameWidgetAndroid = 'AciskuWidgetProvider';
 
-  static const String keyTotalBalance = 'w_total_saldo';
-  static const String keyExpense = 'w_pengeluaran_hari_ini';
-  static const String keyIncome = 'w_pemasukan_hari_ini';
+  static const String keyTotalBalance = 'w_total_balance';
+  static const String keyExpense = 'w_expense_today';
+  static const String keyIncome = 'w_income_today';
 
   /// The date (`yyyy-MM-dd`) to which the incoming/outgoing numbers refer.
   ///
@@ -21,19 +21,19 @@ class HomeWidgetService {
   /// encrypted, so without this marker yesterday's numbers still appear as
   /// "today" after midnight. `AciskuWidgetProvider` compares them
   /// with the device date and displays Rp0 when the day has passed.
-  static const String keyDate = 'w_tanggal';
+  static const String keyDate = 'w_date';
 
   /// The action requested from the widget, written `MainActivity` during the activity
-  /// launched with the URI `acisku://add` or `acisku://catat-bank`.
-  static const String keyAction = 'w_aksi';
-  static const String actionAdd = 'tambah';
-  static const String actionRecordBank = 'catatBank';
+  /// launched with the URI `acisku://add` or `acisku://record-bank`.
+  static const String keyAction = 'w_action';
+  static const String actionAdd = 'add';
+  static const String actionRecordBank = 'record_bank';
 
   /// The installation nonce on the widget action URI, written Android side (`WidgetAction`).
-  static const String keyNonceAction = 'w_nonce_aksi';
+  static const String keyNonceAction = 'w_action_nonce';
 
   /// The bank candidate ID brought by the notification tap is written `MainActivity`.
-  static const String keyActionCandidate = 'w_aksi_kandidat';
+  static const String keyActionCandidate = 'w_action_candidate';
 
   /// Debugging mode switch mirror for Android side.
   ///
@@ -47,8 +47,8 @@ class HomeWidgetService {
 
   /// Reads `BankNotificationService` (Kotlin) before processing notifications.
   /// Stored in the same storage so that one switch is enough.
-  static const String keyReadBank = 'w_baca_bank';
-  static const String keyCandidateBank = 'w_kandidat_bank';
+  static const String keyReadBank = 'w_read_bank';
+  static const String keyCandidateBank = 'w_candidate_bank';
 
   static Future<void> prepare() async {
     await HomeWidget.setAppGroupId('group.com.acisku.acisku');
@@ -114,8 +114,8 @@ class HomeWidgetService {
   ///
   /// The value is read by Kotlin on every incoming notification, so it takes effect
   /// directly without needing to reopen the application.
-  static Future<void> setReadBank(bool nilai) =>
-      HomeWidget.saveWidgetData<String>(keyReadBank, nilai ? '1' : '0');
+  static Future<void> setReadBank(bool value) =>
+      HomeWidget.saveWidgetData<String>(keyReadBank, value ? '1' : '0');
 
   static Future<bool> readBankActive() async =>
       await HomeWidget.getWidgetData<String>(keyReadBank) == '1';
@@ -138,7 +138,7 @@ class HomeWidgetService {
         keyCandidateBank,
         option.remaining.isEmpty ? null : option.remaining,
       );
-      return CandidateBank.fromJson(option.isi);
+      return CandidateBank.fromJson(option.content);
     } on Object {
       return null;
     }
@@ -152,12 +152,12 @@ class HomeWidgetService {
   static Stream<Uri?> get knock => HomeWidget.widgetClicked;
 
   /// Follow the debugging mode switch so the Android side knows where to log.
-  static Future<void> setDebugActive(bool nilai) =>
-      HomeWidget.saveWidgetData<String>(keyDebugActive, nilai ? '1' : '0');
+  static Future<void> setDebugActive(bool value) =>
+      HomeWidget.saveWidgetData<String>(keyDebugActive, value ? '1' : '0');
 
   /// Retrieves Android activity logs and then clears them.
   ///
-  /// Only contains the bank label and interpretation results, without nominal value or message content.
+  /// Only contains the bank label and interpretation results, without amount value or message content.
   static Future<List<String>> fetchLogBank() async {
     try {
       final raw = await HomeWidget.getWidgetData<String>(keyLogBank);
@@ -172,9 +172,9 @@ class HomeWidgetService {
   /// Installation nonce, or `null` if the widget has never been drawn.
   static Future<String?> nonceAction() async {
     try {
-      final nilai = await HomeWidget.getWidgetData<String>(keyNonceAction);
-      if (nilai == null || nilai.isEmpty) return null;
-      return nilai;
+      final value = await HomeWidget.getWidgetData<String>(keyNonceAction);
+      if (value == null || value.isEmpty) return null;
+      return value;
     } on Object {
       return null;
     }
@@ -226,8 +226,8 @@ class HomeWidgetService {
 /// `true` if [uri] comes from this installation's PendingIntent widget.
 ///
 /// `MainActivity` is exported, so other apps can send `acisku://add`
-/// or `acisku://catat-bank` with the action read by the `home_widget` plugin.
-/// Android side already rejects URIs without nonce for channel `w_aksi`; channel
+/// or `acisku://record-bank` with the action read by the `home_widget` plugin.
+/// Android side already rejects URIs without nonce for channel `w_action`; channel
 /// This navigation uses the same rules so that there is no second door.
 bool actionWidgetSah(Uri? uri, String? nonce) {
   if (uri == null || nonce == null || nonce.isEmpty) return false;
@@ -240,11 +240,14 @@ bool actionWidgetSah(Uri? uri, String? nonce) {
 /// [raw] is a JSON array written `BankNotificationService`; old format
 /// (one object without an id) is still accepted. Returns `null` if not present
 /// suitable candidate. Separated from plugins so the queue can be tested.
-({String isi, String remaining})? fetchCandidateBank(String raw, {String? id}) {
+({String content, String remaining})? fetchCandidateBank(
+  String raw, {
+  String? id,
+}) {
   try {
     final data = jsonDecode(raw);
     if (data is Map) {
-      return id == null ? (isi: jsonEncode(data), remaining: '') : null;
+      return id == null ? (content: jsonEncode(data), remaining: '') : null;
     }
     if (data is! List) return null;
 
@@ -261,7 +264,7 @@ bool actionWidgetSah(Uri? uri, String? nonce) {
     }
 
     final selected = list.removeAt(index);
-    return (isi: jsonEncode(selected), remaining: jsonEncode(list));
+    return (content: jsonEncode(selected), remaining: jsonEncode(list));
   } on FormatException {
     return null;
   }

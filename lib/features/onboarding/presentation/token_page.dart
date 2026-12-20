@@ -139,7 +139,7 @@ class _TokenBackupPageState extends ConsumerState<TokenBackupPage> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final writeToken = !_tokenAvailable || _useTokenOther;
 
     return Scaffold(
@@ -153,13 +153,13 @@ class _TokenBackupPageState extends ConsumerState<TokenBackupPage> {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: tema.colorScheme.surfaceContainerHigh,
+                  color: themeData.colorScheme.surfaceContainerHigh,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   Icons.cloud_download_outlined,
                   size: 28,
-                  color: tema.colorScheme.primary,
+                  color: themeData.colorScheme.primary,
                 ),
               ),
             ),
@@ -167,7 +167,7 @@ class _TokenBackupPageState extends ConsumerState<TokenBackupPage> {
             Text(
               'Pulihkan data dari cloud',
               textAlign: TextAlign.center,
-              style: tema.textTheme.headlineSmall,
+              style: themeData.textTheme.headlineSmall,
             ),
             const SizedBox(height: Spacing.xs),
             Text(
@@ -175,7 +175,7 @@ class _TokenBackupPageState extends ConsumerState<TokenBackupPage> {
               'diambil sekarang. Langkah ini opsional, bisa dilewati dan diatur '
               'nanti di Pengaturan → Cadangan.',
               textAlign: TextAlign.center,
-              style: tema.textTheme.bodySmall,
+              style: themeData.textTheme.bodySmall,
             ),
             const SizedBox(height: Spacing.xl),
             if (_loading)
@@ -187,7 +187,7 @@ class _TokenBackupPageState extends ConsumerState<TokenBackupPage> {
                     Icon(
                       Icons.check_circle_outline,
                       size: 18,
-                      color: tema.colorScheme.primary,
+                      color: themeData.colorScheme.primary,
                     ),
                     const SizedBox(width: Spacing.sm),
                     const Expanded(child: Text('Token cadangan siap dipakai.')),
@@ -217,8 +217,8 @@ class _TokenBackupPageState extends ConsumerState<TokenBackupPage> {
               if (_error != null && !writeToken) ...[
                 Text(
                   _error!,
-                  style: tema.textTheme.bodySmall?.copyWith(
-                    color: tema.colorScheme.error,
+                  style: themeData.textTheme.bodySmall?.copyWith(
+                    color: themeData.colorScheme.error,
                   ),
                 ),
                 const SizedBox(height: Spacing.md),

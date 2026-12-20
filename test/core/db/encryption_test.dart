@@ -13,7 +13,7 @@ void main() {
     final path = '${dir.path}/uji.db';
 
     final db = sqlite3.open(path);
-    db.execute("PRAGMA key = 'kunci-uji-32-byte-acak-0123456789';");
+    db.execute("PRAGMA key = 'key-uji-32-byte-acak-0123456789';");
     db.execute('CREATE TABLE rahasia (isi TEXT)');
     db.execute("INSERT INTO rahasia VALUES ('gaji-bulanan-rahasia')");
     expect(
@@ -33,17 +33,17 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
-  test('database terenkripsi menolak dibuka tanpa kunci yang benar', () {
+  test('database terenkripsi menolak dibuka tanpa key yang benar', () {
     final dir = Directory.systemTemp.createTempSync('acisku_spike_2');
     final path = '${dir.path}/uji.db';
 
     final db = sqlite3.open(path);
-    db.execute("PRAGMA key = 'kunci-benar';");
+    db.execute("PRAGMA key = 'key-benar';");
     db.execute('CREATE TABLE rahasia (isi TEXT)');
     db.close();
 
     final wrong = sqlite3.open(path);
-    wrong.execute("PRAGMA key = 'kunci-salah';");
+    wrong.execute("PRAGMA key = 'key-salah';");
     expect(
       () => wrong.select('SELECT * FROM rahasia'),
       throwsA(isA<SqliteException>()),

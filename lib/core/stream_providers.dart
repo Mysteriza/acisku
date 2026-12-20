@@ -15,7 +15,7 @@ final balanceWalletProvider = StreamProvider<List<WalletBalance>>((ref) async* {
 });
 
 /// One balance component is taken into account: active wallet or target funds.
-typedef ComponentsBalance = ({String nama, int balance});
+typedef ComponentsBalance = ({String name, int balance});
 
 /// Wallet and target are both money containers, so both are included in the Total Balance.
 List<ComponentsBalance> composeComponentsBalance(
@@ -23,9 +23,9 @@ List<ComponentsBalance> composeComponentsBalance(
   List<GoalProgress> progress, {
   bool includeTargets = true,
 }) => [
-  for (final d in wallet) (nama: d.nama, balance: d.balance),
+  for (final d in wallet) (name: d.name, balance: d.balance),
   if (includeTargets)
-    for (final p in progress) (nama: p.nama, balance: p.collected),
+    for (final p in progress) (name: p.name, balance: p.collected),
 ];
 
 int totalComponentsBalance(List<ComponentsBalance> components) =>
@@ -102,13 +102,10 @@ final transactionDayProvider =
 final noteHistoryProvider =
     StreamProvider.family<
       List<NoteHistory>,
-      ({String tipe, String? categoryId})
-    >((ref, kunci) async* {
+      ({String type, String? categoryId})
+    >((ref, key) async* {
       final repo = await ref.watch(transactionRepositoryProvider.future);
-      yield* repo.watchNoteHistory(
-        tipe: kunci.tipe,
-        categoryId: kunci.categoryId,
-      );
+      yield* repo.watchNoteHistory(type: key.type, categoryId: key.categoryId);
     });
 
 final targetProvider = StreamProvider<List<SavingsGoal>>((ref) async* {
@@ -140,13 +137,13 @@ final revisionReportProvider = StreamProvider<int>((ref) async* {
 
 /// Deposit history of one target, newest first, as much as [limit] first line.
 ///
-/// `batas` also becomes a key provider so that every time the limit is increased
+/// The limit also becomes a provider key so that every time the limit is increased
 /// reading new queries; `null` value means the entire history (used by test).
 final historyTargetProvider =
     StreamProvider.family<List<RowDeposit>, ({String goalId, int? limit})>((
       ref,
-      kunci,
+      key,
     ) async* {
       final repo = await ref.watch(goalRepositoryProvider.future);
-      yield* repo.watchHistory(kunci.goalId, limit: kunci.limit);
+      yield* repo.watchHistory(key.goalId, limit: key.limit);
     });

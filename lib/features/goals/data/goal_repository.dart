@@ -7,13 +7,13 @@ import '../../../core/debug/log_debug.dart';
 /// Progress of one savings target, referred to via target ID.
 typedef GoalProgress = ({
   String goalId,
-  String nama,
+  String name,
   int collected,
   int target,
 });
 
 /// One line of savings history: the deposit and the wallet it came from.
-typedef RowDeposit = ({SavingsContribution deposit, String? nameWallet});
+typedef RowDeposit = ({SavingsContribution deposit, String? walletName});
 
 class GoalRepository {
   GoalRepository(this._db);
@@ -23,8 +23,8 @@ class GoalRepository {
 
   Stream<List<SavingsGoal>> watchActive() =>
       (_db.select(_db.savingGoals)
-            ..where((t) => t.dihapusPada.isNull())
-            ..orderBy([(t) => OrderingTerm.asc(t.dibuatPada)]))
+            ..where((t) => t.deletedAt.isNull())
+            ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
           .watch();
 
   Stream<List<GoalProgress>> watchProgress() {
@@ -32,23 +32,23 @@ class GoalRepository {
         .customSelect(
           '''
 SELECT g.id AS goal_id,
-       g.nama AS nama,
-       COALESCE(c.total, 0) - COALESCE(p.total, 0) AS terkumpul,
-       g.target_nominal AS target
+       g.name AS name,
+       COALESCE(c.total, 0) - COALESCE(p.total, 0) AS collected,
+       g.target_amount AS target
 FROM saving_goals g
 LEFT JOIN (
-  SELECT goal_id, SUM(nominal) AS total
+  SELECT goal_id, SUM(amount) AS total
   FROM saving_contributions
-  WHERE dihapus_pada IS NULL
+  WHERE deleted_at IS NULL
   GROUP BY goal_id
 ) c ON c.goal_id = g.id
 LEFT JOIN (
-  SELECT goal_id, SUM(nominal) AS total
+  SELECT goal_id, SUM(amount) AS total
   FROM transactions
-  WHERE dihapus_pada IS NULL AND tipe = 'pengeluaran' AND goal_id IS NOT NULL
+  WHERE deleted_at IS NULL AND type = 'expense' AND goal_id IS NOT NULL
   GROUP BY goal_id
 ) p ON p.goal_id = g.id
-WHERE g.dihapus_pada IS NULL
+WHERE g.deleted_at IS NULL
 ''',
           readsFrom: {
             _db.savingGoals,
@@ -62,8 +62,8 @@ WHERE g.dihapus_pada IS NULL
               .map(
                 (r) => (
                   goalId: r.read<String>('goal_id'),
-                  nama: r.read<String>('nama'),
-                  collected: r.read<int>('terkumpul'),
+                  name: r.read<String>('name'),
+                  collected: r.read<int>('collected'),
                   target: r.read<int>('target'),
                 ),
               )
@@ -88,12 +88,12 @@ WHERE g.dihapus_pada IS NULL
             ),
           ])
           ..where(
-            _db.savingContributions.dihapusPada.isNull() &
+            _db.savingContributions.deletedAt.isNull() &
                 _db.savingContributions.goalId.equals(goalId),
           )
           ..orderBy([
-            OrderingTerm.desc(_db.savingContributions.terjadiPada),
-            OrderingTerm.desc(_db.savingContributions.dibuatPada),
+            OrderingTerm.desc(_db.savingContributions.occurredAt),
+            OrderingTerm.desc(_db.savingContributions.createdAt),
           ]);
 
     if (limit != null) query.limit(limit);
@@ -103,7 +103,7 @@ WHERE g.dihapus_pada IS NULL
           .map(
             (r) => (
               deposit: r.readTable(_db.savingContributions),
-              nameWallet: r.readTableOrNull(_db.wallets)?.nama,
+              walletName: r.readTableOrNull(_db.wallets)?.name,
             ),
           )
           .toList(),
@@ -112,11 +112,11 @@ WHERE g.dihapus_pada IS NULL
 
   Future<String> save({
     String? id,
-    required String nama,
-    required int targetNominal,
-    DateTime? tenggat,
-    required String ikon,
-    required int warna,
+    required String name,
+    required int targetAmount,
+    DateTime? deadline,
+    required String icon,
+    required int color,
   }) async {
     LogDebug.instance.info(
       '[aksi] simpan target (${id == null ? 'baru' : 'ubah'}).',
@@ -124,32 +124,32 @@ WHERE g.dihapus_pada IS NULL
     final now = DateTime.now().millisecondsSinceEpoch;
 
     if (id == null) {
-      final baru = _uuid.v4();
+      final fresh = _uuid.v4();
       await _db
           .into(_db.savingGoals)
           .insert(
             SavingGoalsCompanion.insert(
-              id: baru,
-              nama: nama,
-              targetNominal: targetNominal,
-              tenggat: Value(tenggat?.millisecondsSinceEpoch),
-              ikon: Value(ikon),
-              warna: Value(warna),
-              dibuatPada: now,
-              diubahPada: now,
+              id: fresh,
+              name: name,
+              targetAmount: targetAmount,
+              deadline: Value(deadline?.millisecondsSinceEpoch),
+              icon: Value(icon),
+              color: Value(color),
+              createdAt: now,
+              updatedAt: now,
             ),
           );
-      return baru;
+      return fresh;
     }
 
     await (_db.update(_db.savingGoals)..where((t) => t.id.equals(id))).write(
       SavingGoalsCompanion(
-        nama: Value(nama),
-        targetNominal: Value(targetNominal),
-        tenggat: Value(tenggat?.millisecondsSinceEpoch),
-        ikon: Value(ikon),
-        warna: Value(warna),
-        diubahPada: Value(now),
+        name: Value(name),
+        targetAmount: Value(targetAmount),
+        deadline: Value(deadline?.millisecondsSinceEpoch),
+        icon: Value(icon),
+        color: Value(color),
+        updatedAt: Value(now),
       ),
     );
     return id;
@@ -164,40 +164,40 @@ WHERE g.dihapus_pada IS NULL
   Future<void> addFund({
     required String goalId,
     String? walletId,
-    required int nominal,
-    String? catatan,
-    DateTime? terjadiPada,
+    required int amount,
+    String? note,
+    DateTime? occurredAt,
   }) async {
     LogDebug.instance.info('[aksi] tambah dana target.');
     await _recordDeposit(
       goalId: goalId,
       walletId: walletId,
-      nominal: nominal,
-      catatan: catatan,
-      terjadiPada: terjadiPada,
+      amount: amount,
+      note: note,
+      occurredAt: occurredAt,
     );
   }
 
   /// Withdraw funds from the target and return them to the wallet.
   ///
-  /// Deposits are kept as negative nominal. Wallet balance is calculated from
-  /// `- SUM(nominal setoran)`, so negative numbers automatically increase the balance
+  /// Deposits are kept as negative amount. Wallet balance is calculated from
+  /// `- SUM(amount setoran)`, so negative numbers automatically increase the balance
   /// new tableless destination wallet.
   Future<void> withdrawFund({
     required String goalId,
     String? walletId,
-    required int nominal,
-    String? catatan,
-    DateTime? terjadiPada,
+    required int amount,
+    String? note,
+    DateTime? occurredAt,
   }) async {
     LogDebug.instance.info('[aksi] tarik dana target.');
-    if (nominal <= 0) return;
+    if (amount <= 0) return;
     await _recordDeposit(
       goalId: goalId,
       walletId: walletId,
-      nominal: -nominal,
-      catatan: catatan,
-      terjadiPada: terjadiPada,
+      amount: -amount,
+      note: note,
+      occurredAt: occurredAt,
     );
   }
 
@@ -207,30 +207,30 @@ WHERE g.dihapus_pada IS NULL
   /// the balance of any wallet does not change.
   Future<void> adjustBalance({
     required String goalId,
-    required int balanceBaru,
+    required int newBalance,
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    final difference = balanceBaru - await _balanceCollected(goalId);
+    final difference = newBalance - await _balanceCollected(goalId);
     if (difference == 0) return;
 
     await _recordDeposit(
       goalId: goalId,
-      nominal: difference,
-      catatan: 'Penyesuaian saldo',
+      amount: difference,
+      note: 'Penyesuaian saldo',
       now: now,
     );
   }
 
   Future<void> _recordDeposit({
     required String goalId,
-    required int nominal,
+    required int amount,
     String? walletId,
-    String? catatan,
-    DateTime? terjadiPada,
+    String? note,
+    DateTime? occurredAt,
     int? now,
   }) async {
     final timeNow = now ?? DateTime.now().millisecondsSinceEpoch;
-    final time = (terjadiPada ?? DateTime.now()).millisecondsSinceEpoch;
+    final time = (occurredAt ?? DateTime.now()).millisecondsSinceEpoch;
 
     await _db.transaction(() async {
       await _db
@@ -240,11 +240,11 @@ WHERE g.dihapus_pada IS NULL
               id: _uuid.v4(),
               goalId: goalId,
               walletId: Value(walletId),
-              nominal: nominal,
-              catatan: Value(catatan),
-              terjadiPada: time,
-              dibuatPada: timeNow,
-              diubahPada: timeNow,
+              amount: amount,
+              note: Value(note),
+              occurredAt: time,
+              createdAt: timeNow,
+              updatedAt: timeNow,
             ),
           );
       await _updateAchieved(goalId);
@@ -266,8 +266,8 @@ WHERE g.dihapus_pada IS NULL
         _db.savingContributions,
       )..where((t) => t.id.equals(id))).write(
         SavingContributionsCompanion(
-          dihapusPada: Value(now),
-          diubahPada: Value(now),
+          deletedAt: Value(now),
+          updatedAt: Value(now),
         ),
       );
       await _updateAchieved(deposit.goalId);
@@ -280,21 +280,21 @@ WHERE g.dihapus_pada IS NULL
       _db.savingGoals,
     )..where((t) => t.id.equals(goalId))).getSingle();
     final collected = await _balanceCollected(goalId);
-    final achieved = collected >= target.targetNominal;
+    final achieved = collected >= target.targetAmount;
 
     // Withdrawing funds can mean that the target has not been achieved again, so it is a marker
     // it must be removable, not just installed once.
-    if (achieved && target.tercapaiPada == null) {
+    if (achieved && target.achievedAt == null) {
       await (_db.update(
         _db.savingGoals,
       )..where((t) => t.id.equals(goalId))).write(
         SavingGoalsCompanion(
-          tercapaiPada: Value(DateTime.now().millisecondsSinceEpoch),
+          achievedAt: Value(DateTime.now().millisecondsSinceEpoch),
         ),
       );
-    } else if (!achieved && target.tercapaiPada != null) {
+    } else if (!achieved && target.achievedAt != null) {
       await (_db.update(_db.savingGoals)..where((t) => t.id.equals(goalId)))
-          .write(const SavingGoalsCompanion(tercapaiPada: Value(null)));
+          .write(const SavingGoalsCompanion(achievedAt: Value(null)));
     }
   }
 
@@ -309,10 +309,10 @@ WHERE g.dihapus_pada IS NULL
         .customSelect(
           '''
 SELECT
-  COALESCE((SELECT SUM(nominal) FROM saving_contributions
-      WHERE goal_id = ? AND dihapus_pada IS NULL), 0)
-  - COALESCE((SELECT SUM(nominal) FROM transactions
-      WHERE goal_id = ? AND tipe = 'pengeluaran' AND dihapus_pada IS NULL), 0)
+  COALESCE((SELECT SUM(amount) FROM saving_contributions
+      WHERE goal_id = ? AND deleted_at IS NULL), 0)
+  - COALESCE((SELECT SUM(amount) FROM transactions
+      WHERE goal_id = ? AND type = 'expense' AND deleted_at IS NULL), 0)
   AS total
 ''',
           variables: [Variable<String>(goalId), Variable<String>(goalId)],
@@ -342,15 +342,15 @@ SELECT
     await _db.transaction(() async {
       await (_db.update(
         _db.savingContributions,
-      )..where((t) => t.goalId.equals(id) & t.dihapusPada.isNull())).write(
+      )..where((t) => t.goalId.equals(id) & t.deletedAt.isNull())).write(
         SavingContributionsCompanion(
-          dihapusPada: Value(now),
-          diubahPada: Value(now),
+          deletedAt: Value(now),
+          updatedAt: Value(now),
         ),
       );
 
       await (_db.update(_db.savingGoals)..where((t) => t.id.equals(id))).write(
-        SavingGoalsCompanion(dihapusPada: Value(now), diubahPada: Value(now)),
+        SavingGoalsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
       );
     });
   }
@@ -361,9 +361,9 @@ SELECT
   Future<Map<String, int>> fundBackPerWallet(String goalId) async {
     final row = await _db
         .customSelect(
-          'SELECT wallet_id, COALESCE(SUM(nominal), 0) AS jumlah '
+          'SELECT wallet_id, COALESCE(SUM(amount), 0) AS total_amount '
           'FROM saving_contributions '
-          'WHERE goal_id = ? AND dihapus_pada IS NULL AND wallet_id IS NOT NULL '
+          'WHERE goal_id = ? AND deleted_at IS NULL AND wallet_id IS NOT NULL '
           'GROUP BY wallet_id',
           variables: [Variable<String>(goalId)],
           readsFrom: {_db.savingContributions},
@@ -371,8 +371,8 @@ SELECT
         .get();
     return {
       for (final b in row)
-        if (b.read<int>('jumlah') != 0)
-          b.read<String>('wallet_id'): b.read<int>('jumlah'),
+        if (b.read<int>('total_amount') != 0)
+          b.read<String>('wallet_id'): b.read<int>('total_amount'),
     };
   }
 }

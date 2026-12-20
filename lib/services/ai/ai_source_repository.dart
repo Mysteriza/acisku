@@ -10,7 +10,7 @@ import 'ai_source.dart';
 /// - **list** (provider, name, model, order) in database preferences — no
 ///   confidential, but **does not participate in backup**: register without lock on device
 ///   new only displays sources that cannot be used.
-/// - **keys** in Android Keystore with name `ai_kunci_<id>_v1`, one per
+/// - **keys** in Android Keystore with name `ai_key_<id>_v1`, one per
 ///   source. Own namespace so that the AI key cannot delete the key
 ///   database or backup token.
 class SourceAiRepository {
@@ -22,7 +22,9 @@ class SourceAiRepository {
 
   static const AndroidOptions _options = AndroidOptions(resetOnError: false);
 
-  static String nameKey(String id) => 'ai_kunci_${id}_v1';
+  static String nameKey(String id) => 'ai_key_${id}_v1';
+
+  static String _legacyNameKey(String id) => 'ai_kunci_${id}_v1';
 
   Future<List<SourceAi>> list() async =>
       SourceAi.listFromJson(await settings.sourceAi());
@@ -31,14 +33,14 @@ class SourceAiRepository {
       settings.setSourceAi(SourceAi.toJson(list));
 
   /// Add or replace a source; list order = trial order.
-  Future<void> save(SourceAi sumber) async {
+  Future<void> save(SourceAi source) async {
     final list = await this.list();
-    final index = list.indexWhere((s) => s.id == sumber.id);
+    final index = list.indexWhere((s) => s.id == source.id);
     if (index < 0) {
-      await saveList([...list, sumber]);
+      await saveList([...list, source]);
     } else {
-      final baru = [...list]..[index] = sumber;
-      await saveList(baru);
+      final fresh = [...list]..[index] = source;
+      await saveList(fresh);
     }
   }
 
@@ -51,24 +53,49 @@ class SourceAiRepository {
     await deleteKey(id);
   }
 
-  Future<String?> kunci(String id) async {
-    final nilai = await _storage.read(key: nameKey(id), aOptions: _options);
-    if (nilai == null || nilai.trim().isEmpty) return null;
-    return nilai.trim();
+  Future<String?> key(String id) async {
+    var value = await _storage.read(key: nameKey(id), aOptions: _options);
+    if (value == null || value.trim().isEmpty) {
+      final legacy = await _storage.read(
+        key: _legacyNameKey(id),
+        aOptions: _options,
+      );
+      if (legacy == null || legacy.trim().isEmpty) return null;
+      value = legacy.trim();
+      await _storage.write(key: nameKey(id), value: value, aOptions: _options);
+      await _deleteLegacyKey(id);
+    }
+    return value.trim();
   }
 
-  Future<void> saveKey(String id, String kunci) =>
-      _storage.write(key: nameKey(id), value: kunci.trim(), aOptions: _options);
+  Future<void> saveKey(String id, String key) async {
+    await _storage.write(
+      key: nameKey(id),
+      value: key.trim(),
+      aOptions: _options,
+    );
+    await _deleteLegacyKey(id);
+  }
 
-  Future<void> deleteKey(String id) =>
-      _storage.delete(key: nameKey(id), aOptions: _options);
+  Future<void> deleteKey(String id) async {
+    await _storage.delete(key: nameKey(id), aOptions: _options);
+    await _deleteLegacyKey(id);
+  }
+
+  Future<void> _deleteLegacyKey(String id) async {
+    try {
+      await _storage.delete(key: _legacyNameKey(id), aOptions: _options);
+    } on Object {
+      // The current key is already written or deleted.
+    }
+  }
 
   /// Active sources that have keys, in order of storage.
   Future<List<SourceAi>> readyUse() async {
     final results = <SourceAi>[];
     for (final s in await list()) {
       if (!s.active) continue;
-      if (await kunci(s.id) == null) continue;
+      if (await key(s.id) == null) continue;
       results.add(s);
     }
     return results;
@@ -85,16 +112,16 @@ class SourceAiRepository {
   ///
   /// Safe is called many times: after the old key is removed, call
   /// the next one does nothing.
-  Future<void> migrationKeyLama() async {
-    final lama = await _storage.read(key: SecureKeys.keyAi);
-    final kunci = lama?.trim();
-    if (kunci == null || kunci.isEmpty) return;
+  Future<void> migrateLegacyKey() async {
+    final previous = await _storage.read(key: SecureKeys.keyAi);
+    final key = previous?.trim();
+    if (key == null || key.isEmpty) return;
 
     final list = await this.list();
     final alreadyAvailableGoogle = list.any(
       (s) => s.provider == ProviderAi.google,
     );
-    final sumber = SourceAi(
+    final source = SourceAi(
       id: 'ai-lama-${DateTime.now().microsecondsSinceEpoch}',
       provider: ProviderAi.google,
       label: alreadyAvailableGoogle
@@ -103,8 +130,8 @@ class SourceAiRepository {
       model: ProviderAi.google.exampleModel,
     );
 
-    await saveKey(sumber.id, kunci);
-    await saveList([...list, sumber]);
+    await saveKey(source.id, key);
+    await saveList([...list, source]);
     await _storage.delete(key: SecureKeys.keyAi);
   }
 }

@@ -15,9 +15,9 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Fund source selections are ticked on their own row, not properties
 /// `selected` belongs to the chip.
-bool sourceChosen(WidgetTester tester, String nama) {
+bool sourceChosen(WidgetTester tester, String name) {
   final row = find
-      .ancestor(of: find.text(nama), matching: find.byType(InkWell))
+      .ancestor(of: find.text(name), matching: find.byType(InkWell))
       .first;
   return tester
       .widgetList(find.descendant(of: row, matching: find.byIcon(Icons.check)))
@@ -135,7 +135,7 @@ void main() {
     await tester.tap(find.text('Buat dompet'));
     await tester.pumpAndSettle();
 
-    // The name column on the wallet sheet, not the nominal column belonging to the page on
+    // The name column on the wallet sheet, not the amount column belonging to the page on
     // bottom: the page remains in the widget tree as long as the sheet is open.
     await tester.enterText(
       find.widgetWithText(TextField, 'Nama dompet'),
@@ -173,17 +173,17 @@ void main() {
     tester,
   ) async {
     await WalletRepository(db).save(
-      nama: 'Tunai',
-      tipe: 'tunai',
-      saldoAwal: 100000,
-      ikon: 'wallet',
-      warna: 0xFF1E6B4E,
+      name: 'Tunai',
+      type: 'cash',
+      initialBalance: 100000,
+      icon: 'wallet',
+      color: 0xFF1E6B4E,
     );
     await GoalRepository(db).save(
-      nama: 'Motor Baru',
-      targetNominal: 20000000,
-      ikon: 'savings',
-      warna: 0xFF1E6B4E,
+      name: 'Motor Baru',
+      targetAmount: 20000000,
+      icon: 'savings',
+      color: 0xFF1E6B4E,
     );
 
     await install(tester);

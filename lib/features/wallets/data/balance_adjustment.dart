@@ -9,11 +9,11 @@ import 'wallet_repository.dart';
 
 /// Save the wallet while recording the balance difference as a transaction.
 ///
-/// Wallet balance is calculated from `saldo_awal` plus transactions. Setting balance
+/// Wallet balance is calculated from `initial_balance` plus transactions. Setting balance
 /// without a trace means money increases or decreases without any reason
 /// read later — violates project data rules. This class closes that:
 /// the difference is entered as one transaction labeled adjustment, complete with
-/// sign and nominal.
+/// sign and amount.
 class AdjustmentBalance {
   AdjustmentBalance(this._db);
 
@@ -28,10 +28,10 @@ class AdjustmentBalance {
   /// Adjustment transaction note: balance **before** shifted.
   ///
   /// The direction and magnitude of the shift are not written here because of the transaction line
-  /// already displays it itself (the nominal is marked on the right). Which doesn't exist yet
+  /// already displays it itself (the amount is marked on the right). Which doesn't exist yet
   /// in that line is precisely the starting point, so the note fills in that part:
   /// "Good · from Rp. 1,000,000" with "+Rp. 250,000" on the right is immediately readable
-  /// as the old balance and the difference. Just write down the nominal again
+  /// as the old balance and the difference. Just write down the amount again
   /// repeats numbers that have been seen.
   static String noteFor(int balanceBefore) =>
       'dari ${formatRupiah(balanceBefore)}';
@@ -41,14 +41,14 @@ class AdjustmentBalance {
   ///
   /// `null` means the type has no category at all; transaction no
   /// can be created without a category, so the caller must choose a backup path.
-  Future<String?> categoryFor(String tipe) async {
-    for (final nama in const [categoryUpdateBalance, 'Lainnya']) {
+  Future<String?> categoryFor(String type) async {
+    for (final name in const [categoryUpdateBalance, 'Lainnya']) {
       final suitable =
           await (_db.select(_db.categories)..where(
                 (t) =>
-                    t.tipe.equals(tipe) &
-                    t.nama.equals(nama) &
-                    t.dihapusPada.isNull(),
+                    t.type.equals(type) &
+                    t.name.equals(name) &
+                    t.deletedAt.isNull(),
               ))
               .getSingleOrNull();
       if (suitable != null) return suitable.id;
@@ -56,7 +56,7 @@ class AdjustmentBalance {
 
     final other =
         await (_db.select(_db.categories)
-              ..where((t) => t.tipe.equals(tipe) & t.dihapusPada.isNull())
+              ..where((t) => t.type.equals(type) & t.deletedAt.isNull())
               ..limit(1))
             .getSingleOrNull();
     return other?.id;
@@ -68,19 +68,19 @@ class AdjustmentBalance {
   /// [Goal balance] is the user's **desired** balance, not the difference.
   /// The difference is calculated in the transaction from the actual balance, due to figures
   /// what the UI reads when the sheet is opened can be stale: the bank notification
-  /// entering in between makes `tujuan − saldo_lama` no longer equal to
-  /// changes that must be noted. Previously the difference came from the UI, and the results
+  /// entering in between makes `balanceDestination − oldBalance` no longer equal to
+  /// the change that must be recorded. Previously the difference came from the UI, and the results
   /// the balance stops right at the number the user types in — without any message.
   ///
   /// The new wallet does not record transactions: the initial balance is indeed the opening balance,
   /// not a shift.
   Future<String> save({
     String? id,
-    required String nama,
-    required String tipe,
+    required String name,
+    required String type,
     required int balanceDestination,
-    required String ikon,
-    required int warna,
+    required String icon,
+    required int color,
     DateTime? time,
   }) async {
     final wallet = WalletRepository(_db);
@@ -88,9 +88,9 @@ class AdjustmentBalance {
 
     late String idWallet;
     await _db.transaction(() async {
-      final baru = id == null;
-      final balanceNow = baru ? 0 : await _db.balanceWallet(id);
-      final difference = baru ? 0 : balanceDestination - balanceNow;
+      final fresh = id == null;
+      final balanceNow = fresh ? 0 : await _db.balanceWallet(id);
+      final difference = fresh ? 0 : balanceDestination - balanceNow;
 
       final typeTransaction = difference >= 0
           ? TransactionType.income
@@ -99,38 +99,38 @@ class AdjustmentBalance {
           ? null
           : await categoryFor(typeTransaction);
 
-      // `saldo_awal` is only shifted if there is no category to record in
+      // `initial_balance` is only shifted if there is no category to record in
       // the difference. If it is shifted while the transaction is being recorded, the difference is the same
       // counted twice.
-      final int saldoAwal;
-      if (baru) {
-        saldoAwal = balanceDestination;
+      final int initialBalance;
+      if (fresh) {
+        initialBalance = balanceDestination;
       } else {
         final saved = await (_db.select(
           _db.wallets,
         )..where((t) => t.id.equals(id))).getSingleOrNull();
-        final startLama = saved?.saldoAwal ?? 0;
-        saldoAwal = category == null ? startLama + difference : startLama;
+        final oldStart = saved?.initialBalance ?? 0;
+        initialBalance = category == null ? oldStart + difference : oldStart;
       }
 
       idWallet = await wallet.save(
         id: id,
-        nama: nama,
-        tipe: tipe,
-        saldoAwal: saldoAwal,
-        ikon: ikon,
-        warna: warna,
+        name: name,
+        type: type,
+        initialBalance: initialBalance,
+        icon: icon,
+        color: color,
       );
 
       if (category == null) return;
       await transaction.save(
-        tipe: typeTransaction,
-        nominal: difference.abs(),
+        type: typeTransaction,
+        amount: difference.abs(),
         walletId: idWallet,
         categoryId: category,
-        catatan: noteFor(balanceNow),
-        sumber: TransactionSource.adjustment,
-        terjadiPada: time ?? DateTime.now(),
+        note: noteFor(balanceNow),
+        source: TransactionSource.adjustment,
+        occurredAt: time ?? DateTime.now(),
       );
     });
     return idWallet;

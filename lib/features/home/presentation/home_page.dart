@@ -49,21 +49,21 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   Future<void> _toggleHide() async {
-    final baru = !_hide;
-    setState(() => _hide = baru);
+    final fresh = !_hide;
+    setState(() => _hide = fresh);
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setBalanceHidden(baru);
+    await repo.setBalanceHidden(fresh);
   }
 
   void _slideDay(int delta) {
-    final baru = _day.add(Duration(days: delta));
-    if (baru.isAfter(DateTime.now())) return;
-    setState(() => _day = baru);
+    final fresh = _day.add(Duration(days: delta));
+    if (fresh.isAfter(DateTime.now())) return;
+    setState(() => _day = fresh);
   }
 
-  Future<void> _open(Widget page, String nama) => Navigator.of(context).push(
+  Future<void> _open(Widget page, String name) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      settings: RouteSettings(name: nama),
+      settings: RouteSettings(name: name),
       builder: (_) => page,
     ),
   );
@@ -73,7 +73,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// Wallets no longer have a separate list at the bottom: everything lives inside
   /// same deck of cards.
   List<BalanceCardData> _composeCard(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final wallet = ref.watch(walletActiveProvider).value ?? const [];
     final balance = ref.watch(balanceWalletProvider).value ?? const [];
     final summary = ref.watch(summaryDayProvider(_day)).value;
@@ -85,9 +85,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     return [
       BalanceCardData(
         title: 'Total Saldo',
-        nominal: total,
-        warna: tema.colorScheme.primary,
-        ikon: 'wallet',
+        amount: total,
+        color: themeData.colorScheme.primary,
+        icon: 'wallet',
         description: includeTargets ? 'Dompet + tabungan' : 'Seluruh dompet',
         detailLeft: 'Masuk ${formatRupiah(summary?.inflow ?? 0)}',
         detailRight: 'Keluar ${formatRupiah(summary?.outflow ?? 0)}',
@@ -98,32 +98,32 @@ class _HomePageState extends ConsumerState<HomePage> {
       for (final d in wallet)
         BalanceCardData(
           id: d.id,
-          title: d.nama,
-          nominal: map[d.id] ?? d.saldoAwal,
-          warna: Color(d.warna),
-          ikon: d.ikon,
+          title: d.name,
+          amount: map[d.id] ?? d.initialBalance,
+          color: Color(d.color),
+          icon: d.icon,
           // Wallet card is a wallet change shortcut: name, balance, icon, color.
           onTap: () => showFormWallet(
             context,
             start: d,
-            balanceMomentThis: map[d.id] ?? d.saldoAwal,
+            balanceMomentThis: map[d.id] ?? d.initialBalance,
           ),
           // Wallet type fill in the description line below the nominal amount; card
           // The wallet doesn't have a badge like the Total Balance card.
-          description: labelType(d.tipe),
+          description: labelType(d.type),
         ),
     ];
   }
 
   /// Home Header: title, date, time and offline status.
-  Widget _head(ThemeData tema) {
+  Widget _head(ThemeData themeData) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(Spacing.lg, Spacing.sm, Spacing.lg, 0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          Text('Acisku', style: tema.textTheme.headlineSmall),
+          Text('Acisku', style: themeData.textTheme.headlineSmall),
           const SizedBox(width: Spacing.md),
           Expanded(
             child: Row(
@@ -136,7 +136,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     textAlign: TextAlign.end,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: tema.textTheme.bodySmall,
+                    style: themeData.textTheme.bodySmall,
                   ),
                 ),
                 const SizedBox(width: Spacing.sm),
@@ -167,7 +167,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// List of targets and transactions. It can scroll itself, and drag it down
   /// means request a manual backup to the cloud.
   Widget _list() {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final availableWallet =
         (ref.watch(walletActiveProvider).value ?? const <Wallet>[]).isNotEmpty;
 
@@ -192,7 +192,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           // explanation.
           if (!availableWallet) ...[
             EmptySection(
-              ikon: Icons.account_balance_wallet_outlined,
+              icon: Icons.account_balance_wallet_outlined,
               title: 'Belum ada dompet',
               description: 'Dompet dipakai untuk mencatat ke mana uang masuk dan keluar.',
               action: 'Buat dompet',
@@ -221,7 +221,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 child: Text(
                   formatDateShort(_day),
                   textAlign: TextAlign.center,
-                  style: tema.textTheme.labelMedium,
+                  style: themeData.textTheme.labelMedium,
                 ),
               ),
               IconButton(
@@ -250,7 +250,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Scaffold(
       body: SafeArea(
@@ -278,7 +278,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                   SizedBox(
                     width: widthLeft,
                     child: Column(
-                      children: [_head(tema), _card(context, 132 * factorText)],
+                      children: [
+                        _head(themeData),
+                        _card(context, 132 * factorText),
+                      ],
                     ),
                   ),
                   const VerticalDivider(width: 1),
@@ -293,7 +296,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 (limit.maxHeight * 0.30).clamp(128.0, 178.0) * factorText;
             return Column(
               children: [
-                _head(tema),
+                _head(themeData),
                 _card(context, heightCard),
                 Expanded(child: _list()),
               ],
@@ -334,7 +337,7 @@ class _ListTarget extends ConsumerWidget {
       data: (list) {
         if (list.isEmpty) {
           return const EmptySection(
-            ikon: Icons.savings_outlined,
+            icon: Icons.savings_outlined,
             title: 'Belum ada target tabungan',
           );
         }
@@ -388,10 +391,10 @@ class _CardTarget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final percent = target.targetNominal <= 0
+    final themeData = Theme.of(context);
+    final percent = target.targetAmount <= 0
         ? 0.0
-        : (collected / target.targetNominal).clamp(0.0, 1.0);
+        : (collected / target.targetAmount).clamp(0.0, 1.0);
     final availableFund = collected > 0;
 
     return SoftCard(
@@ -406,13 +409,13 @@ class _CardTarget extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: tema.colorScheme.primary.withValues(alpha: 0.12),
+                  color: themeData.colorScheme.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(Radii.small),
                 ),
                 child: Icon(
-                  iconFrom(target.ikon),
+                  iconFrom(target.icon),
                   size: 18,
-                  color: tema.colorScheme.primary,
+                  color: themeData.colorScheme.primary,
                 ),
               ),
               const SizedBox(width: Spacing.sm),
@@ -421,10 +424,10 @@ class _CardTarget extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      target.nama,
+                      target.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: tema.textTheme.bodyMedium?.copyWith(
+                      style: themeData.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -433,10 +436,10 @@ class _CardTarget extends StatelessWidget {
                       availableFund
                           ? '${(percent * 100).round()}% terkumpul'
                           : 'Belum ada dana',
-                      style: tema.textTheme.bodySmall?.copyWith(
+                      style: themeData.textTheme.bodySmall?.copyWith(
                         color: availableFund
-                            ? tema.colorScheme.primary
-                            : tema.colorScheme.onSurfaceVariant,
+                            ? themeData.colorScheme.primary
+                            : themeData.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -446,7 +449,7 @@ class _CardTarget extends StatelessWidget {
               Icon(
                 Icons.add_circle_outline,
                 size: 18,
-                color: tema.colorScheme.primary,
+                color: themeData.colorScheme.primary,
               ),
             ],
           ),
@@ -458,10 +461,10 @@ class _CardTarget extends StatelessWidget {
           const SizedBox(height: Spacing.xs),
           Text(
             '${formatRupiah(collected)} dari '
-            '${formatRupiah(target.targetNominal)}',
+            '${formatRupiah(target.targetAmount)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: tema.textTheme.bodySmall,
+            style: themeData.textTheme.bodySmall,
           ),
         ],
       ),
@@ -491,11 +494,11 @@ class _ListTransaction extends ConsumerWidget {
         // the register and the In/Out badge on the balance card do not conflict.
         final kas = [
           for (final b in row)
-            if (b.transaction.sumber != TransactionSource.adjustment) b,
+            if (b.transaction.source != TransactionSource.adjustment) b,
         ];
         if (kas.isEmpty) {
           return const EmptySection(
-            ikon: Icons.receipt_long_outlined,
+            icon: Icons.receipt_long_outlined,
             title: 'Belum ada transaksi',
           );
         }
@@ -564,7 +567,7 @@ class _HourRunningState extends State<_HourRunning> {
 
   @override
   Widget build(BuildContext context) {
-    String dua(int nilai) => nilai.toString().padLeft(2, '0');
+    String dua(int value) => value.toString().padLeft(2, '0');
 
     return Text(
       '${dua(_now.hour)}:${dua(_now.minute)}',
@@ -584,7 +587,7 @@ class _BadgeOffline extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final connection = ref.watch(connectionProvider);
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return ValueListenableBuilder<bool>(
       valueListenable: connection.online,
@@ -597,7 +600,7 @@ class _BadgeOffline extends ConsumerWidget {
             child: Icon(
               Icons.cloud_off_outlined,
               size: 15,
-              color: tema.colorScheme.onSurfaceVariant,
+              color: themeData.colorScheme.onSurfaceVariant,
             ),
           ),
         );

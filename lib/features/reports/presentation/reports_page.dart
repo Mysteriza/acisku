@@ -49,7 +49,7 @@ class ReportsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final period = ref.watch(_periodProvider);
     final filter = ref.watch(_filterProvider);
     final special = ref.watch(_specialProvider);
@@ -116,7 +116,7 @@ class ReportsPage extends ConsumerWidget {
                   '${formatDateShort(special.start)} – '
                   '${formatDateShort(special.end)}'
                   '  ·  ubah',
-                  style: tema.textTheme.labelSmall,
+                  style: themeData.textTheme.labelSmall,
                 ),
               ),
             ),
@@ -136,7 +136,7 @@ class ReportsPage extends ConsumerWidget {
               error: (_, _) => Center(
                 child: Text(
                   'Laporan tidak dapat dihitung.',
-                  style: tema.textTheme.bodySmall,
+                  style: themeData.textTheme.bodySmall,
                 ),
               ),
               data: (data) {
@@ -147,7 +147,7 @@ class ReportsPage extends ConsumerWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(Spacing.lg),
                       child: EmptySection(
-                        ikon: Icons.bar_chart_outlined,
+                        icon: Icons.bar_chart_outlined,
                         title: 'Belum ada transaksi',
                         description:
                             'Tidak ada catatan pada periode ini. Coba ganti '
@@ -163,7 +163,7 @@ class ReportsPage extends ConsumerWidget {
                     Spacing.lg,
                     Spacing.xxl + 64,
                   ),
-                  children: [_IsiReport(report: data)],
+                  children: [_ReportContent(report: data)],
                 );
               },
             ),
@@ -224,17 +224,17 @@ class ReportsPage extends ConsumerWidget {
     }
 
     final now = startDay(DateTime.now());
-    final rangeLama = ref.read(_specialProvider);
+    final oldRange = ref.read(_specialProvider);
     final chosen = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2000),
       lastDate: now,
-      initialDateRange: rangeLama == null
+      initialDateRange: oldRange == null
           ? DateTimeRange(
               start: now.subtract(const Duration(days: 29)),
               end: now,
             )
-          : DateTimeRange(start: rangeLama.start, end: rangeLama.end),
+          : DateTimeRange(start: oldRange.start, end: oldRange.end),
       locale: const Locale('id', 'ID'),
     );
     if (chosen == null || !context.mounted) return;
@@ -248,7 +248,7 @@ class ReportsPage extends ConsumerWidget {
 
   Future<void> _openFilter(BuildContext context, WidgetRef ref) async {
     final start = ref.read(_filterProvider);
-    var tipe = start.tipe;
+    var type = start.type;
     var selectedWalletId = start.walletId;
     final category = {...start.categoryIds};
 
@@ -282,16 +282,16 @@ class ReportsPage extends ConsumerWidget {
                     children: [
                       ChoiceChip(
                         label: const Text('Semua'),
-                        selected: tipe == null,
-                        onSelected: (_) => setState(() => tipe = null),
+                        selected: type == null,
+                        onSelected: (_) => setState(() => type = null),
                       ),
-                      for (final t in ['pengeluaran', 'pemasukan'])
+                      for (final t in ['expense', 'income'])
                         ChoiceChip(
                           label: Text(
-                            t == 'pengeluaran' ? 'Pengeluaran' : 'Pemasukan',
+                            t == 'expense' ? 'Pengeluaran' : 'Pemasukan',
                           ),
-                          selected: tipe == t,
-                          onSelected: (_) => setState(() => tipe = t),
+                          selected: type == t,
+                          onSelected: (_) => setState(() => type = t),
                         ),
                     ],
                   ),
@@ -311,7 +311,7 @@ class ReportsPage extends ConsumerWidget {
                         ),
                         for (final d in list)
                           ChoiceChip(
-                            label: Text(d.nama),
+                            label: Text(d.name),
                             selected: selectedWalletId == d.id,
                             onSelected: (_) =>
                                 setState(() => selectedWalletId = d.id),
@@ -330,7 +330,7 @@ class ReportsPage extends ConsumerWidget {
                       children: [
                         for (final k in list)
                           FilterChip(
-                            label: Text(k.nama),
+                            label: Text(k.name),
                             selected: category.contains(k.id),
                             onSelected: (select) => setState(() {
                               if (select) {
@@ -350,7 +350,7 @@ class ReportsPage extends ConsumerWidget {
                       Expanded(
                         child: OutlinedButton(
                           onPressed: () => setState(() {
-                            tipe = null;
+                            type = null;
                             selectedWalletId = null;
                             category.clear();
                           }),
@@ -364,7 +364,7 @@ class ReportsPage extends ConsumerWidget {
                             ctx,
                             FilterReport(
                               walletId: selectedWalletId,
-                              tipe: tipe,
+                              type: type,
                               categoryIds: category.toList(),
                             ),
                           ),
@@ -396,18 +396,16 @@ class _ChipFilterActive extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void edit(FilterReport baru) =>
-        ref.read(_filterProvider.notifier).state = baru;
+    void edit(FilterReport fresh) =>
+        ref.read(_filterProvider.notifier).state = fresh;
 
     return Wrap(
       spacing: Spacing.sm,
       runSpacing: Spacing.sm,
       children: [
-        if (filter.tipe != null)
+        if (filter.type != null)
           InputChip(
-            label: Text(
-              filter.tipe == 'pengeluaran' ? 'Pengeluaran' : 'Pemasukan',
-            ),
+            label: Text(filter.type == 'expense' ? 'Pengeluaran' : 'Pemasukan'),
             onDeleted: () => edit(
               FilterReport(
                 walletId: filter.walletId,
@@ -419,14 +417,14 @@ class _ChipFilterActive extends StatelessWidget {
           InputChip(
             label: const Text('Satu dompet'),
             onDeleted: () => edit(
-              FilterReport(tipe: filter.tipe, categoryIds: filter.categoryIds),
+              FilterReport(type: filter.type, categoryIds: filter.categoryIds),
             ),
           ),
         if (filter.categoryIds.isNotEmpty)
           InputChip(
             label: Text('${filter.categoryIds.length} kategori'),
             onDeleted: () => edit(
-              FilterReport(tipe: filter.tipe, walletId: filter.walletId),
+              FilterReport(type: filter.type, walletId: filter.walletId),
             ),
           ),
       ],
@@ -434,14 +432,14 @@ class _ChipFilterActive extends StatelessWidget {
   }
 }
 
-class _IsiReport extends StatelessWidget {
-  const _IsiReport({required this.report});
+class _ReportContent extends StatelessWidget {
+  const _ReportContent({required this.report});
 
   final Report report;
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final percent = report.changePercent;
     final savings = report.rateSavings;
     final oneDay = report.amountDay <= 1;
@@ -457,18 +455,18 @@ class _IsiReport extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: _Angka(
+              child: _NumberCard(
                 label: 'Pemasukan',
-                nilai: report.income,
-                warna: tema.colorScheme.secondary,
+                value: report.income,
+                color: themeData.colorScheme.secondary,
               ),
             ),
             const SizedBox(width: Spacing.md),
             Expanded(
-              child: _Angka(
+              child: _NumberCard(
                 label: 'Pengeluaran',
-                nilai: report.expense,
-                warna: tema.colorScheme.error,
+                value: report.expense,
+                color: themeData.colorScheme.error,
               ),
             ),
           ],
@@ -484,12 +482,12 @@ class _IsiReport extends StatelessWidget {
               Expanded(
                 child: _Metric(
                   label: 'Tingkat tabungan',
-                  nilai: savings == null ? '—' : '$savings%',
-                  warna: savings == null
-                      ? tema.colorScheme.onSurfaceVariant
+                  value: savings == null ? '—' : '$savings%',
+                  color: savings == null
+                      ? themeData.colorScheme.onSurfaceVariant
                       : (savings < 0
-                            ? tema.colorScheme.error
-                            : tema.colorScheme.primary),
+                            ? themeData.colorScheme.error
+                            : themeData.colorScheme.primary),
                   description: savings == null
                       ? 'Tanpa pemasukan'
                       : (savings < 0 ? 'Melebihi pemasukan' : 'Dari pemasukan'),
@@ -497,10 +495,10 @@ class _IsiReport extends StatelessWidget {
               ),
               const SizedBox(width: Spacing.md),
               Expanded(
-                child: _Angka(
+                child: _NumberCard(
                   label: 'Rata-rata/transaksi',
-                  nilai: report.rataPerTransaction ?? 0,
-                  warna: tema.colorScheme.onSurfaceVariant,
+                  value: report.averagePerTransaction ?? 0,
+                  color: themeData.colorScheme.onSurfaceVariant,
                   description: report.amountExpense == 0
                       ? 'Belum ada pengeluaran'
                       : '${report.amountExpense} transaksi',
@@ -515,17 +513,17 @@ class _IsiReport extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: _Angka(
+                child: _NumberCard(
                   // One day has no useful daily average:
                   // the number is the same as the total. The biggest expense is more
                   // tells where the money goes.
                   label: oneDay ? 'Pengeluaran terbesar' : 'Rata-rata/hari',
-                  nilai: oneDay
+                  value: oneDay
                       ? (report.biggest.isEmpty
                             ? 0
-                            : report.biggest.first.nominal)
-                      : report.rataDaily,
-                  warna: tema.colorScheme.onSurfaceVariant,
+                            : report.biggest.first.amount)
+                      : report.dailyAverage,
+                  color: themeData.colorScheme.onSurfaceVariant,
                   description: oneDay
                       ? (report.biggest.isEmpty
                             ? 'Belum ada pengeluaran'
@@ -538,18 +536,18 @@ class _IsiReport extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(Spacing.md),
                   decoration: BoxDecoration(
-                    color: tema.colorScheme.surfaceContainer,
+                    color: themeData.colorScheme.surfaceContainer,
                     borderRadius: BorderRadius.circular(Radii.control),
-                    border: Border.all(color: tema.colorScheme.outline),
+                    border: Border.all(color: themeData.colorScheme.outline),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Transaksi', style: tema.textTheme.labelMedium),
+                      Text('Transaksi', style: themeData.textTheme.labelMedium),
                       const SizedBox(height: Spacing.xs),
                       Text(
                         '${report.amountTransaction}',
-                        style: tema.textTheme.titleLarge,
+                        style: themeData.textTheme.titleLarge,
                       ),
                       const SizedBox(height: Spacing.xs),
                       Text(
@@ -557,13 +555,13 @@ class _IsiReport extends StatelessWidget {
                             ? 'Belum ada pembanding'
                             : '${percent > 0 ? '+' : ''}$percent% '
                                   'vs periode lalu',
-                        style: tema.textTheme.labelMedium?.copyWith(
+                        style: themeData.textTheme.labelMedium?.copyWith(
                           // Rising spending = warning; down = good news.
                           color: percent == null
-                              ? tema.colorScheme.onSurfaceVariant
+                              ? themeData.colorScheme.onSurfaceVariant
                               : (percent > 0
-                                    ? tema.colorScheme.error
-                                    : tema.colorScheme.secondary),
+                                    ? themeData.colorScheme.error
+                                    : themeData.colorScheme.secondary),
                         ),
                       ),
                     ],
@@ -575,7 +573,10 @@ class _IsiReport extends StatelessWidget {
         ),
         const SizedBox(height: Spacing.xl),
         if (report.perCategory.isNotEmpty) ...[
-          Text('Pengeluaran per kategori', style: tema.textTheme.titleMedium),
+          Text(
+            'Pengeluaran per kategori',
+            style: themeData.textTheme.titleMedium,
+          ),
           const SizedBox(height: Spacing.md),
           SizedBox(
             height: 180,
@@ -587,7 +588,7 @@ class _IsiReport extends StatelessWidget {
                   for (final (i, k) in report.perCategory.take(5).indexed)
                     PieChartSectionData(
                       value: k.total.toDouble(),
-                      color: _colorGraph(tema, i),
+                      color: _colorGraph(themeData, i),
                       radius: 32,
                       showTitle: false,
                     ),
@@ -597,7 +598,7 @@ class _IsiReport extends StatelessWidget {
                           .skip(5)
                           .fold<int>(0, (amount, k) => amount + k.total)
                           .toDouble(),
-                      color: tema.colorScheme.outlineVariant,
+                      color: themeData.colorScheme.outlineVariant,
                       radius: 32,
                       showTitle: false,
                     ),
@@ -615,16 +616,16 @@ class _IsiReport extends StatelessWidget {
                     width: 10,
                     height: 10,
                     decoration: BoxDecoration(
-                      color: _colorGraph(tema, i),
+                      color: _colorGraph(themeData, i),
                       shape: BoxShape.circle,
                     ),
                   ),
                   const SizedBox(width: Spacing.sm),
-                  Expanded(child: Text(k.nama)),
+                  Expanded(child: Text(k.name)),
                   Text(
                     '${formatRupiah(k.total)}  '
                     '(${_percentPart(k.total, report.expense)})',
-                    style: tema.textTheme.bodyMedium,
+                    style: themeData.textTheme.bodyMedium,
                   ),
                 ],
               ),
@@ -638,7 +639,7 @@ class _IsiReport extends StatelessWidget {
                     width: 10,
                     height: 10,
                     decoration: BoxDecoration(
-                      color: tema.colorScheme.outlineVariant,
+                      color: themeData.colorScheme.outlineVariant,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -647,7 +648,7 @@ class _IsiReport extends StatelessWidget {
                   Text(
                     '${formatRupiah(categoryOther)}  '
                     '(${_percentPart(categoryOther, report.expense)})',
-                    style: tema.textTheme.bodyMedium,
+                    style: themeData.textTheme.bodyMedium,
                   ),
                 ],
               ),
@@ -658,12 +659,12 @@ class _IsiReport extends StatelessWidget {
           // Only expenses are graphed. Income can be dozens of times
           // greater than expenditure, and puts both on one scale
           // making the dispensing rod almost invisible.
-          Text('Tren pengeluaran', style: tema.textTheme.titleMedium),
+          Text('Tren pengeluaran', style: themeData.textTheme.titleMedium),
           const SizedBox(height: Spacing.md),
           SizedBox(height: 180, child: _GraphTrend(point: report.trend)),
           const SizedBox(height: Spacing.xl),
         ],
-        Text('Pengeluaran terbesar', style: tema.textTheme.titleMedium),
+        Text('Pengeluaran terbesar', style: themeData.textTheme.titleMedium),
         const SizedBox(height: Spacing.sm),
         for (final t in report.biggest)
           ListTile(
@@ -675,14 +676,14 @@ class _IsiReport extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  formatRupiah(t.nominal),
-                  style: tema.textTheme.bodyLarge?.copyWith(
+                  formatRupiah(t.amount),
+                  style: themeData.textTheme.bodyLarge?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
-                  _percentPart(t.nominal, report.expense),
-                  style: tema.textTheme.labelMedium,
+                  _percentPart(t.amount, report.expense),
+                  style: themeData.textTheme.labelMedium,
                 ),
               ],
             ),
@@ -708,12 +709,12 @@ class _GraphTrend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final monthly = point.first.monthly;
     final format = DateFormat(monthly ? 'MMM' : 'd/M', kLocaleId);
     final maximum = point.fold<int>(
       1,
-      (nilai, t) => t.outflow > nilai ? t.outflow : nilai,
+      (value, t) => t.outflow > value ? t.outflow : value,
     );
 
     return BarChart(
@@ -724,7 +725,7 @@ class _GraphTrend extends StatelessWidget {
           touchTooltipData: BarTouchTooltipData(
             getTooltipItem: (group, _, stem, _) => BarTooltipItem(
               formatRupiah(stem.toY.round()),
-              tema.textTheme.bodySmall ?? const TextStyle(),
+              themeData.textTheme.bodySmall ?? const TextStyle(),
             ),
           ),
         ),
@@ -744,8 +745,8 @@ class _GraphTrend extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 24,
-              getTitlesWidget: (nilai, meta) {
-                final index = nilai.toInt();
+              getTitlesWidget: (value, meta) {
+                final index = value.toInt();
                 if (index < 0 || index >= point.length) {
                   return const SizedBox.shrink();
                 }
@@ -754,7 +755,7 @@ class _GraphTrend extends StatelessWidget {
                 if (index % step != 0) return const SizedBox.shrink();
                 return Text(
                   format.format(point[index].date),
-                  style: tema.textTheme.labelSmall,
+                  style: themeData.textTheme.labelSmall,
                 );
               },
             ),
@@ -768,7 +769,7 @@ class _GraphTrend extends StatelessWidget {
                 BarChartRodData(
                   toY: point[i].outflow.toDouble(),
                   width: point.length > 20 ? 6 : 12,
-                  color: tema.colorScheme.error,
+                  color: themeData.colorScheme.error,
                   borderRadius: BorderRadius.circular(3),
                 ),
               ],
@@ -794,7 +795,7 @@ class _PilPeriod extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return InkWell(
       onTap: onTap,
@@ -808,19 +809,21 @@ class _PilPeriod extends StatelessWidget {
         // so that the pills can be lined up tightly inside the Wrap.
         decoration: BoxDecoration(
           color: active
-              ? tema.colorScheme.primaryContainer
-              : tema.colorScheme.surfaceContainer,
+              ? themeData.colorScheme.primaryContainer
+              : themeData.colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(Radii.control),
           border: Border.all(
-            color: active ? tema.colorScheme.primary : tema.colorScheme.outline,
+            color: active
+                ? themeData.colorScheme.primary
+                : themeData.colorScheme.outline,
           ),
         ),
         child: Text(
           label,
-          style: tema.textTheme.labelMedium?.copyWith(
+          style: themeData.textTheme.labelMedium?.copyWith(
             color: active
-                ? tema.colorScheme.primary
-                : tema.colorScheme.onSurfaceVariant,
+                ? themeData.colorScheme.primary
+                : themeData.colorScheme.onSurfaceVariant,
             fontWeight: active ? FontWeight.w600 : FontWeight.w500,
           ),
         ),
@@ -829,17 +832,17 @@ class _PilPeriod extends StatelessWidget {
   }
 }
 
-class _Angka extends StatelessWidget {
-  const _Angka({
+class _NumberCard extends StatelessWidget {
+  const _NumberCard({
     required this.label,
-    required this.nilai,
-    required this.warna,
+    required this.value,
+    required this.color,
     this.description,
   });
 
   final String label;
-  final int nilai;
-  final Color warna;
+  final int value;
+  final Color color;
 
   /// One explanatory line below the number, e.g. "12 calendar days".
   final String? description;
@@ -847,8 +850,8 @@ class _Angka extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Metric(
     label: label,
-    nilai: formatRupiah(nilai),
-    warna: warna,
+    value: formatRupiah(value),
+    color: color,
     description: description,
   );
 }
@@ -860,42 +863,42 @@ class _Angka extends StatelessWidget {
 class _Metric extends StatelessWidget {
   const _Metric({
     required this.label,
-    required this.nilai,
-    required this.warna,
+    required this.value,
+    required this.color,
     this.description,
   });
 
   final String label;
-  final String nilai;
-  final Color warna;
+  final String value;
+  final Color color;
   final String? description;
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(Spacing.md),
       decoration: BoxDecoration(
-        color: tema.colorScheme.surfaceContainer,
+        color: themeData.colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(Radii.control),
-        border: Border.all(color: tema.colorScheme.outline),
+        border: Border.all(color: themeData.colorScheme.outline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: tema.textTheme.labelMedium),
+          Text(label, style: themeData.textTheme.labelMedium),
           const SizedBox(height: Spacing.xs),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              nilai,
-              style: tema.textTheme.titleLarge?.copyWith(color: warna),
+              value,
+              style: themeData.textTheme.titleLarge?.copyWith(color: color),
             ),
           ),
           if (description != null) ...[
             const SizedBox(height: Spacing.xs),
-            Text(description!, style: tema.textTheme.bodySmall),
+            Text(description!, style: themeData.textTheme.bodySmall),
           ],
         ],
       ),
@@ -919,9 +922,9 @@ String _percentPart(int part, int total) {
 /// Categories can have free colors for their icons, but donuts and legends
 /// Use one ramp from the application palette so the report doesn't exit
 /// identity of green and clay.
-Color _colorGraph(ThemeData tema, int index) {
+Color _colorGraph(ThemeData themeData, int index) {
   const bright = [0xFF17513C, 0xFFB4553C, 0xFF2A8462, 0xFF7FA890, 0xFF4C7A6E];
   const dark = [0xFF8FB59A, 0xFFE0A18F, 0xFF6FA383, 0xFFB7C9BE, 0xFF4C7A6E];
-  final palet = tema.brightness == Brightness.dark ? dark : bright;
+  final palet = themeData.brightness == Brightness.dark ? dark : bright;
   return Color(palet[index % palet.length]);
 }

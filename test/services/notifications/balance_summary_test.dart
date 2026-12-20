@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('ringkasan menyebut tiap dompet lalu totalnya', () {
     final text = balanceSummaryText([
-      (nama: 'Bank Jago', balance: 1003484),
-      (nama: 'BRI', balance: 53398),
-      (nama: 'Tunai', balance: 0),
+      (name: 'Bank Jago', balance: 1003484),
+      (name: 'BRI', balance: 53398),
+      (name: 'Tunai', balance: 0),
     ]);
 
     expect(

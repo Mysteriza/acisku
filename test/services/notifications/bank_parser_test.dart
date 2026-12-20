@@ -5,7 +5,7 @@ import 'package:acisku/core/db/tables.dart';
 import 'package:acisku/services/notifications/bank_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The bank notification that is read must produce the nominal and type
+/// The bank notification that is read must produce the amount and type
 /// right. Example text taken as is from Jago notifications on the device.
 void main() {
   group('Jago', () {
@@ -19,8 +19,8 @@ void main() {
       );
 
       expect(results, isNotNull);
-      expect(results!.nominal, 39000);
-      expect(results.tipe, TransactionType.expense);
+      expect(results!.amount, 39000);
+      expect(results.type, TransactionType.expense);
       expect(results.counterparty, 'TIANLALA PAHLAWAN');
       expect(results.doubtful, isFalse);
     });
@@ -32,7 +32,7 @@ void main() {
         text: 'Kamu telah membayar Rp15.000 ke Jualan makanan.',
       );
 
-      expect(results!.nominal, 15000);
+      expect(results!.amount, 15000);
       expect(results.counterparty, 'Jualan makanan');
     });
 
@@ -43,8 +43,8 @@ void main() {
         text: 'Kamu telah menerima Rp 250.000 dari BUDI SANTOSO.',
       );
 
-      expect(results!.nominal, 250000);
-      expect(results.tipe, TransactionType.income);
+      expect(results!.amount, 250000);
+      expect(results.type, TransactionType.income);
       expect(results.counterparty, 'BUDI SANTOSO');
     });
 
@@ -59,8 +59,8 @@ void main() {
       );
 
       expect(results, isNotNull);
-      expect(results!.nominal, 20000);
-      expect(results.tipe, TransactionType.income);
+      expect(results!.amount, 20000);
+      expect(results.type, TransactionType.income);
       expect(results.counterparty, 'GoPay');
       expect(results.doubtful, isFalse);
     });
@@ -85,8 +85,8 @@ void main() {
       );
 
       expect(results, isNotNull);
-      expect(results!.nominal, 27500);
-      expect(results.tipe, TransactionType.expense);
+      expect(results!.amount, 27500);
+      expect(results.type, TransactionType.expense);
       expect(results.income, isFalse);
       expect(results.counterparty, 'Rifqi Fachriza Sukmana');
       expect(results.doubtful, isFalse);
@@ -99,8 +99,8 @@ void main() {
         text: 'Top up Rp100.000 dari BCA berhasil.',
       );
 
-      expect(results!.nominal, 100000);
-      expect(results.tipe, TransactionType.income);
+      expect(results!.amount, 100000);
+      expect(results.type, TransactionType.income);
       // Initial notes may contain a verb after them; Note column is possible
       // edited by the user before saving, the important thing is that the direction is correct.
       expect(results.counterparty, contains('BCA'));
@@ -115,7 +115,7 @@ void main() {
         text: 'Top up Rp50.000 berhasil.',
       );
 
-      expect(results!.tipe, TransactionType.expense);
+      expect(results!.type, TransactionType.expense);
       expect(results.doubtful, isTrue);
     });
 
@@ -127,7 +127,7 @@ void main() {
         text: 'Kamu telah membayar Rp30.000 untuk top up GoPay.',
       );
 
-      expect(results!.tipe, TransactionType.expense);
+      expect(results!.type, TransactionType.expense);
       expect(results.doubtful, isFalse);
     });
   });
@@ -142,8 +142,8 @@ void main() {
             'Saldo Rp1.234.567.',
       );
 
-      expect(results!.nominal, 50000);
-      expect(results.tipe, TransactionType.expense);
+      expect(results!.amount, 50000);
+      expect(results.type, TransactionType.expense);
     });
 
     test('notifikasi kredit dibaca sebagai pemasukan', () {
@@ -153,11 +153,11 @@ void main() {
         text: 'Transaksi Kredit Rp 1.500.000 dari PT GAJI SEJAHTERA.',
       );
 
-      expect(results!.nominal, 1500000);
-      expect(results.tipe, TransactionType.income);
+      expect(results!.amount, 1500000);
+      expect(results.type, TransactionType.income);
     });
 
-    test('dana keluar BRI: nominal benar, catatan dikosongkan', () {
+    test('dana keluar BRI: amount benar, note dikosongkan', () {
       // Original example of the device.
       final results = ParserBank.parse(
         app: 'BRI',
@@ -168,8 +168,8 @@ void main() {
       );
 
       expect(results, isNotNull);
-      expect(results!.nominal, 750);
-      expect(results.tipe, TransactionType.expense);
+      expect(results!.amount, 750);
+      expect(results.type, TransactionType.expense);
       expect(results.doubtful, isFalse);
       // The account number is not the counterparty to the transaction.
       expect(results.counterparty, isNull);
@@ -184,19 +184,19 @@ void main() {
             '05/12/2025 09:12:33 KET.:0800000000|1SMS|',
       );
 
-      expect(results!.nominal, 250000);
-      expect(results.tipe, TransactionType.income);
+      expect(results!.amount, 250000);
+      expect(results.type, TransactionType.income);
       expect(results.counterparty, isNull);
     });
 
-    test('saldo sesudah nominal tidak tertukar', () {
+    test('saldo sesudah amount tidak tertukar', () {
       final results = ParserBank.parse(
         app: 'BRI',
         title: 'BRImo',
         text: 'Dana Rp50.000 keluar dari rekening 1234. Saldo Rp1.950.000.',
       );
 
-      expect(results!.nominal, 50000);
+      expect(results!.amount, 50000);
     });
 
     test('notifikasi yang hanya menyebut saldo diabaikan', () {
@@ -212,7 +212,7 @@ void main() {
   });
 
   group('penolakan', () {
-    test('teks tanpa nominal diabaikan', () {
+    test('teks tanpa amount diabaikan', () {
       expect(
         ParserBank.parse(
           app: 'Jago',
@@ -223,7 +223,7 @@ void main() {
       );
     });
 
-    test('nominal nol diabaikan', () {
+    test('amount nol diabaikan', () {
       expect(
         ParserBank.parse(
           app: 'Jago',
@@ -247,24 +247,24 @@ void main() {
   });
 
   group('dompet', () {
-    Wallet wallet(String id, String nama) => Wallet(
+    Wallet wallet(String id, String name) => Wallet(
       id: id,
-      nama: nama,
-      tipe: WalletType.bank,
-      saldoAwal: 0,
-      ikon: 'wallet',
-      warna: 0,
-      urutan: 0,
-      diarsipkan: false,
-      dibuatPada: 0,
-      diubahPada: 0,
+      name: name,
+      type: WalletType.bank,
+      initialBalance: 0,
+      icon: 'wallet',
+      color: 0,
+      sortOrder: 0,
+      archived: false,
+      createdAt: 0,
+      updatedAt: 0,
     );
 
-    test('nama dompet yang memuat nama bank dipilih', () {
+    test('name dompet yang memuat name bank dipilih', () {
       const candidate = CandidateBank(
         app: 'Jago',
-        nominal: 39000,
-        tipe: TransactionType.expense,
+        amount: 39000,
+        type: TransactionType.expense,
       );
 
       expect(
@@ -279,8 +279,8 @@ void main() {
     test('dua dompet mirip membuat pilihan dikosongkan', () {
       const candidate = CandidateBank(
         app: 'BRI',
-        nominal: 50000,
-        tipe: TransactionType.expense,
+        amount: 50000,
+        type: TransactionType.expense,
       );
 
       expect(
@@ -292,8 +292,8 @@ void main() {
     test('tidak ada yang cocok', () {
       const candidate = CandidateBank(
         app: 'Jago',
-        nominal: 39000,
-        tipe: TransactionType.expense,
+        amount: 39000,
+        type: TransactionType.expense,
       );
 
       expect(candidate.walletSuitable([wallet('a', 'Tunai')]), isNull);
@@ -304,22 +304,19 @@ void main() {
     test('kandidat dibaca lengkap', () {
       final results = CandidateBank.fromJson(
         jsonEncode({
-          'paket': 'com.jago.digitalBanking',
-          'aplikasi': 'Jago',
-          'judul': 'Jago',
-          'teks': 'Kamu telah membayar Rp 39.000 ke TOKO.',
-          'nominal': 39000,
-          'tipe': 'keluar',
-          'ragu': false,
-          'lawan': 'TOKO',
-          'waktu': 1,
+          'app': 'Jago',
+          'amount': 39000,
+          'type': 'expense',
+          'doubtful': false,
+          'counterparty': 'TOKO',
+          'time': 1,
         }),
       );
 
       expect(results, isNotNull);
       expect(results!.app, 'Jago');
-      expect(results.nominal, 39000);
-      expect(results.tipe, TransactionType.expense);
+      expect(results.amount, 39000);
+      expect(results.type, TransactionType.expense);
       expect(results.counterparty, 'TOKO');
     });
 
@@ -328,10 +325,10 @@ void main() {
       expect(CandidateBank.fromJson('[]'), isNull);
     });
 
-    test('nominal tidak sah ditolak', () {
+    test('amount tidak sah ditolak', () {
       expect(
         CandidateBank.fromJson(
-          jsonEncode({'aplikasi': 'Jago', 'nominal': 0, 'tipe': 'keluar'}),
+          jsonEncode({'app': 'Jago', 'amount': 0, 'type': 'expense'}),
         ),
         isNull,
       );

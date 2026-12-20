@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// Two obvious sources of leaks:
 /// - `DanaTidakCukupFailure` mentions remaining funds ("Remaining IDR 300,000").
 /// - `SqliteException` from violation `CHECK`/foreign key includes entire
-///   `INSERT` parameters, including nominal and id.
+///   `INSERT` parameters, including amount and id.
 ///
 /// The rules are executed in one place ([LogDebug.error]), so this test is guarded
 /// all callers at once.
@@ -34,7 +34,7 @@ void main() {
   test('parameter INSERT tidak ikut ke log', () {
     // The actual SQLite message form contains the entire row value.
     final error = Exception(
-      'INSERT INTO transactions (nominal) VALUES (?) parameters: 75000',
+      'INSERT INTO transactions (amount) VALUES (?) parameters: 75000',
     );
     final row = LogDebug.composeRow(
       rate: RateLog.error,

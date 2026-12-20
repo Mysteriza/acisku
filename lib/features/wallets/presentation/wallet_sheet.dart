@@ -68,7 +68,7 @@ Future<bool> confirmDeleteWallet(
         ),
       ],
     ),
-  ).then((nilai) => nilai == true);
+  ).then((value) => value == true);
 }
 
 /// Add/change wallet form.
@@ -94,7 +94,7 @@ class _FormWalletState extends ConsumerState<FormWallet> {
   bool _iconOpen = false;
   bool _colorOpen = false;
 
-  bool get _baru => widget.start == null;
+  bool get _isNew => widget.start == null;
 
   /// Current wallet balance according to the database.
   ///
@@ -103,7 +103,7 @@ class _FormWalletState extends ConsumerState<FormWallet> {
   /// reserve), and the difference instructions must state the difference that **will**
   /// noted, not those that are no longer valid.
   int get _balanceNow {
-    if (_baru) return 0;
+    if (_isNew) return 0;
     final list = ref.watch(balanceWalletProvider).value;
     if (list == null) return widget.balanceMomentThis;
     final id = widget.start!.id;
@@ -117,18 +117,18 @@ class _FormWalletState extends ConsumerState<FormWallet> {
   void initState() {
     super.initState();
     final start = widget.start;
-    _name = TextEditingController(text: start?.nama ?? '');
+    _name = TextEditingController(text: start?.name ?? '');
     // Existing wallets start from the current balance, not the initial balance,
     // so that the numbers that appear are the same as those that appear on the Home card.
-    final balanceStartStuffing = _baru ? 0 : widget.balanceMomentThis;
+    final balanceStartStuffing = _isNew ? 0 : widget.balanceMomentThis;
     _balance = TextEditingController(
       text: balanceStartStuffing == 0
           ? ''
           : formatRupiah(balanceStartStuffing, withSymbol: false),
     );
-    _type = start?.tipe ?? WalletType.cash;
-    _icon = start?.ikon ?? 'wallet';
-    _color = start?.warna ?? 0xFF1E6B4E;
+    _type = start?.type ?? WalletType.cash;
+    _icon = start?.icon ?? 'wallet';
+    _color = start?.color ?? 0xFF1E6B4E;
   }
 
   @override
@@ -139,8 +139,8 @@ class _FormWalletState extends ConsumerState<FormWallet> {
   }
 
   Future<void> _save() async {
-    final nama = _name.text.trim();
-    if (nama.isEmpty || _busy) return;
+    final name = _name.text.trim();
+    if (name.isEmpty || _busy) return;
     setState(() => _busy = true);
 
     final balanceStuffing = parseRupiah(_balance.text) ?? 0;
@@ -151,11 +151,11 @@ class _FormWalletState extends ConsumerState<FormWallet> {
     final store = await ref.read(adjustmentBalanceProvider.future);
     final id = await store.save(
       id: widget.start?.id,
-      nama: nama,
-      tipe: _type,
+      name: name,
+      type: _type,
       balanceDestination: balanceStuffing,
-      ikon: _icon,
-      warna: _color,
+      icon: _icon,
+      color: _color,
     );
     await syncWidget(ref);
 
@@ -181,7 +181,7 @@ class _FormWalletState extends ConsumerState<FormWallet> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -196,8 +196,8 @@ class _FormWalletState extends ConsumerState<FormWallet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              _baru ? 'Dompet baru' : 'Ubah dompet',
-              style: tema.textTheme.titleMedium,
+              _isNew ? 'Dompet baru' : 'Ubah dompet',
+              style: themeData.textTheme.titleMedium,
             ),
             const SizedBox(height: Spacing.lg),
             TextField(
@@ -214,8 +214,8 @@ class _FormWalletState extends ConsumerState<FormWallet> {
                 for (final t in labelTypeWallet.keys)
                   DropdownMenuItem(value: t, child: Text(labelType(t))),
               ],
-              onChanged: (nilai) {
-                if (nilai != null) setState(() => _type = nilai);
+              onChanged: (value) {
+                if (value != null) setState(() => _type = value);
               },
             ),
             const SizedBox(height: Spacing.md),
@@ -224,28 +224,28 @@ class _FormWalletState extends ConsumerState<FormWallet> {
               keyboardType: TextInputType.number,
               inputFormatters: const [RupiahInputFormatter()],
               decoration: InputDecoration(
-                labelText: _baru ? 'Saldo awal' : 'Saldo saat ini',
+                labelText: _isNew ? 'Saldo awal' : 'Saldo saat ini',
               ),
             ),
             // The explanation is put as its own text, not `helperText`:
             // helperText is just one line and cuts the sentence to
             // "…History". Here the free text goes down to the next line.
-            if (!_baru)
+            if (!_isNew)
               Padding(
                 padding: const EdgeInsets.only(top: Spacing.xs),
                 child: ValueListenableBuilder<TextEditingValue>(
                   valueListenable: _balance,
-                  builder: (context, nilai, _) {
+                  builder: (context, value, _) {
                     final difference =
-                        (parseRupiah(nilai.text) ?? 0) - _balanceNow;
+                        (parseRupiah(value.text) ?? 0) - _balanceNow;
                     return Text(
                       difference == 0
                           ? 'Saldo tidak berubah, jadi tidak ada yang dicatat.'
                           : 'Selisih ${formatRupiahMarked(difference.abs(), income: difference > 0)} '
                                 'dicatat sebagai transaksi '
                                 '${AdjustmentBalance.label}.',
-                      style: tema.textTheme.bodySmall?.copyWith(
-                        color: tema.colorScheme.onSurfaceVariant,
+                      style: themeData.textTheme.bodySmall?.copyWith(
+                        color: themeData.colorScheme.onSurfaceVariant,
                       ),
                     );
                   },
@@ -256,7 +256,7 @@ class _FormWalletState extends ConsumerState<FormWallet> {
               title: 'Ikon',
               summary: 'Ketuk untuk memilih',
               preview: PlotIcon(
-                ikon: _icon,
+                icon: _icon,
                 active: true,
                 onTap: () => setState(() => _iconOpen = !_iconOpen),
               ),
@@ -264,8 +264,8 @@ class _FormWalletState extends ConsumerState<FormWallet> {
               onToggle: () => setState(() => _iconOpen = !_iconOpen),
               child: SelectorIcon(
                 active: _icon,
-                onSelect: (nama) => setState(() {
-                  _icon = nama;
+                onSelect: (name) => setState(() {
+                  _icon = name;
                   _iconOpen = false;
                 }),
               ),
@@ -280,15 +280,15 @@ class _FormWalletState extends ConsumerState<FormWallet> {
                 decoration: BoxDecoration(
                   color: Color(_color),
                   shape: BoxShape.circle,
-                  border: Border.all(color: tema.colorScheme.outline),
+                  border: Border.all(color: themeData.colorScheme.outline),
                 ),
               ),
               open: _colorOpen,
               onToggle: () => setState(() => _colorOpen = !_colorOpen),
               child: SelectorColor(
                 active: _color,
-                onSelect: (warna) => setState(() {
-                  _color = warna;
+                onSelect: (color) => setState(() {
+                  _color = color;
                   _colorOpen = false;
                 }),
               ),
@@ -298,12 +298,12 @@ class _FormWalletState extends ConsumerState<FormWallet> {
               onPressed: _busy ? null : _save,
               child: Text(_busy ? 'Menyimpan…' : 'Simpan'),
             ),
-            if (!_baru)
+            if (!_isNew)
               TextButton(
                 onPressed: _busy ? null : _delete,
                 child: Text(
                   'Hapus dompet',
-                  style: TextStyle(color: tema.colorScheme.error),
+                  style: TextStyle(color: themeData.colorScheme.error),
                 ),
               ),
           ],

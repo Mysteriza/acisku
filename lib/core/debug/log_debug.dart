@@ -25,7 +25,7 @@ class LogDebug {
 
   /// Debugging mode marker. Separate files, not lines in `debug.log`,
   /// so that "Delete log" doesn't turn off the mode.
-  static const String nameMarker = 'debug.aktif';
+  static const String nameMarker = 'debug.active';
 
   static const int _limitByte = 256 * 1024;
   static const int _leaveitByte = 128 * 1024;
@@ -49,11 +49,11 @@ class LogDebug {
     }
   }
 
-  Future<void> setActive(bool nilai) async {
-    _active = nilai;
+  Future<void> setActive(bool value) async {
+    _active = value;
     try {
       final marker = await _fileMarker();
-      if (nilai) {
+      if (value) {
         await marker.writeAsString(
           '${DateTime.now().toIso8601String()}\n',
           flush: true,
@@ -84,12 +84,12 @@ class LogDebug {
   void error(String message, [Object? error, StackTrace? trace]) {
     // Only **type** of error is logged, not the message.
     //
-    // The error message may contain the nominal amount of money: `DanaTidakCukupFailure` mentions
+    // The error message may contain the amount amount of money: `DanaTidakCukupFailure` mentions
     // remaining funds, and `SqliteException` from `CHECK`/foreign key violations
-    // includes all parameters `INSERT` — including nominal and id.
+    // includes all parameters `INSERT` — including amount and id.
     // `debug.log` is a regular file in application storage, not a database
     // is encrypted, and its contents can be copied via the Debug log screen. Project rules
-    // prohibits nominal entry there, so valuable technical details remain
+    // prohibits amount entry there, so valuable technical details remain
     // taken from the error type and stack trace, not from the message.
     final additional = error == null ? '' : ' · ${error.runtimeType}';
     record(RateLog.error, '$message$additional');
@@ -98,7 +98,7 @@ class LogDebug {
 
   /// Log lines ready to be written.
   ///
-  /// Separated from [note] so that the "no nominal" rule can be tested without
+  /// Separated from [note] so that the "no amount" rule can be tested without
   /// touch file: test no need to turn on debugging or write mode
   /// anything to device storage.
   static String composeRow({
@@ -107,10 +107,10 @@ class LogDebug {
     Object? error,
     DateTime? time,
   }) {
-    final isi = error == null ? message : '$message · ${error.runtimeType}';
+    final content = error == null ? message : '$message · ${error.runtimeType}';
     return '${(time ?? DateTime.now()).toIso8601String()} '
         '[${rate.name.toUpperCase()}] '
-        '${isi.replaceAll('\r', ' ⏎ ').replaceAll('\n', ' ⏎ ')}';
+        '${content.replaceAll('\r', ' ⏎ ').replaceAll('\n', ' ⏎ ')}';
   }
 
   /// Write one line. Writes are queued so that rows do not overlap
@@ -156,10 +156,10 @@ class LogDebug {
     if (!await file.exists()) return;
     if (await file.length() <= _limitByte) return;
 
-    final isi = await file.readAsString();
-    final potong = isi.length > _leaveitByte
-        ? isi.substring(isi.length - _leaveitByte)
-        : isi;
+    final content = await file.readAsString();
+    final potong = content.length > _leaveitByte
+        ? content.substring(content.length - _leaveitByte)
+        : content;
     // The first row of cuts will almost certainly split; throw away.
     final clean = potong.contains('\n')
         ? potong.substring(potong.indexOf('\n') + 1)
@@ -208,8 +208,8 @@ class NavigationTracker extends NavigatorObserver {
   }
 
   String _name(Route<dynamic> route) {
-    final nama = route.settings.name;
-    if (nama != null && nama.isNotEmpty) return nama;
+    final name = route.settings.name;
+    if (name != null && name.isNotEmpty) return name;
     return route.runtimeType.toString();
   }
 }

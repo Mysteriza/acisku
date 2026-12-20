@@ -18,23 +18,23 @@ void main() {
 
   tearDown(() => db.close());
 
-  test('kategori bawaan bisa dihapus', () async {
+  test('kategori default_value bisa dihapus', () async {
     final before = await repo.watchAll().first;
-    final bawaan = before.firstWhere((k) => k.bawaan);
+    final defaultValue = before.firstWhere((k) => k.defaultValue);
 
-    await repo.delete(bawaan.id);
+    await repo.delete(defaultValue.id);
 
     final after = await repo.watchAll().first;
-    expect(after.any((k) => k.id == bawaan.id), isFalse);
+    expect(after.any((k) => k.id == defaultValue.id), isFalse);
     expect(after, isNotEmpty, reason: 'kategori lain tidak ikut terhapus');
   });
 
   test('kategori buatan pengguna bisa dihapus', () async {
     final id = await repo.save(
-      nama: 'Kopi',
-      tipe: TransactionType.expense,
-      ikon: 'coffee',
-      warna: 0xFF1E6B4E,
+      name: 'Kopi',
+      type: TransactionType.expense,
+      icon: 'coffee',
+      color: 0xFF1E6B4E,
     );
 
     await repo.delete(id);
@@ -43,12 +43,12 @@ void main() {
     expect(after.any((k) => k.id == id), isFalse);
   });
 
-  test('nama kategori yang dihapus boleh dipakai lagi', () async {
+  test('name kategori yang dihapus boleh dipakai lagi', () async {
     final id = await repo.save(
-      nama: 'Kopi',
-      tipe: TransactionType.expense,
-      ikon: 'coffee',
-      warna: 0xFF1E6B4E,
+      name: 'Kopi',
+      type: TransactionType.expense,
+      icon: 'coffee',
+      color: 0xFF1E6B4E,
     );
     await repo.delete(id);
 
@@ -56,35 +56,35 @@ void main() {
   });
 
   test(
-    'riwayat transaksi tetap menampilkan nama kategori yang dihapus',
+    'riwayat transaksi tetap menampilkan name kategori yang dihapus',
     () async {
       final walletId = await WalletRepository(db).save(
-        nama: 'Tunai',
-        tipe: WalletType.cash,
-        saldoAwal: 0,
-        ikon: 'wallet',
-        warna: 0xFF1E6B4E,
+        name: 'Tunai',
+        type: WalletType.cash,
+        initialBalance: 0,
+        icon: 'wallet',
+        color: 0xFF1E6B4E,
       );
       final category = await repo.save(
-        nama: 'Kopi',
-        tipe: TransactionType.expense,
-        ikon: 'coffee',
-        warna: 0xFF1E6B4E,
+        name: 'Kopi',
+        type: TransactionType.expense,
+        icon: 'coffee',
+        color: 0xFF1E6B4E,
       );
       final transaction = TransactionRepository(db);
       final time = DateTime(2026, 10, 26, 9);
       await transaction.save(
-        tipe: TransactionType.expense,
-        nominal: 18000,
+        type: TransactionType.expense,
+        amount: 18000,
         walletId: walletId,
         categoryId: category,
-        terjadiPada: time,
+        occurredAt: time,
       );
 
       await repo.delete(category);
 
       final row = await transaction.watchDay(time).first;
-      expect(row.single.category.nama, 'Kopi');
+      expect(row.single.category.name, 'Kopi');
     },
   );
 }

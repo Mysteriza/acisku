@@ -9,10 +9,10 @@ void main() {
   });
 
   test('pragma key tidak pernah mengirim blob literal tanpa kutip', () {
-    final nilai = formatPragmaKey('00ff');
-    expect(nilai.startsWith('"'), isTrue);
-    expect(nilai.endsWith('"'), isTrue);
-    expect(nilai.contains("x'00ff'"), isTrue);
+    final value = formatPragmaKey('00ff');
+    expect(value.startsWith('"'), isTrue);
+    expect(value.endsWith('"'), isTrue);
+    expect(value.contains("x'00ff'"), isTrue);
   });
 
   test('acakHex menghasilkan panjang dua kali jumlah byte', () {

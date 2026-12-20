@@ -30,26 +30,26 @@ void main() {
     target = GoalRepository(db);
 
     walletId = await wallet.save(
-      nama: 'Tunai',
-      tipe: WalletType.cash,
-      saldoAwal: 500000,
-      ikon: 'wallet',
-      warna: 1,
+      name: 'Tunai',
+      type: WalletType.cash,
+      initialBalance: 500000,
+      icon: 'wallet',
+      color: 1,
     );
     goalId = await target.save(
-      nama: 'Liburan',
-      targetNominal: 2000000,
-      ikon: 'savings',
-      warna: 1,
+      name: 'Liburan',
+      targetAmount: 2000000,
+      icon: 'savings',
+      color: 1,
     );
     category =
         (await (db.select(db.categories)
-                  ..where((c) => c.tipe.equals(TransactionType.expense))
+                  ..where((c) => c.type.equals(TransactionType.expense))
                   ..limit(1))
                 .getSingle())
             .id;
     // Savings funds 300,000, taken from wallet (balance becomes 200,000).
-    await target.addFund(goalId: goalId, walletId: walletId, nominal: 300000);
+    await target.addFund(goalId: goalId, walletId: walletId, amount: 300000);
   });
 
   tearDown(() => db.close());
@@ -63,35 +63,39 @@ void main() {
     return list.firstWhere((p) => p.goalId == goalId).collected;
   }
 
-  Future<String> shoppingFromSavings(int nominal, {String? id}) {
+  Future<String> shoppingFromSavings(int amount, {String? id}) {
     return transaction.save(
       id: id,
-      tipe: TransactionType.expense,
-      nominal: nominal,
+      type: TransactionType.expense,
+      amount: amount,
       goalId: goalId,
       categoryId: category,
-      terjadiPada: DateTime(2026, 3, 10),
+      occurredAt: DateTime(2026, 3, 10),
     );
   }
 
   test('pengeluaran dari tabungan tidak memotong saldo dompet', () async {
-    final saldoAwal = await balanceWallet();
-    expect(saldoAwal, 200000);
+    final initialBalance = await balanceWallet();
+    expect(initialBalance, 200000);
 
     await shoppingFromSavings(75000);
 
-    expect(await balanceWallet(), saldoAwal, reason: 'dompet tidak boleh ikut');
+    expect(
+      await balanceWallet(),
+      initialBalance,
+      reason: 'dompet tidak boleh ikut',
+    );
     expect(await fundSavings(), 225000);
     expect(await progressSavings(), 225000);
   });
 
   test('pengeluaran dari dompet tidak menyentuh dana tabungan', () async {
     await transaction.save(
-      tipe: TransactionType.expense,
-      nominal: 40000,
+      type: TransactionType.expense,
+      amount: 40000,
       walletId: walletId,
       categoryId: category,
-      terjadiPada: DateTime(2026, 3, 10),
+      occurredAt: DateTime(2026, 3, 10),
     );
 
     expect(await balanceWallet(), 160000);
@@ -127,7 +131,7 @@ void main() {
     expect(await balanceWallet(), 200000);
   });
 
-  test('nominal boleh dinaikkan selama memakai sisa dana sendiri', () async {
+  test('amount boleh dinaikkan selama memakai sisa dana sendiri', () async {
     // 30,000 out of 300,000. Raising the same line to 250,000 should be allowed:
     // The 30,000 is his own, not someone else's use.
     final id = await shoppingFromSavings(30000);
@@ -149,7 +153,7 @@ void main() {
     expect(await progressSavings(), 300000);
   });
 
-  test('memindahkan sumber ke dompet mengembalikan dana tabungan', () async {
+  test('memindahkan source ke dompet mengembalikan dana tabungan', () async {
     final id = await shoppingFromSavings(100000);
     expect(await fundSavings(), 200000);
 
@@ -157,11 +161,11 @@ void main() {
     // Change the same line to wallet sourced.
     await transaction.save(
       id: id,
-      tipe: TransactionType.expense,
-      nominal: 100000,
+      type: TransactionType.expense,
+      amount: 100000,
       walletId: walletId,
       categoryId: category,
-      terjadiPada: DateTime(2026, 3, 10),
+      occurredAt: DateTime(2026, 3, 10),
     );
 
     expect(await fundSavings(), 300000, reason: 'tabungan tidak terpakai lagi');
@@ -171,88 +175,88 @@ void main() {
   test('pemasukan tidak boleh bersumber tabungan', () async {
     await expectLater(
       transaction.save(
-        tipe: TransactionType.income,
-        nominal: 10000,
+        type: TransactionType.income,
+        amount: 10000,
         goalId: goalId,
         categoryId: category,
-        terjadiPada: DateTime(2026, 3, 10),
+        occurredAt: DateTime(2026, 3, 10),
       ),
       throwsArgumentError,
     );
   });
 
-  test('dua sumber sekaligus ditolak', () async {
+  test('dua source sekaligus ditolak', () async {
     await expectLater(
       transaction.save(
-        tipe: TransactionType.expense,
-        nominal: 10000,
+        type: TransactionType.expense,
+        amount: 10000,
         walletId: walletId,
         goalId: goalId,
         categoryId: category,
-        terjadiPada: DateTime(2026, 3, 10),
+        occurredAt: DateTime(2026, 3, 10),
       ),
       throwsArgumentError,
     );
   });
 
-  test('tanpa sumber dana ditolak', () async {
+  test('tanpa source dana ditolak', () async {
     await expectLater(
       transaction.save(
-        tipe: TransactionType.expense,
-        nominal: 10000,
+        type: TransactionType.expense,
+        amount: 10000,
         categoryId: category,
-        terjadiPada: DateTime(2026, 3, 10),
+        occurredAt: DateTime(2026, 3, 10),
       ),
       throwsArgumentError,
     );
   });
 
-  test('database menolak transaksi tanpa sumber dana', () async {
+  test('database menolak transaksi tanpa source dana', () async {
     await expectLater(
       db
           .into(db.transactions)
           .insert(
             TransactionsCompanion.insert(
               id: 'x1',
-              tipe: TransactionType.expense,
-              nominal: 1000,
+              type: TransactionType.expense,
+              amount: 1000,
               categoryId: category,
-              terjadiPada: 1,
-              dibuatPada: 1,
-              diubahPada: 1,
+              occurredAt: 1,
+              createdAt: 1,
+              updatedAt: 1,
             ),
           ),
       throwsA(isA<SqliteException>()),
     );
   });
 
-  test('database menolak dua sumber sekaligus', () async {
+  test('database menolak dua source sekaligus', () async {
     await expectLater(
       db
           .into(db.transactions)
           .insert(
             TransactionsCompanion.insert(
               id: 'x2',
-              tipe: TransactionType.expense,
-              nominal: 1000,
+              type: TransactionType.expense,
+              amount: 1000,
               walletId: Value(walletId),
               goalId: Value(goalId),
               categoryId: category,
-              terjadiPada: 1,
-              dibuatPada: 1,
-              diubahPada: 1,
+              occurredAt: 1,
+              createdAt: 1,
+              updatedAt: 1,
             ),
           ),
       throwsA(isA<SqliteException>()),
     );
   });
 
-  test('baris transaksi membawa sumber tabungan, bukan dompet', () async {
+  test('baris transaksi membawa source tabungan, bukan dompet', () async {
     await shoppingFromSavings(50000);
 
     final row = await transaction.watchDay(DateTime(2026, 3, 10)).first;
     expect(row, hasLength(1));
     expect(row.single.wallet, isNull);
-    expect(row.single.savings?.nama, 'Liburan');
+    expect(row.single.savings?.name, 'Liburan');
   });
 }

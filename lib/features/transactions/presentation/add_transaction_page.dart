@@ -31,17 +31,17 @@ import '../data/transaction_repository.dart';
 /// predictable because only the user knows where the money goes.
 class PrefixTransaction {
   const PrefixTransaction({
-    required this.nominal,
-    required this.tipe,
+    required this.amount,
+    required this.type,
     this.walletId,
-    this.catatan,
+    this.note,
     this.doubtful = false,
   });
 
-  final int nominal;
-  final String tipe;
+  final int amount;
+  final String type;
   final String? walletId;
-  final String? catatan;
+  final String? note;
 
   /// The type of transaction is a result of guesswork, not from the marker words in the notification.
   final bool doubtful;
@@ -80,7 +80,7 @@ class AddTransactionPage extends ConsumerStatefulWidget {
 class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
     with WidgetsBindingObserver {
   final _note = TextEditingController();
-  final _nominal = TextEditingController();
+  final _amount = TextEditingController();
 
   /// Note + suggestion block; scrolling reference when the notes column is focused.
   final _keyNote = GlobalKey();
@@ -153,7 +153,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
     _focusNote.removeListener(_momentFocusNote);
     _focusNote.dispose();
     _note.dispose();
-    _nominal.dispose();
+    _amount.dispose();
     super.dispose();
   }
 
@@ -199,13 +199,13 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
     final prefix = widget.prefix;
     if (prefix == null || widget.transactionId != null) return;
 
-    _mode = prefix.tipe == TransactionType.income
+    _mode = prefix.type == TransactionType.income
         ? ModeRecord.income
         : ModeRecord.expense;
-    _value = prefix.nominal;
-    _nominal.text = formatRupiah(prefix.nominal, withSymbol: false);
+    _value = prefix.amount;
+    _amount.text = formatRupiah(prefix.amount, withSymbol: false);
     _walletId = prefix.walletId;
-    _note.text = prefix.catatan ?? '';
+    _note.text = prefix.note ?? '';
     _doubtful = prefix.doubtful;
     _source = TransactionSource.manual;
   }
@@ -217,17 +217,17 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
     final t = await repo.searchOne(widget.transactionId!);
     if (t == null || !mounted) return;
     setState(() {
-      _mode = t.tipe == TransactionType.income
+      _mode = t.type == TransactionType.income
           ? ModeRecord.income
           : ModeRecord.expense;
-      _value = t.nominal;
-      _nominal.text = formatRupiah(t.nominal, withSymbol: false);
+      _value = t.amount;
+      _amount.text = formatRupiah(t.amount, withSymbol: false);
       _walletId = t.walletId;
       _goalId = t.goalId;
       _categoryId = t.categoryId;
-      _note.text = t.catatan ?? '';
-      _time = DateTime.fromMillisecondsSinceEpoch(t.terjadiPada);
-      _source = t.sumber;
+      _note.text = t.note ?? '';
+      _time = DateTime.fromMillisecondsSinceEpoch(t.occurredAt);
+      _source = t.source;
     });
   }
 
@@ -289,29 +289,29 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
 
     try {
       final repo = await ref.read(transactionRepositoryProvider.future);
-      final catatan = _note.text.trim().isEmpty ? null : _note.text.trim();
+      final note = _note.text.trim().isEmpty ? null : _note.text.trim();
       final moveWallet = _mode == ModeRecord.transfer;
 
       if (moveWallet) {
         await repo.saveTransfer(
-          dariWalletId: _fromId!,
-          keWalletId: _toId!,
-          nominal: _value,
-          catatan: catatan,
-          terjadiPada: _time,
+          fromWalletId: _fromId!,
+          toWalletId: _toId!,
+          amount: _value,
+          note: note,
+          occurredAt: _time,
         );
         LogDebug.instance.info('Transfer antar dompet disimpan.');
       } else {
         await repo.save(
           id: widget.transactionId,
-          tipe: _type,
-          nominal: _value,
+          type: _type,
+          amount: _value,
           walletId: _walletId,
           goalId: _goalId,
           categoryId: _categoryId!,
-          catatan: catatan,
-          terjadiPada: _time,
-          sumber: _source,
+          note: note,
+          occurredAt: _time,
+          source: _source,
         );
         // The nominal is deliberately not recorded: debug.log is a normal file, while the contents
         // finances are encrypted in the database.
@@ -356,7 +356,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
   /// the filling is ready. Without nominal and source, the categories are still created and
   /// appears in the list — the user just has to select it after the other fields are complete.
   Future<void> _addCategory() async {
-    final id = await addCategory(context, tipe: _type);
+    final id = await addCategory(context, type: _type);
     if (!mounted || id == null) return;
     if (_amountFilled && _sourceChosen) {
       setState(() => _categoryId = id);
@@ -369,18 +369,18 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
   /// new: transaction fields that have been typed are not lost. New wallet
   /// is made immediately selected, so users don't need to look for it again.
   Future<void> _createWallet() async {
-    final baru = await showFormWallet(context);
-    if (!mounted || baru == null) return;
+    final fresh = await showFormWallet(context);
+    if (!mounted || fresh == null) return;
 
     setState(() {
       if (_mode == ModeRecord.transfer) {
         if (_fromId == null) {
-          _fromId = baru;
-        } else if (_toId == null && _fromId != baru) {
-          _toId = baru;
+          _fromId = fresh;
+        } else if (_toId == null && _fromId != fresh) {
+          _toId = fresh;
         }
       } else {
-        _walletId = baru;
+        _walletId = fresh;
       }
     });
   }
@@ -412,7 +412,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
         ref
             .read(
               noteHistoryProvider((
-                tipe: _mode == ModeRecord.transfer
+                type: _mode == ModeRecord.transfer
                     ? TransactionRepository.typeTransfer
                     : _type,
                 categoryId: null,
@@ -420,7 +420,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
             )
             .value ??
         const <NoteHistory>[];
-    final noteLama = [for (final c in historyNote) c.catatan];
+    final oldNote = [for (final c in historyNote) c.note];
 
     // Recognition is completely local: no AI calls, so the form is filled
     // as soon as the recording is finished. Fixed unrecognized speech
@@ -430,13 +430,13 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
       typeStart: _type,
       wallet: listWallet,
       category: listCategory,
-      noteSaved: noteLama,
+      noteSaved: oldNote,
       // Notes that have been recorded teach their own category: utterances that
       // does not contain any keywords but remains populated if the record is known.
       // The funds transfer record has no category, so it is skipped.
       categoryNote: {
         for (final c in historyNote)
-          if (c.categoryId != null) c.catatan.toLowerCase(): c.categoryId!,
+          if (c.categoryId != null) c.note.toLowerCase(): c.categoryId!,
       },
     );
 
@@ -456,7 +456,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
         _fromId = parse.walletFromId;
         _toId = parse.walletToId;
       } else {
-        _mode = parse.tipe == TransactionType.income
+        _mode = parse.type == TransactionType.income
             ? ModeRecord.income
             : ModeRecord.expense;
         _walletId = parse.walletId;
@@ -466,17 +466,17 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
         _categoryId = parse.categoryId;
       }
 
-      _value = parse.nominal ?? 0;
-      _nominal.text = parse.nominal == null
+      _value = parse.amount ?? 0;
+      _amount.text = parse.amount == null
           ? ''
-          : formatRupiah(parse.nominal!, withSymbol: false);
-      _note.text = parse.catatan ?? '';
+          : formatRupiah(parse.amount!, withSymbol: false);
+      _note.text = parse.note ?? '';
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     // One category list for the entire page, filtered by type below.
     final category = ref.watch(categoryAllProvider);
     final wallet = ref.watch(walletActiveProvider);
@@ -607,15 +607,15 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                 Icon(
                   Icons.info_outline,
                   size: 16,
-                  color: tema.colorScheme.onSurfaceVariant,
+                  color: themeData.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: Spacing.sm),
                 Expanded(
                   child: Text(
                     'Jenis transaksi ditebak dari notifikasi. Periksa sebelum '
                     'menyimpan.',
-                    style: tema.textTheme.bodySmall?.copyWith(
-                      color: tema.colorScheme.onSurfaceVariant,
+                    style: themeData.textTheme.bodySmall?.copyWith(
+                      color: themeData.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -632,9 +632,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
               children: [
                 Text(
                   'JUMLAH',
-                  style: tema.textTheme.labelSmall?.copyWith(
+                  style: themeData.textTheme.labelSmall?.copyWith(
                     letterSpacing: 1.1,
-                    color: tema.colorScheme.onSurfaceVariant,
+                    color: themeData.colorScheme.onSurfaceVariant,
                   ),
                 ),
                 Row(
@@ -642,14 +642,14 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                   children: [
                     Expanded(
                       child: TextField(
-                        controller: _nominal,
+                        controller: _amount,
                         keyboardType: TextInputType.number,
                         textAlign: TextAlign.center,
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
                           const RupiahInputFormatter(),
                         ],
-                        style: tema.textTheme.displaySmall,
+                        style: themeData.textTheme.displaySmall,
                         // This card has become a stuffing box. Giving theme
                         // enabledBorder and filled, so both should be
                         // explicit shutdown; `border` is not enough.
@@ -665,13 +665,13 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                           contentPadding: EdgeInsets.zero,
                         ),
                         onChanged: (text) {
-                          final nilai = parseRupiah(text) ?? 0;
+                          final value = parseRupiah(text) ?? 0;
                           // Wallet and category options are intentionally NOT included
                           // cleared when nominal changes — including when
                           // the user deletes the numbers to retype them.
                           // Clearing it makes the option disappear silently
                           // and the Save button dies without explanation.
-                          setState(() => _value = nilai);
+                          setState(() => _value = value);
                         },
                       ),
                     ),
@@ -746,15 +746,15 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                       ? 'Dana tabungan tersisa '
                             '${formatRupiah(remainingSavings[_goalId] ?? 0)}.'
                       : 'Tabungan sumber sudah dihapus. Pilih sumber dana lain.',
-                  style: tema.textTheme.bodySmall?.copyWith(
+                  style: themeData.textTheme.bodySmall?.copyWith(
                     color: savings.any((t) => t.id == _goalId)
-                        ? tema.colorScheme.onSurfaceVariant
-                        : tema.colorScheme.error,
+                        ? themeData.colorScheme.onSurfaceVariant
+                        : themeData.colorScheme.error,
                   ),
                 ),
               ),
             const SizedBox(height: Spacing.xl),
-            Text('Kategori', style: tema.textTheme.labelMedium),
+            Text('Kategori', style: themeData.textTheme.labelMedium),
             const SizedBox(height: Spacing.sm),
             category.when(
               loading: () => const LinearProgressIndicator(),
@@ -768,7 +768,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                 childAspectRatio: 3.4,
                 children: [
                   for (final k in all)
-                    if (k.tipe == _type)
+                    if (k.type == _type)
                       _PlotCategory(
                         category: k,
                         active: _categoryId == k.id,
@@ -786,7 +786,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                           setState(() => _categoryId = k.id);
                         },
                       ),
-                  _PlotCategoryBaru(onTap: _addCategory),
+                  _PlotNewCategory(onTap: _addCategory),
                 ],
               ),
             ),
@@ -811,8 +811,8 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                 // including when voice input fills it before a category is selected.
               ),
               _SaranNote(
-                catatan: _note,
-                tipe: _mode == ModeRecord.transfer
+                note: _note,
+                type: _mode == ModeRecord.transfer
                     ? TransactionRepository.typeTransfer
                     : _type,
                 categoryId: _mode == ModeRecord.transfer ? null : _categoryId,
@@ -850,28 +850,28 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
 /// said.
 class _MatcherNote {
   _MatcherNote(String typing)
-    : kunci = typing.trim().toLowerCase(),
-      _prefixKata = RegExp(
+    : key = typing.trim().toLowerCase(),
+      _prefixWord = RegExp(
         '(^|\\s)${RegExp.escape(typing.trim().toLowerCase())}',
       );
 
   /// Keywords that have been tidied up; empty means no filter.
-  final String kunci;
+  final String key;
 
-  final RegExp _prefixKata;
+  final RegExp _prefixWord;
 
-  bool get empty => kunci.isEmpty;
+  bool get empty => key.isEmpty;
 
   /// `0` beginning of text, `1` beginning of word, `2` middle of word, `-1` do not match.
   ///
   /// Empty keywords are assumed to match everything so that the caller does not
   /// need to branch for that situation.
-  int ranking(String catatan) {
-    if (kunci.isEmpty) return 0;
-    final text = catatan.toLowerCase();
-    if (text.startsWith(kunci)) return 0;
-    if (_prefixKata.hasMatch(text)) return 1;
-    if (text.contains(kunci)) return 2;
+  int ranking(String note) {
+    if (key.isEmpty) return 0;
+    final text = note.toLowerCase();
+    if (text.startsWith(key)) return 0;
+    if (_prefixWord.hasMatch(text)) return 1;
+    if (text.contains(key)) return 2;
     return -1;
   }
 }
@@ -883,22 +883,22 @@ class _MatcherNote {
 /// once selected, the list narrows down to that category; if not, that's all.
 class _SaranNote extends ConsumerStatefulWidget {
   const _SaranNote({
-    required this.catatan,
-    required this.tipe,
+    required this.note,
+    required this.type,
     required this.categoryId,
     required this.listCategory,
     required this.onSelect,
   });
 
   /// Note column being filled in; used to sort suggestions.
-  final TextEditingController catatan;
+  final TextEditingController note;
 
   /// Currently open transaction type: `pengeluaran`, `pemasukan`, or
   /// `TransactionRepository.tipeTransfer`.
-  final String tipe;
+  final String type;
   final String? categoryId;
   final List<Category> listCategory;
-  final void Function(String catatan, String? categoryId) onSelect;
+  final void Function(String note, String? categoryId) onSelect;
 
   @override
   ConsumerState<_SaranNote> createState() => _SaranNoteState();
@@ -927,11 +927,11 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
   List<NoteHistory> _filterOut(List<NoteHistory> list, _MatcherNote search) {
     if (search.empty) return list;
 
-    final suitable = <({int ranking, int urutan, NoteHistory catatan})>[];
+    final suitable = <({int ranking, int sortOrder, NoteHistory note})>[];
     for (var i = 0; i < list.length; i++) {
-      final ranking = search.ranking(list[i].catatan);
+      final ranking = search.ranking(list[i].note);
       if (ranking < 0) continue;
-      suitable.add((ranking: ranking, urutan: i, catatan: list[i]));
+      suitable.add((ranking: ranking, sortOrder: i, note: list[i]));
     }
 
     // The original order is used for notes of the same rank, so the suggestion is not
@@ -939,9 +939,9 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
     suitable.sort(
       (a, b) => a.ranking != b.ranking
           ? a.ranking.compareTo(b.ranking)
-          : a.urutan.compareTo(b.urutan),
+          : a.sortOrder.compareTo(b.sortOrder),
     );
-    return [for (final c in suitable) c.catatan];
+    return [for (final c in suitable) c.note];
   }
 
   /// `true` if the column contents are exactly the same as one saved record.
@@ -952,7 +952,7 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
   /// looking for anything.
   bool _alreadyIntact(List<NoteHistory> list, _MatcherNote search) {
     if (search.empty) return false;
-    return list.any((c) => c.catatan.toLowerCase() == search.kunci);
+    return list.any((c) => c.note.toLowerCase() == search.key);
   }
 
   Future<void> _openAll(String typing) async {
@@ -961,15 +961,15 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => _AllNote(
-        tipe: widget.tipe,
+        type: widget.type,
         categoryId: widget.categoryId,
-        labelCategory: (id) => _category(id)?.nama,
+        labelCategory: (id) => _category(id)?.name,
         onManage: _manage,
         startSearch: typing.trim(),
       ),
     );
     if (option == null || !mounted) return;
-    widget.onSelect(option.catatan, option.categoryId);
+    widget.onSelect(option.note, option.categoryId);
   }
 
   /// Change or delete a record.
@@ -989,7 +989,7 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
             ListTile(
               leading: const Icon(Icons.edit_outlined),
               title: const Text('Ubah catatan'),
-              subtitle: Text(c.catatan),
+              subtitle: Text(c.note),
               onTap: () => Navigator.of(context).pop('ubah'),
             ),
             ListTile(
@@ -1015,24 +1015,24 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
   }
 
   Future<void> _editNote(NoteHistory c) async {
-    final baru = await showDialog<String>(
+    final fresh = await showDialog<String>(
       context: context,
-      builder: (_) => _DialogEditNote(start: c.catatan),
+      builder: (_) => _DialogEditNote(start: c.note),
     );
-    if (!mounted || baru == null || baru.isEmpty || baru == c.catatan) return;
+    if (!mounted || fresh == null || fresh.isEmpty || fresh == c.note) return;
 
     final repo = await ref.read(transactionRepositoryProvider.future);
     final amount = await repo.replaceNote(
-      lama: c.catatan,
-      baru: baru,
-      tipe: widget.tipe,
+      previous: c.note,
+      fresh: fresh,
+      type: widget.type,
     );
     if (!mounted) return;
 
     // Columns that currently contain old text are also updated, so that they are saved
     // no different from what it looks like.
-    if (widget.catatan.text.trim() == c.catatan) {
-      widget.onSelect(baru, c.categoryId);
+    if (widget.note.text.trim() == c.note) {
+      widget.onSelect(fresh, c.categoryId);
     }
     if (amount > 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1043,14 +1043,14 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
 
   Future<void> _deleteNote(NoteHistory c) async {
     final repo = await ref.read(transactionRepositoryProvider.future);
-    final amount = await repo.amountNote(c.catatan, tipe: widget.tipe);
+    final amount = await repo.amountNote(c.note, type: widget.type);
     if (!mounted) return;
 
     // Use mutual confirmation so that the form of the dialogue is the same as
     // other deletions in this app.
     final yakin = await confirmSimple(
       context,
-      title: 'Hapus catatan "${c.catatan}"?',
+      title: 'Hapus catatan "${c.note}"?',
       message: amount == 0
           ? 'Catatan ini tidak dipakai transaksi mana pun.'
           : 'Dipakai $amount transaksi. Catatannya dikosongkan; nominal, '
@@ -1058,21 +1058,21 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
     );
     if (!yakin || !mounted) return;
 
-    await repo.deleteNote(c.catatan, tipe: widget.tipe);
+    await repo.deleteNote(c.note, type: widget.type);
     if (!mounted) return;
-    if (widget.catatan.text.trim() == c.catatan) {
-      widget.catatan.text = '';
+    if (widget.note.text.trim() == c.note) {
+      widget.note.text = '';
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final saran =
         ref
             .watch(
               noteHistoryProvider((
-                tipe: widget.tipe,
+                type: widget.type,
                 categoryId: widget.categoryId,
               )),
             )
@@ -1081,9 +1081,9 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
     if (saran.isEmpty) return const SizedBox.shrink();
 
     return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: widget.catatan,
-      builder: (context, nilai, _) {
-        final search = _MatcherNote(nilai.text);
+      valueListenable: widget.note,
+      builder: (context, value, _) {
+        final search = _MatcherNote(value.text);
         final filtering = !search.empty && !_alreadyIntact(saran, search);
         final suitable = filtering ? _filterOut(saran, search) : saran;
         // With no results, the series is not cleared: the user decides to choose
@@ -1103,16 +1103,16 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
                 filtering && !withoutResults
                     ? 'Saran catatan'
                     : 'Catatan terakhir',
-                style: tema.textTheme.labelSmall?.copyWith(
-                  color: tema.colorScheme.onSurfaceVariant,
+                style: themeData.textTheme.labelSmall?.copyWith(
+                  color: themeData.colorScheme.onSurfaceVariant,
                 ),
               ),
               if (withoutResults) ...[
                 const SizedBox(height: Spacing.xs),
                 Text(
                   'Tidak ada catatan yang cocok. Berikut catatan terbaru.',
-                  style: tema.textTheme.bodySmall?.copyWith(
-                    color: tema.colorScheme.onSurfaceVariant,
+                  style: themeData.textTheme.bodySmall?.copyWith(
+                    color: themeData.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -1137,13 +1137,13 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
                           label: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 160),
                             child: Text(
-                              visible[i].catatan,
+                              visible[i].note,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           onPressed: () => widget.onSelect(
-                            visible[i].catatan,
+                            visible[i].note,
                             visible[i].categoryId,
                           ),
                         ),
@@ -1153,14 +1153,14 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
                 ),
               ),
               TextButton(
-                onPressed: () => _openAll(withoutResults ? '' : search.kunci),
+                onPressed: () => _openAll(withoutResults ? '' : search.key),
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
                 ),
                 child: Text(
                   filtering && !withoutResults
-                      ? 'Cari "${search.kunci}" di semua catatan (${saran.length})'
+                      ? 'Cari "${search.key}" di semua catatan (${saran.length})'
                       : 'Semua catatan (${saran.length})',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1199,11 +1199,11 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
     }
 
     return CircleAvatar(
-      backgroundColor: Color(category.warna).withValues(alpha: 0.16),
+      backgroundColor: Color(category.color).withValues(alpha: 0.16),
       child: Icon(
-        iconFrom(category.ikon),
+        iconFrom(category.icon),
         size: 14,
-        color: Color(category.warna),
+        color: Color(category.color),
       ),
     );
   }
@@ -1243,7 +1243,7 @@ class _DialogEditNoteState extends State<_DialogEditNote> {
         autofocus: true,
         maxLength: 200,
         decoration: const InputDecoration(labelText: 'Catatan'),
-        onSubmitted: (nilai) => Navigator.of(context).pop(nilai.trim()),
+        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
       ),
       actions: [
         TextButton(
@@ -1265,17 +1265,17 @@ class _DialogEditNoteState extends State<_DialogEditNote> {
 /// close the sheet.
 class _AllNote extends ConsumerStatefulWidget {
   const _AllNote({
-    required this.tipe,
+    required this.type,
     required this.categoryId,
     required this.labelCategory,
     required this.onManage,
     this.startSearch = '',
   });
 
-  final String tipe;
+  final String type;
   final String? categoryId;
   final String? Function(String? categoryId) labelCategory;
-  final Future<void> Function(NoteHistory catatan) onManage;
+  final Future<void> Function(NoteHistory note) onManage;
 
   /// Keywords that have been typed in the notes column, in order to open this sheet
   /// continuing the same search, not starting from zero.
@@ -1299,12 +1299,12 @@ class _AllNoteState extends ConsumerState<_AllNote> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final all =
         ref
             .watch(
               noteHistoryProvider((
-                tipe: widget.tipe,
+                type: widget.type,
                 categoryId: widget.categoryId,
               )),
             )
@@ -1315,7 +1315,7 @@ class _AllNoteState extends ConsumerState<_AllNote> {
     final search = _MatcherNote(_search);
     final results = [
       for (final c in all)
-        if (search.ranking(c.catatan) >= 0) c,
+        if (search.ranking(c.note) >= 0) c,
     ];
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -1328,7 +1328,7 @@ class _AllNoteState extends ConsumerState<_AllNote> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Semua catatan', style: tema.textTheme.titleMedium),
+          Text('Semua catatan', style: themeData.textTheme.titleMedium),
           const SizedBox(height: Spacing.sm),
           TextField(
             controller: _column,
@@ -1337,7 +1337,7 @@ class _AllNoteState extends ConsumerState<_AllNote> {
               labelText: 'Cari catatan',
               prefixIcon: Icon(Icons.search),
             ),
-            onChanged: (nilai) => setState(() => _search = nilai),
+            onChanged: (value) => setState(() => _search = value),
           ),
           const SizedBox(height: Spacing.sm),
           Flexible(
@@ -1347,7 +1347,7 @@ class _AllNoteState extends ConsumerState<_AllNote> {
                     child: Text(
                       'Tidak ada catatan yang cocok.',
                       textAlign: TextAlign.center,
-                      style: tema.textTheme.bodySmall,
+                      style: themeData.textTheme.bodySmall,
                     ),
                   )
                 : ListView.builder(
@@ -1355,7 +1355,7 @@ class _AllNoteState extends ConsumerState<_AllNote> {
                     itemCount: results.length,
                     itemBuilder: (context, i) {
                       final c = results[i];
-                      final nama = widget.labelCategory(c.categoryId);
+                      final name = widget.labelCategory(c.categoryId);
                       return ListTile(
                         dense: true,
                         // ListTile's default leaves another 16 dp out of the box
@@ -1369,11 +1369,11 @@ class _AllNoteState extends ConsumerState<_AllNote> {
                           end: Spacing.xs,
                         ),
                         title: Text(
-                          c.catatan,
+                          c.note,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        subtitle: nama == null ? null : Text(nama),
+                        subtitle: name == null ? null : Text(name),
                         trailing: IconButton(
                           tooltip: 'Ubah atau hapus catatan',
                           icon: const Icon(Icons.more_vert),
@@ -1405,13 +1405,13 @@ class _NotYetAvailableWallet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(Spacing.md),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Radii.control),
-        border: Border.all(color: tema.colorScheme.outlineVariant),
+        border: Border.all(color: themeData.colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1421,7 +1421,7 @@ class _NotYetAvailableWallet extends StatelessWidget {
               Icon(
                 Icons.account_balance_wallet_outlined,
                 size: 18,
-                color: tema.colorScheme.onSurfaceVariant,
+                color: themeData.colorScheme.onSurfaceVariant,
               ),
               const SizedBox(width: Spacing.sm),
               Expanded(
@@ -1429,7 +1429,7 @@ class _NotYetAvailableWallet extends StatelessWidget {
                   message ??
                       'Belum ada dompet. Dompet dipakai untuk mencatat ke mana '
                           'uang masuk dan keluar.',
-                  style: tema.textTheme.bodySmall,
+                  style: themeData.textTheme.bodySmall,
                 ),
               ),
             ],
@@ -1492,11 +1492,11 @@ class _SourceFundState extends State<_SourceFund> {
   late bool _savingsOpen = widget.goalId != null;
 
   @override
-  void didUpdateWidget(covariant _SourceFund lama) {
-    super.didUpdateWidget(lama);
+  void didUpdateWidget(covariant _SourceFund previous) {
+    super.didUpdateWidget(previous);
     // The source of savings can be selected from voting or old transactions;
     // the group must be open so that its choices are visible.
-    if (widget.goalId != null && widget.goalId != lama.goalId) {
+    if (widget.goalId != null && widget.goalId != previous.goalId) {
       _savingsOpen = true;
     }
   }
@@ -1508,7 +1508,7 @@ class _SourceFundState extends State<_SourceFund> {
     final amount = list.length == 1 ? '1 dompet' : '${list.length} dompet';
     if (open) return amount;
     for (final d in list) {
-      if (d.id == widget.walletId) return d.nama;
+      if (d.id == widget.walletId) return d.name;
     }
     return amount;
   }
@@ -1520,7 +1520,7 @@ class _SourceFundState extends State<_SourceFund> {
     if (open) return amount;
     for (final t in widget.savings) {
       if (t.id == widget.goalId) {
-        return t.nama.isNotEmpty ? t.nama : 'Tabungan';
+        return t.name.isNotEmpty ? t.name : 'Tabungan';
       }
     }
     return amount;
@@ -1528,11 +1528,11 @@ class _SourceFundState extends State<_SourceFund> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Sumber dana', style: tema.textTheme.labelMedium),
+        Text('Sumber dana', style: themeData.textTheme.labelMedium),
         const SizedBox(height: Spacing.sm),
         widget.wallet.when(
           loading: () => const LinearProgressIndicator(),
@@ -1553,9 +1553,9 @@ class _SourceFundState extends State<_SourceFund> {
                     row: [
                       for (final d in list)
                         _RowSource(
-                          nama: d.nama,
-                          ikon: iconFrom(d.ikon),
-                          warna: Color(d.warna),
+                          name: d.name,
+                          icon: iconFrom(d.icon),
+                          color: Color(d.color),
                           description: widget.balanceWallet[d.id] == null
                               ? null
                               : formatRupiah(widget.balanceWallet[d.id]!),
@@ -1577,9 +1577,9 @@ class _SourceFundState extends State<_SourceFund> {
                       row: [
                         for (final t in widget.savings)
                           _RowSource(
-                            nama: t.nama.isNotEmpty ? t.nama : 'Tabungan',
-                            ikon: iconFrom(t.ikon),
-                            warna: Color(t.warna),
+                            name: t.name.isNotEmpty ? t.name : 'Tabungan',
+                            icon: iconFrom(t.icon),
+                            color: Color(t.color),
                             description: formatRupiah(
                               widget.remainingSavings[t.id] ?? 0,
                             ),
@@ -1619,7 +1619,7 @@ class _GroupSource extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1634,7 +1634,7 @@ class _GroupSource extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
               child: Row(
                 children: [
-                  Text(title, style: tema.textTheme.labelMedium),
+                  Text(title, style: themeData.textTheme.labelMedium),
                   const SizedBox(width: Spacing.sm),
                   Expanded(
                     child: Text(
@@ -1642,14 +1642,14 @@ class _GroupSource extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
-                      style: tema.textTheme.bodySmall,
+                      style: themeData.textTheme.bodySmall,
                     ),
                   ),
                   const SizedBox(width: Spacing.xs),
                   Icon(
                     open ? Icons.expand_less : Icons.expand_more,
                     size: 20,
-                    color: tema.colorScheme.onSurfaceVariant,
+                    color: themeData.colorScheme.onSurfaceVariant,
                   ),
                 ],
               ),
@@ -1674,12 +1674,12 @@ class _CardOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Radii.sheet),
-        border: Border.all(color: tema.colorScheme.outline),
+        border: Border.all(color: themeData.colorScheme.outline),
       ),
       child: Column(
         children: [
@@ -1700,29 +1700,31 @@ class _CardOption extends StatelessWidget {
 /// meaning "chosen".
 class _RowSource extends StatelessWidget {
   const _RowSource({
-    required this.nama,
-    required this.ikon,
-    required this.warna,
+    required this.name,
+    required this.icon,
+    required this.color,
     required this.active,
     required this.onTap,
     this.description,
   });
 
-  final String nama;
-  final IconData ikon;
-  final Color warna;
+  final String name;
+  final IconData icon;
+  final Color color;
   final String? description;
   final bool active;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     return Semantics(
       selected: active,
       button: true,
       child: Material(
-        color: active ? tema.colorScheme.primaryContainer : Colors.transparent,
+        color: active
+            ? themeData.colorScheme.primaryContainer
+            : Colors.transparent,
         child: InkWell(
           onTap: onTap,
           child: Container(
@@ -1739,18 +1741,18 @@ class _RowSource extends StatelessWidget {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: warna.withValues(alpha: 0.16),
+                    color: color.withValues(alpha: 0.16),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(ikon, size: 16, color: warna),
+                  child: Icon(icon, size: 16, color: color),
                 ),
                 const SizedBox(width: Spacing.md),
                 Expanded(
                   child: Text(
-                    nama,
+                    name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: tema.textTheme.bodyMedium,
+                    style: themeData.textTheme.bodyMedium,
                   ),
                 ),
                 if (description != null) ...[
@@ -1758,7 +1760,7 @@ class _RowSource extends StatelessWidget {
                   Text(
                     description!,
                     maxLines: 1,
-                    style: tema.textTheme.labelMedium,
+                    style: themeData.textTheme.labelMedium,
                   ),
                 ],
                 const SizedBox(width: Spacing.sm),
@@ -1770,7 +1772,7 @@ class _RowSource extends StatelessWidget {
                       ? Icon(
                           Icons.check,
                           size: 18,
-                          color: tema.colorScheme.primary,
+                          color: themeData.colorScheme.primary,
                         )
                       : null,
                 ),
@@ -1804,15 +1806,15 @@ class _WalletTransfer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Dari dompet', style: tema.textTheme.labelMedium),
+        Text('Dari dompet', style: themeData.textTheme.labelMedium),
         const SizedBox(height: Spacing.sm),
         _series(chosen: from, onSelect: onFrom),
         const SizedBox(height: Spacing.xl),
-        Text('Ke dompet', style: tema.textTheme.labelMedium),
+        Text('Ke dompet', style: themeData.textTheme.labelMedium),
         const SizedBox(height: Spacing.sm),
         _series(chosen: to, onSelect: onTo, except: from),
       ],
@@ -1842,9 +1844,9 @@ class _WalletTransfer extends StatelessWidget {
             for (final d in list)
               if (d.id != except)
                 _RowSource(
-                  nama: d.nama,
-                  ikon: iconFrom(d.ikon),
-                  warna: Color(d.warna),
+                  name: d.name,
+                  icon: iconFrom(d.icon),
+                  color: Color(d.color),
                   description: balanceWallet[d.id] == null
                       ? null
                       : formatRupiah(balanceWallet[d.id]!),
@@ -1874,8 +1876,8 @@ class _PlotCategory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final warna = Color(category.warna);
+    final themeData = Theme.of(context);
+    final color = Color(category.color);
 
     return Opacity(
       // Plots that have not been used appear dim, not just silent.
@@ -1887,13 +1889,13 @@ class _PlotCategory extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
           decoration: BoxDecoration(
             color: active
-                ? tema.colorScheme.primaryContainer
-                : tema.colorScheme.surfaceContainer,
+                ? themeData.colorScheme.primaryContainer
+                : themeData.colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(Radii.control),
             border: Border.all(
               color: active
-                  ? tema.colorScheme.primary
-                  : tema.colorScheme.outline,
+                  ? themeData.colorScheme.primary
+                  : themeData.colorScheme.outline,
             ),
           ),
           child: Row(
@@ -1902,22 +1904,26 @@ class _PlotCategory extends StatelessWidget {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: warna.withValues(alpha: 0.16),
+                  color: color.withValues(alpha: 0.16),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(iconFrom(category.ikon), size: 15, color: warna),
+                child: Icon(iconFrom(category.icon), size: 15, color: color),
               ),
               const SizedBox(width: Spacing.sm),
               Expanded(
                 child: Text(
-                  category.nama,
+                  category.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: tema.textTheme.bodySmall,
+                  style: themeData.textTheme.bodySmall,
                 ),
               ),
               if (active)
-                Icon(Icons.check, size: 16, color: tema.colorScheme.primary),
+                Icon(
+                  Icons.check,
+                  size: 16,
+                  color: themeData.colorScheme.primary,
+                ),
             ],
           ),
         ),
@@ -1927,14 +1933,14 @@ class _PlotCategory extends StatelessWidget {
 }
 
 /// The "New category" tile at the end of the category list.
-class _PlotCategoryBaru extends StatelessWidget {
-  const _PlotCategoryBaru({required this.onTap});
+class _PlotNewCategory extends StatelessWidget {
+  const _PlotNewCategory({required this.onTap});
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(Radii.control),
@@ -1942,18 +1948,22 @@ class _PlotCategoryBaru extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(Radii.control),
-          border: Border.all(color: tema.colorScheme.outline),
+          border: Border.all(color: themeData.colorScheme.outline),
         ),
         child: Row(
           children: [
-            Icon(Icons.add, size: 18, color: tema.colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.add,
+              size: 18,
+              color: themeData.colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(width: Spacing.sm),
             Expanded(
               child: Text(
                 'Kategori baru',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: tema.textTheme.bodySmall,
+                style: themeData.textTheme.bodySmall,
               ),
             ),
           ],
@@ -2128,7 +2138,7 @@ class _SheetSoundState extends State<_SheetSound> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -2145,7 +2155,7 @@ class _SheetSoundState extends State<_SheetSound> {
             Text(
               _record ? 'Mendengarkan…' : 'Input suara',
               textAlign: TextAlign.center,
-              style: tema.textTheme.titleMedium,
+              style: themeData.textTheme.titleMedium,
             ),
             const SizedBox(height: Spacing.xs),
             Text(
@@ -2153,7 +2163,7 @@ class _SheetSoundState extends State<_SheetSound> {
                   ? 'Sebutkan transaksinya. Berhenti sendiri saat kamu diam.'
                   : 'Ketuk mikrofon lalu sebutkan transaksinya.',
               textAlign: TextAlign.center,
-              style: tema.textTheme.bodySmall,
+              style: themeData.textTheme.bodySmall,
             ),
             const SizedBox(height: Spacing.sm),
             // Language requested to the voice engine. Displayed because when HP
@@ -2165,15 +2175,15 @@ class _SheetSoundState extends State<_SheetSound> {
                 Icon(
                   Icons.translate,
                   size: 16,
-                  color: tema.colorScheme.onSurfaceVariant,
+                  color: themeData.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: Spacing.xs),
                 Flexible(
                   child: Text(
                     'Bahasa: ${SpeechService.labelLanguage} '
                     '(${SpeechService.language})',
-                    style: tema.textTheme.bodySmall?.copyWith(
-                      color: tema.colorScheme.onSurfaceVariant,
+                    style: themeData.textTheme.bodySmall?.copyWith(
+                      color: themeData.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -2193,16 +2203,16 @@ class _SheetSoundState extends State<_SheetSound> {
               constraints: const BoxConstraints(minHeight: 84),
               padding: const EdgeInsets.all(Spacing.md),
               decoration: BoxDecoration(
-                color: tema.colorScheme.surfaceContainer,
+                color: themeData.colorScheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(Radii.control),
-                border: Border.all(color: tema.colorScheme.outline),
+                border: Border.all(color: themeData.colorScheme.outline),
               ),
               child: Text(
                 _text.isEmpty ? 'Belum ada ucapan.' : _text,
-                style: tema.textTheme.bodyMedium?.copyWith(
+                style: themeData.textTheme.bodyMedium?.copyWith(
                   color: _text.isEmpty
-                      ? tema.colorScheme.onSurfaceVariant
-                      : tema.colorScheme.onSurface,
+                      ? themeData.colorScheme.onSurfaceVariant
+                      : themeData.colorScheme.onSurface,
                 ),
               ),
             ),
@@ -2211,8 +2221,8 @@ class _SheetSoundState extends State<_SheetSound> {
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: tema.textTheme.bodySmall?.copyWith(
-                  color: tema.colorScheme.error,
+                style: themeData.textTheme.bodySmall?.copyWith(
+                  color: themeData.colorScheme.error,
                 ),
               ),
             ],
@@ -2223,7 +2233,7 @@ class _SheetSoundState extends State<_SheetSound> {
             const SizedBox(height: Spacing.sm),
             TextButton(onPressed: _cancel, child: const Text('Batal')),
             const SizedBox(height: Spacing.md),
-            _ExampleSpeech(tema: tema),
+            _ExampleSpeech(themeData: themeData),
           ],
         ),
       ),
@@ -2242,14 +2252,16 @@ class _ButtonMicro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final warna = record ? tema.colorScheme.error : tema.colorScheme.primary;
+    final themeData = Theme.of(context);
+    final color = record
+        ? themeData.colorScheme.error
+        : themeData.colorScheme.primary;
 
     return Semantics(
       button: true,
       label: record ? 'Hentikan rekaman' : 'Mulai merekam',
       child: Material(
-        color: warna,
+        color: color,
         shape: const CircleBorder(),
         elevation: 4,
         child: InkWell(
@@ -2261,7 +2273,7 @@ class _ButtonMicro extends StatelessWidget {
             child: Icon(
               record ? Icons.graphic_eq : Icons.mic,
               size: 34,
-              color: tema.colorScheme.onPrimary,
+              color: themeData.colorScheme.onPrimary,
             ),
           ),
         ),
@@ -2275,9 +2287,9 @@ class _ButtonMicro extends StatelessWidget {
 /// Each example sits on its own card in larger letters, just so
 /// can be read while recording — not crammed blocks of italicized text.
 class _ExampleSpeech extends StatelessWidget {
-  const _ExampleSpeech({required this.tema});
+  const _ExampleSpeech({required this.themeData});
 
-  final ThemeData tema;
+  final ThemeData themeData;
 
   static const List<(String, List<String>)> _example = [
     (
@@ -2309,18 +2321,18 @@ class _ExampleSpeech extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gayaExample = tema.textTheme.bodyLarge?.copyWith(height: 1.35);
-    final gayaGroup = tema.textTheme.labelLarge?.copyWith(
-      color: tema.colorScheme.primary,
+    final gayaExample = themeData.textTheme.bodyLarge?.copyWith(height: 1.35);
+    final gayaGroup = themeData.textTheme.labelLarge?.copyWith(
+      color: themeData.colorScheme.primary,
       letterSpacing: 0.6,
     );
 
     return Container(
       padding: const EdgeInsets.all(Spacing.md),
       decoration: BoxDecoration(
-        color: tema.colorScheme.surfaceContainerLow,
+        color: themeData.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(Radii.sheet),
-        border: Border.all(color: tema.colorScheme.outlineVariant),
+        border: Border.all(color: themeData.colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2330,10 +2342,10 @@ class _ExampleSpeech extends StatelessWidget {
               Icon(
                 Icons.record_voice_over_outlined,
                 size: 18,
-                color: tema.colorScheme.primary,
+                color: themeData.colorScheme.primary,
               ),
               const SizedBox(width: Spacing.sm),
-              Text('Contoh ucapan', style: tema.textTheme.titleSmall),
+              Text('Contoh ucapan', style: themeData.textTheme.titleSmall),
             ],
           ),
           for (final (group, example) in _example) ...[
@@ -2348,7 +2360,7 @@ class _ExampleSpeech extends StatelessWidget {
                   vertical: Spacing.sm,
                 ),
                 decoration: BoxDecoration(
-                  color: tema.colorScheme.surfaceContainerHighest,
+                  color: themeData.colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(Radii.control),
                 ),
                 child: Text('“$c”', style: gayaExample),
@@ -2358,8 +2370,8 @@ class _ExampleSpeech extends StatelessWidget {
           Text(
             'Jumlah, dompet, dan catatan terisi otomatis. Kategori dipilih '
             'dari nama yang kamu sebut, sisanya kamu tentukan sendiri.',
-            style: tema.textTheme.bodyMedium?.copyWith(
-              color: tema.colorScheme.onSurfaceVariant,
+            style: themeData.textTheme.bodyMedium?.copyWith(
+              color: themeData.colorScheme.onSurfaceVariant,
             ),
           ),
         ],

@@ -12,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// The device font size can be up to 2× according to Android accessibility.
 /// Overflow pages at that size display yellow-black lines and
-/// truncating text — on the money screen, truncated text can mean nominal
+/// truncating text — on the money screen, truncated text can mean amount
 /// misread.
 ///
 /// This test runs all four main pages at three letter scales. Failure

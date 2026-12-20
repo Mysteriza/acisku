@@ -33,32 +33,32 @@ class SenderAi {
   static const Duration _limitTime = Duration(seconds: 30);
 
   Future<String> send({
-    required SourceAi sumber,
-    required String kunci,
+    required SourceAi source,
+    required String key,
     required RequestAi request,
   }) async {
     // The final layer before hitting the network: stored sources can
     // comes from an old version of the app or edited preferences.
-    final errorModel = sumber.provider.errorModel(sumber.model);
+    final errorModel = source.provider.errorModel(source.model);
     if (errorModel != null) {
       throw ErrorSourceAi(errorModel, tryOther: true);
     }
 
-    final badan = sumber.provider.useShapeOpenAi
-        ? _badanOpenAi(sumber.model, request)
+    final badan = source.provider.useShapeOpenAi
+        ? _badanOpenAi(source.model, request)
         : _badanGemini(request);
 
     late final http.Response response;
     try {
       response = await _client
           .post(
-            sumber.provider.endpoint(sumber.model),
+            source.provider.endpoint(source.model),
             headers: {
               'Content-Type': 'application/json',
-              if (sumber.provider.useShapeOpenAi)
-                'Authorization': 'Bearer $kunci'
+              if (source.provider.useShapeOpenAi)
+                'Authorization': 'Bearer $key'
               else
-                'x-goog-api-key': kunci,
+                'x-goog-api-key': key,
             },
             body: jsonEncode(badan),
           )
@@ -85,23 +85,23 @@ class SenderAi {
       results = jsonDecode(response.body);
     } on FormatException {
       throw ErrorSourceAi(
-        'Tanggapan ${sumber.provider.nama} tidak dikenali.',
+        'Tanggapan ${source.provider.name} tidak dikenali.',
         tryOther: true,
       );
     }
     if (results is! Map<String, dynamic>) {
       throw ErrorSourceAi(
-        'Tanggapan ${sumber.provider.nama} tidak dikenali.',
+        'Tanggapan ${source.provider.name} tidak dikenali.',
         tryOther: true,
       );
     }
 
-    final text = sumber.provider.useShapeOpenAi
+    final text = source.provider.useShapeOpenAi
         ? _textOpenAi(results)
         : _textGemini(results);
     if (text.isEmpty) {
       throw ErrorSourceAi(
-        '${sumber.provider.nama} tidak memberikan jawaban.',
+        '${source.provider.name} tidak memberikan jawaban.',
         tryOther: true,
       );
     }
@@ -155,9 +155,9 @@ class SenderAi {
   String _textGemini(Map<String, dynamic> response) {
     final candidate = response['candidates'];
     if (candidate is! List || candidate.isEmpty) return '';
-    final isi = (candidate.first as Map)['content'];
-    if (isi is! Map) return '';
-    final part = isi['parts'];
+    final content = (candidate.first as Map)['content'];
+    if (content is! Map) return '';
+    final part = content['parts'];
     if (part is! List) return '';
     return part
         .whereType<Map>()
@@ -172,7 +172,7 @@ class SenderAi {
     if (option is! List || option.isEmpty) return '';
     final message = (option.first as Map)['message'];
     if (message is! Map) return '';
-    final isi = message['content'];
-    return isi is String ? isi.trim() : '';
+    final content = message['content'];
+    return content is String ? content.trim() : '';
   }
 }

@@ -20,38 +20,38 @@ const int _sizePage = 50;
 /// History filter. All `null`/blank means no filter.
 class FilterHistory {
   const FilterHistory({
-    this.kata = '',
-    this.tipe,
+    this.word = '',
+    this.type,
     this.walletId,
     this.categoryIds = const [],
-    this.minNominal,
-    this.maxNominal,
+    this.minAmount,
+    this.maxAmount,
   });
 
-  final String kata;
-  final String? tipe;
+  final String word;
+  final String? type;
   final String? walletId;
   final List<String> categoryIds;
-  final int? minNominal;
-  final int? maxNominal;
+  final int? minAmount;
+  final int? maxAmount;
 
   /// When the filter is active, the per day list is replaced by search results across dates.
   bool get active =>
-      kata.trim().isNotEmpty ||
-      tipe != null ||
+      word.trim().isNotEmpty ||
+      type != null ||
       walletId != null ||
       categoryIds.isNotEmpty ||
-      minNominal != null ||
-      maxNominal != null;
+      minAmount != null ||
+      maxAmount != null;
 
   int get amountFilter => [
-    tipe != null,
+    type != null,
     walletId != null,
     categoryIds.isNotEmpty,
-    minNominal != null || maxNominal != null,
+    minAmount != null || maxAmount != null,
   ].where((active) => active).length;
 
-  bool get availableNominal => minNominal != null || maxNominal != null;
+  bool get availableAmount => minAmount != null || maxAmount != null;
 }
 
 final _filterProvider = StateProvider.autoDispose<FilterHistory>(
@@ -69,12 +69,12 @@ final _resultsProvider = StreamProvider.autoDispose<List<RowTransaction>>((
 
   return repo.when(
     data: (r) => r.search(
-      kata: filter.kata,
-      tipe: filter.tipe,
+      word: filter.word,
+      type: filter.type,
       walletId: filter.walletId,
       categoryIds: filter.categoryIds,
-      minNominal: filter.minNominal,
-      maxNominal: filter.maxNominal,
+      minAmount: filter.minAmount,
+      maxAmount: filter.maxAmount,
       limit: limit,
     ),
     loading: () => const Stream.empty(),
@@ -119,18 +119,18 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
   }
 
   /// Each tap does not trigger a query; wait 250 ms since the last tap.
-  void _kataChanged(String nilai) {
+  void _wordsChanged(String value) {
     _pauseSearch?.cancel();
     _pauseSearch = Timer(const Duration(milliseconds: 250), () {
       if (!mounted) return;
-      final lama = ref.read(_filterProvider);
+      final previous = ref.read(_filterProvider);
       ref.read(_filterProvider.notifier).state = FilterHistory(
-        kata: nilai,
-        tipe: lama.tipe,
-        walletId: lama.walletId,
-        categoryIds: lama.categoryIds,
-        minNominal: lama.minNominal,
-        maxNominal: lama.maxNominal,
+        word: value,
+        type: previous.type,
+        walletId: previous.walletId,
+        categoryIds: previous.categoryIds,
+        minAmount: previous.minAmount,
+        maxAmount: previous.maxAmount,
       );
       ref.read(_limitProvider.notifier).state = _sizePage;
     });
@@ -145,18 +145,18 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   Future<void> _openFilter() async {
     final start = ref.read(_filterProvider);
-    var tipe = start.tipe;
+    var type = start.type;
     var selectedWalletId = start.walletId;
     final category = {...start.categoryIds};
     final bottom = TextEditingController(
-      text: start.minNominal == null
+      text: start.minAmount == null
           ? ''
-          : formatRupiah(start.minNominal!, withSymbol: false),
+          : formatRupiah(start.minAmount!, withSymbol: false),
     );
     final top = TextEditingController(
-      text: start.maxNominal == null
+      text: start.maxAmount == null
           ? ''
-          : formatRupiah(start.maxNominal!, withSymbol: false),
+          : formatRupiah(start.maxAmount!, withSymbol: false),
     );
 
     final results = await showModalBottomSheet<FilterHistory>(
@@ -167,7 +167,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
         builder: (ctx, setState) {
           final wallets = ref.watch(walletAllProvider);
           final listCategory = ref.watch(categoryAllProvider);
-          final tema = Theme.of(ctx);
+          final themeData = Theme.of(ctx);
 
           return Padding(
             padding: EdgeInsets.fromLTRB(
@@ -181,34 +181,34 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Filter', style: tema.textTheme.titleMedium),
+                  Text('Filter', style: themeData.textTheme.titleMedium),
                   const SizedBox(height: Spacing.md),
-                  Text('Tipe', style: tema.textTheme.labelMedium),
+                  Text('Tipe', style: themeData.textTheme.labelMedium),
                   const SizedBox(height: Spacing.xs),
                   Wrap(
                     spacing: Spacing.sm,
                     children: [
                       ChoiceChip(
                         label: const Text('Semua'),
-                        selected: tipe == null,
-                        onSelected: (_) => setState(() => tipe = null),
+                        selected: type == null,
+                        onSelected: (_) => setState(() => type = null),
                       ),
                       ChoiceChip(
                         label: const Text('Pengeluaran'),
-                        selected: tipe == TransactionType.expense,
+                        selected: type == TransactionType.expense,
                         onSelected: (_) =>
-                            setState(() => tipe = TransactionType.expense),
+                            setState(() => type = TransactionType.expense),
                       ),
                       ChoiceChip(
                         label: const Text('Pemasukan'),
-                        selected: tipe == TransactionType.income,
+                        selected: type == TransactionType.income,
                         onSelected: (_) =>
-                            setState(() => tipe = TransactionType.income),
+                            setState(() => type = TransactionType.income),
                       ),
                     ],
                   ),
                   const SizedBox(height: Spacing.md),
-                  Text('Dompet', style: tema.textTheme.labelMedium),
+                  Text('Dompet', style: themeData.textTheme.labelMedium),
                   const SizedBox(height: Spacing.xs),
                   wallets.maybeWhen(
                     data: (list) => Wrap(
@@ -223,7 +223,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                         ),
                         for (final d in list)
                           ChoiceChip(
-                            label: Text(d.nama),
+                            label: Text(d.name),
                             selected: selectedWalletId == d.id,
                             onSelected: (_) =>
                                 setState(() => selectedWalletId = d.id),
@@ -233,7 +233,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                     orElse: () => const SizedBox.shrink(),
                   ),
                   const SizedBox(height: Spacing.md),
-                  Text('Kategori', style: tema.textTheme.labelMedium),
+                  Text('Kategori', style: themeData.textTheme.labelMedium),
                   const SizedBox(height: Spacing.xs),
                   listCategory.maybeWhen(
                     data: (list) => Wrap(
@@ -242,7 +242,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                       children: [
                         for (final k in list)
                           FilterChip(
-                            label: Text(k.nama),
+                            label: Text(k.name),
                             selected: category.contains(k.id),
                             onSelected: (select) => setState(() {
                               if (select) {
@@ -257,7 +257,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                     orElse: () => const SizedBox.shrink(),
                   ),
                   const SizedBox(height: Spacing.md),
-                  Text('Rentang nominal', style: tema.textTheme.labelMedium),
+                  Text(
+                    'Rentang nominal',
+                    style: themeData.textTheme.labelMedium,
+                  ),
                   const SizedBox(height: Spacing.xs),
                   Row(
                     children: [
@@ -290,7 +293,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                       Expanded(
                         child: OutlinedButton(
                           onPressed: () => setState(() {
-                            tipe = null;
+                            type = null;
                             selectedWalletId = null;
                             category.clear();
                             bottom.clear();
@@ -305,12 +308,12 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                           onPressed: () => Navigator.pop(
                             ctx,
                             FilterHistory(
-                              kata: ref.read(_filterProvider).kata,
-                              tipe: tipe,
+                              word: ref.read(_filterProvider).word,
+                              type: type,
                               walletId: selectedWalletId,
                               categoryIds: category.toList(),
-                              minNominal: parseRupiah(bottom.text),
-                              maxNominal: parseRupiah(top.text),
+                              minAmount: parseRupiah(bottom.text),
+                              maxAmount: parseRupiah(top.text),
                             ),
                           ),
                           child: const Text('Terapkan'),
@@ -375,11 +378,11 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                         icon: const Icon(Icons.close),
                         onPressed: () {
                           _search.clear();
-                          _kataChanged('');
+                          _wordsChanged('');
                         },
                       ),
               ),
-              onChanged: _kataChanged,
+              onChanged: _wordsChanged,
             ),
           ),
           if (filter.active)
@@ -427,10 +430,10 @@ class _PagerDailyState extends State<_PagerDaily> {
   }
 
   @override
-  void didUpdateWidget(covariant _PagerDaily lama) {
-    super.didUpdateWidget(lama);
-    final totalBaru = _computeTotal();
-    if (totalBaru != _total || lama.start != widget.start) {
+  void didUpdateWidget(covariant _PagerDaily previous) {
+    super.didUpdateWidget(previous);
+    final newTotal = _computeTotal();
+    if (newTotal != _total || previous.start != widget.start) {
       _pager.dispose();
       _computeRepeat(moveToLast: true);
     }
@@ -482,11 +485,14 @@ class _PagerDailyState extends State<_PagerDaily> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     if (!widget.availableData) {
       return Center(
-        child: Text('Belum ada transaksi.', style: tema.textTheme.bodySmall),
+        child: Text(
+          'Belum ada transaksi.',
+          style: themeData.textTheme.bodySmall,
+        ),
       );
     }
 
@@ -505,7 +511,10 @@ class _PagerDailyState extends State<_PagerDaily> {
               child: TextButton.icon(
                 onPressed: _selectDate,
                 icon: const Icon(Icons.event_outlined, size: 18),
-                label: Text(labelDay(day), style: tema.textTheme.labelLarge),
+                label: Text(
+                  labelDay(day),
+                  style: themeData.textTheme.labelLarge,
+                ),
               ),
             ),
             IconButton(
@@ -539,7 +548,7 @@ class _ListDay extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final transaction = ref.watch(transactionDayProvider(day));
     final summary = ref.watch(summaryDayProvider(day));
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return transaction.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -550,7 +559,7 @@ class _ListDay extends ConsumerWidget {
           return Center(
             child: Text(
               'Tidak ada transaksi pada hari ini.',
-              style: tema.textTheme.bodySmall,
+              style: themeData.textTheme.bodySmall,
             ),
           );
         }
@@ -603,7 +612,7 @@ class _ResultsSearch extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final results = ref.watch(_resultsProvider);
     final filter = ref.watch(_filterProvider);
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return results.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -613,7 +622,7 @@ class _ResultsSearch extends ConsumerWidget {
           return Center(
             child: Text(
               'Tidak ada hasil untuk filter ini.',
-              style: tema.textTheme.bodySmall,
+              style: themeData.textTheme.bodySmall,
             ),
           );
         }
@@ -634,7 +643,7 @@ class _ResultsSearch extends ConsumerWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     '${filter.amountFilter} filter aktif',
-                    style: tema.textTheme.labelSmall,
+                    style: themeData.textTheme.labelSmall,
                   ),
                 ),
               ),
@@ -679,17 +688,20 @@ class _ResultsSearch extends ConsumerWidget {
     for (final b in row) {
       // The adjustment line still appears, but not income/expense
       // that day; The subtotal may not increase accordingly.
-      if (b.transaction.sumber == TransactionSource.adjustment) continue;
+      if (b.transaction.source == TransactionSource.adjustment) continue;
       final day = startDay(
-        DateTime.fromMillisecondsSinceEpoch(b.transaction.terjadiPada),
+        DateTime.fromMillisecondsSinceEpoch(b.transaction.occurredAt),
       );
-      final kunci = day.toIso8601String();
-      final lama = total[kunci] ?? (inflow: 0, outflow: 0);
-      total[kunci] = b.transaction.tipe == TransactionType.income
-          ? (inflow: lama.inflow + b.transaction.nominal, outflow: lama.outflow)
+      final key = day.toIso8601String();
+      final previous = total[key] ?? (inflow: 0, outflow: 0);
+      total[key] = b.transaction.type == TransactionType.income
+          ? (
+              inflow: previous.inflow + b.transaction.amount,
+              outflow: previous.outflow,
+            )
           : (
-              inflow: lama.inflow,
-              outflow: lama.outflow + b.transaction.nominal,
+              inflow: previous.inflow,
+              outflow: previous.outflow + b.transaction.amount,
             );
     }
 
@@ -697,12 +709,12 @@ class _ResultsSearch extends ConsumerWidget {
     String? keyActive;
     for (final b in row) {
       final day = startDay(
-        DateTime.fromMillisecondsSinceEpoch(b.transaction.terjadiPada),
+        DateTime.fromMillisecondsSinceEpoch(b.transaction.occurredAt),
       );
-      final kunci = day.toIso8601String();
-      if (kunci != keyActive) {
-        keyActive = kunci;
-        final subtotal = total[kunci] ?? (inflow: 0, outflow: 0);
+      final key = day.toIso8601String();
+      if (key != keyActive) {
+        keyActive = key;
+        final subtotal = total[key] ?? (inflow: 0, outflow: 0);
         results.add(
           _HeadDay(
             day: day,
@@ -737,27 +749,30 @@ class _RowHead extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final gaya = tema.textTheme.labelMedium;
+    final themeData = Theme.of(context);
+    final gaya = themeData.textTheme.labelMedium;
 
     return Padding(
       padding: const EdgeInsets.only(top: Spacing.lg, bottom: Spacing.xs),
       child: Row(
         children: [
           Expanded(
-            child: Text(labelDay(head.day), style: tema.textTheme.labelLarge),
+            child: Text(
+              labelDay(head.day),
+              style: themeData.textTheme.labelLarge,
+            ),
           ),
           if (head.inflow > 0)
             Text(
               '+${formatRupiah(head.inflow)}',
-              style: gaya?.copyWith(color: tema.colorScheme.primary),
+              style: gaya?.copyWith(color: themeData.colorScheme.primary),
             ),
           if (head.inflow > 0 && head.outflow > 0)
             const SizedBox(width: Spacing.sm),
           if (head.outflow > 0)
             Text(
               '−${formatRupiah(head.outflow)}',
-              style: gaya?.copyWith(color: tema.colorScheme.error),
+              style: gaya?.copyWith(color: themeData.colorScheme.error),
             ),
         ],
       ),

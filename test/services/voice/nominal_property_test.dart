@@ -5,7 +5,7 @@ import 'package:acisku/services/notifications/bank_parser.dart';
 import 'package:acisku/services/voice/transaction_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Property test for nominal readers.
+/// Property test for amount readers.
 ///
 /// Voice recognition speech and bank notification text come from outside: the length
 /// unlimited and the contents can be chaotic. That must always be true, no matter what
@@ -58,9 +58,9 @@ void main() {
     '99999999999999999999',
   ];
 
-  String random(Random r, int kata) {
+  String random(Random r, int word) {
     final part = [
-      for (var i = 0; i < kata; i++) vocabulary[r.nextInt(vocabulary.length)],
+      for (var i = 0; i < word; i++) vocabulary[r.nextInt(vocabulary.length)],
     ];
     return part.join(' ');
   }
@@ -69,12 +69,12 @@ void main() {
     final r = Random(seed);
     for (var i = 0; i < 3000; i++) {
       final text = random(r, 1 + r.nextInt(8));
-      final results = TransactionParser.nominal(text);
+      final results = TransactionParser.amount(text);
 
       expect(
         results,
         anyOf(isNull, predicate<int>((n) => n > 0)),
-        reason: 'nominal nol atau negatif tidak boleh lolos: "$text"',
+        reason: 'amount nol atau negatif tidak boleh lolos: "$text"',
       );
       if (results != null) {
         expect(
@@ -96,49 +96,49 @@ void main() {
         text: text,
       );
       if (results != null) {
-        expect(results.nominal, greaterThan(0), reason: 'teks: "$text"');
+        expect(results.amount, greaterThan(0), reason: 'teks: "$text"');
       }
     }
   });
 
-  test('masukan yang sama selalu menghasilkan nominal yang sama', () {
+  test('masukan yang sama selalu menghasilkan amount yang sama', () {
     final r = Random(seed + 2);
     for (var i = 0; i < 500; i++) {
       final text = random(r, 1 + r.nextInt(6));
-      expect(TransactionParser.nominal(text), TransactionParser.nominal(text));
+      expect(TransactionParser.amount(text), TransactionParser.amount(text));
     }
   });
 
   test('teks tanpa angka dan tanpa kata skala menghasilkan null', () {
     for (final text in ['', '   ', 'beli', '———', 'rb k']) {
-      expect(TransactionParser.nominal(text), isNull, reason: '"$text"');
+      expect(TransactionParser.amount(text), isNull, reason: '"$text"');
     }
   });
 
   test('kata skala tanpa angka dibaca sebagai satu kali skala itu', () {
     // "million" alone means one million; this is intentional behavior, isn't it
     // coincidence — noted here so that it doesn't change on the sly.
-    expect(TransactionParser.nominal('juta'), 1000000);
-    expect(TransactionParser.nominal('ribu'), 1000);
+    expect(TransactionParser.amount('juta'), 1000000);
+    expect(TransactionParser.amount('ribu'), 1000);
   });
 
-  test('nominal hasil ucapan bisa diformat tanpa kehilangan digit', () {
+  test('amount hasil ucapan bisa diformat tanpa kehilangan digit', () {
     final r = Random(seed + 3);
     for (var i = 0; i < 800; i++) {
       final text = random(r, 1 + r.nextInt(6));
-      final nominal = TransactionParser.nominal(text);
-      if (nominal == null) continue;
+      final amount = TransactionParser.amount(text);
+      if (amount == null) continue;
 
-      final rupiah = formatRupiah(nominal);
-      expect(rupiah.startsWith('Rp'), isTrue, reason: 'teks: "$text"');
+      final formatted = formatRupiah(amount);
+      expect(formatted.startsWith('Rp'), isTrue, reason: 'teks: "$text"');
       expect(
-        rupiah.contains('...') || rupiah.contains('…'),
+        formatted.contains('...') || formatted.contains('…'),
         isFalse,
-        reason: 'nominal tidak boleh terpotong: "$text"',
+        reason: 'amount tidak boleh terpotong: "$text"',
       );
-      // The number of digits in the format result must be the same as the nominal value.
-      final digit = rupiah.replaceAll(RegExp(r'[^0-9]'), '');
-      expect(digit, nominal.toString(), reason: 'teks: "$text"');
+      // The number of digits in the format result must be the same as the amount value.
+      final digit = formatted.replaceAll(RegExp(r'[^0-9]'), '');
+      expect(digit, amount.toString(), reason: 'teks: "$text"');
     }
   });
 }

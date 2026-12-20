@@ -12,10 +12,14 @@ dengan AGENTS.md ditolak dengan penjelasan, bukan dikerjakan diam-diam.
 Yang wajib dijalankan dari AGENTS.md (jangan diulang di sini, ikuti sumbernya):
 skill primer `antislop`, `antislop-code`, `antislop-copywriting`,
 `antislop-human`, `antislop-layoutmobile`, `antislop-ui`, `i-have-adhd`,
-`code-cleanup`, `security-audit`; `humanizer` untuk semua
+`code-cleanup`, `security-audit`, `open-code-review` (atau
+`open-code-review-delegate` bila tidak ada provider OCR); `humanizer` untuk semua
 teks yang disimpan (berkas, dokumen, commit, pesan); `caveman` untuk balasan
 chat; `rtk` untuk perintah shell; codebase-memory sebagai jalur pertama mencari
 kode.
+`open-code-review`/`open-code-review-delegate` **wajib dijalankan** pada perubahan
+workspace sebelum menyatakan pekerjaan kode selesai atau membuat commit; setiap
+temuan diverifikasi terhadap kode dan cakupan file dilaporkan.
 
 **Berkas ini hanya berisi aturan.** Tidak ada changelog, riwayat pekerjaan,
 catatan "apa yang sudah dikerjakan", laporan bukti, atau daftar utang teknis di
@@ -257,7 +261,7 @@ Sumber:
      **Buat dompet** yang langsung membuka formulir dompet — bukan sekadar
      keterangan. Modalitas dipakai (lembar di atas formulir), bukan halaman
      baru, supaya isian yang sudah diketik tidak hilang.
-   - **Setelah dibuat, dompet langsung terpilih** (`tampilkanFormDompet`
+   - **Setelah dibuat, dompet langsung terpilih** (`showFormWallet`
      mengembalikan id dompet yang disimpan). Pengguna tidak perlu mencari lagi.
    - Mode Transfer butuh dua dompet; bila kurang, sebutkan jumlahnya dan
      tawarkan pembuatan dompet yang sama.
@@ -316,7 +320,7 @@ Kalau sebuah kata tidak menambah informasi, hapus.
 18. **Input suara mengisi empat kolom sekaligus** (jumlah, dompet, kategori,
     catatan) tanpa menunggu urutan isian manual.
     - **Tanpa AI.** Pengenalan ucapan → isian formulir sepenuhnya lokal
-      (`TransaksiParser` + `tafsirkanUcapan`), jadi tidak ada panggilan jaringan
+      (`TransactionParser` + `parseSpeech`), jadi tidak ada panggilan jaringan
       dan tidak ada jeda setelah rekaman selesai. Jangan menambahkan AI kembali
       ke jalur ini; AI hanya untuk Asisten.
     - Lembar suara hanya punya **tombol mikrofon mengambang dan Batal**.
@@ -346,7 +350,7 @@ Kalau sebuah kata tidak menambah informasi, hapus.
       tidak bisa ditebak pengguna baru.
     - **Nominal dari ucapan wajib akurat sampai digit terakhir.** Pengenal suara
       sering menyebut angka tidak baku, dan ketiga bentuk ini harus terbaca
-      benar (`TransaksiParser.nominal`, dikunci
+      benar (`TransactionParser.amount`, dikunci
       `test/services/voice/transaction_input_parser_test.dart`):
       - **Digit disebut satu per satu** setelah skala: "dua puluh ribu lima
       satu" = 20.051, bukan 20.006. Deret satuan yang tidak diikuti pengali
@@ -469,14 +473,14 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     jeda bertingkat. Dua detik diam sudah cukup untuk memutuskan ucapan selesai:
     sesi ditutup, mikrofon dilepas, lembar ditutup, formulir terisi.
 31a. **Bahasa aktif terlihat dan bisa diubah.** Lembar suara menampilkan
-    `Bahasa: Indonesia (id_ID)` + tombol **Ubah** → kanal `acisku/izin` →
-    `bukaPengaturanSuara` (aksi Samsung → `ACTION_VOICE_INPUT_SETTINGS` → detail
+    `Bahasa: Indonesia (id_ID)` + tombol **Ubah** → kanal `acisku/permission` →
+    `openVoiceInputSettings` (aksi Samsung → `ACTION_VOICE_INPUT_SETTINGS` → detail
     aplikasi). Jangan menaruh pilihan bahasa di dalam aplikasi: bahasa pengenal
     hanya berubah lewat pengaturan sistem.
 31b. **Jalur suara hanya membaca data yang sudah ditampilkan layar itu.**
     `ref.read(provider).value` bernilai `null` selama provider belum ditonton, dan
     daftar kosong itu membuat dompet/kategori tidak terisi. Halaman Tambah
-    menonton **satu** `kategoriSemuaProvider` di `build` (disaring per jenis di
+    menonton **satu** `categoryAllProvider` di `build` (disaring per jenis di
     widget) lalu membacanya saat suara selesai.
     - Jangan membaca provider yang belum ditonton dan jangan menunggu
       `.future`-nya: bisa menggantung di pengujian widget dan menambah jeda di
@@ -544,19 +548,19 @@ Kalau sebuah kata tidak menambah informasi, hapus.
        tabel lewat `readsFrom`); jangan menunggu pembukaan ulang.
 31e. **Riwayat catatan dipisah per jenis: Pengeluaran, Pemasukan, Transfer.**
     - Sumbernya tabel yang menyimpan transaksinya: `transactions` disaring
-      `tipe = ?`, sedangkan Transfer dari tabel `transfers` (punya kolom
-      `catatan` sendiri). **Tidak perlu migrasi dan tidak ada tabel daftar
+      `type = ?`, sedangkan Transfer dari tabel `transfers` (punya kolom
+      `note` sendiri). **Tidak perlu migrasi dan tidak ada tabel daftar
       terpisah** yang bisa basi.
     - Akibat yang wajib dijaga: teks yang sama pada dua jenis adalah **dua entri
-      berbeda**. `jumlahCatatan`, `gantiCatatan`, dan `hapusCatatan` semuanya
-      menerima `tipe` dan hanya menyentuh jenis itu — mengubah catatan di tab
+      berbeda**. `amountNote`, `replaceNote`, dan `deleteNote` semuanya
+      menerima `type` dan hanya menyentuh jenis itu — mengubah catatan di tab
       Pengeluaran tidak boleh mengubah catatan berteks sama di Pemasukan atau
       Transfer.
     - Pembelajaran kategori (§4.31c) dan pemakaian ulang ejaan catatan ikut
       terpisah, karena keduanya membaca daftar yang sama. Catatan pindah dana
       tidak punya kategori sehingga dilewati saat membangun peta belajar.
-    - Kunci provider: `(tipe, kategoriId)`. Transfer memakai
-      `TransactionRepository.tipeTransfer` karena tabel `transactions` tidak
+    - Kunci provider: `(type, categoryId)`. Transfer memakai
+      `TransactionRepository.typeTransfer` karena tabel `transactions` tidak
       pernah menyimpan nilai itu.
 31f. **Catatan bisa diubah dan dihapus dari tempat catatan dipakai.**
     - Jalur masuknya **tekan lama pada pil catatan** dan **menu di lembar
@@ -582,13 +586,13 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     `PreferensiWidget`, `widget_konfigurasi.xml`, dan `TemaKonfigurasiWidget`
     dihapus. Aturan lama soal mode gelap layar itu tidak berlaku lagi.
 33. **Widget menampilkan total saldo (diganti).** Layout memuat
-    `widget_total` berisi `w_total_saldo`; angka ini memang terlihat dari layar
+    `widget_total` berisi `w_total_balance`; angka ini memang terlihat dari layar
     utama dan itu disengaja demi proporsi yang seimbang. `widget_sync` menulis
     saldo setiap kali angka widget disegarkan. Yang diperiksa cukup id widget
     milik provider Acisku bila sistem sudah
     mengenalnya (§6.9).
 34. **Widget harus benar tanpa aplikasi dibuka.** Angka masuk/keluar hanya
-    berlaku untuk tanggal yang tertulis di `w_tanggal` (`yyyy-MM-dd`);
+    berlaku untuk tanggal yang tertulis di `w_date` (`yyyy-MM-dd`);
     `AciskuWidgetProvider` menampilkan Rp0 bila tanggalnya sudah lewat, karena
     widget tidak bisa membaca database terenkripsi sendiri. Penyegaran tepat
     tengah malam memakai `HomeWidget.scheduleWidgetUpdates` (API resmi plugin),
@@ -637,7 +641,7 @@ Kalau sebuah kata tidak menambah informasi, hapus.
 3a. **Menghapus target tabungan mengembalikan dana per dompet asal.** Riwayat
    setoran adalah sumber kebenaran: setiap setoran tahu dompet asalnya, jadi
    saat target dihapus seluruh setoran aktifnya ditandai terhapus dalam **satu
-   transaksi** dengan targetnya. Karena saldo dompet = `saldo_awal + transaksi
+   transaksi** dengan targetnya. Karena saldo dompet = `initial_balance + transaksi
    ± transfer − setoran aktif`, uangnya otomatis kembali ke dompet yang dulu
    menjadi sumbernya — tanpa memindahkan angka ke tabel lain.
    - **Setoran tanpa asal dompet** (dana yang ditambahkan tanpa memilih dompet,
@@ -659,9 +663,9 @@ Kalau sebuah kata tidak menambah informasi, hapus.
    dompet baru salah.
 3e. **Menyetel saldo dompet meninggalkan jejak, tetapi bukan arus kas
    (diganti).** Sebelumnya
-   selisih saldo hanya digeser ke `saldo_awal`, jadi uang bisa bertambah atau
+   selisih saldo hanya digeser ke `initial_balance`, jadi uang bisa bertambah atau
    berkurang tanpa alasan yang bisa dibaca di Riwayat — melanggar §5.1.
-   Sekarang `PenyesuaianSaldo.simpan` mencatat selisih itu sebagai satu
+   Sekarang `AdjustmentBalance.save` mencatat selisih itu sebagai satu
    transaksi, dalam satu transaksi database bersama penyimpanan dompetnya:
    - **Selisih positif** → transaksi **pemasukan**; **negatif** →
      **pengeluaran**; **nol** → tidak ada transaksi sama sekali.
@@ -672,9 +676,9 @@ Kalau sebuah kata tidak menambah informasi, hapus.
      kategori tidak diulang karena judul barisnya sudah kategori itu. Dulu
      catatan menulis `Update Saldo -Rp75.000`, hasilnya subjudul terpotong
      ("Jago · Update Saldo -Rp75.0…") tanpa menambah keterangan.
-   - **`saldo_awal` tidak ikut digeser.** Kalau digeser sambil transaksi
+   - **`initial_balance` tidak ikut digeser.** Kalau digeser sambil transaksi
      dicatat, selisih yang sama terhitung dua kali.
-   - **Baris penyesuaian ditandai `sumber = 'penyesuaian'` dan tidak dihitung
+   - **Baris penyesuaian ditandai `source = 'adjustment'` dan tidak dihitung
      sebagai pemasukan/pengeluaran.** Laporan, ringkasan harian, subtotal
      Riwayat, saran catatan, dan konteks Asisten mengabaikannya. Alasannya:
      penyesuaian adalah rekonsiliasi saldo, bukan belanja atau pendapatan;
@@ -683,11 +687,11 @@ Kalau sebuah kata tidak menambah informasi, hapus.
      penyesuaian). Barisnya tetap tampil di Riwayat supaya perubahan saldo
      punya sebab yang bisa dibaca.
    - Migrasi v6 menandai baris lama berkategori "Update Saldo" sebagai
-     `penyesuaian`, sehingga data yang sudah ada ikut bersih tanpa dihapus.
+     `adjustment`, sehingga data yang sudah ada ikut bersih tanpa dihapus.
    - Kategori memakai **"Update Saldo"** pada jenis yang sesuai (kedua jenis
      punya kategori bernama sama, seperti "Lainnya"). Bila pengguna menghapus
      kategori itu, urutan cadangannya: "Lainnya" → kategori apa pun sejenis →
-     geser `saldo_awal` seperti perilaku lama. Dua langkah terakhir menjaga
+     geser `initial_balance` seperti perilaku lama. Dua langkah terakhir menjaga
      angka saldo tetap benar walau tanpa jejak transaksi; keadaan itu hanya
      mungkin bila pengguna menghapus kategorinya sendiri.
    - Teks di formulir dompet **wajib menyebut selisihnya lebih dulu** sebelum
@@ -747,23 +751,23 @@ Kalau sebuah kata tidak menambah informasi, hapus.
      `test/core/db/atomic_reset_test.dart` memaksa penghapusan gagal di tengah
      (trigger `RAISE`) dan memastikan tidak ada satu baris pun yang hilang.
    - **Setel saldo** menerima **saldo tujuan**, bukan selisih. Selisih dihitung
-     di dalam transaksi dari `saldoWallet` saat itu, karena angka yang dibaca UI
+     di dalam transaksi dari `balanceWallet` saat itu, karena angka yang dibaca UI
      bisa basi: notifikasi bank yang masuk di antara lembar dibuka dan tombol
-     Simpan ditekan membuat `tujuan − saldo_lama` salah. Petunjuk selisih di
-     formulir membaca `saldoDompetProvider` (stream), bukan nilai yang
+     Simpan ditekan membuat `balanceDestination − oldBalance` salah. Petunjuk selisih di
+     formulir membaca `balanceWalletProvider` (stream), bukan nilai yang
      ditangkap saat lembar dibuka.
-   - **Cadangan** (`BackupService.muatan`) membaca enam tabel di dalam satu
+   - **Cadangan** (`BackupService.payload`) membaca enam tabel di dalam satu
      transaksi; pembacaan terpisah bisa menghasilkan cadangan yang menunjuk
      dompet yang tidak ikut tersimpan.
 10. **Data yang mustahil ditolak di dua lapis.** `CHECK` di SQLite menolak
-   `nominal <= 0`, `tipe` di luar `pemasukan`/`pengeluaran`, `nominal` transfer
+   `amount <= 0`, `type` di luar `pemasukan`/`pengeluaran`, `amount` transfer
    nol, dan transfer ke dompet yang sama — apa pun jalur tulisnya. Repository
    menolak lebih awal dengan `ArgumentError` supaya pesannya jelas. Pemulihan
    cadangan memvalidasi seluruh isi **sebelum** satu baris pun dihapus, jadi
    cadangan rusak tidak pernah masuk setengah jalan.
     - Migrasi v4 membangun ulang kedua tabel itu agar `CHECK` bisa dipasang.
       Baris lama yang melanggar **dipindahkan ke tabel arsip**
-      (`transactions_tidak_sah`, `transfers_tidak_sah`) — tidak dihapus dan
+      (`invalid_transactions`, `invalid_transfers`) — tidak dihapus dan
       nominalnya tidak dikarang, karena penyalinan tabel akan gagal total bila
       ada satu pelanggar. Tabel arsip hanya muncul di perangkat yang memang
       punya baris rusak, tidak pernah dibaca aplikasi, dan tidak ikut cadangan.
@@ -774,19 +778,19 @@ Kalau sebuah kata tidak menambah informasi, hapus.
      **tidak** berkurang: uangnya sudah keluar dari dompet saat disetorkan ke
      target. Memotong dompet lagi berarti menghitung satu rupiah dua kali.
    - **Saldo tabungan = setoran aktif − pengeluaran bersumber tabungan itu**
-     (`GoalRepository.watchProgres`, `TransactionRepository.danaTabungan`).
+     (`GoalRepository.watchProgress`, `TransactionRepository.fundSavings`).
      Keduanya memakai rumus yang sama, jadi angka di Beranda dan batas di
      formulir tidak bisa berbeda.
    - **Dana tidak boleh minus.** Diperiksa **di dalam** transaksi database, dan
      baris yang sedang diubah tidak dihitung sebagai pemakaian — menaikkan
      nominal 30.000 menjadi 60.000 pada tabungan 100.000 harus boleh. Pelanggaran
-     melempar `DanaTidakCukupFailure` yang menyebut sisa dana sebenarnya.
+     melempar `FundNotEnoughFailure` yang menyebut sisa dana sebenarnya.
    - **Pemasukan wajib bersumber dompet.** Menambah dana tabungan adalah
      setoran, dan jalurnya sudah ada di halaman target. `CHECK`
-     `tipe <> 'pemasukan' OR wallet_id IS NOT NULL` menutup jalan itu.
+     `type <> 'income' OR wallet_id IS NOT NULL` menutup jalan itu.
    - Pemindahan tabungan → dompet tetap lewat **Tarik dana** di halaman target;
      tidak ada jalan kedua di tab Transfer.
-   - **Cadangan versi 3** membawa `goal_id`. Saat memulihkan, target tabungan
+   - **Cadangan versi 4** (skema Inggris) membawa `goal_id`. Saat memulihkan, target tabungan
      disisipkan **sebelum** transaksi — kunci asing `goal_id` menunjuk tabel itu.
    - Baris riwayat menampilkan nama tabungan, bukan nama dompet, supaya sumber
      uangnya jelas. Target yang sudah dihapus tampil sebagai "Sumber dihapus".
@@ -1016,11 +1020,11 @@ menjalankan apa pun; jangan berasumsi mesin besar.
    editor hang (pernah terjadi: 8G/4G pada mesin 9 GB).
 4. **Subagent maksimal dua**, tidak pernah bersamaan dengan build, dan tidak
    untuk pekerjaan yang bisa diselesaikan satu perintah shell.
-5. **Periksa beban sebelum mulai**: `uptime` dan `free -m`. Bila beban sudah
-   tinggi, tunda pekerjaan berat alih-alih menambah beban.
-6. **Matikan daemon setelah build** (`./gradlew --stop`) bila mesin akan
+5. **Periksa beban sebelum mulai**: `uptime`, `free -m`, dan `ps` ringan. Bila beban sudah tinggi atau RAM tersedia mendekati 1 GiB, tunda pekerjaan berat alih-alih menambah beban.
+6. **Wajib throttling untuk perintah berat**: jalankan test/build/analisis dengan `nice -n 19` dan `taskset -c 0-1` (maksimal 2 core), satu tahap perintah pada satu waktu; jangan pernah menjalankan worker/thread tanpa batas atau beberapa proses berat bersamaan. Bila desktop/editor mulai berat, hentikan dan laporkan.
+7. **Matikan daemon setelah build** (`./gradlew --stop`) bila mesin akan
    dipakai untuk hal lain.
-7. Sesudah menjalankan proses berat, pastikan tidak ada sisa proses Gradle,
+8. Sesudah menjalankan proses berat, pastikan tidak ada sisa proses Gradle,
    Kotlin, Dart, atau emulator yang masih hidup.
 
 ## 7b. Membaca notifikasi bank
@@ -1163,19 +1167,19 @@ menjalankan apa pun; jangan berasumsi mesin besar.
    jeda, satu kunci mati memperlambat setiap pertanyaan sesudahnya.
 4. **Galat menyebut penyedia dan sumbernya.** "Kunci API ditolak" tanpa nama
    sumber tidak bisa ditindaklanjuti. Semua sumber yang dicoba disebutkan.
-5. **Kunci per sumber di Android Keystore** dengan nama `ai_kunci_<id>_v1`
+5. **Kunci per sumber di Android Keystore** dengan nama `ai_key_<id>_v1`
    (namespace sendiri, tidak boleh bertabrakan dengan `db_key_v1` atau
    `gemini_api_key_v1`). **Daftar sumber juga tidak ikut cadangan** — daftar
    tanpa kunci di perangkat baru hanya menampilkan sumber yang tidak bisa
    dipakai.
 6. **Nama model diketik pengguna dan masuk ke URL untuk Google**, jadi bentuknya
-   dibatasi (`PenyediaAi.galatModel`): tanpa `/`, tanpa `..`, tanpa spasi.
+   dibatasi (`ProviderAi.errorModel`): tanpa `/`, tanpa `..`, tanpa spasi.
    Penolakan terjadi sebelum jaringan disentuh (`test/services/ai/ai_sender_test.dart`).
 7. **Hanya satu jalur: daftar sumber.** Tidak ada kunci Google tunggal terpisah —
    Google adalah penyedia di daftar, sama seperti yang lain. (Aturan sebelumnya
    yang mempertahankan "kunci Google jalur lama" sudah **diganti** oleh aturan
    ini.) Kunci tunggal dari versi lama dipindahkan sekali oleh
-   `SumberAiRepository.migrasiKunciLama()` menjadi sumber `Google AI`, lalu
+   `SourceAiRepository.migrateLegacyKey()` menjadi sumber `Google AI`, lalu
    dihapus dari tempat lamanya: rahasia tidak boleh hilang diam-diam, dan tidak
    boleh juga tertinggal menganggur tanpa jalan dilihat atau dihapus.
 8. **Jawaban Asisten wajib menyebut penyedia dan model yang menjawab**, di atas

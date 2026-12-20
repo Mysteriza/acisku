@@ -17,10 +17,10 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _namaMeta = const VerificationMeta('nama');
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
-  late final GeneratedColumn<String> nama = GeneratedColumn<String>(
-    'nama',
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
     aliasedName,
     false,
     additionalChecks: GeneratedColumn.checkTextLength(
@@ -30,101 +30,103 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _tipeMeta = const VerificationMeta('tipe');
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
   @override
-  late final GeneratedColumn<String> tipe = GeneratedColumn<String>(
-    'tipe',
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
     defaultValue: const Constant(WalletType.cash),
   );
-  static const VerificationMeta _saldoAwalMeta = const VerificationMeta(
-    'saldoAwal',
+  static const VerificationMeta _initialBalanceMeta = const VerificationMeta(
+    'initialBalance',
   );
   @override
-  late final GeneratedColumn<int> saldoAwal = GeneratedColumn<int>(
-    'saldo_awal',
+  late final GeneratedColumn<int> initialBalance = GeneratedColumn<int>(
+    'initial_balance',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
-  static const VerificationMeta _ikonMeta = const VerificationMeta('ikon');
+  static const VerificationMeta _iconMeta = const VerificationMeta('icon');
   @override
-  late final GeneratedColumn<String> ikon = GeneratedColumn<String>(
-    'ikon',
+  late final GeneratedColumn<String> icon = GeneratedColumn<String>(
+    'icon',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
     defaultValue: const Constant('wallet'),
   );
-  static const VerificationMeta _warnaMeta = const VerificationMeta('warna');
+  static const VerificationMeta _colorMeta = const VerificationMeta('color');
   @override
-  late final GeneratedColumn<int> warna = GeneratedColumn<int>(
-    'warna',
+  late final GeneratedColumn<int> color = GeneratedColumn<int>(
+    'color',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
     defaultValue: const Constant(0xFF1E6B4E),
   );
-  static const VerificationMeta _urutanMeta = const VerificationMeta('urutan');
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
   @override
-  late final GeneratedColumn<int> urutan = GeneratedColumn<int>(
-    'urutan',
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
-  static const VerificationMeta _diarsipkanMeta = const VerificationMeta(
-    'diarsipkan',
+  static const VerificationMeta _archivedMeta = const VerificationMeta(
+    'archived',
   );
   @override
-  late final GeneratedColumn<bool> diarsipkan = GeneratedColumn<bool>(
-    'diarsipkan',
+  late final GeneratedColumn<bool> archived = GeneratedColumn<bool>(
+    'archived',
     aliasedName,
     false,
     type: DriftSqlType.bool,
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("diarsipkan" IN (0, 1))',
+      'CHECK ("archived" IN (0, 1))',
     ),
     defaultValue: const Constant(false),
   );
-  static const VerificationMeta _dibuatPadaMeta = const VerificationMeta(
-    'dibuatPada',
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
   );
   @override
-  late final GeneratedColumn<int> dibuatPada = GeneratedColumn<int>(
-    'dibuat_pada',
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _diubahPadaMeta = const VerificationMeta(
-    'diubahPada',
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
   );
   @override
-  late final GeneratedColumn<int> diubahPada = GeneratedColumn<int>(
-    'diubah_pada',
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _dihapusPadaMeta = const VerificationMeta(
-    'dihapusPada',
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
   );
   @override
-  late final GeneratedColumn<int> dihapusPada = GeneratedColumn<int>(
-    'dihapus_pada',
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
     aliasedName,
     true,
     type: DriftSqlType.int,
@@ -133,16 +135,16 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
   @override
   List<GeneratedColumn> get $columns => [
     id,
-    nama,
-    tipe,
-    saldoAwal,
-    ikon,
-    warna,
-    urutan,
-    diarsipkan,
-    dibuatPada,
-    diubahPada,
-    dihapusPada,
+    name,
+    type,
+    initialBalance,
+    icon,
+    color,
+    sortOrder,
+    archived,
+    createdAt,
+    updatedAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -161,73 +163,73 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
     } else if (isInserting) {
       context.missing(_idMeta);
     }
-    if (data.containsKey('nama')) {
+    if (data.containsKey('name')) {
       context.handle(
-        _namaMeta,
-        nama.isAcceptableOrUnknown(data['nama']!, _namaMeta),
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
       );
     } else if (isInserting) {
-      context.missing(_namaMeta);
+      context.missing(_nameMeta);
     }
-    if (data.containsKey('tipe')) {
+    if (data.containsKey('type')) {
       context.handle(
-        _tipeMeta,
-        tipe.isAcceptableOrUnknown(data['tipe']!, _tipeMeta),
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
       );
     }
-    if (data.containsKey('saldo_awal')) {
+    if (data.containsKey('initial_balance')) {
       context.handle(
-        _saldoAwalMeta,
-        saldoAwal.isAcceptableOrUnknown(data['saldo_awal']!, _saldoAwalMeta),
-      );
-    }
-    if (data.containsKey('ikon')) {
-      context.handle(
-        _ikonMeta,
-        ikon.isAcceptableOrUnknown(data['ikon']!, _ikonMeta),
-      );
-    }
-    if (data.containsKey('warna')) {
-      context.handle(
-        _warnaMeta,
-        warna.isAcceptableOrUnknown(data['warna']!, _warnaMeta),
-      );
-    }
-    if (data.containsKey('urutan')) {
-      context.handle(
-        _urutanMeta,
-        urutan.isAcceptableOrUnknown(data['urutan']!, _urutanMeta),
-      );
-    }
-    if (data.containsKey('diarsipkan')) {
-      context.handle(
-        _diarsipkanMeta,
-        diarsipkan.isAcceptableOrUnknown(data['diarsipkan']!, _diarsipkanMeta),
-      );
-    }
-    if (data.containsKey('dibuat_pada')) {
-      context.handle(
-        _dibuatPadaMeta,
-        dibuatPada.isAcceptableOrUnknown(data['dibuat_pada']!, _dibuatPadaMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_dibuatPadaMeta);
-    }
-    if (data.containsKey('diubah_pada')) {
-      context.handle(
-        _diubahPadaMeta,
-        diubahPada.isAcceptableOrUnknown(data['diubah_pada']!, _diubahPadaMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_diubahPadaMeta);
-    }
-    if (data.containsKey('dihapus_pada')) {
-      context.handle(
-        _dihapusPadaMeta,
-        dihapusPada.isAcceptableOrUnknown(
-          data['dihapus_pada']!,
-          _dihapusPadaMeta,
+        _initialBalanceMeta,
+        initialBalance.isAcceptableOrUnknown(
+          data['initial_balance']!,
+          _initialBalanceMeta,
         ),
+      );
+    }
+    if (data.containsKey('icon')) {
+      context.handle(
+        _iconMeta,
+        icon.isAcceptableOrUnknown(data['icon']!, _iconMeta),
+      );
+    }
+    if (data.containsKey('color')) {
+      context.handle(
+        _colorMeta,
+        color.isAcceptableOrUnknown(data['color']!, _colorMeta),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('archived')) {
+      context.handle(
+        _archivedMeta,
+        archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
     return context;
@@ -243,45 +245,45 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
         DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
-      nama: attachedDatabase.typeMapping.read(
+      name: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}nama'],
+        data['${effectivePrefix}name'],
       )!,
-      tipe: attachedDatabase.typeMapping.read(
+      type: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}tipe'],
+        data['${effectivePrefix}type'],
       )!,
-      saldoAwal: attachedDatabase.typeMapping.read(
+      initialBalance: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}saldo_awal'],
+        data['${effectivePrefix}initial_balance'],
       )!,
-      ikon: attachedDatabase.typeMapping.read(
+      icon: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}ikon'],
+        data['${effectivePrefix}icon'],
       )!,
-      warna: attachedDatabase.typeMapping.read(
+      color: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}warna'],
+        data['${effectivePrefix}color'],
       )!,
-      urutan: attachedDatabase.typeMapping.read(
+      sortOrder: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}urutan'],
+        data['${effectivePrefix}sort_order'],
       )!,
-      diarsipkan: attachedDatabase.typeMapping.read(
+      archived: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
-        data['${effectivePrefix}diarsipkan'],
+        data['${effectivePrefix}archived'],
       )!,
-      dibuatPada: attachedDatabase.typeMapping.read(
+      createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}dibuat_pada'],
+        data['${effectivePrefix}created_at'],
       )!,
-      diubahPada: attachedDatabase.typeMapping.read(
+      updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}diubah_pada'],
+        data['${effectivePrefix}updated_at'],
       )!,
-      dihapusPada: attachedDatabase.typeMapping.read(
+      deletedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}dihapus_pada'],
+        data['${effectivePrefix}deleted_at'],
       ),
     );
   }
@@ -294,44 +296,44 @@ class $WalletsTable extends Wallets with TableInfo<$WalletsTable, Wallet> {
 
 class Wallet extends DataClass implements Insertable<Wallet> {
   final String id;
-  final String nama;
-  final String tipe;
-  final int saldoAwal;
-  final String ikon;
-  final int warna;
-  final int urutan;
-  final bool diarsipkan;
-  final int dibuatPada;
-  final int diubahPada;
-  final int? dihapusPada;
+  final String name;
+  final String type;
+  final int initialBalance;
+  final String icon;
+  final int color;
+  final int sortOrder;
+  final bool archived;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
   const Wallet({
     required this.id,
-    required this.nama,
-    required this.tipe,
-    required this.saldoAwal,
-    required this.ikon,
-    required this.warna,
-    required this.urutan,
-    required this.diarsipkan,
-    required this.dibuatPada,
-    required this.diubahPada,
-    this.dihapusPada,
+    required this.name,
+    required this.type,
+    required this.initialBalance,
+    required this.icon,
+    required this.color,
+    required this.sortOrder,
+    required this.archived,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
-    map['nama'] = Variable<String>(nama);
-    map['tipe'] = Variable<String>(tipe);
-    map['saldo_awal'] = Variable<int>(saldoAwal);
-    map['ikon'] = Variable<String>(ikon);
-    map['warna'] = Variable<int>(warna);
-    map['urutan'] = Variable<int>(urutan);
-    map['diarsipkan'] = Variable<bool>(diarsipkan);
-    map['dibuat_pada'] = Variable<int>(dibuatPada);
-    map['diubah_pada'] = Variable<int>(diubahPada);
-    if (!nullToAbsent || dihapusPada != null) {
-      map['dihapus_pada'] = Variable<int>(dihapusPada);
+    map['name'] = Variable<String>(name);
+    map['type'] = Variable<String>(type);
+    map['initial_balance'] = Variable<int>(initialBalance);
+    map['icon'] = Variable<String>(icon);
+    map['color'] = Variable<int>(color);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['archived'] = Variable<bool>(archived);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
     }
     return map;
   }
@@ -339,18 +341,18 @@ class Wallet extends DataClass implements Insertable<Wallet> {
   WalletsCompanion toCompanion(bool nullToAbsent) {
     return WalletsCompanion(
       id: Value(id),
-      nama: Value(nama),
-      tipe: Value(tipe),
-      saldoAwal: Value(saldoAwal),
-      ikon: Value(ikon),
-      warna: Value(warna),
-      urutan: Value(urutan),
-      diarsipkan: Value(diarsipkan),
-      dibuatPada: Value(dibuatPada),
-      diubahPada: Value(diubahPada),
-      dihapusPada: dihapusPada == null && nullToAbsent
+      name: Value(name),
+      type: Value(type),
+      initialBalance: Value(initialBalance),
+      icon: Value(icon),
+      color: Value(color),
+      sortOrder: Value(sortOrder),
+      archived: Value(archived),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
-          : Value(dihapusPada),
+          : Value(deletedAt),
     );
   }
 
@@ -361,16 +363,16 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Wallet(
       id: serializer.fromJson<String>(json['id']),
-      nama: serializer.fromJson<String>(json['nama']),
-      tipe: serializer.fromJson<String>(json['tipe']),
-      saldoAwal: serializer.fromJson<int>(json['saldoAwal']),
-      ikon: serializer.fromJson<String>(json['ikon']),
-      warna: serializer.fromJson<int>(json['warna']),
-      urutan: serializer.fromJson<int>(json['urutan']),
-      diarsipkan: serializer.fromJson<bool>(json['diarsipkan']),
-      dibuatPada: serializer.fromJson<int>(json['dibuatPada']),
-      diubahPada: serializer.fromJson<int>(json['diubahPada']),
-      dihapusPada: serializer.fromJson<int?>(json['dihapusPada']),
+      name: serializer.fromJson<String>(json['name']),
+      type: serializer.fromJson<String>(json['type']),
+      initialBalance: serializer.fromJson<int>(json['initialBalance']),
+      icon: serializer.fromJson<String>(json['icon']),
+      color: serializer.fromJson<int>(json['color']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      archived: serializer.fromJson<bool>(json['archived']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
     );
   }
   @override
@@ -378,65 +380,59 @@ class Wallet extends DataClass implements Insertable<Wallet> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
-      'nama': serializer.toJson<String>(nama),
-      'tipe': serializer.toJson<String>(tipe),
-      'saldoAwal': serializer.toJson<int>(saldoAwal),
-      'ikon': serializer.toJson<String>(ikon),
-      'warna': serializer.toJson<int>(warna),
-      'urutan': serializer.toJson<int>(urutan),
-      'diarsipkan': serializer.toJson<bool>(diarsipkan),
-      'dibuatPada': serializer.toJson<int>(dibuatPada),
-      'diubahPada': serializer.toJson<int>(diubahPada),
-      'dihapusPada': serializer.toJson<int?>(dihapusPada),
+      'name': serializer.toJson<String>(name),
+      'type': serializer.toJson<String>(type),
+      'initialBalance': serializer.toJson<int>(initialBalance),
+      'icon': serializer.toJson<String>(icon),
+      'color': serializer.toJson<int>(color),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'archived': serializer.toJson<bool>(archived),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
     };
   }
 
   Wallet copyWith({
     String? id,
-    String? nama,
-    String? tipe,
-    int? saldoAwal,
-    String? ikon,
-    int? warna,
-    int? urutan,
-    bool? diarsipkan,
-    int? dibuatPada,
-    int? diubahPada,
-    Value<int?> dihapusPada = const Value.absent(),
+    String? name,
+    String? type,
+    int? initialBalance,
+    String? icon,
+    int? color,
+    int? sortOrder,
+    bool? archived,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
   }) => Wallet(
     id: id ?? this.id,
-    nama: nama ?? this.nama,
-    tipe: tipe ?? this.tipe,
-    saldoAwal: saldoAwal ?? this.saldoAwal,
-    ikon: ikon ?? this.ikon,
-    warna: warna ?? this.warna,
-    urutan: urutan ?? this.urutan,
-    diarsipkan: diarsipkan ?? this.diarsipkan,
-    dibuatPada: dibuatPada ?? this.dibuatPada,
-    diubahPada: diubahPada ?? this.diubahPada,
-    dihapusPada: dihapusPada.present ? dihapusPada.value : this.dihapusPada,
+    name: name ?? this.name,
+    type: type ?? this.type,
+    initialBalance: initialBalance ?? this.initialBalance,
+    icon: icon ?? this.icon,
+    color: color ?? this.color,
+    sortOrder: sortOrder ?? this.sortOrder,
+    archived: archived ?? this.archived,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   Wallet copyWithCompanion(WalletsCompanion data) {
     return Wallet(
       id: data.id.present ? data.id.value : this.id,
-      nama: data.nama.present ? data.nama.value : this.nama,
-      tipe: data.tipe.present ? data.tipe.value : this.tipe,
-      saldoAwal: data.saldoAwal.present ? data.saldoAwal.value : this.saldoAwal,
-      ikon: data.ikon.present ? data.ikon.value : this.ikon,
-      warna: data.warna.present ? data.warna.value : this.warna,
-      urutan: data.urutan.present ? data.urutan.value : this.urutan,
-      diarsipkan: data.diarsipkan.present
-          ? data.diarsipkan.value
-          : this.diarsipkan,
-      dibuatPada: data.dibuatPada.present
-          ? data.dibuatPada.value
-          : this.dibuatPada,
-      diubahPada: data.diubahPada.present
-          ? data.diubahPada.value
-          : this.diubahPada,
-      dihapusPada: data.dihapusPada.present
-          ? data.dihapusPada.value
-          : this.dihapusPada,
+      name: data.name.present ? data.name.value : this.name,
+      type: data.type.present ? data.type.value : this.type,
+      initialBalance: data.initialBalance.present
+          ? data.initialBalance.value
+          : this.initialBalance,
+      icon: data.icon.present ? data.icon.value : this.icon,
+      color: data.color.present ? data.color.value : this.color,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      archived: data.archived.present ? data.archived.value : this.archived,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -444,16 +440,16 @@ class Wallet extends DataClass implements Insertable<Wallet> {
   String toString() {
     return (StringBuffer('Wallet(')
           ..write('id: $id, ')
-          ..write('nama: $nama, ')
-          ..write('tipe: $tipe, ')
-          ..write('saldoAwal: $saldoAwal, ')
-          ..write('ikon: $ikon, ')
-          ..write('warna: $warna, ')
-          ..write('urutan: $urutan, ')
-          ..write('diarsipkan: $diarsipkan, ')
-          ..write('dibuatPada: $dibuatPada, ')
-          ..write('diubahPada: $diubahPada, ')
-          ..write('dihapusPada: $dihapusPada')
+          ..write('name: $name, ')
+          ..write('type: $type, ')
+          ..write('initialBalance: $initialBalance, ')
+          ..write('icon: $icon, ')
+          ..write('color: $color, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('archived: $archived, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -461,134 +457,134 @@ class Wallet extends DataClass implements Insertable<Wallet> {
   @override
   int get hashCode => Object.hash(
     id,
-    nama,
-    tipe,
-    saldoAwal,
-    ikon,
-    warna,
-    urutan,
-    diarsipkan,
-    dibuatPada,
-    diubahPada,
-    dihapusPada,
+    name,
+    type,
+    initialBalance,
+    icon,
+    color,
+    sortOrder,
+    archived,
+    createdAt,
+    updatedAt,
+    deletedAt,
   );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Wallet &&
           other.id == this.id &&
-          other.nama == this.nama &&
-          other.tipe == this.tipe &&
-          other.saldoAwal == this.saldoAwal &&
-          other.ikon == this.ikon &&
-          other.warna == this.warna &&
-          other.urutan == this.urutan &&
-          other.diarsipkan == this.diarsipkan &&
-          other.dibuatPada == this.dibuatPada &&
-          other.diubahPada == this.diubahPada &&
-          other.dihapusPada == this.dihapusPada);
+          other.name == this.name &&
+          other.type == this.type &&
+          other.initialBalance == this.initialBalance &&
+          other.icon == this.icon &&
+          other.color == this.color &&
+          other.sortOrder == this.sortOrder &&
+          other.archived == this.archived &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class WalletsCompanion extends UpdateCompanion<Wallet> {
   final Value<String> id;
-  final Value<String> nama;
-  final Value<String> tipe;
-  final Value<int> saldoAwal;
-  final Value<String> ikon;
-  final Value<int> warna;
-  final Value<int> urutan;
-  final Value<bool> diarsipkan;
-  final Value<int> dibuatPada;
-  final Value<int> diubahPada;
-  final Value<int?> dihapusPada;
+  final Value<String> name;
+  final Value<String> type;
+  final Value<int> initialBalance;
+  final Value<String> icon;
+  final Value<int> color;
+  final Value<int> sortOrder;
+  final Value<bool> archived;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
   final Value<int> rowid;
   const WalletsCompanion({
     this.id = const Value.absent(),
-    this.nama = const Value.absent(),
-    this.tipe = const Value.absent(),
-    this.saldoAwal = const Value.absent(),
-    this.ikon = const Value.absent(),
-    this.warna = const Value.absent(),
-    this.urutan = const Value.absent(),
-    this.diarsipkan = const Value.absent(),
-    this.dibuatPada = const Value.absent(),
-    this.diubahPada = const Value.absent(),
-    this.dihapusPada = const Value.absent(),
+    this.name = const Value.absent(),
+    this.type = const Value.absent(),
+    this.initialBalance = const Value.absent(),
+    this.icon = const Value.absent(),
+    this.color = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.archived = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   WalletsCompanion.insert({
     required String id,
-    required String nama,
-    this.tipe = const Value.absent(),
-    this.saldoAwal = const Value.absent(),
-    this.ikon = const Value.absent(),
-    this.warna = const Value.absent(),
-    this.urutan = const Value.absent(),
-    this.diarsipkan = const Value.absent(),
-    required int dibuatPada,
-    required int diubahPada,
-    this.dihapusPada = const Value.absent(),
+    required String name,
+    this.type = const Value.absent(),
+    this.initialBalance = const Value.absent(),
+    this.icon = const Value.absent(),
+    this.color = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.archived = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
-       nama = Value(nama),
-       dibuatPada = Value(dibuatPada),
-       diubahPada = Value(diubahPada);
+       name = Value(name),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
   static Insertable<Wallet> custom({
     Expression<String>? id,
-    Expression<String>? nama,
-    Expression<String>? tipe,
-    Expression<int>? saldoAwal,
-    Expression<String>? ikon,
-    Expression<int>? warna,
-    Expression<int>? urutan,
-    Expression<bool>? diarsipkan,
-    Expression<int>? dibuatPada,
-    Expression<int>? diubahPada,
-    Expression<int>? dihapusPada,
+    Expression<String>? name,
+    Expression<String>? type,
+    Expression<int>? initialBalance,
+    Expression<String>? icon,
+    Expression<int>? color,
+    Expression<int>? sortOrder,
+    Expression<bool>? archived,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
-      if (nama != null) 'nama': nama,
-      if (tipe != null) 'tipe': tipe,
-      if (saldoAwal != null) 'saldo_awal': saldoAwal,
-      if (ikon != null) 'ikon': ikon,
-      if (warna != null) 'warna': warna,
-      if (urutan != null) 'urutan': urutan,
-      if (diarsipkan != null) 'diarsipkan': diarsipkan,
-      if (dibuatPada != null) 'dibuat_pada': dibuatPada,
-      if (diubahPada != null) 'diubah_pada': diubahPada,
-      if (dihapusPada != null) 'dihapus_pada': dihapusPada,
+      if (name != null) 'name': name,
+      if (type != null) 'type': type,
+      if (initialBalance != null) 'initial_balance': initialBalance,
+      if (icon != null) 'icon': icon,
+      if (color != null) 'color': color,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (archived != null) 'archived': archived,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
   WalletsCompanion copyWith({
     Value<String>? id,
-    Value<String>? nama,
-    Value<String>? tipe,
-    Value<int>? saldoAwal,
-    Value<String>? ikon,
-    Value<int>? warna,
-    Value<int>? urutan,
-    Value<bool>? diarsipkan,
-    Value<int>? dibuatPada,
-    Value<int>? diubahPada,
-    Value<int?>? dihapusPada,
+    Value<String>? name,
+    Value<String>? type,
+    Value<int>? initialBalance,
+    Value<String>? icon,
+    Value<int>? color,
+    Value<int>? sortOrder,
+    Value<bool>? archived,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
     Value<int>? rowid,
   }) {
     return WalletsCompanion(
       id: id ?? this.id,
-      nama: nama ?? this.nama,
-      tipe: tipe ?? this.tipe,
-      saldoAwal: saldoAwal ?? this.saldoAwal,
-      ikon: ikon ?? this.ikon,
-      warna: warna ?? this.warna,
-      urutan: urutan ?? this.urutan,
-      diarsipkan: diarsipkan ?? this.diarsipkan,
-      dibuatPada: dibuatPada ?? this.dibuatPada,
-      diubahPada: diubahPada ?? this.diubahPada,
-      dihapusPada: dihapusPada ?? this.dihapusPada,
+      name: name ?? this.name,
+      type: type ?? this.type,
+      initialBalance: initialBalance ?? this.initialBalance,
+      icon: icon ?? this.icon,
+      color: color ?? this.color,
+      sortOrder: sortOrder ?? this.sortOrder,
+      archived: archived ?? this.archived,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -599,35 +595,35 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
     if (id.present) {
       map['id'] = Variable<String>(id.value);
     }
-    if (nama.present) {
-      map['nama'] = Variable<String>(nama.value);
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
     }
-    if (tipe.present) {
-      map['tipe'] = Variable<String>(tipe.value);
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
     }
-    if (saldoAwal.present) {
-      map['saldo_awal'] = Variable<int>(saldoAwal.value);
+    if (initialBalance.present) {
+      map['initial_balance'] = Variable<int>(initialBalance.value);
     }
-    if (ikon.present) {
-      map['ikon'] = Variable<String>(ikon.value);
+    if (icon.present) {
+      map['icon'] = Variable<String>(icon.value);
     }
-    if (warna.present) {
-      map['warna'] = Variable<int>(warna.value);
+    if (color.present) {
+      map['color'] = Variable<int>(color.value);
     }
-    if (urutan.present) {
-      map['urutan'] = Variable<int>(urutan.value);
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
     }
-    if (diarsipkan.present) {
-      map['diarsipkan'] = Variable<bool>(diarsipkan.value);
+    if (archived.present) {
+      map['archived'] = Variable<bool>(archived.value);
     }
-    if (dibuatPada.present) {
-      map['dibuat_pada'] = Variable<int>(dibuatPada.value);
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
     }
-    if (diubahPada.present) {
-      map['diubah_pada'] = Variable<int>(diubahPada.value);
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
     }
-    if (dihapusPada.present) {
-      map['dihapus_pada'] = Variable<int>(dihapusPada.value);
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -639,16 +635,16 @@ class WalletsCompanion extends UpdateCompanion<Wallet> {
   String toString() {
     return (StringBuffer('WalletsCompanion(')
           ..write('id: $id, ')
-          ..write('nama: $nama, ')
-          ..write('tipe: $tipe, ')
-          ..write('saldoAwal: $saldoAwal, ')
-          ..write('ikon: $ikon, ')
-          ..write('warna: $warna, ')
-          ..write('urutan: $urutan, ')
-          ..write('diarsipkan: $diarsipkan, ')
-          ..write('dibuatPada: $dibuatPada, ')
-          ..write('diubahPada: $diubahPada, ')
-          ..write('dihapusPada: $dihapusPada, ')
+          ..write('name: $name, ')
+          ..write('type: $type, ')
+          ..write('initialBalance: $initialBalance, ')
+          ..write('icon: $icon, ')
+          ..write('color: $color, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('archived: $archived, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -670,10 +666,10 @@ class $CategoriesTable extends Categories
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _namaMeta = const VerificationMeta('nama');
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
-  late final GeneratedColumn<String> nama = GeneratedColumn<String>(
-    'nama',
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
     aliasedName,
     false,
     additionalChecks: GeneratedColumn.checkTextLength(
@@ -683,84 +679,88 @@ class $CategoriesTable extends Categories
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _tipeMeta = const VerificationMeta('tipe');
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
   @override
-  late final GeneratedColumn<String> tipe = GeneratedColumn<String>(
-    'tipe',
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _ikonMeta = const VerificationMeta('ikon');
+  static const VerificationMeta _iconMeta = const VerificationMeta('icon');
   @override
-  late final GeneratedColumn<String> ikon = GeneratedColumn<String>(
-    'ikon',
+  late final GeneratedColumn<String> icon = GeneratedColumn<String>(
+    'icon',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _warnaMeta = const VerificationMeta('warna');
+  static const VerificationMeta _colorMeta = const VerificationMeta('color');
   @override
-  late final GeneratedColumn<int> warna = GeneratedColumn<int>(
-    'warna',
+  late final GeneratedColumn<int> color = GeneratedColumn<int>(
+    'color',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _urutanMeta = const VerificationMeta('urutan');
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
   @override
-  late final GeneratedColumn<int> urutan = GeneratedColumn<int>(
-    'urutan',
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
-  static const VerificationMeta _bawaanMeta = const VerificationMeta('bawaan');
+  static const VerificationMeta _defaultValueMeta = const VerificationMeta(
+    'defaultValue',
+  );
   @override
-  late final GeneratedColumn<bool> bawaan = GeneratedColumn<bool>(
-    'bawaan',
+  late final GeneratedColumn<bool> defaultValue = GeneratedColumn<bool>(
+    'default_value',
     aliasedName,
     false,
     type: DriftSqlType.bool,
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("bawaan" IN (0, 1))',
+      'CHECK ("default_value" IN (0, 1))',
     ),
     defaultValue: const Constant(false),
   );
-  static const VerificationMeta _dibuatPadaMeta = const VerificationMeta(
-    'dibuatPada',
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
   );
   @override
-  late final GeneratedColumn<int> dibuatPada = GeneratedColumn<int>(
-    'dibuat_pada',
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _diubahPadaMeta = const VerificationMeta(
-    'diubahPada',
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
   );
   @override
-  late final GeneratedColumn<int> diubahPada = GeneratedColumn<int>(
-    'diubah_pada',
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _dihapusPadaMeta = const VerificationMeta(
-    'dihapusPada',
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
   );
   @override
-  late final GeneratedColumn<int> dihapusPada = GeneratedColumn<int>(
-    'dihapus_pada',
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
     aliasedName,
     true,
     type: DriftSqlType.int,
@@ -769,15 +769,15 @@ class $CategoriesTable extends Categories
   @override
   List<GeneratedColumn> get $columns => [
     id,
-    nama,
-    tipe,
-    ikon,
-    warna,
-    urutan,
-    bawaan,
-    dibuatPada,
-    diubahPada,
-    dihapusPada,
+    name,
+    type,
+    icon,
+    color,
+    sortOrder,
+    defaultValue,
+    createdAt,
+    updatedAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -796,73 +796,73 @@ class $CategoriesTable extends Categories
     } else if (isInserting) {
       context.missing(_idMeta);
     }
-    if (data.containsKey('nama')) {
+    if (data.containsKey('name')) {
       context.handle(
-        _namaMeta,
-        nama.isAcceptableOrUnknown(data['nama']!, _namaMeta),
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
       );
     } else if (isInserting) {
-      context.missing(_namaMeta);
+      context.missing(_nameMeta);
     }
-    if (data.containsKey('tipe')) {
+    if (data.containsKey('type')) {
       context.handle(
-        _tipeMeta,
-        tipe.isAcceptableOrUnknown(data['tipe']!, _tipeMeta),
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
       );
     } else if (isInserting) {
-      context.missing(_tipeMeta);
+      context.missing(_typeMeta);
     }
-    if (data.containsKey('ikon')) {
+    if (data.containsKey('icon')) {
       context.handle(
-        _ikonMeta,
-        ikon.isAcceptableOrUnknown(data['ikon']!, _ikonMeta),
+        _iconMeta,
+        icon.isAcceptableOrUnknown(data['icon']!, _iconMeta),
       );
     } else if (isInserting) {
-      context.missing(_ikonMeta);
+      context.missing(_iconMeta);
     }
-    if (data.containsKey('warna')) {
+    if (data.containsKey('color')) {
       context.handle(
-        _warnaMeta,
-        warna.isAcceptableOrUnknown(data['warna']!, _warnaMeta),
+        _colorMeta,
+        color.isAcceptableOrUnknown(data['color']!, _colorMeta),
       );
     } else if (isInserting) {
-      context.missing(_warnaMeta);
+      context.missing(_colorMeta);
     }
-    if (data.containsKey('urutan')) {
+    if (data.containsKey('sort_order')) {
       context.handle(
-        _urutanMeta,
-        urutan.isAcceptableOrUnknown(data['urutan']!, _urutanMeta),
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
       );
     }
-    if (data.containsKey('bawaan')) {
+    if (data.containsKey('default_value')) {
       context.handle(
-        _bawaanMeta,
-        bawaan.isAcceptableOrUnknown(data['bawaan']!, _bawaanMeta),
-      );
-    }
-    if (data.containsKey('dibuat_pada')) {
-      context.handle(
-        _dibuatPadaMeta,
-        dibuatPada.isAcceptableOrUnknown(data['dibuat_pada']!, _dibuatPadaMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_dibuatPadaMeta);
-    }
-    if (data.containsKey('diubah_pada')) {
-      context.handle(
-        _diubahPadaMeta,
-        diubahPada.isAcceptableOrUnknown(data['diubah_pada']!, _diubahPadaMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_diubahPadaMeta);
-    }
-    if (data.containsKey('dihapus_pada')) {
-      context.handle(
-        _dihapusPadaMeta,
-        dihapusPada.isAcceptableOrUnknown(
-          data['dihapus_pada']!,
-          _dihapusPadaMeta,
+        _defaultValueMeta,
+        defaultValue.isAcceptableOrUnknown(
+          data['default_value']!,
+          _defaultValueMeta,
         ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
     return context;
@@ -878,41 +878,41 @@ class $CategoriesTable extends Categories
         DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
-      nama: attachedDatabase.typeMapping.read(
+      name: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}nama'],
+        data['${effectivePrefix}name'],
       )!,
-      tipe: attachedDatabase.typeMapping.read(
+      type: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}tipe'],
+        data['${effectivePrefix}type'],
       )!,
-      ikon: attachedDatabase.typeMapping.read(
+      icon: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}ikon'],
+        data['${effectivePrefix}icon'],
       )!,
-      warna: attachedDatabase.typeMapping.read(
+      color: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}warna'],
+        data['${effectivePrefix}color'],
       )!,
-      urutan: attachedDatabase.typeMapping.read(
+      sortOrder: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}urutan'],
+        data['${effectivePrefix}sort_order'],
       )!,
-      bawaan: attachedDatabase.typeMapping.read(
+      defaultValue: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
-        data['${effectivePrefix}bawaan'],
+        data['${effectivePrefix}default_value'],
       )!,
-      dibuatPada: attachedDatabase.typeMapping.read(
+      createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}dibuat_pada'],
+        data['${effectivePrefix}created_at'],
       )!,
-      diubahPada: attachedDatabase.typeMapping.read(
+      updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}diubah_pada'],
+        data['${effectivePrefix}updated_at'],
       )!,
-      dihapusPada: attachedDatabase.typeMapping.read(
+      deletedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}dihapus_pada'],
+        data['${effectivePrefix}deleted_at'],
       ),
     );
   }
@@ -925,41 +925,41 @@ class $CategoriesTable extends Categories
 
 class Category extends DataClass implements Insertable<Category> {
   final String id;
-  final String nama;
-  final String tipe;
-  final String ikon;
-  final int warna;
-  final int urutan;
-  final bool bawaan;
-  final int dibuatPada;
-  final int diubahPada;
-  final int? dihapusPada;
+  final String name;
+  final String type;
+  final String icon;
+  final int color;
+  final int sortOrder;
+  final bool defaultValue;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
   const Category({
     required this.id,
-    required this.nama,
-    required this.tipe,
-    required this.ikon,
-    required this.warna,
-    required this.urutan,
-    required this.bawaan,
-    required this.dibuatPada,
-    required this.diubahPada,
-    this.dihapusPada,
+    required this.name,
+    required this.type,
+    required this.icon,
+    required this.color,
+    required this.sortOrder,
+    required this.defaultValue,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
-    map['nama'] = Variable<String>(nama);
-    map['tipe'] = Variable<String>(tipe);
-    map['ikon'] = Variable<String>(ikon);
-    map['warna'] = Variable<int>(warna);
-    map['urutan'] = Variable<int>(urutan);
-    map['bawaan'] = Variable<bool>(bawaan);
-    map['dibuat_pada'] = Variable<int>(dibuatPada);
-    map['diubah_pada'] = Variable<int>(diubahPada);
-    if (!nullToAbsent || dihapusPada != null) {
-      map['dihapus_pada'] = Variable<int>(dihapusPada);
+    map['name'] = Variable<String>(name);
+    map['type'] = Variable<String>(type);
+    map['icon'] = Variable<String>(icon);
+    map['color'] = Variable<int>(color);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['default_value'] = Variable<bool>(defaultValue);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
     }
     return map;
   }
@@ -967,17 +967,17 @@ class Category extends DataClass implements Insertable<Category> {
   CategoriesCompanion toCompanion(bool nullToAbsent) {
     return CategoriesCompanion(
       id: Value(id),
-      nama: Value(nama),
-      tipe: Value(tipe),
-      ikon: Value(ikon),
-      warna: Value(warna),
-      urutan: Value(urutan),
-      bawaan: Value(bawaan),
-      dibuatPada: Value(dibuatPada),
-      diubahPada: Value(diubahPada),
-      dihapusPada: dihapusPada == null && nullToAbsent
+      name: Value(name),
+      type: Value(type),
+      icon: Value(icon),
+      color: Value(color),
+      sortOrder: Value(sortOrder),
+      defaultValue: Value(defaultValue),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
-          : Value(dihapusPada),
+          : Value(deletedAt),
     );
   }
 
@@ -988,15 +988,15 @@ class Category extends DataClass implements Insertable<Category> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Category(
       id: serializer.fromJson<String>(json['id']),
-      nama: serializer.fromJson<String>(json['nama']),
-      tipe: serializer.fromJson<String>(json['tipe']),
-      ikon: serializer.fromJson<String>(json['ikon']),
-      warna: serializer.fromJson<int>(json['warna']),
-      urutan: serializer.fromJson<int>(json['urutan']),
-      bawaan: serializer.fromJson<bool>(json['bawaan']),
-      dibuatPada: serializer.fromJson<int>(json['dibuatPada']),
-      diubahPada: serializer.fromJson<int>(json['diubahPada']),
-      dihapusPada: serializer.fromJson<int?>(json['dihapusPada']),
+      name: serializer.fromJson<String>(json['name']),
+      type: serializer.fromJson<String>(json['type']),
+      icon: serializer.fromJson<String>(json['icon']),
+      color: serializer.fromJson<int>(json['color']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      defaultValue: serializer.fromJson<bool>(json['defaultValue']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
     );
   }
   @override
@@ -1004,59 +1004,55 @@ class Category extends DataClass implements Insertable<Category> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
-      'nama': serializer.toJson<String>(nama),
-      'tipe': serializer.toJson<String>(tipe),
-      'ikon': serializer.toJson<String>(ikon),
-      'warna': serializer.toJson<int>(warna),
-      'urutan': serializer.toJson<int>(urutan),
-      'bawaan': serializer.toJson<bool>(bawaan),
-      'dibuatPada': serializer.toJson<int>(dibuatPada),
-      'diubahPada': serializer.toJson<int>(diubahPada),
-      'dihapusPada': serializer.toJson<int?>(dihapusPada),
+      'name': serializer.toJson<String>(name),
+      'type': serializer.toJson<String>(type),
+      'icon': serializer.toJson<String>(icon),
+      'color': serializer.toJson<int>(color),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'defaultValue': serializer.toJson<bool>(defaultValue),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
     };
   }
 
   Category copyWith({
     String? id,
-    String? nama,
-    String? tipe,
-    String? ikon,
-    int? warna,
-    int? urutan,
-    bool? bawaan,
-    int? dibuatPada,
-    int? diubahPada,
-    Value<int?> dihapusPada = const Value.absent(),
+    String? name,
+    String? type,
+    String? icon,
+    int? color,
+    int? sortOrder,
+    bool? defaultValue,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
   }) => Category(
     id: id ?? this.id,
-    nama: nama ?? this.nama,
-    tipe: tipe ?? this.tipe,
-    ikon: ikon ?? this.ikon,
-    warna: warna ?? this.warna,
-    urutan: urutan ?? this.urutan,
-    bawaan: bawaan ?? this.bawaan,
-    dibuatPada: dibuatPada ?? this.dibuatPada,
-    diubahPada: diubahPada ?? this.diubahPada,
-    dihapusPada: dihapusPada.present ? dihapusPada.value : this.dihapusPada,
+    name: name ?? this.name,
+    type: type ?? this.type,
+    icon: icon ?? this.icon,
+    color: color ?? this.color,
+    sortOrder: sortOrder ?? this.sortOrder,
+    defaultValue: defaultValue ?? this.defaultValue,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   Category copyWithCompanion(CategoriesCompanion data) {
     return Category(
       id: data.id.present ? data.id.value : this.id,
-      nama: data.nama.present ? data.nama.value : this.nama,
-      tipe: data.tipe.present ? data.tipe.value : this.tipe,
-      ikon: data.ikon.present ? data.ikon.value : this.ikon,
-      warna: data.warna.present ? data.warna.value : this.warna,
-      urutan: data.urutan.present ? data.urutan.value : this.urutan,
-      bawaan: data.bawaan.present ? data.bawaan.value : this.bawaan,
-      dibuatPada: data.dibuatPada.present
-          ? data.dibuatPada.value
-          : this.dibuatPada,
-      diubahPada: data.diubahPada.present
-          ? data.diubahPada.value
-          : this.diubahPada,
-      dihapusPada: data.dihapusPada.present
-          ? data.dihapusPada.value
-          : this.dihapusPada,
+      name: data.name.present ? data.name.value : this.name,
+      type: data.type.present ? data.type.value : this.type,
+      icon: data.icon.present ? data.icon.value : this.icon,
+      color: data.color.present ? data.color.value : this.color,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      defaultValue: data.defaultValue.present
+          ? data.defaultValue.value
+          : this.defaultValue,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -1064,15 +1060,15 @@ class Category extends DataClass implements Insertable<Category> {
   String toString() {
     return (StringBuffer('Category(')
           ..write('id: $id, ')
-          ..write('nama: $nama, ')
-          ..write('tipe: $tipe, ')
-          ..write('ikon: $ikon, ')
-          ..write('warna: $warna, ')
-          ..write('urutan: $urutan, ')
-          ..write('bawaan: $bawaan, ')
-          ..write('dibuatPada: $dibuatPada, ')
-          ..write('diubahPada: $diubahPada, ')
-          ..write('dihapusPada: $dihapusPada')
+          ..write('name: $name, ')
+          ..write('type: $type, ')
+          ..write('icon: $icon, ')
+          ..write('color: $color, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('defaultValue: $defaultValue, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -1080,128 +1076,128 @@ class Category extends DataClass implements Insertable<Category> {
   @override
   int get hashCode => Object.hash(
     id,
-    nama,
-    tipe,
-    ikon,
-    warna,
-    urutan,
-    bawaan,
-    dibuatPada,
-    diubahPada,
-    dihapusPada,
+    name,
+    type,
+    icon,
+    color,
+    sortOrder,
+    defaultValue,
+    createdAt,
+    updatedAt,
+    deletedAt,
   );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Category &&
           other.id == this.id &&
-          other.nama == this.nama &&
-          other.tipe == this.tipe &&
-          other.ikon == this.ikon &&
-          other.warna == this.warna &&
-          other.urutan == this.urutan &&
-          other.bawaan == this.bawaan &&
-          other.dibuatPada == this.dibuatPada &&
-          other.diubahPada == this.diubahPada &&
-          other.dihapusPada == this.dihapusPada);
+          other.name == this.name &&
+          other.type == this.type &&
+          other.icon == this.icon &&
+          other.color == this.color &&
+          other.sortOrder == this.sortOrder &&
+          other.defaultValue == this.defaultValue &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class CategoriesCompanion extends UpdateCompanion<Category> {
   final Value<String> id;
-  final Value<String> nama;
-  final Value<String> tipe;
-  final Value<String> ikon;
-  final Value<int> warna;
-  final Value<int> urutan;
-  final Value<bool> bawaan;
-  final Value<int> dibuatPada;
-  final Value<int> diubahPada;
-  final Value<int?> dihapusPada;
+  final Value<String> name;
+  final Value<String> type;
+  final Value<String> icon;
+  final Value<int> color;
+  final Value<int> sortOrder;
+  final Value<bool> defaultValue;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
   final Value<int> rowid;
   const CategoriesCompanion({
     this.id = const Value.absent(),
-    this.nama = const Value.absent(),
-    this.tipe = const Value.absent(),
-    this.ikon = const Value.absent(),
-    this.warna = const Value.absent(),
-    this.urutan = const Value.absent(),
-    this.bawaan = const Value.absent(),
-    this.dibuatPada = const Value.absent(),
-    this.diubahPada = const Value.absent(),
-    this.dihapusPada = const Value.absent(),
+    this.name = const Value.absent(),
+    this.type = const Value.absent(),
+    this.icon = const Value.absent(),
+    this.color = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.defaultValue = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CategoriesCompanion.insert({
     required String id,
-    required String nama,
-    required String tipe,
-    required String ikon,
-    required int warna,
-    this.urutan = const Value.absent(),
-    this.bawaan = const Value.absent(),
-    required int dibuatPada,
-    required int diubahPada,
-    this.dihapusPada = const Value.absent(),
+    required String name,
+    required String type,
+    required String icon,
+    required int color,
+    this.sortOrder = const Value.absent(),
+    this.defaultValue = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
-       nama = Value(nama),
-       tipe = Value(tipe),
-       ikon = Value(ikon),
-       warna = Value(warna),
-       dibuatPada = Value(dibuatPada),
-       diubahPada = Value(diubahPada);
+       name = Value(name),
+       type = Value(type),
+       icon = Value(icon),
+       color = Value(color),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
   static Insertable<Category> custom({
     Expression<String>? id,
-    Expression<String>? nama,
-    Expression<String>? tipe,
-    Expression<String>? ikon,
-    Expression<int>? warna,
-    Expression<int>? urutan,
-    Expression<bool>? bawaan,
-    Expression<int>? dibuatPada,
-    Expression<int>? diubahPada,
-    Expression<int>? dihapusPada,
+    Expression<String>? name,
+    Expression<String>? type,
+    Expression<String>? icon,
+    Expression<int>? color,
+    Expression<int>? sortOrder,
+    Expression<bool>? defaultValue,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
-      if (nama != null) 'nama': nama,
-      if (tipe != null) 'tipe': tipe,
-      if (ikon != null) 'ikon': ikon,
-      if (warna != null) 'warna': warna,
-      if (urutan != null) 'urutan': urutan,
-      if (bawaan != null) 'bawaan': bawaan,
-      if (dibuatPada != null) 'dibuat_pada': dibuatPada,
-      if (diubahPada != null) 'diubah_pada': diubahPada,
-      if (dihapusPada != null) 'dihapus_pada': dihapusPada,
+      if (name != null) 'name': name,
+      if (type != null) 'type': type,
+      if (icon != null) 'icon': icon,
+      if (color != null) 'color': color,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (defaultValue != null) 'default_value': defaultValue,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
   CategoriesCompanion copyWith({
     Value<String>? id,
-    Value<String>? nama,
-    Value<String>? tipe,
-    Value<String>? ikon,
-    Value<int>? warna,
-    Value<int>? urutan,
-    Value<bool>? bawaan,
-    Value<int>? dibuatPada,
-    Value<int>? diubahPada,
-    Value<int?>? dihapusPada,
+    Value<String>? name,
+    Value<String>? type,
+    Value<String>? icon,
+    Value<int>? color,
+    Value<int>? sortOrder,
+    Value<bool>? defaultValue,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
     Value<int>? rowid,
   }) {
     return CategoriesCompanion(
       id: id ?? this.id,
-      nama: nama ?? this.nama,
-      tipe: tipe ?? this.tipe,
-      ikon: ikon ?? this.ikon,
-      warna: warna ?? this.warna,
-      urutan: urutan ?? this.urutan,
-      bawaan: bawaan ?? this.bawaan,
-      dibuatPada: dibuatPada ?? this.dibuatPada,
-      diubahPada: diubahPada ?? this.diubahPada,
-      dihapusPada: dihapusPada ?? this.dihapusPada,
+      name: name ?? this.name,
+      type: type ?? this.type,
+      icon: icon ?? this.icon,
+      color: color ?? this.color,
+      sortOrder: sortOrder ?? this.sortOrder,
+      defaultValue: defaultValue ?? this.defaultValue,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1212,32 +1208,32 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     if (id.present) {
       map['id'] = Variable<String>(id.value);
     }
-    if (nama.present) {
-      map['nama'] = Variable<String>(nama.value);
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
     }
-    if (tipe.present) {
-      map['tipe'] = Variable<String>(tipe.value);
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
     }
-    if (ikon.present) {
-      map['ikon'] = Variable<String>(ikon.value);
+    if (icon.present) {
+      map['icon'] = Variable<String>(icon.value);
     }
-    if (warna.present) {
-      map['warna'] = Variable<int>(warna.value);
+    if (color.present) {
+      map['color'] = Variable<int>(color.value);
     }
-    if (urutan.present) {
-      map['urutan'] = Variable<int>(urutan.value);
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
     }
-    if (bawaan.present) {
-      map['bawaan'] = Variable<bool>(bawaan.value);
+    if (defaultValue.present) {
+      map['default_value'] = Variable<bool>(defaultValue.value);
     }
-    if (dibuatPada.present) {
-      map['dibuat_pada'] = Variable<int>(dibuatPada.value);
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
     }
-    if (diubahPada.present) {
-      map['diubah_pada'] = Variable<int>(diubahPada.value);
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
     }
-    if (dihapusPada.present) {
-      map['dihapus_pada'] = Variable<int>(dihapusPada.value);
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -1249,15 +1245,15 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
   String toString() {
     return (StringBuffer('CategoriesCompanion(')
           ..write('id: $id, ')
-          ..write('nama: $nama, ')
-          ..write('tipe: $tipe, ')
-          ..write('ikon: $ikon, ')
-          ..write('warna: $warna, ')
-          ..write('urutan: $urutan, ')
-          ..write('bawaan: $bawaan, ')
-          ..write('dibuatPada: $dibuatPada, ')
-          ..write('diubahPada: $diubahPada, ')
-          ..write('dihapusPada: $dihapusPada, ')
+          ..write('name: $name, ')
+          ..write('type: $type, ')
+          ..write('icon: $icon, ')
+          ..write('color: $color, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('defaultValue: $defaultValue, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1279,10 +1275,10 @@ class $SavingGoalsTable extends SavingGoals
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _namaMeta = const VerificationMeta('nama');
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
-  late final GeneratedColumn<String> nama = GeneratedColumn<String>(
-    'nama',
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
     aliasedName,
     false,
     additionalChecks: GeneratedColumn.checkTextLength(
@@ -1292,87 +1288,87 @@ class $SavingGoalsTable extends SavingGoals
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _targetNominalMeta = const VerificationMeta(
-    'targetNominal',
+  static const VerificationMeta _targetAmountMeta = const VerificationMeta(
+    'targetAmount',
   );
   @override
-  late final GeneratedColumn<int> targetNominal = GeneratedColumn<int>(
-    'target_nominal',
+  late final GeneratedColumn<int> targetAmount = GeneratedColumn<int>(
+    'target_amount',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _tenggatMeta = const VerificationMeta(
-    'tenggat',
+  static const VerificationMeta _deadlineMeta = const VerificationMeta(
+    'deadline',
   );
   @override
-  late final GeneratedColumn<int> tenggat = GeneratedColumn<int>(
-    'tenggat',
+  late final GeneratedColumn<int> deadline = GeneratedColumn<int>(
+    'deadline',
     aliasedName,
     true,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _ikonMeta = const VerificationMeta('ikon');
+  static const VerificationMeta _iconMeta = const VerificationMeta('icon');
   @override
-  late final GeneratedColumn<String> ikon = GeneratedColumn<String>(
-    'ikon',
+  late final GeneratedColumn<String> icon = GeneratedColumn<String>(
+    'icon',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
     defaultValue: const Constant('savings'),
   );
-  static const VerificationMeta _warnaMeta = const VerificationMeta('warna');
+  static const VerificationMeta _colorMeta = const VerificationMeta('color');
   @override
-  late final GeneratedColumn<int> warna = GeneratedColumn<int>(
-    'warna',
+  late final GeneratedColumn<int> color = GeneratedColumn<int>(
+    'color',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
     defaultValue: const Constant(0xFF1E6B4E),
   );
-  static const VerificationMeta _tercapaiPadaMeta = const VerificationMeta(
-    'tercapaiPada',
+  static const VerificationMeta _achievedAtMeta = const VerificationMeta(
+    'achievedAt',
   );
   @override
-  late final GeneratedColumn<int> tercapaiPada = GeneratedColumn<int>(
-    'tercapai_pada',
+  late final GeneratedColumn<int> achievedAt = GeneratedColumn<int>(
+    'achieved_at',
     aliasedName,
     true,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _dibuatPadaMeta = const VerificationMeta(
-    'dibuatPada',
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
   );
   @override
-  late final GeneratedColumn<int> dibuatPada = GeneratedColumn<int>(
-    'dibuat_pada',
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _diubahPadaMeta = const VerificationMeta(
-    'diubahPada',
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
   );
   @override
-  late final GeneratedColumn<int> diubahPada = GeneratedColumn<int>(
-    'diubah_pada',
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _dihapusPadaMeta = const VerificationMeta(
-    'dihapusPada',
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
   );
   @override
-  late final GeneratedColumn<int> dihapusPada = GeneratedColumn<int>(
-    'dihapus_pada',
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
     aliasedName,
     true,
     type: DriftSqlType.int,
@@ -1381,15 +1377,15 @@ class $SavingGoalsTable extends SavingGoals
   @override
   List<GeneratedColumn> get $columns => [
     id,
-    nama,
-    targetNominal,
-    tenggat,
-    ikon,
-    warna,
-    tercapaiPada,
-    dibuatPada,
-    diubahPada,
-    dihapusPada,
+    name,
+    targetAmount,
+    deadline,
+    icon,
+    color,
+    achievedAt,
+    createdAt,
+    updatedAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1408,75 +1404,69 @@ class $SavingGoalsTable extends SavingGoals
     } else if (isInserting) {
       context.missing(_idMeta);
     }
-    if (data.containsKey('nama')) {
+    if (data.containsKey('name')) {
       context.handle(
-        _namaMeta,
-        nama.isAcceptableOrUnknown(data['nama']!, _namaMeta),
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
       );
     } else if (isInserting) {
-      context.missing(_namaMeta);
+      context.missing(_nameMeta);
     }
-    if (data.containsKey('target_nominal')) {
+    if (data.containsKey('target_amount')) {
       context.handle(
-        _targetNominalMeta,
-        targetNominal.isAcceptableOrUnknown(
-          data['target_nominal']!,
-          _targetNominalMeta,
+        _targetAmountMeta,
+        targetAmount.isAcceptableOrUnknown(
+          data['target_amount']!,
+          _targetAmountMeta,
         ),
       );
     } else if (isInserting) {
-      context.missing(_targetNominalMeta);
+      context.missing(_targetAmountMeta);
     }
-    if (data.containsKey('tenggat')) {
+    if (data.containsKey('deadline')) {
       context.handle(
-        _tenggatMeta,
-        tenggat.isAcceptableOrUnknown(data['tenggat']!, _tenggatMeta),
+        _deadlineMeta,
+        deadline.isAcceptableOrUnknown(data['deadline']!, _deadlineMeta),
       );
     }
-    if (data.containsKey('ikon')) {
+    if (data.containsKey('icon')) {
       context.handle(
-        _ikonMeta,
-        ikon.isAcceptableOrUnknown(data['ikon']!, _ikonMeta),
+        _iconMeta,
+        icon.isAcceptableOrUnknown(data['icon']!, _iconMeta),
       );
     }
-    if (data.containsKey('warna')) {
+    if (data.containsKey('color')) {
       context.handle(
-        _warnaMeta,
-        warna.isAcceptableOrUnknown(data['warna']!, _warnaMeta),
+        _colorMeta,
+        color.isAcceptableOrUnknown(data['color']!, _colorMeta),
       );
     }
-    if (data.containsKey('tercapai_pada')) {
+    if (data.containsKey('achieved_at')) {
       context.handle(
-        _tercapaiPadaMeta,
-        tercapaiPada.isAcceptableOrUnknown(
-          data['tercapai_pada']!,
-          _tercapaiPadaMeta,
-        ),
+        _achievedAtMeta,
+        achievedAt.isAcceptableOrUnknown(data['achieved_at']!, _achievedAtMeta),
       );
     }
-    if (data.containsKey('dibuat_pada')) {
+    if (data.containsKey('created_at')) {
       context.handle(
-        _dibuatPadaMeta,
-        dibuatPada.isAcceptableOrUnknown(data['dibuat_pada']!, _dibuatPadaMeta),
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
       );
     } else if (isInserting) {
-      context.missing(_dibuatPadaMeta);
+      context.missing(_createdAtMeta);
     }
-    if (data.containsKey('diubah_pada')) {
+    if (data.containsKey('updated_at')) {
       context.handle(
-        _diubahPadaMeta,
-        diubahPada.isAcceptableOrUnknown(data['diubah_pada']!, _diubahPadaMeta),
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
       );
     } else if (isInserting) {
-      context.missing(_diubahPadaMeta);
+      context.missing(_updatedAtMeta);
     }
-    if (data.containsKey('dihapus_pada')) {
+    if (data.containsKey('deleted_at')) {
       context.handle(
-        _dihapusPadaMeta,
-        dihapusPada.isAcceptableOrUnknown(
-          data['dihapus_pada']!,
-          _dihapusPadaMeta,
-        ),
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
     return context;
@@ -1492,41 +1482,41 @@ class $SavingGoalsTable extends SavingGoals
         DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
-      nama: attachedDatabase.typeMapping.read(
+      name: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}nama'],
+        data['${effectivePrefix}name'],
       )!,
-      targetNominal: attachedDatabase.typeMapping.read(
+      targetAmount: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}target_nominal'],
+        data['${effectivePrefix}target_amount'],
       )!,
-      tenggat: attachedDatabase.typeMapping.read(
+      deadline: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}tenggat'],
+        data['${effectivePrefix}deadline'],
       ),
-      ikon: attachedDatabase.typeMapping.read(
+      icon: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}ikon'],
+        data['${effectivePrefix}icon'],
       )!,
-      warna: attachedDatabase.typeMapping.read(
+      color: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}warna'],
+        data['${effectivePrefix}color'],
       )!,
-      tercapaiPada: attachedDatabase.typeMapping.read(
+      achievedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}tercapai_pada'],
+        data['${effectivePrefix}achieved_at'],
       ),
-      dibuatPada: attachedDatabase.typeMapping.read(
+      createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}dibuat_pada'],
+        data['${effectivePrefix}created_at'],
       )!,
-      diubahPada: attachedDatabase.typeMapping.read(
+      updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}diubah_pada'],
+        data['${effectivePrefix}updated_at'],
       )!,
-      dihapusPada: attachedDatabase.typeMapping.read(
+      deletedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}dihapus_pada'],
+        data['${effectivePrefix}deleted_at'],
       ),
     );
   }
@@ -1539,45 +1529,45 @@ class $SavingGoalsTable extends SavingGoals
 
 class SavingsGoal extends DataClass implements Insertable<SavingsGoal> {
   final String id;
-  final String nama;
-  final int targetNominal;
-  final int? tenggat;
-  final String ikon;
-  final int warna;
-  final int? tercapaiPada;
-  final int dibuatPada;
-  final int diubahPada;
-  final int? dihapusPada;
+  final String name;
+  final int targetAmount;
+  final int? deadline;
+  final String icon;
+  final int color;
+  final int? achievedAt;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
   const SavingsGoal({
     required this.id,
-    required this.nama,
-    required this.targetNominal,
-    this.tenggat,
-    required this.ikon,
-    required this.warna,
-    this.tercapaiPada,
-    required this.dibuatPada,
-    required this.diubahPada,
-    this.dihapusPada,
+    required this.name,
+    required this.targetAmount,
+    this.deadline,
+    required this.icon,
+    required this.color,
+    this.achievedAt,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
-    map['nama'] = Variable<String>(nama);
-    map['target_nominal'] = Variable<int>(targetNominal);
-    if (!nullToAbsent || tenggat != null) {
-      map['tenggat'] = Variable<int>(tenggat);
+    map['name'] = Variable<String>(name);
+    map['target_amount'] = Variable<int>(targetAmount);
+    if (!nullToAbsent || deadline != null) {
+      map['deadline'] = Variable<int>(deadline);
     }
-    map['ikon'] = Variable<String>(ikon);
-    map['warna'] = Variable<int>(warna);
-    if (!nullToAbsent || tercapaiPada != null) {
-      map['tercapai_pada'] = Variable<int>(tercapaiPada);
+    map['icon'] = Variable<String>(icon);
+    map['color'] = Variable<int>(color);
+    if (!nullToAbsent || achievedAt != null) {
+      map['achieved_at'] = Variable<int>(achievedAt);
     }
-    map['dibuat_pada'] = Variable<int>(dibuatPada);
-    map['diubah_pada'] = Variable<int>(diubahPada);
-    if (!nullToAbsent || dihapusPada != null) {
-      map['dihapus_pada'] = Variable<int>(dihapusPada);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
     }
     return map;
   }
@@ -1585,21 +1575,21 @@ class SavingsGoal extends DataClass implements Insertable<SavingsGoal> {
   SavingGoalsCompanion toCompanion(bool nullToAbsent) {
     return SavingGoalsCompanion(
       id: Value(id),
-      nama: Value(nama),
-      targetNominal: Value(targetNominal),
-      tenggat: tenggat == null && nullToAbsent
+      name: Value(name),
+      targetAmount: Value(targetAmount),
+      deadline: deadline == null && nullToAbsent
           ? const Value.absent()
-          : Value(tenggat),
-      ikon: Value(ikon),
-      warna: Value(warna),
-      tercapaiPada: tercapaiPada == null && nullToAbsent
+          : Value(deadline),
+      icon: Value(icon),
+      color: Value(color),
+      achievedAt: achievedAt == null && nullToAbsent
           ? const Value.absent()
-          : Value(tercapaiPada),
-      dibuatPada: Value(dibuatPada),
-      diubahPada: Value(diubahPada),
-      dihapusPada: dihapusPada == null && nullToAbsent
+          : Value(achievedAt),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
-          : Value(dihapusPada),
+          : Value(deletedAt),
     );
   }
 
@@ -1610,15 +1600,15 @@ class SavingsGoal extends DataClass implements Insertable<SavingsGoal> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return SavingsGoal(
       id: serializer.fromJson<String>(json['id']),
-      nama: serializer.fromJson<String>(json['nama']),
-      targetNominal: serializer.fromJson<int>(json['targetNominal']),
-      tenggat: serializer.fromJson<int?>(json['tenggat']),
-      ikon: serializer.fromJson<String>(json['ikon']),
-      warna: serializer.fromJson<int>(json['warna']),
-      tercapaiPada: serializer.fromJson<int?>(json['tercapaiPada']),
-      dibuatPada: serializer.fromJson<int>(json['dibuatPada']),
-      diubahPada: serializer.fromJson<int>(json['diubahPada']),
-      dihapusPada: serializer.fromJson<int?>(json['dihapusPada']),
+      name: serializer.fromJson<String>(json['name']),
+      targetAmount: serializer.fromJson<int>(json['targetAmount']),
+      deadline: serializer.fromJson<int?>(json['deadline']),
+      icon: serializer.fromJson<String>(json['icon']),
+      color: serializer.fromJson<int>(json['color']),
+      achievedAt: serializer.fromJson<int?>(json['achievedAt']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
     );
   }
   @override
@@ -1626,63 +1616,57 @@ class SavingsGoal extends DataClass implements Insertable<SavingsGoal> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
-      'nama': serializer.toJson<String>(nama),
-      'targetNominal': serializer.toJson<int>(targetNominal),
-      'tenggat': serializer.toJson<int?>(tenggat),
-      'ikon': serializer.toJson<String>(ikon),
-      'warna': serializer.toJson<int>(warna),
-      'tercapaiPada': serializer.toJson<int?>(tercapaiPada),
-      'dibuatPada': serializer.toJson<int>(dibuatPada),
-      'diubahPada': serializer.toJson<int>(diubahPada),
-      'dihapusPada': serializer.toJson<int?>(dihapusPada),
+      'name': serializer.toJson<String>(name),
+      'targetAmount': serializer.toJson<int>(targetAmount),
+      'deadline': serializer.toJson<int?>(deadline),
+      'icon': serializer.toJson<String>(icon),
+      'color': serializer.toJson<int>(color),
+      'achievedAt': serializer.toJson<int?>(achievedAt),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
     };
   }
 
   SavingsGoal copyWith({
     String? id,
-    String? nama,
-    int? targetNominal,
-    Value<int?> tenggat = const Value.absent(),
-    String? ikon,
-    int? warna,
-    Value<int?> tercapaiPada = const Value.absent(),
-    int? dibuatPada,
-    int? diubahPada,
-    Value<int?> dihapusPada = const Value.absent(),
+    String? name,
+    int? targetAmount,
+    Value<int?> deadline = const Value.absent(),
+    String? icon,
+    int? color,
+    Value<int?> achievedAt = const Value.absent(),
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
   }) => SavingsGoal(
     id: id ?? this.id,
-    nama: nama ?? this.nama,
-    targetNominal: targetNominal ?? this.targetNominal,
-    tenggat: tenggat.present ? tenggat.value : this.tenggat,
-    ikon: ikon ?? this.ikon,
-    warna: warna ?? this.warna,
-    tercapaiPada: tercapaiPada.present ? tercapaiPada.value : this.tercapaiPada,
-    dibuatPada: dibuatPada ?? this.dibuatPada,
-    diubahPada: diubahPada ?? this.diubahPada,
-    dihapusPada: dihapusPada.present ? dihapusPada.value : this.dihapusPada,
+    name: name ?? this.name,
+    targetAmount: targetAmount ?? this.targetAmount,
+    deadline: deadline.present ? deadline.value : this.deadline,
+    icon: icon ?? this.icon,
+    color: color ?? this.color,
+    achievedAt: achievedAt.present ? achievedAt.value : this.achievedAt,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   SavingsGoal copyWithCompanion(SavingGoalsCompanion data) {
     return SavingsGoal(
       id: data.id.present ? data.id.value : this.id,
-      nama: data.nama.present ? data.nama.value : this.nama,
-      targetNominal: data.targetNominal.present
-          ? data.targetNominal.value
-          : this.targetNominal,
-      tenggat: data.tenggat.present ? data.tenggat.value : this.tenggat,
-      ikon: data.ikon.present ? data.ikon.value : this.ikon,
-      warna: data.warna.present ? data.warna.value : this.warna,
-      tercapaiPada: data.tercapaiPada.present
-          ? data.tercapaiPada.value
-          : this.tercapaiPada,
-      dibuatPada: data.dibuatPada.present
-          ? data.dibuatPada.value
-          : this.dibuatPada,
-      diubahPada: data.diubahPada.present
-          ? data.diubahPada.value
-          : this.diubahPada,
-      dihapusPada: data.dihapusPada.present
-          ? data.dihapusPada.value
-          : this.dihapusPada,
+      name: data.name.present ? data.name.value : this.name,
+      targetAmount: data.targetAmount.present
+          ? data.targetAmount.value
+          : this.targetAmount,
+      deadline: data.deadline.present ? data.deadline.value : this.deadline,
+      icon: data.icon.present ? data.icon.value : this.icon,
+      color: data.color.present ? data.color.value : this.color,
+      achievedAt: data.achievedAt.present
+          ? data.achievedAt.value
+          : this.achievedAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -1690,15 +1674,15 @@ class SavingsGoal extends DataClass implements Insertable<SavingsGoal> {
   String toString() {
     return (StringBuffer('SavingsGoal(')
           ..write('id: $id, ')
-          ..write('nama: $nama, ')
-          ..write('targetNominal: $targetNominal, ')
-          ..write('tenggat: $tenggat, ')
-          ..write('ikon: $ikon, ')
-          ..write('warna: $warna, ')
-          ..write('tercapaiPada: $tercapaiPada, ')
-          ..write('dibuatPada: $dibuatPada, ')
-          ..write('diubahPada: $diubahPada, ')
-          ..write('dihapusPada: $dihapusPada')
+          ..write('name: $name, ')
+          ..write('targetAmount: $targetAmount, ')
+          ..write('deadline: $deadline, ')
+          ..write('icon: $icon, ')
+          ..write('color: $color, ')
+          ..write('achievedAt: $achievedAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -1706,126 +1690,126 @@ class SavingsGoal extends DataClass implements Insertable<SavingsGoal> {
   @override
   int get hashCode => Object.hash(
     id,
-    nama,
-    targetNominal,
-    tenggat,
-    ikon,
-    warna,
-    tercapaiPada,
-    dibuatPada,
-    diubahPada,
-    dihapusPada,
+    name,
+    targetAmount,
+    deadline,
+    icon,
+    color,
+    achievedAt,
+    createdAt,
+    updatedAt,
+    deletedAt,
   );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SavingsGoal &&
           other.id == this.id &&
-          other.nama == this.nama &&
-          other.targetNominal == this.targetNominal &&
-          other.tenggat == this.tenggat &&
-          other.ikon == this.ikon &&
-          other.warna == this.warna &&
-          other.tercapaiPada == this.tercapaiPada &&
-          other.dibuatPada == this.dibuatPada &&
-          other.diubahPada == this.diubahPada &&
-          other.dihapusPada == this.dihapusPada);
+          other.name == this.name &&
+          other.targetAmount == this.targetAmount &&
+          other.deadline == this.deadline &&
+          other.icon == this.icon &&
+          other.color == this.color &&
+          other.achievedAt == this.achievedAt &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class SavingGoalsCompanion extends UpdateCompanion<SavingsGoal> {
   final Value<String> id;
-  final Value<String> nama;
-  final Value<int> targetNominal;
-  final Value<int?> tenggat;
-  final Value<String> ikon;
-  final Value<int> warna;
-  final Value<int?> tercapaiPada;
-  final Value<int> dibuatPada;
-  final Value<int> diubahPada;
-  final Value<int?> dihapusPada;
+  final Value<String> name;
+  final Value<int> targetAmount;
+  final Value<int?> deadline;
+  final Value<String> icon;
+  final Value<int> color;
+  final Value<int?> achievedAt;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
   final Value<int> rowid;
   const SavingGoalsCompanion({
     this.id = const Value.absent(),
-    this.nama = const Value.absent(),
-    this.targetNominal = const Value.absent(),
-    this.tenggat = const Value.absent(),
-    this.ikon = const Value.absent(),
-    this.warna = const Value.absent(),
-    this.tercapaiPada = const Value.absent(),
-    this.dibuatPada = const Value.absent(),
-    this.diubahPada = const Value.absent(),
-    this.dihapusPada = const Value.absent(),
+    this.name = const Value.absent(),
+    this.targetAmount = const Value.absent(),
+    this.deadline = const Value.absent(),
+    this.icon = const Value.absent(),
+    this.color = const Value.absent(),
+    this.achievedAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SavingGoalsCompanion.insert({
     required String id,
-    required String nama,
-    required int targetNominal,
-    this.tenggat = const Value.absent(),
-    this.ikon = const Value.absent(),
-    this.warna = const Value.absent(),
-    this.tercapaiPada = const Value.absent(),
-    required int dibuatPada,
-    required int diubahPada,
-    this.dihapusPada = const Value.absent(),
+    required String name,
+    required int targetAmount,
+    this.deadline = const Value.absent(),
+    this.icon = const Value.absent(),
+    this.color = const Value.absent(),
+    this.achievedAt = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
-       nama = Value(nama),
-       targetNominal = Value(targetNominal),
-       dibuatPada = Value(dibuatPada),
-       diubahPada = Value(diubahPada);
+       name = Value(name),
+       targetAmount = Value(targetAmount),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
   static Insertable<SavingsGoal> custom({
     Expression<String>? id,
-    Expression<String>? nama,
-    Expression<int>? targetNominal,
-    Expression<int>? tenggat,
-    Expression<String>? ikon,
-    Expression<int>? warna,
-    Expression<int>? tercapaiPada,
-    Expression<int>? dibuatPada,
-    Expression<int>? diubahPada,
-    Expression<int>? dihapusPada,
+    Expression<String>? name,
+    Expression<int>? targetAmount,
+    Expression<int>? deadline,
+    Expression<String>? icon,
+    Expression<int>? color,
+    Expression<int>? achievedAt,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
-      if (nama != null) 'nama': nama,
-      if (targetNominal != null) 'target_nominal': targetNominal,
-      if (tenggat != null) 'tenggat': tenggat,
-      if (ikon != null) 'ikon': ikon,
-      if (warna != null) 'warna': warna,
-      if (tercapaiPada != null) 'tercapai_pada': tercapaiPada,
-      if (dibuatPada != null) 'dibuat_pada': dibuatPada,
-      if (diubahPada != null) 'diubah_pada': diubahPada,
-      if (dihapusPada != null) 'dihapus_pada': dihapusPada,
+      if (name != null) 'name': name,
+      if (targetAmount != null) 'target_amount': targetAmount,
+      if (deadline != null) 'deadline': deadline,
+      if (icon != null) 'icon': icon,
+      if (color != null) 'color': color,
+      if (achievedAt != null) 'achieved_at': achievedAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
   SavingGoalsCompanion copyWith({
     Value<String>? id,
-    Value<String>? nama,
-    Value<int>? targetNominal,
-    Value<int?>? tenggat,
-    Value<String>? ikon,
-    Value<int>? warna,
-    Value<int?>? tercapaiPada,
-    Value<int>? dibuatPada,
-    Value<int>? diubahPada,
-    Value<int?>? dihapusPada,
+    Value<String>? name,
+    Value<int>? targetAmount,
+    Value<int?>? deadline,
+    Value<String>? icon,
+    Value<int>? color,
+    Value<int?>? achievedAt,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
     Value<int>? rowid,
   }) {
     return SavingGoalsCompanion(
       id: id ?? this.id,
-      nama: nama ?? this.nama,
-      targetNominal: targetNominal ?? this.targetNominal,
-      tenggat: tenggat ?? this.tenggat,
-      ikon: ikon ?? this.ikon,
-      warna: warna ?? this.warna,
-      tercapaiPada: tercapaiPada ?? this.tercapaiPada,
-      dibuatPada: dibuatPada ?? this.dibuatPada,
-      diubahPada: diubahPada ?? this.diubahPada,
-      dihapusPada: dihapusPada ?? this.dihapusPada,
+      name: name ?? this.name,
+      targetAmount: targetAmount ?? this.targetAmount,
+      deadline: deadline ?? this.deadline,
+      icon: icon ?? this.icon,
+      color: color ?? this.color,
+      achievedAt: achievedAt ?? this.achievedAt,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1836,32 +1820,32 @@ class SavingGoalsCompanion extends UpdateCompanion<SavingsGoal> {
     if (id.present) {
       map['id'] = Variable<String>(id.value);
     }
-    if (nama.present) {
-      map['nama'] = Variable<String>(nama.value);
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
     }
-    if (targetNominal.present) {
-      map['target_nominal'] = Variable<int>(targetNominal.value);
+    if (targetAmount.present) {
+      map['target_amount'] = Variable<int>(targetAmount.value);
     }
-    if (tenggat.present) {
-      map['tenggat'] = Variable<int>(tenggat.value);
+    if (deadline.present) {
+      map['deadline'] = Variable<int>(deadline.value);
     }
-    if (ikon.present) {
-      map['ikon'] = Variable<String>(ikon.value);
+    if (icon.present) {
+      map['icon'] = Variable<String>(icon.value);
     }
-    if (warna.present) {
-      map['warna'] = Variable<int>(warna.value);
+    if (color.present) {
+      map['color'] = Variable<int>(color.value);
     }
-    if (tercapaiPada.present) {
-      map['tercapai_pada'] = Variable<int>(tercapaiPada.value);
+    if (achievedAt.present) {
+      map['achieved_at'] = Variable<int>(achievedAt.value);
     }
-    if (dibuatPada.present) {
-      map['dibuat_pada'] = Variable<int>(dibuatPada.value);
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
     }
-    if (diubahPada.present) {
-      map['diubah_pada'] = Variable<int>(diubahPada.value);
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
     }
-    if (dihapusPada.present) {
-      map['dihapus_pada'] = Variable<int>(dihapusPada.value);
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -1873,15 +1857,15 @@ class SavingGoalsCompanion extends UpdateCompanion<SavingsGoal> {
   String toString() {
     return (StringBuffer('SavingGoalsCompanion(')
           ..write('id: $id, ')
-          ..write('nama: $nama, ')
-          ..write('targetNominal: $targetNominal, ')
-          ..write('tenggat: $tenggat, ')
-          ..write('ikon: $ikon, ')
-          ..write('warna: $warna, ')
-          ..write('tercapaiPada: $tercapaiPada, ')
-          ..write('dibuatPada: $dibuatPada, ')
-          ..write('diubahPada: $diubahPada, ')
-          ..write('dihapusPada: $dihapusPada, ')
+          ..write('name: $name, ')
+          ..write('targetAmount: $targetAmount, ')
+          ..write('deadline: $deadline, ')
+          ..write('icon: $icon, ')
+          ..write('color: $color, ')
+          ..write('achievedAt: $achievedAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1903,21 +1887,19 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _tipeMeta = const VerificationMeta('tipe');
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
   @override
-  late final GeneratedColumn<String> tipe = GeneratedColumn<String>(
-    'tipe',
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _nominalMeta = const VerificationMeta(
-    'nominal',
-  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
   @override
-  late final GeneratedColumn<int> nominal = GeneratedColumn<int>(
-    'nominal',
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
     aliasedName,
     false,
     type: DriftSqlType.int,
@@ -1963,12 +1945,10 @@ class $TransactionsTable extends Transactions
       'REFERENCES categories (id)',
     ),
   );
-  static const VerificationMeta _catatanMeta = const VerificationMeta(
-    'catatan',
-  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
   @override
-  late final GeneratedColumn<String> catatan = GeneratedColumn<String>(
-    'catatan',
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
     aliasedName,
     true,
     additionalChecks: GeneratedColumn.checkTextLength(
@@ -1978,55 +1958,55 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _terjadiPadaMeta = const VerificationMeta(
-    'terjadiPada',
+  static const VerificationMeta _occurredAtMeta = const VerificationMeta(
+    'occurredAt',
   );
   @override
-  late final GeneratedColumn<int> terjadiPada = GeneratedColumn<int>(
-    'terjadi_pada',
+  late final GeneratedColumn<int> occurredAt = GeneratedColumn<int>(
+    'occurred_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _sumberMeta = const VerificationMeta('sumber');
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
   @override
-  late final GeneratedColumn<String> sumber = GeneratedColumn<String>(
-    'sumber',
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
     defaultValue: const Constant(TransactionSource.manual),
   );
-  static const VerificationMeta _dibuatPadaMeta = const VerificationMeta(
-    'dibuatPada',
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
   );
   @override
-  late final GeneratedColumn<int> dibuatPada = GeneratedColumn<int>(
-    'dibuat_pada',
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _diubahPadaMeta = const VerificationMeta(
-    'diubahPada',
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
   );
   @override
-  late final GeneratedColumn<int> diubahPada = GeneratedColumn<int>(
-    'diubah_pada',
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _dihapusPadaMeta = const VerificationMeta(
-    'dihapusPada',
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
   );
   @override
-  late final GeneratedColumn<int> dihapusPada = GeneratedColumn<int>(
-    'dihapus_pada',
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
     aliasedName,
     true,
     type: DriftSqlType.int,
@@ -2035,17 +2015,17 @@ class $TransactionsTable extends Transactions
   @override
   List<GeneratedColumn> get $columns => [
     id,
-    tipe,
-    nominal,
+    type,
+    amount,
     walletId,
     goalId,
     categoryId,
-    catatan,
-    terjadiPada,
-    sumber,
-    dibuatPada,
-    diubahPada,
-    dihapusPada,
+    note,
+    occurredAt,
+    source,
+    createdAt,
+    updatedAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2064,21 +2044,21 @@ class $TransactionsTable extends Transactions
     } else if (isInserting) {
       context.missing(_idMeta);
     }
-    if (data.containsKey('tipe')) {
+    if (data.containsKey('type')) {
       context.handle(
-        _tipeMeta,
-        tipe.isAcceptableOrUnknown(data['tipe']!, _tipeMeta),
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
       );
     } else if (isInserting) {
-      context.missing(_tipeMeta);
+      context.missing(_typeMeta);
     }
-    if (data.containsKey('nominal')) {
+    if (data.containsKey('amount')) {
       context.handle(
-        _nominalMeta,
-        nominal.isAcceptableOrUnknown(data['nominal']!, _nominalMeta),
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
       );
     } else if (isInserting) {
-      context.missing(_nominalMeta);
+      context.missing(_amountMeta);
     }
     if (data.containsKey('wallet_id')) {
       context.handle(
@@ -2100,52 +2080,46 @@ class $TransactionsTable extends Transactions
     } else if (isInserting) {
       context.missing(_categoryIdMeta);
     }
-    if (data.containsKey('catatan')) {
+    if (data.containsKey('note')) {
       context.handle(
-        _catatanMeta,
-        catatan.isAcceptableOrUnknown(data['catatan']!, _catatanMeta),
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
-    if (data.containsKey('terjadi_pada')) {
+    if (data.containsKey('occurred_at')) {
       context.handle(
-        _terjadiPadaMeta,
-        terjadiPada.isAcceptableOrUnknown(
-          data['terjadi_pada']!,
-          _terjadiPadaMeta,
-        ),
+        _occurredAtMeta,
+        occurredAt.isAcceptableOrUnknown(data['occurred_at']!, _occurredAtMeta),
       );
     } else if (isInserting) {
-      context.missing(_terjadiPadaMeta);
+      context.missing(_occurredAtMeta);
     }
-    if (data.containsKey('sumber')) {
+    if (data.containsKey('source')) {
       context.handle(
-        _sumberMeta,
-        sumber.isAcceptableOrUnknown(data['sumber']!, _sumberMeta),
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
       );
     }
-    if (data.containsKey('dibuat_pada')) {
+    if (data.containsKey('created_at')) {
       context.handle(
-        _dibuatPadaMeta,
-        dibuatPada.isAcceptableOrUnknown(data['dibuat_pada']!, _dibuatPadaMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_dibuatPadaMeta);
-    }
-    if (data.containsKey('diubah_pada')) {
-      context.handle(
-        _diubahPadaMeta,
-        diubahPada.isAcceptableOrUnknown(data['diubah_pada']!, _diubahPadaMeta),
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
       );
     } else if (isInserting) {
-      context.missing(_diubahPadaMeta);
+      context.missing(_createdAtMeta);
     }
-    if (data.containsKey('dihapus_pada')) {
+    if (data.containsKey('updated_at')) {
       context.handle(
-        _dihapusPadaMeta,
-        dihapusPada.isAcceptableOrUnknown(
-          data['dihapus_pada']!,
-          _dihapusPadaMeta,
-        ),
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
     return context;
@@ -2161,13 +2135,13 @@ class $TransactionsTable extends Transactions
         DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
-      tipe: attachedDatabase.typeMapping.read(
+      type: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}tipe'],
+        data['${effectivePrefix}type'],
       )!,
-      nominal: attachedDatabase.typeMapping.read(
+      amount: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}nominal'],
+        data['${effectivePrefix}amount'],
       )!,
       walletId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -2181,29 +2155,29 @@ class $TransactionsTable extends Transactions
         DriftSqlType.string,
         data['${effectivePrefix}category_id'],
       )!,
-      catatan: attachedDatabase.typeMapping.read(
+      note: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}catatan'],
+        data['${effectivePrefix}note'],
       ),
-      terjadiPada: attachedDatabase.typeMapping.read(
+      occurredAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}terjadi_pada'],
+        data['${effectivePrefix}occurred_at'],
       )!,
-      sumber: attachedDatabase.typeMapping.read(
+      source: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}sumber'],
+        data['${effectivePrefix}source'],
       )!,
-      dibuatPada: attachedDatabase.typeMapping.read(
+      createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}dibuat_pada'],
+        data['${effectivePrefix}created_at'],
       )!,
-      diubahPada: attachedDatabase.typeMapping.read(
+      updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}diubah_pada'],
+        data['${effectivePrefix}updated_at'],
       )!,
-      dihapusPada: attachedDatabase.typeMapping.read(
+      deletedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}dihapus_pada'],
+        data['${effectivePrefix}deleted_at'],
       ),
     );
   }
@@ -2216,8 +2190,8 @@ class $TransactionsTable extends Transactions
 
 class Transaction extends DataClass implements Insertable<Transaction> {
   final String id;
-  final String tipe;
-  final int nominal;
+  final String type;
+  final int amount;
 
   /// Source of wallet funds. Empty if expenses are paid from savings.
   ///
@@ -2231,32 +2205,32 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   /// savings (e.g. holiday money used to buy tickets).
   final String? goalId;
   final String categoryId;
-  final String? catatan;
-  final int terjadiPada;
-  final String sumber;
-  final int dibuatPada;
-  final int diubahPada;
-  final int? dihapusPada;
+  final String? note;
+  final int occurredAt;
+  final String source;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
   const Transaction({
     required this.id,
-    required this.tipe,
-    required this.nominal,
+    required this.type,
+    required this.amount,
     this.walletId,
     this.goalId,
     required this.categoryId,
-    this.catatan,
-    required this.terjadiPada,
-    required this.sumber,
-    required this.dibuatPada,
-    required this.diubahPada,
-    this.dihapusPada,
+    this.note,
+    required this.occurredAt,
+    required this.source,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
-    map['tipe'] = Variable<String>(tipe);
-    map['nominal'] = Variable<int>(nominal);
+    map['type'] = Variable<String>(type);
+    map['amount'] = Variable<int>(amount);
     if (!nullToAbsent || walletId != null) {
       map['wallet_id'] = Variable<String>(walletId);
     }
@@ -2264,15 +2238,15 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       map['goal_id'] = Variable<String>(goalId);
     }
     map['category_id'] = Variable<String>(categoryId);
-    if (!nullToAbsent || catatan != null) {
-      map['catatan'] = Variable<String>(catatan);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
     }
-    map['terjadi_pada'] = Variable<int>(terjadiPada);
-    map['sumber'] = Variable<String>(sumber);
-    map['dibuat_pada'] = Variable<int>(dibuatPada);
-    map['diubah_pada'] = Variable<int>(diubahPada);
-    if (!nullToAbsent || dihapusPada != null) {
-      map['dihapus_pada'] = Variable<int>(dihapusPada);
+    map['occurred_at'] = Variable<int>(occurredAt);
+    map['source'] = Variable<String>(source);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
     }
     return map;
   }
@@ -2280,8 +2254,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   TransactionsCompanion toCompanion(bool nullToAbsent) {
     return TransactionsCompanion(
       id: Value(id),
-      tipe: Value(tipe),
-      nominal: Value(nominal),
+      type: Value(type),
+      amount: Value(amount),
       walletId: walletId == null && nullToAbsent
           ? const Value.absent()
           : Value(walletId),
@@ -2289,16 +2263,14 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           ? const Value.absent()
           : Value(goalId),
       categoryId: Value(categoryId),
-      catatan: catatan == null && nullToAbsent
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      occurredAt: Value(occurredAt),
+      source: Value(source),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
-          : Value(catatan),
-      terjadiPada: Value(terjadiPada),
-      sumber: Value(sumber),
-      dibuatPada: Value(dibuatPada),
-      diubahPada: Value(diubahPada),
-      dihapusPada: dihapusPada == null && nullToAbsent
-          ? const Value.absent()
-          : Value(dihapusPada),
+          : Value(deletedAt),
     );
   }
 
@@ -2309,17 +2281,17 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Transaction(
       id: serializer.fromJson<String>(json['id']),
-      tipe: serializer.fromJson<String>(json['tipe']),
-      nominal: serializer.fromJson<int>(json['nominal']),
+      type: serializer.fromJson<String>(json['type']),
+      amount: serializer.fromJson<int>(json['amount']),
       walletId: serializer.fromJson<String?>(json['walletId']),
       goalId: serializer.fromJson<String?>(json['goalId']),
       categoryId: serializer.fromJson<String>(json['categoryId']),
-      catatan: serializer.fromJson<String?>(json['catatan']),
-      terjadiPada: serializer.fromJson<int>(json['terjadiPada']),
-      sumber: serializer.fromJson<String>(json['sumber']),
-      dibuatPada: serializer.fromJson<int>(json['dibuatPada']),
-      diubahPada: serializer.fromJson<int>(json['diubahPada']),
-      dihapusPada: serializer.fromJson<int?>(json['dihapusPada']),
+      note: serializer.fromJson<String?>(json['note']),
+      occurredAt: serializer.fromJson<int>(json['occurredAt']),
+      source: serializer.fromJson<String>(json['source']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
     );
   }
   @override
@@ -2327,71 +2299,65 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
-      'tipe': serializer.toJson<String>(tipe),
-      'nominal': serializer.toJson<int>(nominal),
+      'type': serializer.toJson<String>(type),
+      'amount': serializer.toJson<int>(amount),
       'walletId': serializer.toJson<String?>(walletId),
       'goalId': serializer.toJson<String?>(goalId),
       'categoryId': serializer.toJson<String>(categoryId),
-      'catatan': serializer.toJson<String?>(catatan),
-      'terjadiPada': serializer.toJson<int>(terjadiPada),
-      'sumber': serializer.toJson<String>(sumber),
-      'dibuatPada': serializer.toJson<int>(dibuatPada),
-      'diubahPada': serializer.toJson<int>(diubahPada),
-      'dihapusPada': serializer.toJson<int?>(dihapusPada),
+      'note': serializer.toJson<String?>(note),
+      'occurredAt': serializer.toJson<int>(occurredAt),
+      'source': serializer.toJson<String>(source),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
     };
   }
 
   Transaction copyWith({
     String? id,
-    String? tipe,
-    int? nominal,
+    String? type,
+    int? amount,
     Value<String?> walletId = const Value.absent(),
     Value<String?> goalId = const Value.absent(),
     String? categoryId,
-    Value<String?> catatan = const Value.absent(),
-    int? terjadiPada,
-    String? sumber,
-    int? dibuatPada,
-    int? diubahPada,
-    Value<int?> dihapusPada = const Value.absent(),
+    Value<String?> note = const Value.absent(),
+    int? occurredAt,
+    String? source,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
   }) => Transaction(
     id: id ?? this.id,
-    tipe: tipe ?? this.tipe,
-    nominal: nominal ?? this.nominal,
+    type: type ?? this.type,
+    amount: amount ?? this.amount,
     walletId: walletId.present ? walletId.value : this.walletId,
     goalId: goalId.present ? goalId.value : this.goalId,
     categoryId: categoryId ?? this.categoryId,
-    catatan: catatan.present ? catatan.value : this.catatan,
-    terjadiPada: terjadiPada ?? this.terjadiPada,
-    sumber: sumber ?? this.sumber,
-    dibuatPada: dibuatPada ?? this.dibuatPada,
-    diubahPada: diubahPada ?? this.diubahPada,
-    dihapusPada: dihapusPada.present ? dihapusPada.value : this.dihapusPada,
+    note: note.present ? note.value : this.note,
+    occurredAt: occurredAt ?? this.occurredAt,
+    source: source ?? this.source,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   Transaction copyWithCompanion(TransactionsCompanion data) {
     return Transaction(
       id: data.id.present ? data.id.value : this.id,
-      tipe: data.tipe.present ? data.tipe.value : this.tipe,
-      nominal: data.nominal.present ? data.nominal.value : this.nominal,
+      type: data.type.present ? data.type.value : this.type,
+      amount: data.amount.present ? data.amount.value : this.amount,
       walletId: data.walletId.present ? data.walletId.value : this.walletId,
       goalId: data.goalId.present ? data.goalId.value : this.goalId,
       categoryId: data.categoryId.present
           ? data.categoryId.value
           : this.categoryId,
-      catatan: data.catatan.present ? data.catatan.value : this.catatan,
-      terjadiPada: data.terjadiPada.present
-          ? data.terjadiPada.value
-          : this.terjadiPada,
-      sumber: data.sumber.present ? data.sumber.value : this.sumber,
-      dibuatPada: data.dibuatPada.present
-          ? data.dibuatPada.value
-          : this.dibuatPada,
-      diubahPada: data.diubahPada.present
-          ? data.diubahPada.value
-          : this.diubahPada,
-      dihapusPada: data.dihapusPada.present
-          ? data.dihapusPada.value
-          : this.dihapusPada,
+      note: data.note.present ? data.note.value : this.note,
+      occurredAt: data.occurredAt.present
+          ? data.occurredAt.value
+          : this.occurredAt,
+      source: data.source.present ? data.source.value : this.source,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -2399,17 +2365,17 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   String toString() {
     return (StringBuffer('Transaction(')
           ..write('id: $id, ')
-          ..write('tipe: $tipe, ')
-          ..write('nominal: $nominal, ')
+          ..write('type: $type, ')
+          ..write('amount: $amount, ')
           ..write('walletId: $walletId, ')
           ..write('goalId: $goalId, ')
           ..write('categoryId: $categoryId, ')
-          ..write('catatan: $catatan, ')
-          ..write('terjadiPada: $terjadiPada, ')
-          ..write('sumber: $sumber, ')
-          ..write('dibuatPada: $dibuatPada, ')
-          ..write('diubahPada: $diubahPada, ')
-          ..write('dihapusPada: $dihapusPada')
+          ..write('note: $note, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('source: $source, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -2417,146 +2383,146 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   @override
   int get hashCode => Object.hash(
     id,
-    tipe,
-    nominal,
+    type,
+    amount,
     walletId,
     goalId,
     categoryId,
-    catatan,
-    terjadiPada,
-    sumber,
-    dibuatPada,
-    diubahPada,
-    dihapusPada,
+    note,
+    occurredAt,
+    source,
+    createdAt,
+    updatedAt,
+    deletedAt,
   );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Transaction &&
           other.id == this.id &&
-          other.tipe == this.tipe &&
-          other.nominal == this.nominal &&
+          other.type == this.type &&
+          other.amount == this.amount &&
           other.walletId == this.walletId &&
           other.goalId == this.goalId &&
           other.categoryId == this.categoryId &&
-          other.catatan == this.catatan &&
-          other.terjadiPada == this.terjadiPada &&
-          other.sumber == this.sumber &&
-          other.dibuatPada == this.dibuatPada &&
-          other.diubahPada == this.diubahPada &&
-          other.dihapusPada == this.dihapusPada);
+          other.note == this.note &&
+          other.occurredAt == this.occurredAt &&
+          other.source == this.source &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class TransactionsCompanion extends UpdateCompanion<Transaction> {
   final Value<String> id;
-  final Value<String> tipe;
-  final Value<int> nominal;
+  final Value<String> type;
+  final Value<int> amount;
   final Value<String?> walletId;
   final Value<String?> goalId;
   final Value<String> categoryId;
-  final Value<String?> catatan;
-  final Value<int> terjadiPada;
-  final Value<String> sumber;
-  final Value<int> dibuatPada;
-  final Value<int> diubahPada;
-  final Value<int?> dihapusPada;
+  final Value<String?> note;
+  final Value<int> occurredAt;
+  final Value<String> source;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
   final Value<int> rowid;
   const TransactionsCompanion({
     this.id = const Value.absent(),
-    this.tipe = const Value.absent(),
-    this.nominal = const Value.absent(),
+    this.type = const Value.absent(),
+    this.amount = const Value.absent(),
     this.walletId = const Value.absent(),
     this.goalId = const Value.absent(),
     this.categoryId = const Value.absent(),
-    this.catatan = const Value.absent(),
-    this.terjadiPada = const Value.absent(),
-    this.sumber = const Value.absent(),
-    this.dibuatPada = const Value.absent(),
-    this.diubahPada = const Value.absent(),
-    this.dihapusPada = const Value.absent(),
+    this.note = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+    this.source = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TransactionsCompanion.insert({
     required String id,
-    required String tipe,
-    required int nominal,
+    required String type,
+    required int amount,
     this.walletId = const Value.absent(),
     this.goalId = const Value.absent(),
     required String categoryId,
-    this.catatan = const Value.absent(),
-    required int terjadiPada,
-    this.sumber = const Value.absent(),
-    required int dibuatPada,
-    required int diubahPada,
-    this.dihapusPada = const Value.absent(),
+    this.note = const Value.absent(),
+    required int occurredAt,
+    this.source = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
-       tipe = Value(tipe),
-       nominal = Value(nominal),
+       type = Value(type),
+       amount = Value(amount),
        categoryId = Value(categoryId),
-       terjadiPada = Value(terjadiPada),
-       dibuatPada = Value(dibuatPada),
-       diubahPada = Value(diubahPada);
+       occurredAt = Value(occurredAt),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
   static Insertable<Transaction> custom({
     Expression<String>? id,
-    Expression<String>? tipe,
-    Expression<int>? nominal,
+    Expression<String>? type,
+    Expression<int>? amount,
     Expression<String>? walletId,
     Expression<String>? goalId,
     Expression<String>? categoryId,
-    Expression<String>? catatan,
-    Expression<int>? terjadiPada,
-    Expression<String>? sumber,
-    Expression<int>? dibuatPada,
-    Expression<int>? diubahPada,
-    Expression<int>? dihapusPada,
+    Expression<String>? note,
+    Expression<int>? occurredAt,
+    Expression<String>? source,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
-      if (tipe != null) 'tipe': tipe,
-      if (nominal != null) 'nominal': nominal,
+      if (type != null) 'type': type,
+      if (amount != null) 'amount': amount,
       if (walletId != null) 'wallet_id': walletId,
       if (goalId != null) 'goal_id': goalId,
       if (categoryId != null) 'category_id': categoryId,
-      if (catatan != null) 'catatan': catatan,
-      if (terjadiPada != null) 'terjadi_pada': terjadiPada,
-      if (sumber != null) 'sumber': sumber,
-      if (dibuatPada != null) 'dibuat_pada': dibuatPada,
-      if (diubahPada != null) 'diubah_pada': diubahPada,
-      if (dihapusPada != null) 'dihapus_pada': dihapusPada,
+      if (note != null) 'note': note,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+      if (source != null) 'source': source,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
   TransactionsCompanion copyWith({
     Value<String>? id,
-    Value<String>? tipe,
-    Value<int>? nominal,
+    Value<String>? type,
+    Value<int>? amount,
     Value<String?>? walletId,
     Value<String?>? goalId,
     Value<String>? categoryId,
-    Value<String?>? catatan,
-    Value<int>? terjadiPada,
-    Value<String>? sumber,
-    Value<int>? dibuatPada,
-    Value<int>? diubahPada,
-    Value<int?>? dihapusPada,
+    Value<String?>? note,
+    Value<int>? occurredAt,
+    Value<String>? source,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
     Value<int>? rowid,
   }) {
     return TransactionsCompanion(
       id: id ?? this.id,
-      tipe: tipe ?? this.tipe,
-      nominal: nominal ?? this.nominal,
+      type: type ?? this.type,
+      amount: amount ?? this.amount,
       walletId: walletId ?? this.walletId,
       goalId: goalId ?? this.goalId,
       categoryId: categoryId ?? this.categoryId,
-      catatan: catatan ?? this.catatan,
-      terjadiPada: terjadiPada ?? this.terjadiPada,
-      sumber: sumber ?? this.sumber,
-      dibuatPada: dibuatPada ?? this.dibuatPada,
-      diubahPada: diubahPada ?? this.diubahPada,
-      dihapusPada: dihapusPada ?? this.dihapusPada,
+      note: note ?? this.note,
+      occurredAt: occurredAt ?? this.occurredAt,
+      source: source ?? this.source,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2567,11 +2533,11 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     if (id.present) {
       map['id'] = Variable<String>(id.value);
     }
-    if (tipe.present) {
-      map['tipe'] = Variable<String>(tipe.value);
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
     }
-    if (nominal.present) {
-      map['nominal'] = Variable<int>(nominal.value);
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
     }
     if (walletId.present) {
       map['wallet_id'] = Variable<String>(walletId.value);
@@ -2582,23 +2548,23 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     if (categoryId.present) {
       map['category_id'] = Variable<String>(categoryId.value);
     }
-    if (catatan.present) {
-      map['catatan'] = Variable<String>(catatan.value);
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
     }
-    if (terjadiPada.present) {
-      map['terjadi_pada'] = Variable<int>(terjadiPada.value);
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<int>(occurredAt.value);
     }
-    if (sumber.present) {
-      map['sumber'] = Variable<String>(sumber.value);
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
     }
-    if (dibuatPada.present) {
-      map['dibuat_pada'] = Variable<int>(dibuatPada.value);
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
     }
-    if (diubahPada.present) {
-      map['diubah_pada'] = Variable<int>(diubahPada.value);
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
     }
-    if (dihapusPada.present) {
-      map['dihapus_pada'] = Variable<int>(dihapusPada.value);
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -2610,17 +2576,17 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
   String toString() {
     return (StringBuffer('TransactionsCompanion(')
           ..write('id: $id, ')
-          ..write('tipe: $tipe, ')
-          ..write('nominal: $nominal, ')
+          ..write('type: $type, ')
+          ..write('amount: $amount, ')
           ..write('walletId: $walletId, ')
           ..write('goalId: $goalId, ')
           ..write('categoryId: $categoryId, ')
-          ..write('catatan: $catatan, ')
-          ..write('terjadiPada: $terjadiPada, ')
-          ..write('sumber: $sumber, ')
-          ..write('dibuatPada: $dibuatPada, ')
-          ..write('diubahPada: $diubahPada, ')
-          ..write('dihapusPada: $dihapusPada, ')
+          ..write('note: $note, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('source: $source, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2642,12 +2608,12 @@ class $TransfersTable extends Transfers
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _dariWalletIdMeta = const VerificationMeta(
-    'dariWalletId',
+  static const VerificationMeta _fromWalletIdMeta = const VerificationMeta(
+    'fromWalletId',
   );
   @override
-  late final GeneratedColumn<String> dariWalletId = GeneratedColumn<String>(
-    'dari_wallet_id',
+  late final GeneratedColumn<String> fromWalletId = GeneratedColumn<String>(
+    'from_wallet_id',
     aliasedName,
     false,
     type: DriftSqlType.string,
@@ -2656,12 +2622,12 @@ class $TransfersTable extends Transfers
       'REFERENCES wallets (id)',
     ),
   );
-  static const VerificationMeta _keWalletIdMeta = const VerificationMeta(
-    'keWalletId',
+  static const VerificationMeta _toWalletIdMeta = const VerificationMeta(
+    'toWalletId',
   );
   @override
-  late final GeneratedColumn<String> keWalletId = GeneratedColumn<String>(
-    'ke_wallet_id',
+  late final GeneratedColumn<String> toWalletId = GeneratedColumn<String>(
+    'to_wallet_id',
     aliasedName,
     false,
     type: DriftSqlType.string,
@@ -2670,23 +2636,19 @@ class $TransfersTable extends Transfers
       'REFERENCES wallets (id)',
     ),
   );
-  static const VerificationMeta _nominalMeta = const VerificationMeta(
-    'nominal',
-  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
   @override
-  late final GeneratedColumn<int> nominal = GeneratedColumn<int>(
-    'nominal',
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _catatanMeta = const VerificationMeta(
-    'catatan',
-  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
   @override
-  late final GeneratedColumn<String> catatan = GeneratedColumn<String>(
-    'catatan',
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
     aliasedName,
     true,
     additionalChecks: GeneratedColumn.checkTextLength(
@@ -2696,45 +2658,45 @@ class $TransfersTable extends Transfers
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _terjadiPadaMeta = const VerificationMeta(
-    'terjadiPada',
+  static const VerificationMeta _occurredAtMeta = const VerificationMeta(
+    'occurredAt',
   );
   @override
-  late final GeneratedColumn<int> terjadiPada = GeneratedColumn<int>(
-    'terjadi_pada',
+  late final GeneratedColumn<int> occurredAt = GeneratedColumn<int>(
+    'occurred_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _dibuatPadaMeta = const VerificationMeta(
-    'dibuatPada',
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
   );
   @override
-  late final GeneratedColumn<int> dibuatPada = GeneratedColumn<int>(
-    'dibuat_pada',
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _diubahPadaMeta = const VerificationMeta(
-    'diubahPada',
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
   );
   @override
-  late final GeneratedColumn<int> diubahPada = GeneratedColumn<int>(
-    'diubah_pada',
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _dihapusPadaMeta = const VerificationMeta(
-    'dihapusPada',
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
   );
   @override
-  late final GeneratedColumn<int> dihapusPada = GeneratedColumn<int>(
-    'dihapus_pada',
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
     aliasedName,
     true,
     type: DriftSqlType.int,
@@ -2743,14 +2705,14 @@ class $TransfersTable extends Transfers
   @override
   List<GeneratedColumn> get $columns => [
     id,
-    dariWalletId,
-    keWalletId,
-    nominal,
-    catatan,
-    terjadiPada,
-    dibuatPada,
-    diubahPada,
-    dihapusPada,
+    fromWalletId,
+    toWalletId,
+    amount,
+    note,
+    occurredAt,
+    createdAt,
+    updatedAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2769,76 +2731,70 @@ class $TransfersTable extends Transfers
     } else if (isInserting) {
       context.missing(_idMeta);
     }
-    if (data.containsKey('dari_wallet_id')) {
+    if (data.containsKey('from_wallet_id')) {
       context.handle(
-        _dariWalletIdMeta,
-        dariWalletId.isAcceptableOrUnknown(
-          data['dari_wallet_id']!,
-          _dariWalletIdMeta,
+        _fromWalletIdMeta,
+        fromWalletId.isAcceptableOrUnknown(
+          data['from_wallet_id']!,
+          _fromWalletIdMeta,
         ),
       );
     } else if (isInserting) {
-      context.missing(_dariWalletIdMeta);
+      context.missing(_fromWalletIdMeta);
     }
-    if (data.containsKey('ke_wallet_id')) {
+    if (data.containsKey('to_wallet_id')) {
       context.handle(
-        _keWalletIdMeta,
-        keWalletId.isAcceptableOrUnknown(
-          data['ke_wallet_id']!,
-          _keWalletIdMeta,
+        _toWalletIdMeta,
+        toWalletId.isAcceptableOrUnknown(
+          data['to_wallet_id']!,
+          _toWalletIdMeta,
         ),
       );
     } else if (isInserting) {
-      context.missing(_keWalletIdMeta);
+      context.missing(_toWalletIdMeta);
     }
-    if (data.containsKey('nominal')) {
+    if (data.containsKey('amount')) {
       context.handle(
-        _nominalMeta,
-        nominal.isAcceptableOrUnknown(data['nominal']!, _nominalMeta),
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
       );
     } else if (isInserting) {
-      context.missing(_nominalMeta);
+      context.missing(_amountMeta);
     }
-    if (data.containsKey('catatan')) {
+    if (data.containsKey('note')) {
       context.handle(
-        _catatanMeta,
-        catatan.isAcceptableOrUnknown(data['catatan']!, _catatanMeta),
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
-    if (data.containsKey('terjadi_pada')) {
+    if (data.containsKey('occurred_at')) {
       context.handle(
-        _terjadiPadaMeta,
-        terjadiPada.isAcceptableOrUnknown(
-          data['terjadi_pada']!,
-          _terjadiPadaMeta,
-        ),
+        _occurredAtMeta,
+        occurredAt.isAcceptableOrUnknown(data['occurred_at']!, _occurredAtMeta),
       );
     } else if (isInserting) {
-      context.missing(_terjadiPadaMeta);
+      context.missing(_occurredAtMeta);
     }
-    if (data.containsKey('dibuat_pada')) {
+    if (data.containsKey('created_at')) {
       context.handle(
-        _dibuatPadaMeta,
-        dibuatPada.isAcceptableOrUnknown(data['dibuat_pada']!, _dibuatPadaMeta),
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
       );
     } else if (isInserting) {
-      context.missing(_dibuatPadaMeta);
+      context.missing(_createdAtMeta);
     }
-    if (data.containsKey('diubah_pada')) {
+    if (data.containsKey('updated_at')) {
       context.handle(
-        _diubahPadaMeta,
-        diubahPada.isAcceptableOrUnknown(data['diubah_pada']!, _diubahPadaMeta),
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
       );
     } else if (isInserting) {
-      context.missing(_diubahPadaMeta);
+      context.missing(_updatedAtMeta);
     }
-    if (data.containsKey('dihapus_pada')) {
+    if (data.containsKey('deleted_at')) {
       context.handle(
-        _dihapusPadaMeta,
-        dihapusPada.isAcceptableOrUnknown(
-          data['dihapus_pada']!,
-          _dihapusPadaMeta,
-        ),
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
     return context;
@@ -2854,37 +2810,37 @@ class $TransfersTable extends Transfers
         DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
-      dariWalletId: attachedDatabase.typeMapping.read(
+      fromWalletId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}dari_wallet_id'],
+        data['${effectivePrefix}from_wallet_id'],
       )!,
-      keWalletId: attachedDatabase.typeMapping.read(
+      toWalletId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}ke_wallet_id'],
+        data['${effectivePrefix}to_wallet_id'],
       )!,
-      nominal: attachedDatabase.typeMapping.read(
+      amount: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}nominal'],
+        data['${effectivePrefix}amount'],
       )!,
-      catatan: attachedDatabase.typeMapping.read(
+      note: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}catatan'],
+        data['${effectivePrefix}note'],
       ),
-      terjadiPada: attachedDatabase.typeMapping.read(
+      occurredAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}terjadi_pada'],
+        data['${effectivePrefix}occurred_at'],
       )!,
-      dibuatPada: attachedDatabase.typeMapping.read(
+      createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}dibuat_pada'],
+        data['${effectivePrefix}created_at'],
       )!,
-      diubahPada: attachedDatabase.typeMapping.read(
+      updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}diubah_pada'],
+        data['${effectivePrefix}updated_at'],
       )!,
-      dihapusPada: attachedDatabase.typeMapping.read(
+      deletedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}dihapus_pada'],
+        data['${effectivePrefix}deleted_at'],
       ),
     );
   }
@@ -2900,40 +2856,40 @@ class Transfer extends DataClass implements Insertable<Transfer> {
 
   /// Reference names are differentiated so that drift does not result in two relations
   /// the same name to the table `wallets`.
-  final String dariWalletId;
-  final String keWalletId;
-  final int nominal;
-  final String? catatan;
-  final int terjadiPada;
-  final int dibuatPada;
-  final int diubahPada;
-  final int? dihapusPada;
+  final String fromWalletId;
+  final String toWalletId;
+  final int amount;
+  final String? note;
+  final int occurredAt;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
   const Transfer({
     required this.id,
-    required this.dariWalletId,
-    required this.keWalletId,
-    required this.nominal,
-    this.catatan,
-    required this.terjadiPada,
-    required this.dibuatPada,
-    required this.diubahPada,
-    this.dihapusPada,
+    required this.fromWalletId,
+    required this.toWalletId,
+    required this.amount,
+    this.note,
+    required this.occurredAt,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
-    map['dari_wallet_id'] = Variable<String>(dariWalletId);
-    map['ke_wallet_id'] = Variable<String>(keWalletId);
-    map['nominal'] = Variable<int>(nominal);
-    if (!nullToAbsent || catatan != null) {
-      map['catatan'] = Variable<String>(catatan);
+    map['from_wallet_id'] = Variable<String>(fromWalletId);
+    map['to_wallet_id'] = Variable<String>(toWalletId);
+    map['amount'] = Variable<int>(amount);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
     }
-    map['terjadi_pada'] = Variable<int>(terjadiPada);
-    map['dibuat_pada'] = Variable<int>(dibuatPada);
-    map['diubah_pada'] = Variable<int>(diubahPada);
-    if (!nullToAbsent || dihapusPada != null) {
-      map['dihapus_pada'] = Variable<int>(dihapusPada);
+    map['occurred_at'] = Variable<int>(occurredAt);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
     }
     return map;
   }
@@ -2941,18 +2897,16 @@ class Transfer extends DataClass implements Insertable<Transfer> {
   TransfersCompanion toCompanion(bool nullToAbsent) {
     return TransfersCompanion(
       id: Value(id),
-      dariWalletId: Value(dariWalletId),
-      keWalletId: Value(keWalletId),
-      nominal: Value(nominal),
-      catatan: catatan == null && nullToAbsent
+      fromWalletId: Value(fromWalletId),
+      toWalletId: Value(toWalletId),
+      amount: Value(amount),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      occurredAt: Value(occurredAt),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
-          : Value(catatan),
-      terjadiPada: Value(terjadiPada),
-      dibuatPada: Value(dibuatPada),
-      diubahPada: Value(diubahPada),
-      dihapusPada: dihapusPada == null && nullToAbsent
-          ? const Value.absent()
-          : Value(dihapusPada),
+          : Value(deletedAt),
     );
   }
 
@@ -2963,14 +2917,14 @@ class Transfer extends DataClass implements Insertable<Transfer> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Transfer(
       id: serializer.fromJson<String>(json['id']),
-      dariWalletId: serializer.fromJson<String>(json['dariWalletId']),
-      keWalletId: serializer.fromJson<String>(json['keWalletId']),
-      nominal: serializer.fromJson<int>(json['nominal']),
-      catatan: serializer.fromJson<String?>(json['catatan']),
-      terjadiPada: serializer.fromJson<int>(json['terjadiPada']),
-      dibuatPada: serializer.fromJson<int>(json['dibuatPada']),
-      diubahPada: serializer.fromJson<int>(json['diubahPada']),
-      dihapusPada: serializer.fromJson<int?>(json['dihapusPada']),
+      fromWalletId: serializer.fromJson<String>(json['fromWalletId']),
+      toWalletId: serializer.fromJson<String>(json['toWalletId']),
+      amount: serializer.fromJson<int>(json['amount']),
+      note: serializer.fromJson<String?>(json['note']),
+      occurredAt: serializer.fromJson<int>(json['occurredAt']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
     );
   }
   @override
@@ -2978,61 +2932,55 @@ class Transfer extends DataClass implements Insertable<Transfer> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
-      'dariWalletId': serializer.toJson<String>(dariWalletId),
-      'keWalletId': serializer.toJson<String>(keWalletId),
-      'nominal': serializer.toJson<int>(nominal),
-      'catatan': serializer.toJson<String?>(catatan),
-      'terjadiPada': serializer.toJson<int>(terjadiPada),
-      'dibuatPada': serializer.toJson<int>(dibuatPada),
-      'diubahPada': serializer.toJson<int>(diubahPada),
-      'dihapusPada': serializer.toJson<int?>(dihapusPada),
+      'fromWalletId': serializer.toJson<String>(fromWalletId),
+      'toWalletId': serializer.toJson<String>(toWalletId),
+      'amount': serializer.toJson<int>(amount),
+      'note': serializer.toJson<String?>(note),
+      'occurredAt': serializer.toJson<int>(occurredAt),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
     };
   }
 
   Transfer copyWith({
     String? id,
-    String? dariWalletId,
-    String? keWalletId,
-    int? nominal,
-    Value<String?> catatan = const Value.absent(),
-    int? terjadiPada,
-    int? dibuatPada,
-    int? diubahPada,
-    Value<int?> dihapusPada = const Value.absent(),
+    String? fromWalletId,
+    String? toWalletId,
+    int? amount,
+    Value<String?> note = const Value.absent(),
+    int? occurredAt,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
   }) => Transfer(
     id: id ?? this.id,
-    dariWalletId: dariWalletId ?? this.dariWalletId,
-    keWalletId: keWalletId ?? this.keWalletId,
-    nominal: nominal ?? this.nominal,
-    catatan: catatan.present ? catatan.value : this.catatan,
-    terjadiPada: terjadiPada ?? this.terjadiPada,
-    dibuatPada: dibuatPada ?? this.dibuatPada,
-    diubahPada: diubahPada ?? this.diubahPada,
-    dihapusPada: dihapusPada.present ? dihapusPada.value : this.dihapusPada,
+    fromWalletId: fromWalletId ?? this.fromWalletId,
+    toWalletId: toWalletId ?? this.toWalletId,
+    amount: amount ?? this.amount,
+    note: note.present ? note.value : this.note,
+    occurredAt: occurredAt ?? this.occurredAt,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   Transfer copyWithCompanion(TransfersCompanion data) {
     return Transfer(
       id: data.id.present ? data.id.value : this.id,
-      dariWalletId: data.dariWalletId.present
-          ? data.dariWalletId.value
-          : this.dariWalletId,
-      keWalletId: data.keWalletId.present
-          ? data.keWalletId.value
-          : this.keWalletId,
-      nominal: data.nominal.present ? data.nominal.value : this.nominal,
-      catatan: data.catatan.present ? data.catatan.value : this.catatan,
-      terjadiPada: data.terjadiPada.present
-          ? data.terjadiPada.value
-          : this.terjadiPada,
-      dibuatPada: data.dibuatPada.present
-          ? data.dibuatPada.value
-          : this.dibuatPada,
-      diubahPada: data.diubahPada.present
-          ? data.diubahPada.value
-          : this.diubahPada,
-      dihapusPada: data.dihapusPada.present
-          ? data.dihapusPada.value
-          : this.dihapusPada,
+      fromWalletId: data.fromWalletId.present
+          ? data.fromWalletId.value
+          : this.fromWalletId,
+      toWalletId: data.toWalletId.present
+          ? data.toWalletId.value
+          : this.toWalletId,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      note: data.note.present ? data.note.value : this.note,
+      occurredAt: data.occurredAt.present
+          ? data.occurredAt.value
+          : this.occurredAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -3040,14 +2988,14 @@ class Transfer extends DataClass implements Insertable<Transfer> {
   String toString() {
     return (StringBuffer('Transfer(')
           ..write('id: $id, ')
-          ..write('dariWalletId: $dariWalletId, ')
-          ..write('keWalletId: $keWalletId, ')
-          ..write('nominal: $nominal, ')
-          ..write('catatan: $catatan, ')
-          ..write('terjadiPada: $terjadiPada, ')
-          ..write('dibuatPada: $dibuatPada, ')
-          ..write('diubahPada: $diubahPada, ')
-          ..write('dihapusPada: $dihapusPada')
+          ..write('fromWalletId: $fromWalletId, ')
+          ..write('toWalletId: $toWalletId, ')
+          ..write('amount: $amount, ')
+          ..write('note: $note, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -3055,119 +3003,119 @@ class Transfer extends DataClass implements Insertable<Transfer> {
   @override
   int get hashCode => Object.hash(
     id,
-    dariWalletId,
-    keWalletId,
-    nominal,
-    catatan,
-    terjadiPada,
-    dibuatPada,
-    diubahPada,
-    dihapusPada,
+    fromWalletId,
+    toWalletId,
+    amount,
+    note,
+    occurredAt,
+    createdAt,
+    updatedAt,
+    deletedAt,
   );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Transfer &&
           other.id == this.id &&
-          other.dariWalletId == this.dariWalletId &&
-          other.keWalletId == this.keWalletId &&
-          other.nominal == this.nominal &&
-          other.catatan == this.catatan &&
-          other.terjadiPada == this.terjadiPada &&
-          other.dibuatPada == this.dibuatPada &&
-          other.diubahPada == this.diubahPada &&
-          other.dihapusPada == this.dihapusPada);
+          other.fromWalletId == this.fromWalletId &&
+          other.toWalletId == this.toWalletId &&
+          other.amount == this.amount &&
+          other.note == this.note &&
+          other.occurredAt == this.occurredAt &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class TransfersCompanion extends UpdateCompanion<Transfer> {
   final Value<String> id;
-  final Value<String> dariWalletId;
-  final Value<String> keWalletId;
-  final Value<int> nominal;
-  final Value<String?> catatan;
-  final Value<int> terjadiPada;
-  final Value<int> dibuatPada;
-  final Value<int> diubahPada;
-  final Value<int?> dihapusPada;
+  final Value<String> fromWalletId;
+  final Value<String> toWalletId;
+  final Value<int> amount;
+  final Value<String?> note;
+  final Value<int> occurredAt;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
   final Value<int> rowid;
   const TransfersCompanion({
     this.id = const Value.absent(),
-    this.dariWalletId = const Value.absent(),
-    this.keWalletId = const Value.absent(),
-    this.nominal = const Value.absent(),
-    this.catatan = const Value.absent(),
-    this.terjadiPada = const Value.absent(),
-    this.dibuatPada = const Value.absent(),
-    this.diubahPada = const Value.absent(),
-    this.dihapusPada = const Value.absent(),
+    this.fromWalletId = const Value.absent(),
+    this.toWalletId = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.note = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TransfersCompanion.insert({
     required String id,
-    required String dariWalletId,
-    required String keWalletId,
-    required int nominal,
-    this.catatan = const Value.absent(),
-    required int terjadiPada,
-    required int dibuatPada,
-    required int diubahPada,
-    this.dihapusPada = const Value.absent(),
+    required String fromWalletId,
+    required String toWalletId,
+    required int amount,
+    this.note = const Value.absent(),
+    required int occurredAt,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
-       dariWalletId = Value(dariWalletId),
-       keWalletId = Value(keWalletId),
-       nominal = Value(nominal),
-       terjadiPada = Value(terjadiPada),
-       dibuatPada = Value(dibuatPada),
-       diubahPada = Value(diubahPada);
+       fromWalletId = Value(fromWalletId),
+       toWalletId = Value(toWalletId),
+       amount = Value(amount),
+       occurredAt = Value(occurredAt),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
   static Insertable<Transfer> custom({
     Expression<String>? id,
-    Expression<String>? dariWalletId,
-    Expression<String>? keWalletId,
-    Expression<int>? nominal,
-    Expression<String>? catatan,
-    Expression<int>? terjadiPada,
-    Expression<int>? dibuatPada,
-    Expression<int>? diubahPada,
-    Expression<int>? dihapusPada,
+    Expression<String>? fromWalletId,
+    Expression<String>? toWalletId,
+    Expression<int>? amount,
+    Expression<String>? note,
+    Expression<int>? occurredAt,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
-      if (dariWalletId != null) 'dari_wallet_id': dariWalletId,
-      if (keWalletId != null) 'ke_wallet_id': keWalletId,
-      if (nominal != null) 'nominal': nominal,
-      if (catatan != null) 'catatan': catatan,
-      if (terjadiPada != null) 'terjadi_pada': terjadiPada,
-      if (dibuatPada != null) 'dibuat_pada': dibuatPada,
-      if (diubahPada != null) 'diubah_pada': diubahPada,
-      if (dihapusPada != null) 'dihapus_pada': dihapusPada,
+      if (fromWalletId != null) 'from_wallet_id': fromWalletId,
+      if (toWalletId != null) 'to_wallet_id': toWalletId,
+      if (amount != null) 'amount': amount,
+      if (note != null) 'note': note,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
   TransfersCompanion copyWith({
     Value<String>? id,
-    Value<String>? dariWalletId,
-    Value<String>? keWalletId,
-    Value<int>? nominal,
-    Value<String?>? catatan,
-    Value<int>? terjadiPada,
-    Value<int>? dibuatPada,
-    Value<int>? diubahPada,
-    Value<int?>? dihapusPada,
+    Value<String>? fromWalletId,
+    Value<String>? toWalletId,
+    Value<int>? amount,
+    Value<String?>? note,
+    Value<int>? occurredAt,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
     Value<int>? rowid,
   }) {
     return TransfersCompanion(
       id: id ?? this.id,
-      dariWalletId: dariWalletId ?? this.dariWalletId,
-      keWalletId: keWalletId ?? this.keWalletId,
-      nominal: nominal ?? this.nominal,
-      catatan: catatan ?? this.catatan,
-      terjadiPada: terjadiPada ?? this.terjadiPada,
-      dibuatPada: dibuatPada ?? this.dibuatPada,
-      diubahPada: diubahPada ?? this.diubahPada,
-      dihapusPada: dihapusPada ?? this.dihapusPada,
+      fromWalletId: fromWalletId ?? this.fromWalletId,
+      toWalletId: toWalletId ?? this.toWalletId,
+      amount: amount ?? this.amount,
+      note: note ?? this.note,
+      occurredAt: occurredAt ?? this.occurredAt,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3178,29 +3126,29 @@ class TransfersCompanion extends UpdateCompanion<Transfer> {
     if (id.present) {
       map['id'] = Variable<String>(id.value);
     }
-    if (dariWalletId.present) {
-      map['dari_wallet_id'] = Variable<String>(dariWalletId.value);
+    if (fromWalletId.present) {
+      map['from_wallet_id'] = Variable<String>(fromWalletId.value);
     }
-    if (keWalletId.present) {
-      map['ke_wallet_id'] = Variable<String>(keWalletId.value);
+    if (toWalletId.present) {
+      map['to_wallet_id'] = Variable<String>(toWalletId.value);
     }
-    if (nominal.present) {
-      map['nominal'] = Variable<int>(nominal.value);
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
     }
-    if (catatan.present) {
-      map['catatan'] = Variable<String>(catatan.value);
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
     }
-    if (terjadiPada.present) {
-      map['terjadi_pada'] = Variable<int>(terjadiPada.value);
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<int>(occurredAt.value);
     }
-    if (dibuatPada.present) {
-      map['dibuat_pada'] = Variable<int>(dibuatPada.value);
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
     }
-    if (diubahPada.present) {
-      map['diubah_pada'] = Variable<int>(diubahPada.value);
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
     }
-    if (dihapusPada.present) {
-      map['dihapus_pada'] = Variable<int>(dihapusPada.value);
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -3212,14 +3160,14 @@ class TransfersCompanion extends UpdateCompanion<Transfer> {
   String toString() {
     return (StringBuffer('TransfersCompanion(')
           ..write('id: $id, ')
-          ..write('dariWalletId: $dariWalletId, ')
-          ..write('keWalletId: $keWalletId, ')
-          ..write('nominal: $nominal, ')
-          ..write('catatan: $catatan, ')
-          ..write('terjadiPada: $terjadiPada, ')
-          ..write('dibuatPada: $dibuatPada, ')
-          ..write('diubahPada: $diubahPada, ')
-          ..write('dihapusPada: $dihapusPada, ')
+          ..write('fromWalletId: $fromWalletId, ')
+          ..write('toWalletId: $toWalletId, ')
+          ..write('amount: $amount, ')
+          ..write('note: $note, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3267,23 +3215,19 @@ class $SavingContributionsTable extends SavingContributions
       'REFERENCES wallets (id)',
     ),
   );
-  static const VerificationMeta _nominalMeta = const VerificationMeta(
-    'nominal',
-  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
   @override
-  late final GeneratedColumn<int> nominal = GeneratedColumn<int>(
-    'nominal',
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _catatanMeta = const VerificationMeta(
-    'catatan',
-  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
   @override
-  late final GeneratedColumn<String> catatan = GeneratedColumn<String>(
-    'catatan',
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
     aliasedName,
     true,
     additionalChecks: GeneratedColumn.checkTextLength(
@@ -3293,45 +3237,45 @@ class $SavingContributionsTable extends SavingContributions
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _terjadiPadaMeta = const VerificationMeta(
-    'terjadiPada',
+  static const VerificationMeta _occurredAtMeta = const VerificationMeta(
+    'occurredAt',
   );
   @override
-  late final GeneratedColumn<int> terjadiPada = GeneratedColumn<int>(
-    'terjadi_pada',
+  late final GeneratedColumn<int> occurredAt = GeneratedColumn<int>(
+    'occurred_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _dibuatPadaMeta = const VerificationMeta(
-    'dibuatPada',
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
   );
   @override
-  late final GeneratedColumn<int> dibuatPada = GeneratedColumn<int>(
-    'dibuat_pada',
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _diubahPadaMeta = const VerificationMeta(
-    'diubahPada',
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
   );
   @override
-  late final GeneratedColumn<int> diubahPada = GeneratedColumn<int>(
-    'diubah_pada',
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _dihapusPadaMeta = const VerificationMeta(
-    'dihapusPada',
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
   );
   @override
-  late final GeneratedColumn<int> dihapusPada = GeneratedColumn<int>(
-    'dihapus_pada',
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
     aliasedName,
     true,
     type: DriftSqlType.int,
@@ -3342,12 +3286,12 @@ class $SavingContributionsTable extends SavingContributions
     id,
     goalId,
     walletId,
-    nominal,
-    catatan,
-    terjadiPada,
-    dibuatPada,
-    diubahPada,
-    dihapusPada,
+    amount,
+    note,
+    occurredAt,
+    createdAt,
+    updatedAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3380,54 +3324,48 @@ class $SavingContributionsTable extends SavingContributions
         walletId.isAcceptableOrUnknown(data['wallet_id']!, _walletIdMeta),
       );
     }
-    if (data.containsKey('nominal')) {
+    if (data.containsKey('amount')) {
       context.handle(
-        _nominalMeta,
-        nominal.isAcceptableOrUnknown(data['nominal']!, _nominalMeta),
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
       );
     } else if (isInserting) {
-      context.missing(_nominalMeta);
+      context.missing(_amountMeta);
     }
-    if (data.containsKey('catatan')) {
+    if (data.containsKey('note')) {
       context.handle(
-        _catatanMeta,
-        catatan.isAcceptableOrUnknown(data['catatan']!, _catatanMeta),
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
-    if (data.containsKey('terjadi_pada')) {
+    if (data.containsKey('occurred_at')) {
       context.handle(
-        _terjadiPadaMeta,
-        terjadiPada.isAcceptableOrUnknown(
-          data['terjadi_pada']!,
-          _terjadiPadaMeta,
-        ),
+        _occurredAtMeta,
+        occurredAt.isAcceptableOrUnknown(data['occurred_at']!, _occurredAtMeta),
       );
     } else if (isInserting) {
-      context.missing(_terjadiPadaMeta);
+      context.missing(_occurredAtMeta);
     }
-    if (data.containsKey('dibuat_pada')) {
+    if (data.containsKey('created_at')) {
       context.handle(
-        _dibuatPadaMeta,
-        dibuatPada.isAcceptableOrUnknown(data['dibuat_pada']!, _dibuatPadaMeta),
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
       );
     } else if (isInserting) {
-      context.missing(_dibuatPadaMeta);
+      context.missing(_createdAtMeta);
     }
-    if (data.containsKey('diubah_pada')) {
+    if (data.containsKey('updated_at')) {
       context.handle(
-        _diubahPadaMeta,
-        diubahPada.isAcceptableOrUnknown(data['diubah_pada']!, _diubahPadaMeta),
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
       );
     } else if (isInserting) {
-      context.missing(_diubahPadaMeta);
+      context.missing(_updatedAtMeta);
     }
-    if (data.containsKey('dihapus_pada')) {
+    if (data.containsKey('deleted_at')) {
       context.handle(
-        _dihapusPadaMeta,
-        dihapusPada.isAcceptableOrUnknown(
-          data['dihapus_pada']!,
-          _dihapusPadaMeta,
-        ),
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
     return context;
@@ -3451,29 +3389,29 @@ class $SavingContributionsTable extends SavingContributions
         DriftSqlType.string,
         data['${effectivePrefix}wallet_id'],
       ),
-      nominal: attachedDatabase.typeMapping.read(
+      amount: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}nominal'],
+        data['${effectivePrefix}amount'],
       )!,
-      catatan: attachedDatabase.typeMapping.read(
+      note: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}catatan'],
+        data['${effectivePrefix}note'],
       ),
-      terjadiPada: attachedDatabase.typeMapping.read(
+      occurredAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}terjadi_pada'],
+        data['${effectivePrefix}occurred_at'],
       )!,
-      dibuatPada: attachedDatabase.typeMapping.read(
+      createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}dibuat_pada'],
+        data['${effectivePrefix}created_at'],
       )!,
-      diubahPada: attachedDatabase.typeMapping.read(
+      updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}diubah_pada'],
+        data['${effectivePrefix}updated_at'],
       )!,
-      dihapusPada: attachedDatabase.typeMapping.read(
+      deletedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}dihapus_pada'],
+        data['${effectivePrefix}deleted_at'],
       ),
     );
   }
@@ -3492,22 +3430,22 @@ class SavingsContribution extends DataClass
   /// Empty means funds were added without deducting any wallet balance,
   /// for example, recording the money that has been collected before the target is set.
   final String? walletId;
-  final int nominal;
-  final String? catatan;
-  final int terjadiPada;
-  final int dibuatPada;
-  final int diubahPada;
-  final int? dihapusPada;
+  final int amount;
+  final String? note;
+  final int occurredAt;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
   const SavingsContribution({
     required this.id,
     required this.goalId,
     this.walletId,
-    required this.nominal,
-    this.catatan,
-    required this.terjadiPada,
-    required this.dibuatPada,
-    required this.diubahPada,
-    this.dihapusPada,
+    required this.amount,
+    this.note,
+    required this.occurredAt,
+    required this.createdAt,
+    required this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3517,15 +3455,15 @@ class SavingsContribution extends DataClass
     if (!nullToAbsent || walletId != null) {
       map['wallet_id'] = Variable<String>(walletId);
     }
-    map['nominal'] = Variable<int>(nominal);
-    if (!nullToAbsent || catatan != null) {
-      map['catatan'] = Variable<String>(catatan);
+    map['amount'] = Variable<int>(amount);
+    if (!nullToAbsent || note != null) {
+      map['note'] = Variable<String>(note);
     }
-    map['terjadi_pada'] = Variable<int>(terjadiPada);
-    map['dibuat_pada'] = Variable<int>(dibuatPada);
-    map['diubah_pada'] = Variable<int>(diubahPada);
-    if (!nullToAbsent || dihapusPada != null) {
-      map['dihapus_pada'] = Variable<int>(dihapusPada);
+    map['occurred_at'] = Variable<int>(occurredAt);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
     }
     return map;
   }
@@ -3537,16 +3475,14 @@ class SavingsContribution extends DataClass
       walletId: walletId == null && nullToAbsent
           ? const Value.absent()
           : Value(walletId),
-      nominal: Value(nominal),
-      catatan: catatan == null && nullToAbsent
+      amount: Value(amount),
+      note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      occurredAt: Value(occurredAt),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
-          : Value(catatan),
-      terjadiPada: Value(terjadiPada),
-      dibuatPada: Value(dibuatPada),
-      diubahPada: Value(diubahPada),
-      dihapusPada: dihapusPada == null && nullToAbsent
-          ? const Value.absent()
-          : Value(dihapusPada),
+          : Value(deletedAt),
     );
   }
 
@@ -3559,12 +3495,12 @@ class SavingsContribution extends DataClass
       id: serializer.fromJson<String>(json['id']),
       goalId: serializer.fromJson<String>(json['goalId']),
       walletId: serializer.fromJson<String?>(json['walletId']),
-      nominal: serializer.fromJson<int>(json['nominal']),
-      catatan: serializer.fromJson<String?>(json['catatan']),
-      terjadiPada: serializer.fromJson<int>(json['terjadiPada']),
-      dibuatPada: serializer.fromJson<int>(json['dibuatPada']),
-      diubahPada: serializer.fromJson<int>(json['diubahPada']),
-      dihapusPada: serializer.fromJson<int?>(json['dihapusPada']),
+      amount: serializer.fromJson<int>(json['amount']),
+      note: serializer.fromJson<String?>(json['note']),
+      occurredAt: serializer.fromJson<int>(json['occurredAt']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
     );
   }
   @override
@@ -3574,12 +3510,12 @@ class SavingsContribution extends DataClass
       'id': serializer.toJson<String>(id),
       'goalId': serializer.toJson<String>(goalId),
       'walletId': serializer.toJson<String?>(walletId),
-      'nominal': serializer.toJson<int>(nominal),
-      'catatan': serializer.toJson<String?>(catatan),
-      'terjadiPada': serializer.toJson<int>(terjadiPada),
-      'dibuatPada': serializer.toJson<int>(dibuatPada),
-      'diubahPada': serializer.toJson<int>(diubahPada),
-      'dihapusPada': serializer.toJson<int?>(dihapusPada),
+      'amount': serializer.toJson<int>(amount),
+      'note': serializer.toJson<String?>(note),
+      'occurredAt': serializer.toJson<int>(occurredAt),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
     };
   }
 
@@ -3587,42 +3523,36 @@ class SavingsContribution extends DataClass
     String? id,
     String? goalId,
     Value<String?> walletId = const Value.absent(),
-    int? nominal,
-    Value<String?> catatan = const Value.absent(),
-    int? terjadiPada,
-    int? dibuatPada,
-    int? diubahPada,
-    Value<int?> dihapusPada = const Value.absent(),
+    int? amount,
+    Value<String?> note = const Value.absent(),
+    int? occurredAt,
+    int? createdAt,
+    int? updatedAt,
+    Value<int?> deletedAt = const Value.absent(),
   }) => SavingsContribution(
     id: id ?? this.id,
     goalId: goalId ?? this.goalId,
     walletId: walletId.present ? walletId.value : this.walletId,
-    nominal: nominal ?? this.nominal,
-    catatan: catatan.present ? catatan.value : this.catatan,
-    terjadiPada: terjadiPada ?? this.terjadiPada,
-    dibuatPada: dibuatPada ?? this.dibuatPada,
-    diubahPada: diubahPada ?? this.diubahPada,
-    dihapusPada: dihapusPada.present ? dihapusPada.value : this.dihapusPada,
+    amount: amount ?? this.amount,
+    note: note.present ? note.value : this.note,
+    occurredAt: occurredAt ?? this.occurredAt,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   SavingsContribution copyWithCompanion(SavingContributionsCompanion data) {
     return SavingsContribution(
       id: data.id.present ? data.id.value : this.id,
       goalId: data.goalId.present ? data.goalId.value : this.goalId,
       walletId: data.walletId.present ? data.walletId.value : this.walletId,
-      nominal: data.nominal.present ? data.nominal.value : this.nominal,
-      catatan: data.catatan.present ? data.catatan.value : this.catatan,
-      terjadiPada: data.terjadiPada.present
-          ? data.terjadiPada.value
-          : this.terjadiPada,
-      dibuatPada: data.dibuatPada.present
-          ? data.dibuatPada.value
-          : this.dibuatPada,
-      diubahPada: data.diubahPada.present
-          ? data.diubahPada.value
-          : this.diubahPada,
-      dihapusPada: data.dihapusPada.present
-          ? data.dihapusPada.value
-          : this.dihapusPada,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      note: data.note.present ? data.note.value : this.note,
+      occurredAt: data.occurredAt.present
+          ? data.occurredAt.value
+          : this.occurredAt,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -3632,12 +3562,12 @@ class SavingsContribution extends DataClass
           ..write('id: $id, ')
           ..write('goalId: $goalId, ')
           ..write('walletId: $walletId, ')
-          ..write('nominal: $nominal, ')
-          ..write('catatan: $catatan, ')
-          ..write('terjadiPada: $terjadiPada, ')
-          ..write('dibuatPada: $dibuatPada, ')
-          ..write('diubahPada: $diubahPada, ')
-          ..write('dihapusPada: $dihapusPada')
+          ..write('amount: $amount, ')
+          ..write('note: $note, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -3647,12 +3577,12 @@ class SavingsContribution extends DataClass
     id,
     goalId,
     walletId,
-    nominal,
-    catatan,
-    terjadiPada,
-    dibuatPada,
-    diubahPada,
-    dihapusPada,
+    amount,
+    note,
+    occurredAt,
+    createdAt,
+    updatedAt,
+    deletedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -3661,12 +3591,12 @@ class SavingsContribution extends DataClass
           other.id == this.id &&
           other.goalId == this.goalId &&
           other.walletId == this.walletId &&
-          other.nominal == this.nominal &&
-          other.catatan == this.catatan &&
-          other.terjadiPada == this.terjadiPada &&
-          other.dibuatPada == this.dibuatPada &&
-          other.diubahPada == this.diubahPada &&
-          other.dihapusPada == this.dihapusPada);
+          other.amount == this.amount &&
+          other.note == this.note &&
+          other.occurredAt == this.occurredAt &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class SavingContributionsCompanion
@@ -3674,64 +3604,64 @@ class SavingContributionsCompanion
   final Value<String> id;
   final Value<String> goalId;
   final Value<String?> walletId;
-  final Value<int> nominal;
-  final Value<String?> catatan;
-  final Value<int> terjadiPada;
-  final Value<int> dibuatPada;
-  final Value<int> diubahPada;
-  final Value<int?> dihapusPada;
+  final Value<int> amount;
+  final Value<String?> note;
+  final Value<int> occurredAt;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
   final Value<int> rowid;
   const SavingContributionsCompanion({
     this.id = const Value.absent(),
     this.goalId = const Value.absent(),
     this.walletId = const Value.absent(),
-    this.nominal = const Value.absent(),
-    this.catatan = const Value.absent(),
-    this.terjadiPada = const Value.absent(),
-    this.dibuatPada = const Value.absent(),
-    this.diubahPada = const Value.absent(),
-    this.dihapusPada = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.note = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SavingContributionsCompanion.insert({
     required String id,
     required String goalId,
     this.walletId = const Value.absent(),
-    required int nominal,
-    this.catatan = const Value.absent(),
-    required int terjadiPada,
-    required int dibuatPada,
-    required int diubahPada,
-    this.dihapusPada = const Value.absent(),
+    required int amount,
+    this.note = const Value.absent(),
+    required int occurredAt,
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        goalId = Value(goalId),
-       nominal = Value(nominal),
-       terjadiPada = Value(terjadiPada),
-       dibuatPada = Value(dibuatPada),
-       diubahPada = Value(diubahPada);
+       amount = Value(amount),
+       occurredAt = Value(occurredAt),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
   static Insertable<SavingsContribution> custom({
     Expression<String>? id,
     Expression<String>? goalId,
     Expression<String>? walletId,
-    Expression<int>? nominal,
-    Expression<String>? catatan,
-    Expression<int>? terjadiPada,
-    Expression<int>? dibuatPada,
-    Expression<int>? diubahPada,
-    Expression<int>? dihapusPada,
+    Expression<int>? amount,
+    Expression<String>? note,
+    Expression<int>? occurredAt,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (goalId != null) 'goal_id': goalId,
       if (walletId != null) 'wallet_id': walletId,
-      if (nominal != null) 'nominal': nominal,
-      if (catatan != null) 'catatan': catatan,
-      if (terjadiPada != null) 'terjadi_pada': terjadiPada,
-      if (dibuatPada != null) 'dibuat_pada': dibuatPada,
-      if (diubahPada != null) 'diubah_pada': diubahPada,
-      if (dihapusPada != null) 'dihapus_pada': dihapusPada,
+      if (amount != null) 'amount': amount,
+      if (note != null) 'note': note,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3740,24 +3670,24 @@ class SavingContributionsCompanion
     Value<String>? id,
     Value<String>? goalId,
     Value<String?>? walletId,
-    Value<int>? nominal,
-    Value<String?>? catatan,
-    Value<int>? terjadiPada,
-    Value<int>? dibuatPada,
-    Value<int>? diubahPada,
-    Value<int?>? dihapusPada,
+    Value<int>? amount,
+    Value<String?>? note,
+    Value<int>? occurredAt,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int?>? deletedAt,
     Value<int>? rowid,
   }) {
     return SavingContributionsCompanion(
       id: id ?? this.id,
       goalId: goalId ?? this.goalId,
       walletId: walletId ?? this.walletId,
-      nominal: nominal ?? this.nominal,
-      catatan: catatan ?? this.catatan,
-      terjadiPada: terjadiPada ?? this.terjadiPada,
-      dibuatPada: dibuatPada ?? this.dibuatPada,
-      diubahPada: diubahPada ?? this.diubahPada,
-      dihapusPada: dihapusPada ?? this.dihapusPada,
+      amount: amount ?? this.amount,
+      note: note ?? this.note,
+      occurredAt: occurredAt ?? this.occurredAt,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3774,23 +3704,23 @@ class SavingContributionsCompanion
     if (walletId.present) {
       map['wallet_id'] = Variable<String>(walletId.value);
     }
-    if (nominal.present) {
-      map['nominal'] = Variable<int>(nominal.value);
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
     }
-    if (catatan.present) {
-      map['catatan'] = Variable<String>(catatan.value);
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
     }
-    if (terjadiPada.present) {
-      map['terjadi_pada'] = Variable<int>(terjadiPada.value);
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<int>(occurredAt.value);
     }
-    if (dibuatPada.present) {
-      map['dibuat_pada'] = Variable<int>(dibuatPada.value);
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
     }
-    if (diubahPada.present) {
-      map['diubah_pada'] = Variable<int>(diubahPada.value);
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
     }
-    if (dihapusPada.present) {
-      map['dihapus_pada'] = Variable<int>(dihapusPada.value);
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -3804,12 +3734,12 @@ class SavingContributionsCompanion
           ..write('id: $id, ')
           ..write('goalId: $goalId, ')
           ..write('walletId: $walletId, ')
-          ..write('nominal: $nominal, ')
-          ..write('catatan: $catatan, ')
-          ..write('terjadiPada: $terjadiPada, ')
-          ..write('dibuatPada: $dibuatPada, ')
-          ..write('diubahPada: $diubahPada, ')
-          ..write('dihapusPada: $dihapusPada, ')
+          ..write('amount: $amount, ')
+          ..write('note: $note, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3821,26 +3751,26 @@ class $AppMetaTable extends AppMeta with TableInfo<$AppMetaTable, MetaRow> {
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $AppMetaTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _kunciMeta = const VerificationMeta('kunci');
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
   @override
-  late final GeneratedColumn<String> kunci = GeneratedColumn<String>(
-    'kunci',
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _nilaiMeta = const VerificationMeta('nilai');
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
   @override
-  late final GeneratedColumn<String> nilai = GeneratedColumn<String>(
-    'nilai',
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [kunci, nilai];
+  List<GeneratedColumn> get $columns => [key, value];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -3853,38 +3783,38 @@ class $AppMetaTable extends AppMeta with TableInfo<$AppMetaTable, MetaRow> {
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
-    if (data.containsKey('kunci')) {
+    if (data.containsKey('key')) {
       context.handle(
-        _kunciMeta,
-        kunci.isAcceptableOrUnknown(data['kunci']!, _kunciMeta),
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
       );
     } else if (isInserting) {
-      context.missing(_kunciMeta);
+      context.missing(_keyMeta);
     }
-    if (data.containsKey('nilai')) {
+    if (data.containsKey('value')) {
       context.handle(
-        _nilaiMeta,
-        nilai.isAcceptableOrUnknown(data['nilai']!, _nilaiMeta),
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
       );
     } else if (isInserting) {
-      context.missing(_nilaiMeta);
+      context.missing(_valueMeta);
     }
     return context;
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {kunci};
+  Set<GeneratedColumn> get $primaryKey => {key};
   @override
   MetaRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return MetaRow(
-      kunci: attachedDatabase.typeMapping.read(
+      key: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}kunci'],
+        data['${effectivePrefix}key'],
       )!,
-      nilai: attachedDatabase.typeMapping.read(
+      value: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}nilai'],
+        data['${effectivePrefix}value'],
       )!,
     );
   }
@@ -3896,19 +3826,19 @@ class $AppMetaTable extends AppMeta with TableInfo<$AppMetaTable, MetaRow> {
 }
 
 class MetaRow extends DataClass implements Insertable<MetaRow> {
-  final String kunci;
-  final String nilai;
-  const MetaRow({required this.kunci, required this.nilai});
+  final String key;
+  final String value;
+  const MetaRow({required this.key, required this.value});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['kunci'] = Variable<String>(kunci);
-    map['nilai'] = Variable<String>(nilai);
+    map['key'] = Variable<String>(key);
+    map['value'] = Variable<String>(value);
     return map;
   }
 
   AppMetaCompanion toCompanion(bool nullToAbsent) {
-    return AppMetaCompanion(kunci: Value(kunci), nilai: Value(nilai));
+    return AppMetaCompanion(key: Value(key), value: Value(value));
   }
 
   factory MetaRow.fromJson(
@@ -3917,82 +3847,80 @@ class MetaRow extends DataClass implements Insertable<MetaRow> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return MetaRow(
-      kunci: serializer.fromJson<String>(json['kunci']),
-      nilai: serializer.fromJson<String>(json['nilai']),
+      key: serializer.fromJson<String>(json['key']),
+      value: serializer.fromJson<String>(json['value']),
     );
   }
   @override
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'kunci': serializer.toJson<String>(kunci),
-      'nilai': serializer.toJson<String>(nilai),
+      'key': serializer.toJson<String>(key),
+      'value': serializer.toJson<String>(value),
     };
   }
 
-  MetaRow copyWith({String? kunci, String? nilai}) =>
-      MetaRow(kunci: kunci ?? this.kunci, nilai: nilai ?? this.nilai);
+  MetaRow copyWith({String? key, String? value}) =>
+      MetaRow(key: key ?? this.key, value: value ?? this.value);
   MetaRow copyWithCompanion(AppMetaCompanion data) {
     return MetaRow(
-      kunci: data.kunci.present ? data.kunci.value : this.kunci,
-      nilai: data.nilai.present ? data.nilai.value : this.nilai,
+      key: data.key.present ? data.key.value : this.key,
+      value: data.value.present ? data.value.value : this.value,
     );
   }
 
   @override
   String toString() {
     return (StringBuffer('MetaRow(')
-          ..write('kunci: $kunci, ')
-          ..write('nilai: $nilai')
+          ..write('key: $key, ')
+          ..write('value: $value')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(kunci, nilai);
+  int get hashCode => Object.hash(key, value);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MetaRow &&
-          other.kunci == this.kunci &&
-          other.nilai == this.nilai);
+      (other is MetaRow && other.key == this.key && other.value == this.value);
 }
 
 class AppMetaCompanion extends UpdateCompanion<MetaRow> {
-  final Value<String> kunci;
-  final Value<String> nilai;
+  final Value<String> key;
+  final Value<String> value;
   final Value<int> rowid;
   const AppMetaCompanion({
-    this.kunci = const Value.absent(),
-    this.nilai = const Value.absent(),
+    this.key = const Value.absent(),
+    this.value = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AppMetaCompanion.insert({
-    required String kunci,
-    required String nilai,
+    required String key,
+    required String value,
     this.rowid = const Value.absent(),
-  }) : kunci = Value(kunci),
-       nilai = Value(nilai);
+  }) : key = Value(key),
+       value = Value(value);
   static Insertable<MetaRow> custom({
-    Expression<String>? kunci,
-    Expression<String>? nilai,
+    Expression<String>? key,
+    Expression<String>? value,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
-      if (kunci != null) 'kunci': kunci,
-      if (nilai != null) 'nilai': nilai,
+      if (key != null) 'key': key,
+      if (value != null) 'value': value,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
   AppMetaCompanion copyWith({
-    Value<String>? kunci,
-    Value<String>? nilai,
+    Value<String>? key,
+    Value<String>? value,
     Value<int>? rowid,
   }) {
     return AppMetaCompanion(
-      kunci: kunci ?? this.kunci,
-      nilai: nilai ?? this.nilai,
+      key: key ?? this.key,
+      value: value ?? this.value,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4000,11 +3928,11 @@ class AppMetaCompanion extends UpdateCompanion<MetaRow> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (kunci.present) {
-      map['kunci'] = Variable<String>(kunci.value);
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
     }
-    if (nilai.present) {
-      map['nilai'] = Variable<String>(nilai.value);
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -4015,8 +3943,8 @@ class AppMetaCompanion extends UpdateCompanion<MetaRow> {
   @override
   String toString() {
     return (StringBuffer('AppMetaCompanion(')
-          ..write('kunci: $kunci, ')
-          ..write('nilai: $nilai, ')
+          ..write('key: $key, ')
+          ..write('value: $value, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4051,30 +3979,30 @@ abstract class _$AppDatabase extends GeneratedDatabase {
 
 typedef $$WalletsTableCreateCompanionBuilder = WalletsCompanion Function({
   required String id,
-  required String nama,
-  Value<String> tipe,
-  Value<int> saldoAwal,
-  Value<String> ikon,
-  Value<int> warna,
-  Value<int> urutan,
-  Value<bool> diarsipkan,
-  required int dibuatPada,
-  required int diubahPada,
-  Value<int?> dihapusPada,
+  required String name,
+  Value<String> type,
+  Value<int> initialBalance,
+  Value<String> icon,
+  Value<int> color,
+  Value<int> sortOrder,
+  Value<bool> archived,
+  required int createdAt,
+  required int updatedAt,
+  Value<int?> deletedAt,
   Value<int> rowid,
 });
 typedef $$WalletsTableUpdateCompanionBuilder = WalletsCompanion Function({
   Value<String> id,
-  Value<String> nama,
-  Value<String> tipe,
-  Value<int> saldoAwal,
-  Value<String> ikon,
-  Value<int> warna,
-  Value<int> urutan,
-  Value<bool> diarsipkan,
-  Value<int> dibuatPada,
-  Value<int> diubahPada,
-  Value<int?> dihapusPada,
+  Value<String> name,
+  Value<String> type,
+  Value<int> initialBalance,
+  Value<String> icon,
+  Value<int> color,
+  Value<int> sortOrder,
+  Value<bool> archived,
+  Value<int> createdAt,
+  Value<int> updatedAt,
+  Value<int?> deletedAt,
   Value<int> rowid,
 });
 
@@ -4101,36 +4029,36 @@ final class $$WalletsTableReferences
   }
 
   static MultiTypedResultKey<$TransfersTable, List<Transfer>>
-  _transferKeluarTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+  _outgoingTransfersTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.transfers,
-    aliasName: 'wallets__id__transfers__dari_wallet_id',
+    aliasName: 'wallets__id__transfers__from_wallet_id',
   );
 
-  $$TransfersTableProcessedTableManager get transferKeluar {
+  $$TransfersTableProcessedTableManager get outgoingTransfers {
     final manager = $$TransfersTableTableManager(
       $_db,
       $_db.transfers,
-    ).filter((f) => f.dariWalletId.id.sqlEquals($_itemColumn<String>('id')!));
+    ).filter((f) => f.fromWalletId.id.sqlEquals($_itemColumn<String>('id')!));
 
-    final cache = $_typedResult.readTableOrNull(_transferKeluarTable($_db));
+    final cache = $_typedResult.readTableOrNull(_outgoingTransfersTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
 
   static MultiTypedResultKey<$TransfersTable, List<Transfer>>
-  _transferMasukTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+  _incomingTransfersTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.transfers,
-    aliasName: 'wallets__id__transfers__ke_wallet_id',
+    aliasName: 'wallets__id__transfers__to_wallet_id',
   );
 
-  $$TransfersTableProcessedTableManager get transferMasuk {
+  $$TransfersTableProcessedTableManager get incomingTransfers {
     final manager = $$TransfersTableTableManager(
       $_db,
       $_db.transfers,
-    ).filter((f) => f.keWalletId.id.sqlEquals($_itemColumn<String>('id')!));
+    ).filter((f) => f.toWalletId.id.sqlEquals($_itemColumn<String>('id')!));
 
-    final cache = $_typedResult.readTableOrNull(_transferMasukTable($_db));
+    final cache = $_typedResult.readTableOrNull(_incomingTransfersTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -4175,53 +4103,53 @@ class $$WalletsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get nama => $composableBuilder(
-    column: $table.nama,
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get tipe => $composableBuilder(
-    column: $table.tipe,
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get saldoAwal => $composableBuilder(
-    column: $table.saldoAwal,
+  ColumnFilters<int> get initialBalance => $composableBuilder(
+    column: $table.initialBalance,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get ikon => $composableBuilder(
-    column: $table.ikon,
+  ColumnFilters<String> get icon => $composableBuilder(
+    column: $table.icon,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get warna => $composableBuilder(
-    column: $table.warna,
+  ColumnFilters<int> get color => $composableBuilder(
+    column: $table.color,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get urutan => $composableBuilder(
-    column: $table.urutan,
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<bool> get diarsipkan => $composableBuilder(
-    column: $table.diarsipkan,
+  ColumnFilters<bool> get archived => $composableBuilder(
+    column: $table.archived,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4250,14 +4178,14 @@ class $$WalletsTableFilterComposer
     return f(composer);
   }
 
-  Expression<bool> transferKeluar(
+  Expression<bool> outgoingTransfers(
     Expression<bool> Function($$TransfersTableFilterComposer f) f,
   ) {
     final $$TransfersTableFilterComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.id,
       referencedTable: $db.transfers,
-      getReferencedColumn: (t) => t.dariWalletId,
+      getReferencedColumn: (t) => t.fromWalletId,
       builder:
           (
             joinBuilder, {
@@ -4275,14 +4203,14 @@ class $$WalletsTableFilterComposer
     return f(composer);
   }
 
-  Expression<bool> transferMasuk(
+  Expression<bool> incomingTransfers(
     Expression<bool> Function($$TransfersTableFilterComposer f) f,
   ) {
     final $$TransfersTableFilterComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.id,
       referencedTable: $db.transfers,
-      getReferencedColumn: (t) => t.keWalletId,
+      getReferencedColumn: (t) => t.toWalletId,
       builder:
           (
             joinBuilder, {
@@ -4340,53 +4268,53 @@ class $$WalletsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get nama => $composableBuilder(
-    column: $table.nama,
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get tipe => $composableBuilder(
-    column: $table.tipe,
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get saldoAwal => $composableBuilder(
-    column: $table.saldoAwal,
+  ColumnOrderings<int> get initialBalance => $composableBuilder(
+    column: $table.initialBalance,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get ikon => $composableBuilder(
-    column: $table.ikon,
+  ColumnOrderings<String> get icon => $composableBuilder(
+    column: $table.icon,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get warna => $composableBuilder(
-    column: $table.warna,
+  ColumnOrderings<int> get color => $composableBuilder(
+    column: $table.color,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get urutan => $composableBuilder(
-    column: $table.urutan,
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<bool> get diarsipkan => $composableBuilder(
-    column: $table.diarsipkan,
+  ColumnOrderings<bool> get archived => $composableBuilder(
+    column: $table.archived,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -4403,43 +4331,37 @@ class $$WalletsTableAnnotationComposer
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get nama =>
-      $composableBuilder(column: $table.nama, builder: (column) => column);
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
 
-  GeneratedColumn<String> get tipe =>
-      $composableBuilder(column: $table.tipe, builder: (column) => column);
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
 
-  GeneratedColumn<int> get saldoAwal =>
-      $composableBuilder(column: $table.saldoAwal, builder: (column) => column);
-
-  GeneratedColumn<String> get ikon =>
-      $composableBuilder(column: $table.ikon, builder: (column) => column);
-
-  GeneratedColumn<int> get warna =>
-      $composableBuilder(column: $table.warna, builder: (column) => column);
-
-  GeneratedColumn<int> get urutan =>
-      $composableBuilder(column: $table.urutan, builder: (column) => column);
-
-  GeneratedColumn<bool> get diarsipkan => $composableBuilder(
-    column: $table.diarsipkan,
+  GeneratedColumn<int> get initialBalance => $composableBuilder(
+    column: $table.initialBalance,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<String> get icon =>
+      $composableBuilder(column: $table.icon, builder: (column) => column);
 
-  GeneratedColumn<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get color =>
+      $composableBuilder(column: $table.color, builder: (column) => column);
 
-  GeneratedColumn<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<bool> get archived =>
+      $composableBuilder(column: $table.archived, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   Expression<T> transactionsRefs<T extends Object>(
     Expression<T> Function($$TransactionsTableAnnotationComposer a) f,
@@ -4466,14 +4388,14 @@ class $$WalletsTableAnnotationComposer
     return f(composer);
   }
 
-  Expression<T> transferKeluar<T extends Object>(
+  Expression<T> outgoingTransfers<T extends Object>(
     Expression<T> Function($$TransfersTableAnnotationComposer a) f,
   ) {
     final $$TransfersTableAnnotationComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.id,
       referencedTable: $db.transfers,
-      getReferencedColumn: (t) => t.dariWalletId,
+      getReferencedColumn: (t) => t.fromWalletId,
       builder:
           (
             joinBuilder, {
@@ -4491,14 +4413,14 @@ class $$WalletsTableAnnotationComposer
     return f(composer);
   }
 
-  Expression<T> transferMasuk<T extends Object>(
+  Expression<T> incomingTransfers<T extends Object>(
     Expression<T> Function($$TransfersTableAnnotationComposer a) f,
   ) {
     final $$TransfersTableAnnotationComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.id,
       referencedTable: $db.transfers,
-      getReferencedColumn: (t) => t.keWalletId,
+      getReferencedColumn: (t) => t.toWalletId,
       builder:
           (
             joinBuilder, {
@@ -4558,8 +4480,8 @@ class $$WalletsTableTableManager
           Wallet,
           PrefetchHooks Function({
             bool transactionsRefs,
-            bool transferKeluar,
-            bool transferMasuk,
+            bool outgoingTransfers,
+            bool incomingTransfers,
             bool savingContributionsRefs,
           })
         > {
@@ -4577,57 +4499,57 @@ class $$WalletsTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
-                Value<String> nama = const Value.absent(),
-                Value<String> tipe = const Value.absent(),
-                Value<int> saldoAwal = const Value.absent(),
-                Value<String> ikon = const Value.absent(),
-                Value<int> warna = const Value.absent(),
-                Value<int> urutan = const Value.absent(),
-                Value<bool> diarsipkan = const Value.absent(),
-                Value<int> dibuatPada = const Value.absent(),
-                Value<int> diubahPada = const Value.absent(),
-                Value<int?> dihapusPada = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<int> initialBalance = const Value.absent(),
+                Value<String> icon = const Value.absent(),
+                Value<int> color = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<bool> archived = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WalletsCompanion(
                 id: id,
-                nama: nama,
-                tipe: tipe,
-                saldoAwal: saldoAwal,
-                ikon: ikon,
-                warna: warna,
-                urutan: urutan,
-                diarsipkan: diarsipkan,
-                dibuatPada: dibuatPada,
-                diubahPada: diubahPada,
-                dihapusPada: dihapusPada,
+                name: name,
+                type: type,
+                initialBalance: initialBalance,
+                icon: icon,
+                color: color,
+                sortOrder: sortOrder,
+                archived: archived,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String id,
-                required String nama,
-                Value<String> tipe = const Value.absent(),
-                Value<int> saldoAwal = const Value.absent(),
-                Value<String> ikon = const Value.absent(),
-                Value<int> warna = const Value.absent(),
-                Value<int> urutan = const Value.absent(),
-                Value<bool> diarsipkan = const Value.absent(),
-                required int dibuatPada,
-                required int diubahPada,
-                Value<int?> dihapusPada = const Value.absent(),
+                required String name,
+                Value<String> type = const Value.absent(),
+                Value<int> initialBalance = const Value.absent(),
+                Value<String> icon = const Value.absent(),
+                Value<int> color = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<bool> archived = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WalletsCompanion.insert(
                 id: id,
-                nama: nama,
-                tipe: tipe,
-                saldoAwal: saldoAwal,
-                ikon: ikon,
-                warna: warna,
-                urutan: urutan,
-                diarsipkan: diarsipkan,
-                dibuatPada: dibuatPada,
-                diubahPada: diubahPada,
-                dihapusPada: dihapusPada,
+                name: name,
+                type: type,
+                initialBalance: initialBalance,
+                icon: icon,
+                color: color,
+                sortOrder: sortOrder,
+                archived: archived,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4641,16 +4563,16 @@ class $$WalletsTableTableManager
           prefetchHooksCallback:
               ({
                 transactionsRefs = false,
-                transferKeluar = false,
-                transferMasuk = false,
+                outgoingTransfers = false,
+                incomingTransfers = false,
                 savingContributionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (transactionsRefs) db.transactions,
-                    if (transferKeluar) db.transfers,
-                    if (transferMasuk) db.transfers,
+                    if (outgoingTransfers) db.transfers,
+                    if (incomingTransfers) db.transfers,
                     if (savingContributionsRefs) db.savingContributions,
                   ],
                   addJoins: null,
@@ -4676,7 +4598,7 @@ class $$WalletsTableTableManager
                           referencedColumn: 'wallet_id',
                           typedResults: items,
                         ),
-                      if (transferKeluar)
+                      if (outgoingTransfers)
                         await $_getPrefetchedDataByColumns<
                           Wallet,
                           $WalletsTable,
@@ -4685,18 +4607,18 @@ class $$WalletsTableTableManager
                         >(
                           currentTable: table,
                           referencedTable: $$WalletsTableReferences
-                              ._transferKeluarTable(db),
+                              ._outgoingTransfersTable(db),
                           managerFromTypedResult: (p0) =>
                               $$WalletsTableReferences(
                                 db,
                                 table,
                                 p0,
-                              ).transferKeluar,
+                              ).outgoingTransfers,
                           currentColumn: 'id',
-                          referencedColumn: 'dari_wallet_id',
+                          referencedColumn: 'from_wallet_id',
                           typedResults: items,
                         ),
-                      if (transferMasuk)
+                      if (incomingTransfers)
                         await $_getPrefetchedDataByColumns<
                           Wallet,
                           $WalletsTable,
@@ -4705,15 +4627,15 @@ class $$WalletsTableTableManager
                         >(
                           currentTable: table,
                           referencedTable: $$WalletsTableReferences
-                              ._transferMasukTable(db),
+                              ._incomingTransfersTable(db),
                           managerFromTypedResult: (p0) =>
                               $$WalletsTableReferences(
                                 db,
                                 table,
                                 p0,
-                              ).transferMasuk,
+                              ).incomingTransfers,
                           currentColumn: 'id',
-                          referencedColumn: 'ke_wallet_id',
+                          referencedColumn: 'to_wallet_id',
                           typedResults: items,
                         ),
                       if (savingContributionsRefs)
@@ -4758,35 +4680,35 @@ typedef $$WalletsTableProcessedTableManager =
       Wallet,
       PrefetchHooks Function({
         bool transactionsRefs,
-        bool transferKeluar,
-        bool transferMasuk,
+        bool outgoingTransfers,
+        bool incomingTransfers,
         bool savingContributionsRefs,
       })
     >;
 typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
   required String id,
-  required String nama,
-  required String tipe,
-  required String ikon,
-  required int warna,
-  Value<int> urutan,
-  Value<bool> bawaan,
-  required int dibuatPada,
-  required int diubahPada,
-  Value<int?> dihapusPada,
+  required String name,
+  required String type,
+  required String icon,
+  required int color,
+  Value<int> sortOrder,
+  Value<bool> defaultValue,
+  required int createdAt,
+  required int updatedAt,
+  Value<int?> deletedAt,
   Value<int> rowid,
 });
 typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
   Value<String> id,
-  Value<String> nama,
-  Value<String> tipe,
-  Value<String> ikon,
-  Value<int> warna,
-  Value<int> urutan,
-  Value<bool> bawaan,
-  Value<int> dibuatPada,
-  Value<int> diubahPada,
-  Value<int?> dihapusPada,
+  Value<String> name,
+  Value<String> type,
+  Value<String> icon,
+  Value<int> color,
+  Value<int> sortOrder,
+  Value<bool> defaultValue,
+  Value<int> createdAt,
+  Value<int> updatedAt,
+  Value<int?> deletedAt,
   Value<int> rowid,
 });
 
@@ -4827,48 +4749,48 @@ class $$CategoriesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get nama => $composableBuilder(
-    column: $table.nama,
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get tipe => $composableBuilder(
-    column: $table.tipe,
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get ikon => $composableBuilder(
-    column: $table.ikon,
+  ColumnFilters<String> get icon => $composableBuilder(
+    column: $table.icon,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get warna => $composableBuilder(
-    column: $table.warna,
+  ColumnFilters<int> get color => $composableBuilder(
+    column: $table.color,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get urutan => $composableBuilder(
-    column: $table.urutan,
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<bool> get bawaan => $composableBuilder(
-    column: $table.bawaan,
+  ColumnFilters<bool> get defaultValue => $composableBuilder(
+    column: $table.defaultValue,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4912,48 +4834,48 @@ class $$CategoriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get nama => $composableBuilder(
-    column: $table.nama,
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get tipe => $composableBuilder(
-    column: $table.tipe,
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get ikon => $composableBuilder(
-    column: $table.ikon,
+  ColumnOrderings<String> get icon => $composableBuilder(
+    column: $table.icon,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get warna => $composableBuilder(
-    column: $table.warna,
+  ColumnOrderings<int> get color => $composableBuilder(
+    column: $table.color,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get urutan => $composableBuilder(
-    column: $table.urutan,
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<bool> get bawaan => $composableBuilder(
-    column: $table.bawaan,
+  ColumnOrderings<bool> get defaultValue => $composableBuilder(
+    column: $table.defaultValue,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -4970,38 +4892,34 @@ class $$CategoriesTableAnnotationComposer
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get nama =>
-      $composableBuilder(column: $table.nama, builder: (column) => column);
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
 
-  GeneratedColumn<String> get tipe =>
-      $composableBuilder(column: $table.tipe, builder: (column) => column);
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
 
-  GeneratedColumn<String> get ikon =>
-      $composableBuilder(column: $table.ikon, builder: (column) => column);
+  GeneratedColumn<String> get icon =>
+      $composableBuilder(column: $table.icon, builder: (column) => column);
 
-  GeneratedColumn<int> get warna =>
-      $composableBuilder(column: $table.warna, builder: (column) => column);
+  GeneratedColumn<int> get color =>
+      $composableBuilder(column: $table.color, builder: (column) => column);
 
-  GeneratedColumn<int> get urutan =>
-      $composableBuilder(column: $table.urutan, builder: (column) => column);
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 
-  GeneratedColumn<bool> get bawaan =>
-      $composableBuilder(column: $table.bawaan, builder: (column) => column);
-
-  GeneratedColumn<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
+  GeneratedColumn<bool> get defaultValue => $composableBuilder(
+    column: $table.defaultValue,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   Expression<T> transactionsRefs<T extends Object>(
     Expression<T> Function($$TransactionsTableAnnotationComposer a) f,
@@ -5058,53 +4976,53 @@ class $$CategoriesTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
-                Value<String> nama = const Value.absent(),
-                Value<String> tipe = const Value.absent(),
-                Value<String> ikon = const Value.absent(),
-                Value<int> warna = const Value.absent(),
-                Value<int> urutan = const Value.absent(),
-                Value<bool> bawaan = const Value.absent(),
-                Value<int> dibuatPada = const Value.absent(),
-                Value<int> diubahPada = const Value.absent(),
-                Value<int?> dihapusPada = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String> icon = const Value.absent(),
+                Value<int> color = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<bool> defaultValue = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CategoriesCompanion(
                 id: id,
-                nama: nama,
-                tipe: tipe,
-                ikon: ikon,
-                warna: warna,
-                urutan: urutan,
-                bawaan: bawaan,
-                dibuatPada: dibuatPada,
-                diubahPada: diubahPada,
-                dihapusPada: dihapusPada,
+                name: name,
+                type: type,
+                icon: icon,
+                color: color,
+                sortOrder: sortOrder,
+                defaultValue: defaultValue,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String id,
-                required String nama,
-                required String tipe,
-                required String ikon,
-                required int warna,
-                Value<int> urutan = const Value.absent(),
-                Value<bool> bawaan = const Value.absent(),
-                required int dibuatPada,
-                required int diubahPada,
-                Value<int?> dihapusPada = const Value.absent(),
+                required String name,
+                required String type,
+                required String icon,
+                required int color,
+                Value<int> sortOrder = const Value.absent(),
+                Value<bool> defaultValue = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CategoriesCompanion.insert(
                 id: id,
-                nama: nama,
-                tipe: tipe,
-                ikon: ikon,
-                warna: warna,
-                urutan: urutan,
-                bawaan: bawaan,
-                dibuatPada: dibuatPada,
-                diubahPada: diubahPada,
-                dihapusPada: dihapusPada,
+                name: name,
+                type: type,
+                icon: icon,
+                color: color,
+                sortOrder: sortOrder,
+                defaultValue: defaultValue,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -5167,29 +5085,29 @@ typedef $$CategoriesTableProcessedTableManager =
 typedef $$SavingGoalsTableCreateCompanionBuilder =
     SavingGoalsCompanion Function({
       required String id,
-      required String nama,
-      required int targetNominal,
-      Value<int?> tenggat,
-      Value<String> ikon,
-      Value<int> warna,
-      Value<int?> tercapaiPada,
-      required int dibuatPada,
-      required int diubahPada,
-      Value<int?> dihapusPada,
+      required String name,
+      required int targetAmount,
+      Value<int?> deadline,
+      Value<String> icon,
+      Value<int> color,
+      Value<int?> achievedAt,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
       Value<int> rowid,
     });
 typedef $$SavingGoalsTableUpdateCompanionBuilder =
     SavingGoalsCompanion Function({
       Value<String> id,
-      Value<String> nama,
-      Value<int> targetNominal,
-      Value<int?> tenggat,
-      Value<String> ikon,
-      Value<int> warna,
-      Value<int?> tercapaiPada,
-      Value<int> dibuatPada,
-      Value<int> diubahPada,
-      Value<int?> dihapusPada,
+      Value<String> name,
+      Value<int> targetAmount,
+      Value<int?> deadline,
+      Value<String> icon,
+      Value<int> color,
+      Value<int?> achievedAt,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
       Value<int> rowid,
     });
 
@@ -5254,48 +5172,48 @@ class $$SavingGoalsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get nama => $composableBuilder(
-    column: $table.nama,
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get targetNominal => $composableBuilder(
-    column: $table.targetNominal,
+  ColumnFilters<int> get targetAmount => $composableBuilder(
+    column: $table.targetAmount,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get tenggat => $composableBuilder(
-    column: $table.tenggat,
+  ColumnFilters<int> get deadline => $composableBuilder(
+    column: $table.deadline,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get ikon => $composableBuilder(
-    column: $table.ikon,
+  ColumnFilters<String> get icon => $composableBuilder(
+    column: $table.icon,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get warna => $composableBuilder(
-    column: $table.warna,
+  ColumnFilters<int> get color => $composableBuilder(
+    column: $table.color,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get tercapaiPada => $composableBuilder(
-    column: $table.tercapaiPada,
+  ColumnFilters<int> get achievedAt => $composableBuilder(
+    column: $table.achievedAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5364,48 +5282,48 @@ class $$SavingGoalsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get nama => $composableBuilder(
-    column: $table.nama,
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get targetNominal => $composableBuilder(
-    column: $table.targetNominal,
+  ColumnOrderings<int> get targetAmount => $composableBuilder(
+    column: $table.targetAmount,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get tenggat => $composableBuilder(
-    column: $table.tenggat,
+  ColumnOrderings<int> get deadline => $composableBuilder(
+    column: $table.deadline,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get ikon => $composableBuilder(
-    column: $table.ikon,
+  ColumnOrderings<String> get icon => $composableBuilder(
+    column: $table.icon,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get warna => $composableBuilder(
-    column: $table.warna,
+  ColumnOrderings<int> get color => $composableBuilder(
+    column: $table.color,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get tercapaiPada => $composableBuilder(
-    column: $table.tercapaiPada,
+  ColumnOrderings<int> get achievedAt => $composableBuilder(
+    column: $table.achievedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -5422,42 +5340,36 @@ class $$SavingGoalsTableAnnotationComposer
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get nama =>
-      $composableBuilder(column: $table.nama, builder: (column) => column);
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
 
-  GeneratedColumn<int> get targetNominal => $composableBuilder(
-    column: $table.targetNominal,
+  GeneratedColumn<int> get targetAmount => $composableBuilder(
+    column: $table.targetAmount,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get tenggat =>
-      $composableBuilder(column: $table.tenggat, builder: (column) => column);
+  GeneratedColumn<int> get deadline =>
+      $composableBuilder(column: $table.deadline, builder: (column) => column);
 
-  GeneratedColumn<String> get ikon =>
-      $composableBuilder(column: $table.ikon, builder: (column) => column);
+  GeneratedColumn<String> get icon =>
+      $composableBuilder(column: $table.icon, builder: (column) => column);
 
-  GeneratedColumn<int> get warna =>
-      $composableBuilder(column: $table.warna, builder: (column) => column);
+  GeneratedColumn<int> get color =>
+      $composableBuilder(column: $table.color, builder: (column) => column);
 
-  GeneratedColumn<int> get tercapaiPada => $composableBuilder(
-    column: $table.tercapaiPada,
+  GeneratedColumn<int> get achievedAt => $composableBuilder(
+    column: $table.achievedAt,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
-  GeneratedColumn<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   Expression<T> transactionsRefs<T extends Object>(
     Expression<T> Function($$TransactionsTableAnnotationComposer a) f,
@@ -5543,53 +5455,53 @@ class $$SavingGoalsTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
-                Value<String> nama = const Value.absent(),
-                Value<int> targetNominal = const Value.absent(),
-                Value<int?> tenggat = const Value.absent(),
-                Value<String> ikon = const Value.absent(),
-                Value<int> warna = const Value.absent(),
-                Value<int?> tercapaiPada = const Value.absent(),
-                Value<int> dibuatPada = const Value.absent(),
-                Value<int> diubahPada = const Value.absent(),
-                Value<int?> dihapusPada = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> targetAmount = const Value.absent(),
+                Value<int?> deadline = const Value.absent(),
+                Value<String> icon = const Value.absent(),
+                Value<int> color = const Value.absent(),
+                Value<int?> achievedAt = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SavingGoalsCompanion(
                 id: id,
-                nama: nama,
-                targetNominal: targetNominal,
-                tenggat: tenggat,
-                ikon: ikon,
-                warna: warna,
-                tercapaiPada: tercapaiPada,
-                dibuatPada: dibuatPada,
-                diubahPada: diubahPada,
-                dihapusPada: dihapusPada,
+                name: name,
+                targetAmount: targetAmount,
+                deadline: deadline,
+                icon: icon,
+                color: color,
+                achievedAt: achievedAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String id,
-                required String nama,
-                required int targetNominal,
-                Value<int?> tenggat = const Value.absent(),
-                Value<String> ikon = const Value.absent(),
-                Value<int> warna = const Value.absent(),
-                Value<int?> tercapaiPada = const Value.absent(),
-                required int dibuatPada,
-                required int diubahPada,
-                Value<int?> dihapusPada = const Value.absent(),
+                required String name,
+                required int targetAmount,
+                Value<int?> deadline = const Value.absent(),
+                Value<String> icon = const Value.absent(),
+                Value<int> color = const Value.absent(),
+                Value<int?> achievedAt = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SavingGoalsCompanion.insert(
                 id: id,
-                nama: nama,
-                targetNominal: targetNominal,
-                tenggat: tenggat,
-                ikon: ikon,
-                warna: warna,
-                tercapaiPada: tercapaiPada,
-                dibuatPada: dibuatPada,
-                diubahPada: diubahPada,
-                dihapusPada: dihapusPada,
+                name: name,
+                targetAmount: targetAmount,
+                deadline: deadline,
+                icon: icon,
+                color: color,
+                achievedAt: achievedAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -5679,33 +5591,33 @@ typedef $$SavingGoalsTableProcessedTableManager =
 typedef $$TransactionsTableCreateCompanionBuilder =
     TransactionsCompanion Function({
       required String id,
-      required String tipe,
-      required int nominal,
+      required String type,
+      required int amount,
       Value<String?> walletId,
       Value<String?> goalId,
       required String categoryId,
-      Value<String?> catatan,
-      required int terjadiPada,
-      Value<String> sumber,
-      required int dibuatPada,
-      required int diubahPada,
-      Value<int?> dihapusPada,
+      Value<String?> note,
+      required int occurredAt,
+      Value<String> source,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
       Value<int> rowid,
     });
 typedef $$TransactionsTableUpdateCompanionBuilder =
     TransactionsCompanion Function({
       Value<String> id,
-      Value<String> tipe,
-      Value<int> nominal,
+      Value<String> type,
+      Value<int> amount,
       Value<String?> walletId,
       Value<String?> goalId,
       Value<String> categoryId,
-      Value<String?> catatan,
-      Value<int> terjadiPada,
-      Value<String> sumber,
-      Value<int> dibuatPada,
-      Value<int> diubahPada,
-      Value<int?> dihapusPada,
+      Value<String?> note,
+      Value<int> occurredAt,
+      Value<String> source,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
       Value<int> rowid,
     });
 
@@ -5779,43 +5691,43 @@ class $$TransactionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get tipe => $composableBuilder(
-    column: $table.tipe,
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get nominal => $composableBuilder(
-    column: $table.nominal,
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get catatan => $composableBuilder(
-    column: $table.catatan,
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get terjadiPada => $composableBuilder(
-    column: $table.terjadiPada,
+  ColumnFilters<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get sumber => $composableBuilder(
-    column: $table.sumber,
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5903,43 +5815,43 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get tipe => $composableBuilder(
-    column: $table.tipe,
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get nominal => $composableBuilder(
-    column: $table.nominal,
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get catatan => $composableBuilder(
-    column: $table.catatan,
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get terjadiPada => $composableBuilder(
-    column: $table.terjadiPada,
+  ColumnOrderings<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get sumber => $composableBuilder(
-    column: $table.sumber,
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -6025,37 +5937,31 @@ class $$TransactionsTableAnnotationComposer
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get tipe =>
-      $composableBuilder(column: $table.tipe, builder: (column) => column);
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
 
-  GeneratedColumn<int> get nominal =>
-      $composableBuilder(column: $table.nominal, builder: (column) => column);
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
 
-  GeneratedColumn<String> get catatan =>
-      $composableBuilder(column: $table.catatan, builder: (column) => column);
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
 
-  GeneratedColumn<int> get terjadiPada => $composableBuilder(
-    column: $table.terjadiPada,
+  GeneratedColumn<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
     builder: (column) => column,
   );
 
-  GeneratedColumn<String> get sumber =>
-      $composableBuilder(column: $table.sumber, builder: (column) => column);
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
 
-  GeneratedColumn<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
-  GeneratedColumn<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   $$WalletsTableAnnotationComposer get walletId {
     final $$WalletsTableAnnotationComposer composer = $composerBuilder(
@@ -6156,61 +6062,61 @@ class $$TransactionsTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
-                Value<String> tipe = const Value.absent(),
-                Value<int> nominal = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<int> amount = const Value.absent(),
                 Value<String?> walletId = const Value.absent(),
                 Value<String?> goalId = const Value.absent(),
                 Value<String> categoryId = const Value.absent(),
-                Value<String?> catatan = const Value.absent(),
-                Value<int> terjadiPada = const Value.absent(),
-                Value<String> sumber = const Value.absent(),
-                Value<int> dibuatPada = const Value.absent(),
-                Value<int> diubahPada = const Value.absent(),
-                Value<int?> dihapusPada = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<int> occurredAt = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TransactionsCompanion(
                 id: id,
-                tipe: tipe,
-                nominal: nominal,
+                type: type,
+                amount: amount,
                 walletId: walletId,
                 goalId: goalId,
                 categoryId: categoryId,
-                catatan: catatan,
-                terjadiPada: terjadiPada,
-                sumber: sumber,
-                dibuatPada: dibuatPada,
-                diubahPada: diubahPada,
-                dihapusPada: dihapusPada,
+                note: note,
+                occurredAt: occurredAt,
+                source: source,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String id,
-                required String tipe,
-                required int nominal,
+                required String type,
+                required int amount,
                 Value<String?> walletId = const Value.absent(),
                 Value<String?> goalId = const Value.absent(),
                 required String categoryId,
-                Value<String?> catatan = const Value.absent(),
-                required int terjadiPada,
-                Value<String> sumber = const Value.absent(),
-                required int dibuatPada,
-                required int diubahPada,
-                Value<int?> dihapusPada = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                required int occurredAt,
+                Value<String> source = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TransactionsCompanion.insert(
                 id: id,
-                tipe: tipe,
-                nominal: nominal,
+                type: type,
+                amount: amount,
                 walletId: walletId,
                 goalId: goalId,
                 categoryId: categoryId,
-                catatan: catatan,
-                terjadiPada: terjadiPada,
-                sumber: sumber,
-                dibuatPada: dibuatPada,
-                diubahPada: diubahPada,
-                dihapusPada: dihapusPada,
+                note: note,
+                occurredAt: occurredAt,
+                source: source,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -6303,26 +6209,26 @@ typedef $$TransactionsTableProcessedTableManager =
     >;
 typedef $$TransfersTableCreateCompanionBuilder = TransfersCompanion Function({
   required String id,
-  required String dariWalletId,
-  required String keWalletId,
-  required int nominal,
-  Value<String?> catatan,
-  required int terjadiPada,
-  required int dibuatPada,
-  required int diubahPada,
-  Value<int?> dihapusPada,
+  required String fromWalletId,
+  required String toWalletId,
+  required int amount,
+  Value<String?> note,
+  required int occurredAt,
+  required int createdAt,
+  required int updatedAt,
+  Value<int?> deletedAt,
   Value<int> rowid,
 });
 typedef $$TransfersTableUpdateCompanionBuilder = TransfersCompanion Function({
   Value<String> id,
-  Value<String> dariWalletId,
-  Value<String> keWalletId,
-  Value<int> nominal,
-  Value<String?> catatan,
-  Value<int> terjadiPada,
-  Value<int> dibuatPada,
-  Value<int> diubahPada,
-  Value<int?> dihapusPada,
+  Value<String> fromWalletId,
+  Value<String> toWalletId,
+  Value<int> amount,
+  Value<String?> note,
+  Value<int> occurredAt,
+  Value<int> createdAt,
+  Value<int> updatedAt,
+  Value<int?> deletedAt,
   Value<int> rowid,
 });
 
@@ -6330,34 +6236,34 @@ final class $$TransfersTableReferences
     extends BaseReferences<_$AppDatabase, $TransfersTable, Transfer> {
   $$TransfersTableReferences(super.$_db, super.$_table, super.$_typedResult);
 
-  static $WalletsTable _dariWalletIdTable(_$AppDatabase db) =>
-      db.wallets.createAlias('transfers__dari_wallet_id__wallets__id');
+  static $WalletsTable _fromWalletIdTable(_$AppDatabase db) =>
+      db.wallets.createAlias('transfers__from_wallet_id__wallets__id');
 
-  $$WalletsTableProcessedTableManager get dariWalletId {
-    final $_column = $_itemColumn<String>('dari_wallet_id')!;
+  $$WalletsTableProcessedTableManager get fromWalletId {
+    final $_column = $_itemColumn<String>('from_wallet_id')!;
 
     final manager = $$WalletsTableTableManager(
       $_db,
       $_db.wallets,
     ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_dariWalletIdTable($_db));
+    final item = $_typedResult.readTableOrNull(_fromWalletIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
     );
   }
 
-  static $WalletsTable _keWalletIdTable(_$AppDatabase db) =>
-      db.wallets.createAlias('transfers__ke_wallet_id__wallets__id');
+  static $WalletsTable _toWalletIdTable(_$AppDatabase db) =>
+      db.wallets.createAlias('transfers__to_wallet_id__wallets__id');
 
-  $$WalletsTableProcessedTableManager get keWalletId {
-    final $_column = $_itemColumn<String>('ke_wallet_id')!;
+  $$WalletsTableProcessedTableManager get toWalletId {
+    final $_column = $_itemColumn<String>('to_wallet_id')!;
 
     final manager = $$WalletsTableTableManager(
       $_db,
       $_db.wallets,
     ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_keWalletIdTable($_db));
+    final item = $_typedResult.readTableOrNull(_toWalletIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -6379,40 +6285,40 @@ class $$TransfersTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get nominal => $composableBuilder(
-    column: $table.nominal,
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get catatan => $composableBuilder(
-    column: $table.catatan,
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get terjadiPada => $composableBuilder(
-    column: $table.terjadiPada,
+  ColumnFilters<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  $$WalletsTableFilterComposer get dariWalletId {
+  $$WalletsTableFilterComposer get fromWalletId {
     final $$WalletsTableFilterComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.dariWalletId,
+      getCurrentColumn: (t) => t.fromWalletId,
       referencedTable: $db.wallets,
       getReferencedColumn: (t) => t.id,
       builder:
@@ -6432,10 +6338,10 @@ class $$TransfersTableFilterComposer
     return composer;
   }
 
-  $$WalletsTableFilterComposer get keWalletId {
+  $$WalletsTableFilterComposer get toWalletId {
     final $$WalletsTableFilterComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.keWalletId,
+      getCurrentColumn: (t) => t.toWalletId,
       referencedTable: $db.wallets,
       getReferencedColumn: (t) => t.id,
       builder:
@@ -6470,40 +6376,40 @@ class $$TransfersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get nominal => $composableBuilder(
-    column: $table.nominal,
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get catatan => $composableBuilder(
-    column: $table.catatan,
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get terjadiPada => $composableBuilder(
-    column: $table.terjadiPada,
+  ColumnOrderings<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  $$WalletsTableOrderingComposer get dariWalletId {
+  $$WalletsTableOrderingComposer get fromWalletId {
     final $$WalletsTableOrderingComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.dariWalletId,
+      getCurrentColumn: (t) => t.fromWalletId,
       referencedTable: $db.wallets,
       getReferencedColumn: (t) => t.id,
       builder:
@@ -6523,10 +6429,10 @@ class $$TransfersTableOrderingComposer
     return composer;
   }
 
-  $$WalletsTableOrderingComposer get keWalletId {
+  $$WalletsTableOrderingComposer get toWalletId {
     final $$WalletsTableOrderingComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.keWalletId,
+      getCurrentColumn: (t) => t.toWalletId,
       referencedTable: $db.wallets,
       getReferencedColumn: (t) => t.id,
       builder:
@@ -6559,36 +6465,30 @@ class $$TransfersTableAnnotationComposer
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<int> get nominal =>
-      $composableBuilder(column: $table.nominal, builder: (column) => column);
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
 
-  GeneratedColumn<String> get catatan =>
-      $composableBuilder(column: $table.catatan, builder: (column) => column);
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
 
-  GeneratedColumn<int> get terjadiPada => $composableBuilder(
-    column: $table.terjadiPada,
+  GeneratedColumn<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
-  GeneratedColumn<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
-  $$WalletsTableAnnotationComposer get dariWalletId {
+  $$WalletsTableAnnotationComposer get fromWalletId {
     final $$WalletsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.dariWalletId,
+      getCurrentColumn: (t) => t.fromWalletId,
       referencedTable: $db.wallets,
       getReferencedColumn: (t) => t.id,
       builder:
@@ -6608,10 +6508,10 @@ class $$TransfersTableAnnotationComposer
     return composer;
   }
 
-  $$WalletsTableAnnotationComposer get keWalletId {
+  $$WalletsTableAnnotationComposer get toWalletId {
     final $$WalletsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
-      getCurrentColumn: (t) => t.keWalletId,
+      getCurrentColumn: (t) => t.toWalletId,
       referencedTable: $db.wallets,
       getReferencedColumn: (t) => t.id,
       builder:
@@ -6645,7 +6545,7 @@ class $$TransfersTableTableManager
           $$TransfersTableUpdateCompanionBuilder,
           (Transfer, $$TransfersTableReferences),
           Transfer,
-          PrefetchHooks Function({bool dariWalletId, bool keWalletId})
+          PrefetchHooks Function({bool fromWalletId, bool toWalletId})
         > {
   $$TransfersTableTableManager(_$AppDatabase db, $TransfersTable table)
     : super(
@@ -6661,49 +6561,49 @@ class $$TransfersTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
-                Value<String> dariWalletId = const Value.absent(),
-                Value<String> keWalletId = const Value.absent(),
-                Value<int> nominal = const Value.absent(),
-                Value<String?> catatan = const Value.absent(),
-                Value<int> terjadiPada = const Value.absent(),
-                Value<int> dibuatPada = const Value.absent(),
-                Value<int> diubahPada = const Value.absent(),
-                Value<int?> dihapusPada = const Value.absent(),
+                Value<String> fromWalletId = const Value.absent(),
+                Value<String> toWalletId = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<int> occurredAt = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TransfersCompanion(
                 id: id,
-                dariWalletId: dariWalletId,
-                keWalletId: keWalletId,
-                nominal: nominal,
-                catatan: catatan,
-                terjadiPada: terjadiPada,
-                dibuatPada: dibuatPada,
-                diubahPada: diubahPada,
-                dihapusPada: dihapusPada,
+                fromWalletId: fromWalletId,
+                toWalletId: toWalletId,
+                amount: amount,
+                note: note,
+                occurredAt: occurredAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
                 required String id,
-                required String dariWalletId,
-                required String keWalletId,
-                required int nominal,
-                Value<String?> catatan = const Value.absent(),
-                required int terjadiPada,
-                required int dibuatPada,
-                required int diubahPada,
-                Value<int?> dihapusPada = const Value.absent(),
+                required String fromWalletId,
+                required String toWalletId,
+                required int amount,
+                Value<String?> note = const Value.absent(),
+                required int occurredAt,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TransfersCompanion.insert(
                 id: id,
-                dariWalletId: dariWalletId,
-                keWalletId: keWalletId,
-                nominal: nominal,
-                catatan: catatan,
-                terjadiPada: terjadiPada,
-                dibuatPada: dibuatPada,
-                diubahPada: diubahPada,
-                dihapusPada: dihapusPada,
+                fromWalletId: fromWalletId,
+                toWalletId: toWalletId,
+                amount: amount,
+                note: note,
+                occurredAt: occurredAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -6714,7 +6614,7 @@ class $$TransfersTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({dariWalletId = false, keWalletId = false}) {
+          prefetchHooksCallback: ({fromWalletId = false, toWalletId = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [],
@@ -6734,25 +6634,25 @@ class $$TransfersTableTableManager
                       dynamic
                     >
                   >(state) {
-                    if (dariWalletId) {
+                    if (fromWalletId) {
                       state = state.withJoin(
                         currentTable: table,
-                        currentColumn: table.dariWalletId,
+                        currentColumn: table.fromWalletId,
                         referencedTable: $$TransfersTableReferences
-                            ._dariWalletIdTable(db),
+                            ._fromWalletIdTable(db),
                         referencedColumn: $$TransfersTableReferences
-                            ._dariWalletIdTable(db)
+                            ._fromWalletIdTable(db)
                             .id,
                       ) as T;
                     }
-                    if (keWalletId) {
+                    if (toWalletId) {
                       state = state.withJoin(
                         currentTable: table,
-                        currentColumn: table.keWalletId,
+                        currentColumn: table.toWalletId,
                         referencedTable: $$TransfersTableReferences
-                            ._keWalletIdTable(db),
+                            ._toWalletIdTable(db),
                         referencedColumn: $$TransfersTableReferences
-                            ._keWalletIdTable(db)
+                            ._toWalletIdTable(db)
                             .id,
                       ) as T;
                     }
@@ -6780,19 +6680,19 @@ typedef $$TransfersTableProcessedTableManager =
       $$TransfersTableUpdateCompanionBuilder,
       (Transfer, $$TransfersTableReferences),
       Transfer,
-      PrefetchHooks Function({bool dariWalletId, bool keWalletId})
+      PrefetchHooks Function({bool fromWalletId, bool toWalletId})
     >;
 typedef $$SavingContributionsTableCreateCompanionBuilder =
     SavingContributionsCompanion Function({
       required String id,
       required String goalId,
       Value<String?> walletId,
-      required int nominal,
-      Value<String?> catatan,
-      required int terjadiPada,
-      required int dibuatPada,
-      required int diubahPada,
-      Value<int?> dihapusPada,
+      required int amount,
+      Value<String?> note,
+      required int occurredAt,
+      required int createdAt,
+      required int updatedAt,
+      Value<int?> deletedAt,
       Value<int> rowid,
     });
 typedef $$SavingContributionsTableUpdateCompanionBuilder =
@@ -6800,12 +6700,12 @@ typedef $$SavingContributionsTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> goalId,
       Value<String?> walletId,
-      Value<int> nominal,
-      Value<String?> catatan,
-      Value<int> terjadiPada,
-      Value<int> dibuatPada,
-      Value<int> diubahPada,
-      Value<int?> dihapusPada,
+      Value<int> amount,
+      Value<String?> note,
+      Value<int> occurredAt,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int?> deletedAt,
       Value<int> rowid,
     });
 
@@ -6871,33 +6771,33 @@ class $$SavingContributionsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get nominal => $composableBuilder(
-    column: $table.nominal,
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get catatan => $composableBuilder(
-    column: $table.catatan,
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get terjadiPada => $composableBuilder(
-    column: $table.terjadiPada,
+  ColumnFilters<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6962,33 +6862,33 @@ class $$SavingContributionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get nominal => $composableBuilder(
-    column: $table.nominal,
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get catatan => $composableBuilder(
-    column: $table.catatan,
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get terjadiPada => $composableBuilder(
-    column: $table.terjadiPada,
+  ColumnOrderings<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -7051,31 +6951,25 @@ class $$SavingContributionsTableAnnotationComposer
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<int> get nominal =>
-      $composableBuilder(column: $table.nominal, builder: (column) => column);
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
 
-  GeneratedColumn<String> get catatan =>
-      $composableBuilder(column: $table.catatan, builder: (column) => column);
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
 
-  GeneratedColumn<int> get terjadiPada => $composableBuilder(
-    column: $table.terjadiPada,
+  GeneratedColumn<int> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get dibuatPada => $composableBuilder(
-    column: $table.dibuatPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<int> get diubahPada => $composableBuilder(
-    column: $table.diubahPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
-  GeneratedColumn<int> get dihapusPada => $composableBuilder(
-    column: $table.dihapusPada,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   $$SavingGoalsTableAnnotationComposer get goalId {
     final $$SavingGoalsTableAnnotationComposer composer = $composerBuilder(
@@ -7163,23 +7057,23 @@ class $$SavingContributionsTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> goalId = const Value.absent(),
                 Value<String?> walletId = const Value.absent(),
-                Value<int> nominal = const Value.absent(),
-                Value<String?> catatan = const Value.absent(),
-                Value<int> terjadiPada = const Value.absent(),
-                Value<int> dibuatPada = const Value.absent(),
-                Value<int> diubahPada = const Value.absent(),
-                Value<int?> dihapusPada = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<String?> note = const Value.absent(),
+                Value<int> occurredAt = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SavingContributionsCompanion(
                 id: id,
                 goalId: goalId,
                 walletId: walletId,
-                nominal: nominal,
-                catatan: catatan,
-                terjadiPada: terjadiPada,
-                dibuatPada: dibuatPada,
-                diubahPada: diubahPada,
-                dihapusPada: dihapusPada,
+                amount: amount,
+                note: note,
+                occurredAt: occurredAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -7187,23 +7081,23 @@ class $$SavingContributionsTableTableManager
                 required String id,
                 required String goalId,
                 Value<String?> walletId = const Value.absent(),
-                required int nominal,
-                Value<String?> catatan = const Value.absent(),
-                required int terjadiPada,
-                required int dibuatPada,
-                required int diubahPada,
-                Value<int?> dihapusPada = const Value.absent(),
+                required int amount,
+                Value<String?> note = const Value.absent(),
+                required int occurredAt,
+                required int createdAt,
+                required int updatedAt,
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SavingContributionsCompanion.insert(
                 id: id,
                 goalId: goalId,
                 walletId: walletId,
-                nominal: nominal,
-                catatan: catatan,
-                terjadiPada: terjadiPada,
-                dibuatPada: dibuatPada,
-                diubahPada: diubahPada,
-                dihapusPada: dihapusPada,
+                amount: amount,
+                note: note,
+                occurredAt: occurredAt,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -7285,13 +7179,13 @@ typedef $$SavingContributionsTableProcessedTableManager =
       PrefetchHooks Function({bool goalId, bool walletId})
     >;
 typedef $$AppMetaTableCreateCompanionBuilder = AppMetaCompanion Function({
-  required String kunci,
-  required String nilai,
+  required String key,
+  required String value,
   Value<int> rowid,
 });
 typedef $$AppMetaTableUpdateCompanionBuilder = AppMetaCompanion Function({
-  Value<String> kunci,
-  Value<String> nilai,
+  Value<String> key,
+  Value<String> value,
   Value<int> rowid,
 });
 
@@ -7304,13 +7198,13 @@ class $$AppMetaTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<String> get kunci => $composableBuilder(
-    column: $table.kunci,
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get nilai => $composableBuilder(
-    column: $table.nilai,
+  ColumnFilters<String> get value => $composableBuilder(
+    column: $table.value,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -7324,13 +7218,13 @@ class $$AppMetaTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<String> get kunci => $composableBuilder(
-    column: $table.kunci,
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get nilai => $composableBuilder(
-    column: $table.nilai,
+  ColumnOrderings<String> get value => $composableBuilder(
+    column: $table.value,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -7344,11 +7238,11 @@ class $$AppMetaTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get kunci =>
-      $composableBuilder(column: $table.kunci, builder: (column) => column);
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
 
-  GeneratedColumn<String> get nilai =>
-      $composableBuilder(column: $table.nilai, builder: (column) => column);
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
 }
 
 class $$AppMetaTableTableManager
@@ -7378,20 +7272,15 @@ class $$AppMetaTableTableManager
           createComputedFieldComposer: () =>
               $$AppMetaTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback: ({
-            Value<String> kunci = const Value.absent(),
-            Value<String> nilai = const Value.absent(),
+            Value<String> key = const Value.absent(),
+            Value<String> value = const Value.absent(),
             Value<int> rowid = const Value.absent(),
-          }) => AppMetaCompanion(kunci: kunci, nilai: nilai, rowid: rowid),
-          createCompanionCallback:
-              ({
-                required String kunci,
-                required String nilai,
-                Value<int> rowid = const Value.absent(),
-              }) => AppMetaCompanion.insert(
-                kunci: kunci,
-                nilai: nilai,
-                rowid: rowid,
-              ),
+          }) => AppMetaCompanion(key: key, value: value, rowid: rowid),
+          createCompanionCallback: ({
+            required String key,
+            required String value,
+            Value<int> rowid = const Value.absent(),
+          }) => AppMetaCompanion.insert(key: key, value: value, rowid: rowid),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (

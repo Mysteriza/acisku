@@ -25,30 +25,30 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<String> walletBaru({int saldoAwal = 1000000}) => wallet.save(
-    nama: 'Tunai',
-    tipe: WalletType.cash,
-    saldoAwal: saldoAwal,
-    ikon: 'wallet',
-    warna: 0xFF1E6B4E,
+  Future<String> newWallet({int initialBalance = 1000000}) => wallet.save(
+    name: 'Tunai',
+    type: WalletType.cash,
+    initialBalance: initialBalance,
+    icon: 'wallet',
+    color: 0xFF1E6B4E,
   );
 
   Future<String> categoryExpense() async {
     final all = await category.watchAll().first;
-    return all.firstWhere((k) => k.tipe == TransactionType.expense).id;
+    return all.firstWhere((k) => k.type == TransactionType.expense).id;
   }
 
   test('hapus transaksi mengembalikan uang ke dompet', () async {
-    final walletId = await walletBaru();
+    final walletId = await newWallet();
     final categoryId = await categoryExpense();
     final time = DateTime(2026, 10, 26, 9);
 
     final id = await transaction.save(
-      tipe: TransactionType.expense,
-      nominal: 250000,
+      type: TransactionType.expense,
+      amount: 250000,
       walletId: walletId,
       categoryId: categoryId,
-      terjadiPada: time,
+      occurredAt: time,
     );
     expect(await db.balanceWallet(walletId), 750000);
 
@@ -62,15 +62,15 @@ void main() {
   });
 
   test('hapus setoran mengembalikan uang ke dompet asal', () async {
-    final walletId = await walletBaru();
+    final walletId = await newWallet();
     final goalId = await target.save(
-      nama: 'Liburan',
-      targetNominal: 5000000,
-      ikon: 'flight',
-      warna: 0xFF1E6B4E,
+      name: 'Liburan',
+      targetAmount: 5000000,
+      icon: 'flight',
+      color: 0xFF1E6B4E,
     );
 
-    await target.addFund(goalId: goalId, walletId: walletId, nominal: 300000);
+    await target.addFund(goalId: goalId, walletId: walletId, amount: 300000);
     expect(await db.balanceWallet(walletId), 700000);
 
     final deposit = await db.select(db.savingContributions).get();
@@ -82,19 +82,19 @@ void main() {
   });
 
   test('tarik dana mengembalikan uang ke dompet', () async {
-    final walletId = await walletBaru();
+    final walletId = await newWallet();
     final goalId = await target.save(
-      nama: 'Liburan',
-      targetNominal: 5000000,
-      ikon: 'flight',
-      warna: 0xFF1E6B4E,
+      name: 'Liburan',
+      targetAmount: 5000000,
+      icon: 'flight',
+      color: 0xFF1E6B4E,
     );
 
-    await target.addFund(goalId: goalId, walletId: walletId, nominal: 400000);
+    await target.addFund(goalId: goalId, walletId: walletId, amount: 400000);
     await target.withdrawFund(
       goalId: goalId,
       walletId: walletId,
-      nominal: 150000,
+      amount: 150000,
     );
 
     expect(await db.balanceWallet(walletId), 750000);
@@ -103,15 +103,15 @@ void main() {
   });
 
   test('setel saldo target tidak mengubah saldo dompet', () async {
-    final walletId = await walletBaru();
+    final walletId = await newWallet();
     final goalId = await target.save(
-      nama: 'Liburan',
-      targetNominal: 5000000,
-      ikon: 'flight',
-      warna: 0xFF1E6B4E,
+      name: 'Liburan',
+      targetAmount: 5000000,
+      icon: 'flight',
+      color: 0xFF1E6B4E,
     );
 
-    await target.adjustBalance(goalId: goalId, balanceBaru: 900000);
+    await target.adjustBalance(goalId: goalId, newBalance: 900000);
 
     final progress = await target.watchProgress().first;
     expect(progress.single.collected, 900000);
@@ -123,56 +123,56 @@ void main() {
   });
 
   test('target tercapai dilepas lagi setelah dana ditarik', () async {
-    final walletId = await walletBaru();
+    final walletId = await newWallet();
     final goalId = await target.save(
-      nama: 'Liburan',
-      targetNominal: 100000,
-      ikon: 'flight',
-      warna: 0xFF1E6B4E,
+      name: 'Liburan',
+      targetAmount: 100000,
+      icon: 'flight',
+      color: 0xFF1E6B4E,
     );
 
-    await target.addFund(goalId: goalId, walletId: walletId, nominal: 100000);
+    await target.addFund(goalId: goalId, walletId: walletId, amount: 100000);
     var goals = await db.select(db.savingGoals).get();
-    expect(goals.single.tercapaiPada, isNotNull);
+    expect(goals.single.achievedAt, isNotNull);
 
     await target.withdrawFund(
       goalId: goalId,
       walletId: walletId,
-      nominal: 50000,
+      amount: 50000,
     );
 
     goals = await db.select(db.savingGoals).get();
     expect(
-      goals.single.tercapaiPada,
+      goals.single.achievedAt,
       isNull,
       reason: 'penanda tercapai tidak boleh tertinggal setelah saldo turun',
     );
   });
 
   group('hapus target mengembalikan dana', () {
-    Future<String> targetBaru() => target.save(
-      nama: 'Motor Baru',
-      targetNominal: 5000000,
-      ikon: 'savings',
-      warna: 0xFF1E6B4E,
+    Future<String> newTarget() => target.save(
+      name: 'Motor Baru',
+      targetAmount: 5000000,
+      icon: 'savings',
+      color: 0xFF1E6B4E,
     );
 
     test('dana kembali ke setiap dompet asal, tepat jumlahnya', () async {
-      final cash = await walletBaru();
+      final cash = await newWallet();
       final bankAccount = await wallet.save(
-        nama: 'Bank Jago',
-        tipe: WalletType.bank,
-        saldoAwal: 500000,
-        ikon: 'wallet',
-        warna: 0xFF1E6B4E,
+        name: 'Bank Jago',
+        type: WalletType.bank,
+        initialBalance: 500000,
+        icon: 'wallet',
+        color: 0xFF1E6B4E,
       );
-      final goalId = await targetBaru();
+      final goalId = await newTarget();
 
-      await target.addFund(goalId: goalId, walletId: cash, nominal: 250000);
+      await target.addFund(goalId: goalId, walletId: cash, amount: 250000);
       await target.addFund(
         goalId: goalId,
         walletId: bankAccount,
-        nominal: 120000,
+        amount: 120000,
       );
 
       expect(await db.balanceWallet(cash), 750000);
@@ -193,11 +193,11 @@ void main() {
     });
 
     test('setoran tanpa asal dompet tidak menggeser dompet mana pun', () async {
-      final cash = await walletBaru();
-      final goalId = await targetBaru();
+      final cash = await newWallet();
+      final goalId = await newTarget();
 
-      await target.addFund(goalId: goalId, nominal: 200000);
-      await target.addFund(goalId: goalId, walletId: cash, nominal: 100000);
+      await target.addFund(goalId: goalId, amount: 200000);
+      await target.addFund(goalId: goalId, walletId: cash, amount: 100000);
       expect(await db.balanceWallet(cash), 900000);
 
       await target.delete(goalId);
@@ -210,9 +210,9 @@ void main() {
     });
 
     test('target dan setorannya hilang dari daftar sesudah dihapus', () async {
-      final cash = await walletBaru();
-      final goalId = await targetBaru();
-      await target.addFund(goalId: goalId, walletId: cash, nominal: 100000);
+      final cash = await newWallet();
+      final goalId = await newTarget();
+      await target.addFund(goalId: goalId, walletId: cash, amount: 100000);
 
       await target.delete(goalId);
 
@@ -223,23 +223,23 @@ void main() {
     test(
       'danaKembaliPerDompet memperkirakan pengembalian per dompet',
       () async {
-        final cash = await walletBaru();
+        final cash = await newWallet();
         final bankAccount = await wallet.save(
-          nama: 'Bank Jago',
-          tipe: WalletType.bank,
-          saldoAwal: 0,
-          ikon: 'wallet',
-          warna: 0xFF1E6B4E,
+          name: 'Bank Jago',
+          type: WalletType.bank,
+          initialBalance: 0,
+          icon: 'wallet',
+          color: 0xFF1E6B4E,
         );
-        final goalId = await targetBaru();
+        final goalId = await newTarget();
 
-        await target.addFund(goalId: goalId, walletId: cash, nominal: 70000);
+        await target.addFund(goalId: goalId, walletId: cash, amount: 70000);
         await target.addFund(
           goalId: goalId,
           walletId: bankAccount,
-          nominal: 30000,
+          amount: 30000,
         );
-        await target.addFund(goalId: goalId, nominal: 50000);
+        await target.addFund(goalId: goalId, amount: 50000);
 
         final back = await target.fundBackPerWallet(goalId);
 

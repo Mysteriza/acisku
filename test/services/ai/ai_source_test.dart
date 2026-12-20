@@ -2,7 +2,7 @@ import 'package:acisku/services/ai/ai_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('SumberAi ke peta dan kembali', () {
+  group('SourceAi map round trip', () {
     test('semua bagian penting bertahan setelah bolak-balik', () {
       const original = SourceAi(
         id: 'ai-1',
@@ -34,13 +34,13 @@ void main() {
       expect(results.last.active, isTrue);
     });
 
-    test('urutan daftar dipertahankan karena itu urutan percobaan', () {
+    test('source order is preserved because it is the trial order', () {
       final list = [
         for (final code in ProviderAi.values)
           SourceAi(
             id: code.code,
             provider: code,
-            label: code.nama,
+            label: code.name,
             model: code.exampleModel,
           ),
       ];
@@ -51,21 +51,21 @@ void main() {
     });
   });
 
-  group('Membaca daftar yang tidak utuh', () {
-    test('teks kosong atau bukan daftar menghasilkan daftar kosong', () {
+  group('Reading incomplete lists', () {
+    test('empty text or non-list yields an empty list', () {
       expect(SourceAi.listFromJson(null), isEmpty);
       expect(SourceAi.listFromJson('   '), isEmpty);
       expect(SourceAi.listFromJson('bukan json'), isEmpty);
       expect(SourceAi.listFromJson('{"id":"x"}'), isEmpty);
     });
 
-    test('baris rusak dilewati, baris sehat tetap terbaca', () {
+    test('broken rows are skipped, healthy rows remain readable', () {
       const json =
           '['
-          '{"id":"a","penyedia":"groq","label":"A","model":"m"},'
-          '{"penyedia":"groq","label":"tanpa id","model":"m"},'
-          '{"id":"b","penyedia":"penyedia-asing","label":"B","model":"m"},'
-          '{"id":"c","penyedia":"deepseek","label":"C","model":"m"},'
+          '{"id":"a","provider":"groq","label":"A","model":"m"},'
+          '{"provider":"groq","label":"tanpa id","model":"m"},'
+          '{"id":"b","provider":"penyedia-asing","label":"B","model":"m"},'
+          '{"id":"c","provider":"deepseek","label":"C","model":"m"},'
           '"bukan objek"'
           ']';
 
@@ -74,17 +74,17 @@ void main() {
       expect(results.map((s) => s.id).toList(), ['a', 'c']);
     });
 
-    test('label kosong diganti nama penyedia, bukan dibiarkan kosong', () {
+    test('empty label is replaced with provider name, not left empty', () {
       final results = SourceAi.listFromJson(
-        '[{"id":"a","penyedia":"openrouter","label":"  ","model":"m"}]',
+        '[{"id":"a","provider":"openrouter","label":"  ","model":"m"}]',
       );
 
       expect(results.single.label, 'OpenRouter');
     });
 
-    test('baris tanpa keterangan aktif dianggap aktif', () {
+    test('row without active flag is considered active', () {
       final results = SourceAi.listFromJson(
-        '[{"id":"a","penyedia":"google","label":"A","model":"m"}]',
+        '[{"id":"a","provider":"google","label":"A","model":"m"}]',
       );
 
       expect(results.single.active, isTrue);
@@ -99,11 +99,11 @@ void main() {
         ProviderAi.openRouter,
         ProviderAi.deepSeek,
       ]) {
-        expect(p.useShapeOpenAi, isTrue, reason: p.nama);
+        expect(p.useShapeOpenAi, isTrue, reason: p.name);
       }
     });
 
-    test('alamat endpoint memuat nama model yang diminta', () {
+    test('alamat endpoint memuat name model yang diminta', () {
       expect(
         ProviderAi.google.endpoint('gemini-x').toString(),
         contains('models/gemini-x:generateContent'),
@@ -114,9 +114,9 @@ void main() {
         ProviderAi.deepSeek,
       ]) {
         final url = p.endpoint('model-x');
-        expect(url.toString(), endsWith('/chat/completions'), reason: p.nama);
-        expect(url.scheme, 'https', reason: p.nama);
-        expect(url.host, isNotEmpty, reason: p.nama);
+        expect(url.toString(), endsWith('/chat/completions'), reason: p.name);
+        expect(url.scheme, 'https', reason: p.name);
+        expect(url.host, isNotEmpty, reason: p.name);
       }
     });
 
@@ -127,7 +127,7 @@ void main() {
       expect(ProviderAiInfo.fromCode('tidak-ada'), isNull);
     });
 
-    test('nama model yang aneh ditolak sebelum menyentuh jaringan', () {
+    test('name model yang aneh ditolak sebelum menyentuh jaringan', () {
       // The model name is typed by the user and entered into the URL path for Google.
       for (final evil in [
         '../../v1/models/x',
@@ -142,7 +142,7 @@ void main() {
       expect(ProviderAi.google.errorModel('a/b'), contains('"/"'));
     });
 
-    test('nama model wajar diterima, termasuk model OpenRouter', () {
+    test('name model wajar diterima, termasuk model OpenRouter', () {
       expect(ProviderAi.google.errorModel('gemini-3.5-flash-lite'), isNull);
       expect(ProviderAi.groq.errorModel('llama-3.3-70b-versatile'), isNull);
       expect(
@@ -170,7 +170,7 @@ void main() {
   });
 
   group('Pesan galat untuk pengguna', () {
-    test('kunci ditolak dan kuota habis dibedakan', () {
+    test('key ditolak dan kuota habis dibedakan', () {
       expect(messageErrorAi(401), contains('Kunci API ditolak'));
       expect(messageErrorAi(403), contains('Kunci API ditolak'));
       expect(messageErrorAi(429), contains('Kuota'));

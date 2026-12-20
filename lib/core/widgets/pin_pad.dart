@@ -37,8 +37,8 @@ class PinPad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final colorLine = tema.colorScheme.outline;
+    final themeData = Theme.of(context);
+    final colorLine = themeData.colorScheme.outline;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -56,7 +56,7 @@ class PinPad extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: i < filled
-                      ? tema.colorScheme.primary
+                      ? themeData.colorScheme.primary
                       : Colors.transparent,
                   border: Border.all(color: colorLine, width: 1.5),
                 ),
@@ -70,8 +70,8 @@ class PinPad extends StatelessWidget {
               ? null
               : Text(
                   error!,
-                  style: tema.textTheme.bodySmall?.copyWith(
-                    color: tema.colorScheme.error,
+                  style: themeData.textTheme.bodySmall?.copyWith(
+                    color: themeData.colorScheme.error,
                   ),
                 ),
         ),
@@ -91,7 +91,7 @@ class PinPad extends StatelessWidget {
                   child: _Button(
                     label: button,
                     // The left slot number 0 is used by the fingerprint button when active.
-                    ikon: button.isEmpty ? Icons.fingerprint : null,
+                    icon: button.isEmpty ? Icons.fingerprint : null,
                     tooltip: button.isEmpty ? 'Gunakan sidik jari' : null,
                     disabled: disabled,
                     size: sizeButton,
@@ -114,7 +114,7 @@ class _Button extends StatelessWidget {
     required this.label,
     required this.disabled,
     required this.onTap,
-    this.ikon,
+    this.icon,
     this.tooltip,
     this.size = 72,
   });
@@ -123,40 +123,40 @@ class _Button extends StatelessWidget {
   final bool disabled;
   final double size;
   final VoidCallback? onTap;
-  final IconData? ikon;
+  final IconData? icon;
   final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     // Empty slot with no action (e.g. fingerprint inactive): leave space
     // so that the button layout does not shift.
-    if (label.isEmpty && (ikon == null || onTap == null)) {
+    if (label.isEmpty && (icon == null || onTap == null)) {
       return SizedBox(width: size, height: size);
     }
 
-    final isi = SizedBox(
+    final content = SizedBox(
       width: size,
       height: size,
       child: Material(
-        color: tema.colorScheme.surfaceContainer,
+        color: themeData.colorScheme.surfaceContainer,
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: disabled ? null : onTap,
           child: Center(
-            child: ikon != null
-                ? Icon(ikon, size: 26, color: tema.colorScheme.primary)
+            child: icon != null
+                ? Icon(icon, size: 26, color: themeData.colorScheme.primary)
                 : label == '<'
                 ? Icon(
                     Icons.backspace_outlined,
                     size: 22,
-                    color: tema.colorScheme.onSurfaceVariant,
+                    color: themeData.colorScheme.onSurfaceVariant,
                   )
                 : Text(
                     label,
-                    style: tema.textTheme.titleLarge?.copyWith(
+                    style: themeData.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -166,7 +166,7 @@ class _Button extends StatelessWidget {
     );
 
     final message = tooltip;
-    if (message == null) return isi;
-    return Tooltip(message: message, child: isi);
+    if (message == null) return content;
+    return Tooltip(message: message, child: content);
   }
 }

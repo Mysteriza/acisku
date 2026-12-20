@@ -77,7 +77,7 @@ class SpeechService implements MachineSound {
   bool _cancelling = false;
   bool _hear = false;
   bool _endReceived = false;
-  bool _sedangStop = false;
+  bool _stopping = false;
   String _textLast = '';
 
   Timer? _closing;
@@ -151,7 +151,7 @@ class SpeechService implements MachineSound {
     _closing = null;
     _sessionActive = false;
     _hear = false;
-    _sedangStop = false;
+    _stopping = false;
     try {
       await _speech.cancel();
     } on Object {
@@ -235,7 +235,7 @@ class SpeechService implements MachineSound {
   Future<void> stop() async {
     if (!_sessionActive) return;
     // The introducer has been asked to stop; `_selesaikan` no need to ask again.
-    _sedangStop = true;
+    _stopping = true;
     try {
       await _speech.stop();
     } on Object {
@@ -293,8 +293,8 @@ class SpeechService implements MachineSound {
 
     final cancel = _cancelling;
     _cancelling = false;
-    final alreadyStop = _sedangStop;
-    _sedangStop = false;
+    final alreadyStop = _stopping;
+    _stopping = false;
 
     if (!alreadyStop) {
       try {

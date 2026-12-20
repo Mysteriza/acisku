@@ -48,29 +48,29 @@ void main() {
         amountTransaction: 9,
         amountExpense: 3,
       );
-      expect(report.rataPerTransaction, 30000);
+      expect(report.averagePerTransaction, 30000);
     });
 
     test('null bila tidak ada pengeluaran', () {
       final report = _report(expense: 0, amountExpense: 0);
-      expect(report.rataPerTransaction, isNull);
+      expect(report.averagePerTransaction, isNull);
     });
   });
 
   group('rata-rata harian', () {
     test('memakai jumlah hari kalender, bukan hari yang ada transaksi', () {
       final report = _report(expense: 600000, amountDay: 30);
-      expect(report.rataDaily, 20000);
+      expect(report.dailyAverage, 20000);
     });
 
     test('bulan 31 hari tetap membagi dengan 31', () {
       final report = _report(expense: 310000, amountDay: 31);
-      expect(report.rataDaily, 10000);
+      expect(report.dailyAverage, 10000);
     });
 
     test('periode kosong tidak membagi nol', () {
       final report = _report(expense: 0, amountDay: 0);
-      expect(report.rataDaily, 0);
+      expect(report.dailyAverage, 0);
     });
   });
 

@@ -5,38 +5,38 @@ import '../../core/db/tables.dart';
 
 /// Candidate transactions resulting from reading bank notifications.
 ///
-/// The nominal value and type of transaction are certain; categories and notes remain affairs
+/// The amount value and type of transaction are certain; categories and notes remain affairs
 /// user. [doubt] marks the type of transaction that is **guessed** because of the text
 /// the notification doesn't mention the direction — the form then prompts the user
 /// check it before saving.
 class CandidateBank {
   const CandidateBank({
     required this.app,
-    required this.nominal,
-    required this.tipe,
+    required this.amount,
+    required this.type,
     this.counterparty,
     this.doubtful = false,
   });
 
   /// Bank name as written in the notification: `Jago`, `BRI`.
   final String app;
-  final int nominal;
+  final int amount;
 
   /// The value is [TransactionType], not `masuk`/`keluar`.
-  final String tipe;
+  final String type;
 
   /// Oppose the transaction if the text says ("to TIANLALA HERO").
   final String? counterparty;
   final bool doubtful;
 
-  bool get income => tipe == TransactionType.income;
+  bool get income => type == TransactionType.income;
 
   /// Keyword to match this bank to the user's wallet name.
   ///
   /// Matched to wallet name, not to a fixed table: user is free to name
   /// the wallet is "Jago", "Jago Bank", or "JAGO Pocket". If there's no one
   /// match, the form is left without a selected wallet.
-  List<String> get kataKeyWallet => switch (app.toUpperCase()) {
+  List<String> get walletKeyWords => switch (app.toUpperCase()) {
     'JAGO' => const ['jago'],
     'BRI' => const ['bri', 'brimo'],
     _ => [app.toLowerCase()],
@@ -47,10 +47,10 @@ class CandidateBank {
   /// Two similarly named wallets ("BRI" and "BRI Gaji") make the choice no
   /// sure, so it's better to leave it empty than to guess the wrong wallet.
   String? walletSuitable(List<Wallet> list) {
-    final kunci = kataKeyWallet;
+    final key = walletKeyWords;
     final suitable = [
       for (final d in list)
-        if (kunci.any((k) => d.nama.toLowerCase().contains(k))) d,
+        if (key.any((k) => d.name.toLowerCase().contains(k))) d,
     ];
     return suitable.length == 1 ? suitable.single.id : null;
   }
@@ -64,26 +64,26 @@ class CandidateBank {
       final data = jsonDecode(raw);
       if (data is! Map) return null;
 
-      final app = data['aplikasi'];
-      final nominal = data['nominal'];
-      final tipe = data['tipe'];
+      final app = data['app'];
+      final amount = data['amount'];
+      final type = data['type'];
       if (app is! String || app.isEmpty) return null;
-      if (nominal is! num || nominal <= 0) return null;
+      if (amount is! num || amount <= 0) return null;
 
-      final counterparty = data['lawan'];
+      final counterparty = data['counterparty'];
       // This value ends up in the note field which is limited to 200 characters, so
       // cut here too: long data from outside the process is not trusted.
-      final nama = counterparty is String ? counterparty.trim() : '';
+      final name = counterparty is String ? counterparty.trim() : '';
       return CandidateBank(
         app: app,
-        nominal: nominal.toInt(),
-        tipe: tipe == 'masuk'
+        amount: amount.toInt(),
+        type: type == TransactionType.income
             ? TransactionType.income
             : TransactionType.expense,
-        counterparty: nama.isEmpty
+        counterparty: name.isEmpty
             ? null
-            : (nama.length > 80 ? nama.substring(0, 80) : nama),
-        doubtful: data['ragu'] == true,
+            : (name.length > 80 ? name.substring(0, 80) : name),
+        doubtful: data['doubtful'] == true,
       );
     } on FormatException {
       return null;
@@ -98,12 +98,12 @@ class CandidateBank {
 /// decide whether to display offers when the app is closed.
 abstract final class ParserBank {
   /// `Rp39.000`, `Rp 39.000`, `Rp. 39.000`, `Rp50.000,00`.
-  static final RegExp _polaNominal = RegExp(
+  static final RegExp _amountPattern = RegExp(
     r'Rp\.?\s?(\d[\d.,]*)',
     caseSensitive: false,
   );
 
-  /// The prefix that indicates the number after it is **balance**, not nominal
+  /// The prefix that indicates the number after it is **balance**, not amount
   /// transaction.
   ///
   /// BRI notifications can contain both ("Funds Rp. 750 out... Balance
@@ -114,7 +114,7 @@ abstract final class ParserBank {
   /// A word that indicates outgoing money. "pay" is the form used
   /// Jago: "You have paid IDR 39,000 to TIANLALA PAHLAWAN." "out"
   /// used by BRI: "IDR 750 funds came out of the account...".
-  static const List<String> _kataOutflow = [
+  static const List<String> _outflowWords = [
     'membayar',
     'pembayaran',
     'debit',
@@ -129,7 +129,7 @@ abstract final class ParserBank {
 
   /// Words indicating incoming money: "You received IDR 20,000 from GoPay."
   /// (Jago) and "IDR 750 funds entered the account ..." (BRI).
-  static const List<String> _kataInflow = [
+  static const List<String> _inflowWords = [
     'menerima',
     'diterima',
     'kredit',
@@ -142,7 +142,7 @@ abstract final class ParserBank {
   /// use money from this account (out), while top up this account
   /// from another bank means money is coming in. That's why this word was deliberately separated
   /// from [_wordEntry]; the direction is read from the preposition, see [_direction].
-  static const List<String> _kataAddBalance = [
+  static const List<String> _addBalanceWords = [
     'top up',
     'topup',
     'isi saldo',
@@ -166,16 +166,16 @@ abstract final class ParserBank {
     required String text,
   }) {
     final join = '$title $text'.trim();
-    final nominal = _nominal(join);
-    if (nominal == null || nominal <= 0) return null;
+    final amount = _amount(join);
+    if (amount == null || amount <= 0) return null;
 
     final direction = _direction(join.toLowerCase());
     final income = direction ?? false;
 
     return CandidateBank(
       app: app,
-      nominal: nominal,
-      tipe: income ? TransactionType.income : TransactionType.expense,
+      amount: amount,
+      type: income ? TransactionType.income : TransactionType.expense,
       counterparty: _counterparty(text, income),
       // Without a definite direction, transactions are still offered as expenses
       // (the most common case in bank notifications) but is marked as doubtful so
@@ -186,8 +186,8 @@ abstract final class ParserBank {
 
   /// `true` if money comes in, `false` if it goes out, `null` if it's uncertain.
   static bool? _direction(String small) {
-    final outflow = _positionEarliest(small, _kataOutflow);
-    final inflow = _positionEarliest(small, _kataInflow);
+    final outflow = _positionEarliest(small, _outflowWords);
+    final inflow = _positionEarliest(small, _inflowWords);
 
     // The word that states the direction directly always wins. Position used
     // because BRI can include "out" and "in" in different sentences
@@ -197,7 +197,7 @@ abstract final class ParserBank {
     if (outflow != null) return false;
 
     // There is only the word "top up": the direction must be read from the preposition.
-    if (!_kataAddBalance.any(small.contains)) return null;
+    if (!_addBalanceWords.any(small.contains)) return null;
 
     final to = small.contains(' ke ');
     final from = small.contains(' dari ');
@@ -207,9 +207,9 @@ abstract final class ParserBank {
     return from;
   }
 
-  static int? _positionEarliest(String text, List<String> kata) {
+  static int? _positionEarliest(String text, List<String> word) {
     int? earliest;
-    for (final k in kata) {
+    for (final k in word) {
       final position = text.indexOf(k);
       if (position < 0) continue;
       if (earliest == null || position < earliest) earliest = position;
@@ -220,18 +220,18 @@ abstract final class ParserBank {
   /// Rupiah does not use decimals: the part before the comma is taken and the period
   /// thousands were thrown away. `39.000` → 39000, `50.000,00` → 50000.
   ///
-  /// The number preceded by the word "balance" is skipped, because it is not nominal
+  /// The number preceded by the word "balance" is skipped, because it is not amount
   /// transaction.
-  static int? _nominal(String text) {
-    for (final suitable in _polaNominal.allMatches(text)) {
+  static int? _amount(String text) {
+    for (final suitable in _amountPattern.allMatches(text)) {
       final start = suitable.start;
       final before = text
           .substring(start > 24 ? start - 24 : 0, start)
           .toLowerCase();
       if (_markerBalance.any(before.contains)) continue;
 
-      final angka = suitable.group(1)!.split(',').first.replaceAll('.', '');
-      return int.tryParse(angka);
+      final number = suitable.group(1)!.split(',').first.replaceAll('.', '');
+      return int.tryParse(number);
     }
     return null;
   }
@@ -251,15 +251,15 @@ abstract final class ParserBank {
       final after = text.split(p);
       if (after.length < 2) continue;
 
-      final nama = after[1].split('.').first.split(',').first.trim();
-      if (nama.isEmpty) continue;
-      if (_prefixNotCounterparty.any(nama.toLowerCase().startsWith)) continue;
-      if (_angkaLength.hasMatch(nama)) continue;
-      return nama.length > 80 ? nama.substring(0, 80) : nama;
+      final name = after[1].split('.').first.split(',').first.trim();
+      if (name.isEmpty) continue;
+      if (_prefixNotCounterparty.any(name.toLowerCase().startsWith)) continue;
+      if (_numberLength.hasMatch(name)) continue;
+      return name.length > 80 ? name.substring(0, 80) : name;
     }
     return null;
   }
 
   /// A long series of numbers indicates the account number, not the name.
-  static final RegExp _angkaLength = RegExp(r'\d{6,}');
+  static final RegExp _numberLength = RegExp(r'\d{6,}');
 }

@@ -81,12 +81,12 @@ class _AssistantPageState extends ConsumerState<AssistantPage> {
         .customSelect(
           '''
 SELECT
-  COALESCE(SUM(CASE WHEN tipe='pemasukan' THEN nominal ELSE 0 END),0) AS masuk,
-  COALESCE(SUM(CASE WHEN tipe='pengeluaran' THEN nominal ELSE 0 END),0) AS keluar
+  COALESCE(SUM(CASE WHEN type='income' THEN amount ELSE 0 END),0) AS inflow,
+  COALESCE(SUM(CASE WHEN type='expense' THEN amount ELSE 0 END),0) AS outflow
 FROM transactions
-WHERE dihapus_pada IS NULL
-  AND sumber != 'penyesuaian'
-  AND terjadi_pada >= ?
+WHERE deleted_at IS NULL
+  AND source != 'adjustment'
+  AND occurred_at >= ?
 ''',
           variables: [Variable.withInt(startMonth.millisecondsSinceEpoch)],
         )
@@ -95,11 +95,11 @@ WHERE dihapus_pada IS NULL
     final topCategory = await db
         .customSelect(
           '''
-SELECT c.nama AS nama, SUM(t.nominal) AS total
+SELECT c.name AS name, SUM(t.amount) AS total
 FROM transactions t JOIN categories c ON c.id = t.category_id
-WHERE t.dihapus_pada IS NULL
-  AND t.sumber != 'penyesuaian'
-  AND t.tipe='pengeluaran' AND t.terjadi_pada >= ?
+WHERE t.deleted_at IS NULL
+  AND t.source != 'adjustment'
+  AND t.type='expense' AND t.occurred_at >= ?
 GROUP BY c.id ORDER BY total DESC LIMIT 5
 ''',
           variables: [Variable.withInt(startMonth.millisecondsSinceEpoch)],
@@ -107,37 +107,37 @@ GROUP BY c.id ORDER BY total DESC LIMIT 5
         .get();
 
     final last = await db.customSelect('''
-SELECT t.tipe, t.nominal, t.catatan, t.terjadi_pada, c.nama AS kategori
+SELECT t.type, t.amount, t.note, t.occurred_at, c.name AS category
 FROM transactions t JOIN categories c ON c.id = t.category_id
-WHERE t.dihapus_pada IS NULL
-  AND t.sumber != 'penyesuaian'
-ORDER BY t.terjadi_pada DESC LIMIT 20
+WHERE t.deleted_at IS NULL
+  AND t.source != 'adjustment'
+ORDER BY t.occurred_at DESC LIMIT 20
 ''').get();
 
     return {
-      'tanggal_hari_ini': formatDateLength(DateTime.now()),
-      'total_saldo': totalComponentsBalance(components),
-      'saldo_per_dompet': {for (final s in balance) s.nama: s.balance},
-      'target_dihitung_ke_total': computeTarget,
-      'saldo_per_target': {for (final p in progress) p.nama: p.collected},
-      'hari_ini': {'pemasukan': dayThis.inflow, 'pengeluaran': dayThis.outflow},
-      'bulan_ini': {
-        'pemasukan': month.read<int>('masuk'),
-        'pengeluaran': month.read<int>('keluar'),
+      'today_date': formatDateLength(DateTime.now()),
+      'total_balance': totalComponentsBalance(components),
+      'balance_per_wallet': {for (final s in balance) s.name: s.balance},
+      'targets_included_in_total': computeTarget,
+      'balance_per_target': {for (final p in progress) p.name: p.collected},
+      'today': {'income': dayThis.inflow, 'expense': dayThis.outflow},
+      'this_month': {
+        'income': month.read<int>('inflow'),
+        'expense': month.read<int>('outflow'),
       },
-      'kategori_pengeluaran_teratas': [
+      'top_expense_categories': [
         for (final r in topCategory)
-          {'kategori': r.read<String>('nama'), 'total': r.read<int>('total')},
+          {'category': r.read<String>('name'), 'total': r.read<int>('total')},
       ],
-      'transaksi_terakhir': [
+      'recent_transactions': [
         for (final r in last)
           {
-            'tipe': r.read<String>('tipe'),
-            'nominal': r.read<int>('nominal'),
-            'kategori': r.read<String>('kategori'),
-            'catatan': r.data['catatan'],
-            'waktu': DateTime.fromMillisecondsSinceEpoch(
-              r.read<int>('terjadi_pada'),
+            'type': r.read<String>('type'),
+            'amount': r.read<int>('amount'),
+            'category': r.read<String>('category'),
+            'note': r.data['note'],
+            'time': DateTime.fromMillisecondsSinceEpoch(
+              r.read<int>('occurred_at'),
             ).toIso8601String(),
           },
       ],
@@ -173,17 +173,17 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
       );
 
       if (!mounted) return;
-      final sumber = answer.sumber;
+      final source = answer.source;
       LogDebug.instance.info(
-        '[ai] jawaban dari ${sumber?.provider.nama ?? 'sumber lama'}.',
+        '[ai] jawaban dari ${source?.provider.name ?? 'sumber lama'}.',
       );
       setState(() {
         _message.add(
           ChatMessage.assistant(
             answer.text,
-            responder: sumber == null
+            responder: source == null
                 ? null
-                : '${sumber.provider.nama} · ${sumber.model}',
+                : '${source.provider.name} · ${source.model}',
           ),
         );
         _busy = false;
@@ -226,8 +226,8 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final kunci = ref.watch(availableKeyAiProvider);
+    final themeData = Theme.of(context);
+    final key = ref.watch(availableKeyAiProvider);
     // A prominent plus button in the navigation bar can cover the input field,
     // so the bottom is given space as long as the keyboard is closed. Moment
     // typing, the button is hidden by the application framework.
@@ -251,7 +251,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
           ),
         ],
       ),
-      body: kunci.when(
+      body: key.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => const Center(child: Text('Status AI tidak terbaca.')),
         data: (availableKey) {
@@ -280,27 +280,27 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                             width: sizeSymbol,
                             height: sizeSymbol,
                             decoration: BoxDecoration(
-                              color: tema.colorScheme.surfaceContainerHigh,
+                              color: themeData.colorScheme.surfaceContainerHigh,
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
                               Icons.auto_awesome_outlined,
                               size: sizeSymbol * 0.41,
-                              color: tema.colorScheme.primary,
+                              color: themeData.colorScheme.primary,
                             ),
                           ),
                           const SizedBox(height: Spacing.lg),
                           Text(
                             'Asisten lagi nganggur',
                             textAlign: TextAlign.center,
-                            style: tema.textTheme.titleMedium,
+                            style: themeData.textTheme.titleMedium,
                           ),
                           const SizedBox(height: Spacing.xs),
                           Text(
                             'Tambahkan sumber AI dulu (Google AI, Groq, atau '
                             'yang lain) biar gue bisa nyindir pengeluaran lo.',
                             textAlign: TextAlign.center,
-                            style: tema.textTheme.bodySmall,
+                            style: themeData.textTheme.bodySmall,
                           ),
                           const SizedBox(height: Spacing.lg),
                           FilledButton.tonalIcon(
@@ -374,7 +374,7 @@ ORDER BY t.terjadi_pada DESC LIMIT 20
                         child: Text(
                           'Ringkasan keuangan Anda dikirim ke sumber AI yang '
                           'Anda pilih setiap kali bertanya.',
-                          style: tema.textTheme.bodySmall,
+                          style: themeData.textTheme.bodySmall,
                         ),
                       ),
                       TextButton(
@@ -436,7 +436,7 @@ class _SaranStart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     // Centered when there is space, scrollable when the keyboard takes height
     // screen — without this, the built-in suggestions spill over the short screen.
     return LayoutBuilder(
@@ -452,13 +452,13 @@ class _SaranStart extends StatelessWidget {
                   Icon(
                     Icons.auto_awesome,
                     size: 32,
-                    color: tema.colorScheme.primary,
+                    color: themeData.colorScheme.primary,
                   ),
                   const SizedBox(height: Spacing.md),
                   Text(
                     'Tanya apa aja soal duit lo',
                     textAlign: TextAlign.center,
-                    style: tema.textTheme.titleMedium,
+                    style: themeData.textTheme.titleMedium,
                   ),
                   const SizedBox(height: Spacing.lg),
                   for (final s in _saran)
@@ -486,7 +486,7 @@ class _Bubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final fromSaya = message.fromUser;
     final responder = message.responder;
 
@@ -500,23 +500,23 @@ class _Bubble extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: message.failed
-            ? tema.colorScheme.errorContainer
+            ? themeData.colorScheme.errorContainer
             : fromSaya
-            ? tema.colorScheme.primary
-            : tema.colorScheme.surfaceContainer,
+            ? themeData.colorScheme.primary
+            : themeData.colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(Radii.card),
         border: fromSaya || message.failed
             ? null
-            : Border.all(color: tema.colorScheme.outline),
+            : Border.all(color: themeData.colorScheme.outline),
       ),
       child: Text(
         message.text,
-        style: tema.textTheme.bodyMedium?.copyWith(
+        style: themeData.textTheme.bodyMedium?.copyWith(
           color: fromSaya
-              ? tema.colorScheme.onPrimary
+              ? themeData.colorScheme.onPrimary
               : message.failed
-              ? tema.colorScheme.onErrorContainer
-              : tema.colorScheme.onSurface,
+              ? themeData.colorScheme.onErrorContainer
+              : themeData.colorScheme.onSurface,
         ),
       ),
     );
@@ -539,13 +539,13 @@ class _Bubble extends StatelessWidget {
                   Icon(
                     Icons.smart_toy_outlined,
                     size: 12,
-                    color: tema.colorScheme.onSurfaceVariant,
+                    color: themeData.colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: Spacing.xs),
                   Text(
                     responder,
-                    style: tema.textTheme.bodySmall?.copyWith(
-                      color: tema.colorScheme.onSurfaceVariant,
+                    style: themeData.textTheme.bodySmall?.copyWith(
+                      color: themeData.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],

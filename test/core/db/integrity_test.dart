@@ -42,7 +42,7 @@ void main() {
     final db = AppDatabase.memory();
     addTearDown(db.close);
 
-    await expectLater(makesureDatabaseIntact(db), completes);
+    await expectLater(makeSureDatabaseIntact(db), completes);
   });
 
   test('tutupDatabase aman dipanggil pada koneksi yang sudah ditutup', () async {

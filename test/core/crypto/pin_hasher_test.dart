@@ -22,7 +22,7 @@ void main() {
     expect(await hasher.verify('654321'), isFalse);
   });
 
-  test('parameter Argon2id bukan bawaan ikut tersimpan', () async {
+  test('parameter Argon2id bukan default_value ikut tersimpan', () async {
     // Without saving parameters, PINs calculated with different settings are not
     // will never match again and the user is locked out of the app.
     final hasher = PinHasher();
@@ -39,14 +39,14 @@ void main() {
   });
 
   test(
-    'setelah adopsi, perangkat baru memakai kunci cadangan yang sama',
+    'setelah adopsi, perangkat baru memakai key cadangan yang sama',
     () async {
-      final pinSaltLama = randomByte(16);
-      final keyLama = await BackupKey.fromPin('123456', pinSalt: pinSaltLama);
+      final oldPinSalt = randomByte(16);
+      final oldKey = await BackupKey.fromPin('123456', pinSalt: oldPinSalt);
       final envelope = (await wrapBackup({
-        'schemaVersion': 2,
+        'schemaVersion': 4,
         'transactions': <Object?>[],
-      }, keyLama)).cast<String, dynamic>();
+      }, oldKey)).cast<String, dynamic>();
 
       final parameter = parameterPinEnvelope(envelope);
       expect(parameter, isNotNull);
@@ -63,15 +63,15 @@ void main() {
       );
 
       // Subsequent restores on this device run without a PIN.
-      final bahan = await hasher.bahanBackup();
-      expect(bahan, isNotNull);
+      final material = await hasher.backupMaterial();
+      expect(material, isNotNull);
       final keyDevice = await BackupKey.fromHashPin(
-        bahan!.hash,
+        material!.hash,
         salt: saltEnvelope(envelope),
-        pinSalt: bahan.salt,
+        pinSalt: material.salt,
       );
 
-      expect(await openBackupWithKey(envelope, keyDevice.kunci), isNotNull);
+      expect(await openBackupWithKey(envelope, keyDevice.key), isNotNull);
     },
   );
 
@@ -106,13 +106,13 @@ void main() {
       expect(results.suitable, isFalse);
       expect(
         await const FlutterSecureStorage().read(
-          key: SecureKeys.pinFailedSuccessively,
+          key: SecureKeys.pinFailedConsecutively,
         ),
         '1',
       );
     });
 
-    test('catatan penguncian rusak diperlakukan sebagai terkunci', () async {
+    test('note penguncian rusak diperlakukan sebagai terkunci', () async {
       final hasher = PinHasher();
       await hasher.setPinWithSalt('123456', salt: randomByte(16));
       await const FlutterSecureStorage().write(

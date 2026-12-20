@@ -38,12 +38,15 @@ class BackupAutomatically {
     final saved = _ref.read(backupKeyProvider);
     if (saved != null) return saved;
 
-    final bahan = await _ref.read(pinHasherProvider).bahanBackup();
-    if (bahan == null) return null;
+    final material = await _ref.read(pinHasherProvider).backupMaterial();
+    if (material == null) return null;
 
-    final kunci = await BackupKey.fromHashPin(bahan.hash, pinSalt: bahan.salt);
-    _ref.read(backupKeyProvider.notifier).save(kunci);
-    return kunci;
+    final key = await BackupKey.fromHashPin(
+      material.hash,
+      pinSalt: material.salt,
+    );
+    _ref.read(backupKeyProvider.notifier).save(key);
+    return key;
   }
 
   /// Runs a backup once per app open.
@@ -64,13 +67,13 @@ class BackupAutomatically {
         return false;
       }
 
-      final kunci = await keyWithoutDialog();
-      if (kunci == null) {
+      final key = await keyWithoutDialog();
+      if (key == null) {
         LogDebug.instance.info('Backup otomatis dilewati: PIN belum aktif.');
         return false;
       }
 
-      final results = await service.backup(kunci: kunci);
+      final results = await service.backup(key: key);
       LogDebug.instance.info(
         'Backup otomatis: ${results.status.name}, ${results.amountTransaction} '
         'transaksi.',

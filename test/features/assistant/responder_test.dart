@@ -18,8 +18,8 @@ import 'package:material_ui/material_ui.dart';
 class _SenderFake extends SenderAi {
   @override
   Future<String> send({
-    required SourceAi sumber,
-    required String kunci,
+    required SourceAi source,
+    required String key,
     required RequestAi request,
   }) async => 'Jawaban uji.';
 }
@@ -43,8 +43,8 @@ void main() {
     db = AppDatabase.memory();
     repo = SourceAiRepository(settings: SettingsRepository(db));
     await repo.saveList([_source]);
-    await repo.saveKey(_source.id, 'kunci-uji');
-    rotation = RotationAi(sumber: repo, sender: _SenderFake());
+    await repo.saveKey(_source.id, 'key-uji');
+    rotation = RotationAi(source: repo, sender: _SenderFake());
   });
 
   tearDown(() => db.close());
@@ -81,7 +81,7 @@ void main() {
     expect(find.text('Groq · llama-3.3-70b-versatile'), findsOneWidget);
   });
 
-  testWidgets('pertanyaan pengguna tidak diberi label sumber', (tester) async {
+  testWidgets('pertanyaan pengguna tidak diberi label source', (tester) async {
     await install(tester);
 
     await tester.tap(find.text('Pengeluaran gue bulan ini berapa?'));

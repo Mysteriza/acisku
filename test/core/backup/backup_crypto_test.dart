@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:acisku/core/backup/backup_crypto.dart';
 import 'package:acisku/core/crypto/key_manager.dart';
-import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The backup payload is AES-256-GCM encrypted with a PIN derived key.
@@ -11,11 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 /// saved), while other devices still require a PIN.
 void main() {
   final payload = <String, Object?>{
-    'schemaVersion': 2,
+    'schemaVersion': 4,
     'transactions': [
-      {'id': 'tx-1', 'nominal': 25000, 'catatan': 'Ayam Sabana'},
+      {'id': 'tx-1', 'amount': 25000, 'note': 'Ayam Sabana'},
     ],
-    'settings': {'tema': 'gelap'},
+    'settings': {'theme': 'dark'},
   };
 
   final pinSalt = randomByte(16);
@@ -24,8 +23,8 @@ void main() {
       hashPin(pin, salt ?? pinSalt);
 
   test('amplop bisa dibuka dengan PIN yang sama', () async {
-    final kunci = await BackupKey.fromPin('123456', pinSalt: pinSalt);
-    final envelope = await wrapBackup(payload, kunci);
+    final key = await BackupKey.fromPin('123456', pinSalt: pinSalt);
+    final envelope = await wrapBackup(payload, key);
 
     expect(backupEncrypted(envelope.cast<String, dynamic>()), isTrue);
 
@@ -35,19 +34,19 @@ void main() {
     );
 
     expect(results, isNotNull);
-    expect(results!['schemaVersion'], 2);
+    expect(results!['schemaVersion'], 4);
     expect(
       (results['transactions']! as List).first,
-      containsPair('catatan', 'Ayam Sabana'),
+      containsPair('note', 'Ayam Sabana'),
     );
-    expect(results['settings'], containsPair('tema', 'gelap'));
+    expect(results['settings'], containsPair('theme', 'dark'));
   });
 
-  test('tanpa PIN: kunci diturunkan dari hash tersimpan', () async {
+  test('tanpa PIN: key diturunkan dari hash tersimpan', () async {
     // Backing up: PIN hash is already in Keystore, so no dialog.
     final hash = await hashFrom('123456');
-    final kunci = await BackupKey.fromHashPin(hash, pinSalt: pinSalt);
-    final envelope = await wrapBackup(payload, kunci);
+    final key = await BackupKey.fromHashPin(hash, pinSalt: pinSalt);
+    final envelope = await wrapBackup(payload, key);
 
     // Recovering on the same device: same hash → same key.
     final keyRepeat = await BackupKey.fromHashPin(
@@ -55,19 +54,19 @@ void main() {
       salt: saltEnvelope(envelope.cast<String, dynamic>()),
       pinSalt: pinSalt,
     );
-    final isi = await openBackupWithKey(
+    final content = await openBackupWithKey(
       envelope.cast<String, dynamic>(),
-      keyRepeat.kunci,
+      keyRepeat.key,
     );
 
-    expect(isi, isNotNull);
-    expect((isi!['transactions']! as List), hasLength(1));
+    expect(content, isNotNull);
+    expect((content!['transactions']! as List), hasLength(1));
   });
 
   test('hash PIN berbeda tidak bisa membuka amplop', () async {
     final hash = await hashFrom('123456');
-    final kunci = await BackupKey.fromHashPin(hash, pinSalt: pinSalt);
-    final envelope = await wrapBackup(payload, kunci);
+    final key = await BackupKey.fromHashPin(hash, pinSalt: pinSalt);
+    final envelope = await wrapBackup(payload, key);
 
     final hashOther = await hashFrom('999999');
     final keyOther = await BackupKey.fromHashPin(
@@ -77,14 +76,14 @@ void main() {
     );
 
     expect(
-      await openBackupWithKey(envelope.cast<String, dynamic>(), keyOther.kunci),
+      await openBackupWithKey(envelope.cast<String, dynamic>(), keyOther.key),
       isNull,
     );
   });
 
   test('PIN salah tidak bisa membuka amplop', () async {
-    final kunci = await BackupKey.fromPin('123456', pinSalt: pinSalt);
-    final envelope = await wrapBackup(payload, kunci);
+    final key = await BackupKey.fromPin('123456', pinSalt: pinSalt);
+    final envelope = await wrapBackup(payload, key);
 
     expect(
       await openBackup(envelope.cast<String, dynamic>(), '654321'),
@@ -93,12 +92,12 @@ void main() {
   });
 
   test('isi yang diubah membuat amplop ditolak', () async {
-    final kunci = await BackupKey.fromPin('123456', pinSalt: pinSalt);
-    final envelope = await wrapBackup(payload, kunci);
+    final key = await BackupKey.fromPin('123456', pinSalt: pinSalt);
+    final envelope = await wrapBackup(payload, key);
 
-    final isi = base64.decode(envelope['isi']! as String);
-    isi[0] = isi[0] ^ 0xFF;
-    envelope['isi'] = base64.encode(isi);
+    final content = base64.decode(envelope['content']! as String);
+    content[0] = content[0] ^ 0xFF;
+    envelope['content'] = base64.encode(content);
 
     expect(
       await openBackup(envelope.cast<String, dynamic>(), '123456'),
@@ -107,40 +106,26 @@ void main() {
   });
 
   test('amplop tidak memuat isi cadangan dalam bentuk terbaca', () async {
-    final kunci = await BackupKey.fromPin('123456', pinSalt: pinSalt);
-    final envelope = await wrapBackup(payload, kunci);
+    final key = await BackupKey.fromPin('123456', pinSalt: pinSalt);
+    final envelope = await wrapBackup(payload, key);
     final text = jsonEncode(envelope);
 
     expect(text.contains('Ayam Sabana'), isFalse);
-    expect(text.contains('gelap'), isFalse);
+    expect(text.contains('dark'), isFalse);
     expect(text.contains('123456'), isFalse);
     expect(envelope['format'], formatBackupEncrypted);
+    expect(envelope['version'], versionEnvelope);
     expect((envelope['kdf']! as Map)['algo'], algoHkdfFromPin);
     expect((envelope['kdf']! as Map)['pin_salt'], isNotNull);
   });
 
-  test('amplop versi 1 (Argon2id langsung) tetap bisa dipulihkan', () async {
-    // Emulating old backup: key = Argon2id(PIN, salt), no HKDF.
-    final salt = randomByte(16);
-    final keyLama = await hashPin('123456', salt);
-    final nonce = randomByte(12);
-    final box = await AesGcm.with256bits().encrypt(
-      utf8.encode(jsonEncode(payload)),
-      secretKey: SecretKey(keyLama),
-      nonce: nonce,
-    );
-    final envelope = <String, dynamic>{
-      'format': formatBackupEncrypted,
-      'versi': 1,
-      'kdf': {'algo': algoArgonStraightaway, 'salt': base64.encode(salt)},
-      'nonce': base64.encode(nonce),
-      'isi': base64.encode([...box.cipherText, ...box.mac.bytes]),
-    };
+  test('amplop versi lama ditolak', () async {
+    final key = await BackupKey.fromPin('123456', pinSalt: pinSalt);
+    final envelope = (await wrapBackup(payload, key)).cast<String, dynamic>();
+    final oldEnvelope = {...envelope, 'version': 2};
 
-    final results = await openBackup(envelope, '123456');
-
-    expect(results, isNotNull);
-    expect(results!['schemaVersion'], 2);
+    expect(await openBackup(oldEnvelope, '123456'), isNull);
+    expect(await openBackupWithKey(oldEnvelope, key.key), isNull);
   });
 
   test('cadangan lama tanpa amplop dikenali sebagai teks biasa', () {
@@ -151,10 +136,10 @@ void main() {
     'perangkat baru mengadopsi PIN dari amplop dalam satu langkah',
     () async {
       // Old cellphones create backups using the PIN hash with the old device's salt.
-      final keyLama = await BackupKey.fromPin('123456', pinSalt: pinSalt);
+      final oldKey = await BackupKey.fromPin('123456', pinSalt: pinSalt);
       final envelope = (await wrapBackup(
         payload,
-        keyLama,
+        oldKey,
       )).cast<String, dynamic>();
 
       // New cellphone: only has an envelope from the server, doesn't have its own PIN.
@@ -164,65 +149,36 @@ void main() {
 
       // The typed PIN is recalculated using the salt + envelope parameters, so
       // The hash is identical to the old cellphone.
-      final hashBaru = await hashPin(
+      final newHash = await hashPin(
         '123456',
         parameter.salt,
         parameter.memory,
         parameter.iteration,
         parameter.parallel,
       );
-      final keyBaru = await BackupKey.fromHashPin(
-        hashBaru,
+      final newKey = await BackupKey.fromHashPin(
+        newHash,
         salt: saltEnvelope(envelope),
         pinSalt: parameter.salt,
       );
 
-      final isi = await openBackupWithKey(envelope, keyBaru.kunci);
-      expect(isi, isNotNull);
-      expect((isi!['transactions']! as List), hasLength(1));
+      final content = await openBackupWithKey(envelope, newKey.key);
+      expect(content, isNotNull);
+      expect((content!['transactions']! as List), hasLength(1));
     },
   );
-
-  test('amplop versi 1 tidak menawarkan parameter PIN', () async {
-    final salt = randomByte(16);
-    final keyLama = await hashPin('123456', salt);
-    final nonce = randomByte(12);
-    final box = await AesGcm.with256bits().encrypt(
-      utf8.encode(jsonEncode(payload)),
-      secretKey: SecretKey(keyLama),
-      nonce: nonce,
-    );
-    final envelope = <String, dynamic>{
-      'format': formatBackupEncrypted,
-      'versi': 1,
-      'kdf': {
-        'algo': algoArgonStraightaway,
-        'salt': base64.encode(salt),
-        'memori': 19456,
-        'iterasi': 2,
-        'paralel': 1,
-      },
-      'nonce': base64.encode(nonce),
-      'isi': base64.encode([...box.cipherText, ...box.mac.bytes]),
-    };
-
-    // The original device PIN is not recorded, so the PIN cannot be adopted;
-    // the contents can still be opened by typing the PIN.
-    expect(parameterPinEnvelope(envelope), isNull);
-    expect(await openBackup(envelope, '123456'), isNotNull);
-  });
 
   test('parameter KDF ekstrem dari server ditolak', () async {
     // The server holds the envelope, so the numbers should not be taken at face value:
     // giant memory = HP running out of RAM, small memory = cheap PIN hash to guess.
-    final kunci = await BackupKey.fromPin('123456', pinSalt: pinSalt);
-    final envelope = (await wrapBackup(payload, kunci)).cast<String, dynamic>();
+    final key = await BackupKey.fromPin('123456', pinSalt: pinSalt);
+    final envelope = (await wrapBackup(payload, key)).cast<String, dynamic>();
 
     for (final edit in <Map<String, Object?>>[
-      {'memori': 4000000, 'iterasi': 2, 'paralel': 1},
-      {'memori': 16, 'iterasi': 2, 'paralel': 1},
-      {'memori': 19456, 'iterasi': 0, 'paralel': 1},
-      {'memori': 19456, 'iterasi': 2, 'paralel': 64},
+      {'memory': 4000000, 'iteration': 2, 'parallel': 1},
+      {'memory': 16, 'iteration': 2, 'parallel': 1},
+      {'memory': 19456, 'iteration': 0, 'parallel': 1},
+      {'memory': 19456, 'iteration': 2, 'parallel': 64},
     ]) {
       final edited = <String, dynamic>{
         ...envelope,

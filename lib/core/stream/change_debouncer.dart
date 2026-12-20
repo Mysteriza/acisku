@@ -11,7 +11,7 @@ import 'dart:async';
 /// newly opened screens should not wait for a pause just because there is none
 /// changes afterwards.
 Stream<T> postponeChange<T>(
-  Stream<T> sumber,
+  Stream<T> source,
   Duration pause, {
   bool immediateFirst = true,
 }) {
@@ -20,24 +20,24 @@ Stream<T> postponeChange<T>(
   Timer? timer;
   T? delayed;
   var availableDelayed = false;
-  var alreadyAvailableYangSent = false;
+  var alreadySentAvailable = false;
 
   void sendNow() {
     timer?.cancel();
     timer = null;
     if (!availableDelayed) return;
     availableDelayed = false;
-    alreadyAvailableYangSent = true;
+    alreadySentAvailable = true;
     control.add(delayed as T);
   }
 
   control = StreamController<T>(
     onListen: () {
-      subscription = sumber.listen(
-        (nilai) {
-          delayed = nilai;
+      subscription = source.listen(
+        (value) {
+          delayed = value;
           availableDelayed = true;
-          if (immediateFirst && !alreadyAvailableYangSent) {
+          if (immediateFirst && !alreadySentAvailable) {
             sendNow();
             return;
           }

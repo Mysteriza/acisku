@@ -7,23 +7,23 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 class _TokenFake implements StorageToken {
-  _TokenFake([this.nilai]);
+  _TokenFake([this.value]);
 
-  String? nilai;
-  int tulisan = 0;
-
-  @override
-  Future<String?> read() async => nilai;
+  String? value;
+  int writes = 0;
 
   @override
-  Future<void> write(String valueBaru) async {
-    tulisan += 1;
-    nilai = valueBaru;
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String newValue) async {
+    writes += 1;
+    value = newValue;
   }
 
   @override
   Future<void> delete() async {
-    nilai = null;
+    value = null;
   }
 }
 
@@ -32,7 +32,7 @@ class _TokenBroken implements StorageToken {
   Future<String?> read() async => throw StateError('keystore mati');
 
   @override
-  Future<void> write(String nilai) async => throw StateError('keystore mati');
+  Future<void> write(String value) async => throw StateError('keystore mati');
 
   @override
   Future<void> delete() async => throw StateError('keystore mati');
@@ -40,9 +40,9 @@ class _TokenBroken implements StorageToken {
 
 void main() {
   final payload = <String, Object?>{
-    'schemaVersion': 1,
+    'schemaVersion': 4,
     'transactions': [
-      {'id': 'tx-1', 'tipe': 'pengeluaran', 'nominal': 25000},
+      {'id': 'tx-1', 'type': 'expense', 'amount': 25000},
     ],
   };
 
@@ -80,9 +80,9 @@ void main() {
     expect(caught.headers['Authorization'], 'Bearer token-uji');
     expect(caught.headers['Content-Type'], startsWith('application/json'));
 
-    final badan = jsonDecode(caught.body) as Map<String, Object?>;
-    expect(badan['schemaVersion'], 1);
-    final sent = (badan['transactions']! as List).single;
+    final body = jsonDecode(caught.body) as Map<String, Object?>;
+    expect(body['schemaVersion'], 4);
+    final sent = (body['transactions']! as List).single;
     expect(sent, (payload['transactions']! as List).single);
   });
 
@@ -173,14 +173,14 @@ void main() {
     final remote = client(
       MockClient((request) async {
         address = request.url;
-        return http.Response('{"schemaVersion":1,"transactions":[]}', 200);
+        return http.Response('{"schemaVersion":4,"transactions":[]}', 200);
       }),
     );
 
-    final isi = await remote.fetch('b 1');
+    final content = await remote.fetch('b 1');
 
     expect(address.toString(), 'https://cadangan.test/backup/b%201');
-    expect(isi['schemaVersion'], 1);
+    expect(content['schemaVersion'], 4);
   });
 
   test('penyimpanan aman rusak tidak membuat aplikasi gagal', () async {
@@ -206,11 +206,11 @@ void main() {
     );
 
     await remote.saveToken('  token-baru  ');
-    expect(storage.nilai, 'token-baru');
+    expect(storage.value, 'token-baru');
     expect(await remote.haveToken(), isTrue);
 
     await remote.deleteToken();
-    expect(storage.nilai, isNull);
+    expect(storage.value, isNull);
     expect(await remote.haveToken(), isFalse);
   });
 
@@ -223,8 +223,8 @@ void main() {
     );
 
     expect(await remote.prepareToken(), isFalse);
-    expect(storage.tulisan, 0);
-    expect(storage.nilai, isNull);
+    expect(storage.writes, 0);
+    expect(storage.value, isNull);
   });
 
   group('batas ukuran unduhan', () {

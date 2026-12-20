@@ -42,6 +42,24 @@ class PinHasher {
   /// The pause is used if the locking note is present but not readable.
   static const Duration _pauseBroken = Duration(seconds: 30);
 
+  /// Pre-English storage keys, read once and migrated to the current keys.
+  static const String _legacyPinFailedKey = 'pin_gagal_v1';
+  static const String _legacyPinLockedKey = 'pin_terkunci_v1';
+
+  Future<String?> _readMigrated(String key, String legacyKey) async {
+    final value = await _storage.read(key: key);
+    if (value != null) return value;
+    final legacy = await _storage.read(key: legacyKey);
+    if (legacy == null) return null;
+    await _storage.write(key: key, value: legacy);
+    try {
+      await _storage.delete(key: legacyKey);
+    } on Object {
+      // The value is already migrated to the current key.
+    }
+    return legacy;
+  }
+
   Future<bool> isConfigured() async {
     final hash = await _storage.read(key: SecureKeys.pinHash);
     return hash != null && hash.isNotEmpty;
@@ -52,7 +70,7 @@ class PinHasher {
   /// Used to lower the backup key: the user has opened the application (PIN
   /// or fingerprint), so backing up doesn't require asking for the PIN again. Hash
   /// This itself never leaves the device.
-  Future<({List<int> hash, List<int> salt})?> bahanBackup() async {
+  Future<({List<int> hash, List<int> salt})?> backupMaterial() async {
     final hashB64 = await _storage.read(key: SecureKeys.pinHash);
     final saltB64 = await _storage.read(key: SecureKeys.pinSalt);
     if (hashB64 == null || saltB64 == null) return null;
@@ -104,21 +122,25 @@ class PinHasher {
       parameter.iteration,
       parameter.parallel,
     );
-    return samaTime(results, base64.decode(hashB64));
+    return constantTimeEquals(results, base64.decode(hashB64));
   }
 
   Future<void> delete() async {
     await _storage.delete(key: SecureKeys.pinSalt);
     await _storage.delete(key: SecureKeys.pinHash);
     await _storage.delete(key: SecureKeys.pinParam);
-    await _storage.delete(key: SecureKeys.pinFailedSuccessively);
+    await _storage.delete(key: SecureKeys.pinFailedConsecutively);
     await _storage.delete(key: SecureKeys.pinLockedUntil);
+    await _deleteLegacyState();
   }
 
   /// Logs failed PIN attempts and restores the delay time in
   /// sec. 0 means you can try again soon.
   Future<int> recordFailed() async {
-    final text = await _storage.read(key: SecureKeys.pinFailedSuccessively);
+    final text = await _readMigrated(
+      SecureKeys.pinFailedConsecutively,
+      _legacyPinFailedKey,
+    );
     final amount = (int.tryParse(text ?? '') ?? 0) + 1;
 
     final pause = switch (amount) {
@@ -129,7 +151,7 @@ class PinHasher {
     };
 
     await _storage.write(
-      key: SecureKeys.pinFailedSuccessively,
+      key: SecureKeys.pinFailedConsecutively,
       value: '$amount',
     );
     if (pause > 0) {
@@ -143,7 +165,10 @@ class PinHasher {
 
   /// The remaining time before the PIN can be tried again.
   Future<Duration> remainingLocked() async {
-    final text = await _storage.read(key: SecureKeys.pinLockedUntil);
+    final text = await _readMigrated(
+      SecureKeys.pinLockedUntil,
+      _legacyPinLockedKey,
+    );
     if (text == null) return Duration.zero;
     final until = int.tryParse(text);
     // Corrupted values are treated as still locked, not as free:
@@ -176,8 +201,18 @@ class PinHasher {
   }
 
   Future<void> resetFailed() async {
-    await _storage.delete(key: SecureKeys.pinFailedSuccessively);
+    await _storage.delete(key: SecureKeys.pinFailedConsecutively);
     await _storage.delete(key: SecureKeys.pinLockedUntil);
+    await _deleteLegacyState();
+  }
+
+  Future<void> _deleteLegacyState() async {
+    try {
+      await _storage.delete(key: _legacyPinFailedKey);
+      await _storage.delete(key: _legacyPinLockedKey);
+    } on Object {
+      // Legacy failure notes are no longer read once current state exists.
+    }
   }
 
   Future<List<int>> _compute(
@@ -198,8 +233,8 @@ class PinHasher {
             parallelism: parallel,
             hashLength: 32,
           );
-    final kunci = await argon.deriveKeyFromPassword(password: pin, nonce: salt);
-    return kunci.extractBytes();
+    final key = await argon.deriveKeyFromPassword(password: pin, nonce: salt);
+    return key.extractBytes();
   }
 
   /// Argon2id parameters used to hash the stored PIN.
@@ -223,7 +258,7 @@ class PinHasher {
 }
 
 /// A comparison that does not leak match length through execution time.
-bool samaTime(List<int> a, List<int> b) {
+bool constantTimeEquals(List<int> a, List<int> b) {
   if (a.length != b.length) return false;
   var different = 0;
   for (var i = 0; i < a.length; i++) {

@@ -89,7 +89,7 @@ class _GoalFormPageState extends ConsumerState<GoalFormPage> {
                   page: page,
                   totalPage: totalPage,
                   amountTarget: list.length,
-                  onSelect: (baru) => setState(() => _page = baru),
+                  onSelect: (fresh) => setState(() => _page = fresh),
                 ),
             ],
           );
@@ -115,7 +115,7 @@ class _NavigationPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return SafeArea(
       top: false,
@@ -141,7 +141,7 @@ class _NavigationPage extends StatelessWidget {
                 'Halaman ${page + 1} dari $totalPage · '
                 '$amountTarget target',
                 textAlign: TextAlign.center,
-                style: tema.textTheme.labelMedium,
+                style: themeData.textTheme.labelMedium,
               ),
             ),
             IconButton(
@@ -165,10 +165,10 @@ class _CardTarget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tema = Theme.of(context);
-    final ratio = goal.targetNominal == 0
+    final themeData = Theme.of(context);
+    final ratio = goal.targetAmount == 0
         ? 0.0
-        : (collected / goal.targetNominal).clamp(0.0, 1.0);
+        : (collected / goal.targetAmount).clamp(0.0, 1.0);
 
     return Card(
       margin: const EdgeInsets.only(bottom: Spacing.md),
@@ -179,14 +179,14 @@ class _CardTarget extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Icon(iconFrom(goal.ikon), size: 18),
+                Icon(iconFrom(goal.icon), size: 18),
                 const SizedBox(width: Spacing.xs),
                 Expanded(
-                  child: Text(goal.nama, style: tema.textTheme.bodyMedium),
+                  child: Text(goal.name, style: themeData.textTheme.bodyMedium),
                 ),
                 Text(
                   '${(ratio * 100).toStringAsFixed(2)}%',
-                  style: tema.textTheme.labelMedium,
+                  style: themeData.textTheme.labelMedium,
                 ),
               ],
             ),
@@ -195,8 +195,8 @@ class _CardTarget extends ConsumerWidget {
             const SizedBox(height: Spacing.sm),
             Text(
               '${formatRupiah(collected)} dari '
-              '${formatRupiah(goal.targetNominal)}',
-              style: tema.textTheme.bodySmall,
+              '${formatRupiah(goal.targetAmount)}',
+              style: themeData.textTheme.bodySmall,
             ),
             const SizedBox(height: Spacing.xs),
             Wrap(
@@ -263,7 +263,10 @@ class _CardTarget extends ConsumerWidget {
                   await repo.delete(goal.id);
                   await syncWidget(ref);
                 },
-                icon: Icon(Icons.delete_outline, color: tema.colorScheme.error),
+                icon: Icon(
+                  Icons.delete_outline,
+                  color: themeData.colorScheme.error,
+                ),
               ),
             ),
           ],
@@ -297,24 +300,24 @@ class _SheetTargetState extends ConsumerState<_SheetTarget> {
   }
 
   Future<void> _save() async {
-    final nama = _name.text.trim();
-    final nominal = parseRupiah(_target.text) ?? 0;
-    if (nama.isEmpty || nominal <= 0 || _busy) return;
+    final name = _name.text.trim();
+    final amount = parseRupiah(_target.text) ?? 0;
+    if (name.isEmpty || amount <= 0 || _busy) return;
 
     setState(() => _busy = true);
     final repo = await ref.read(goalRepositoryProvider.future);
     final id = await repo.save(
-      nama: nama,
-      targetNominal: nominal,
-      ikon: _icon,
-      warna: 0xFF1E6B4E,
+      name: name,
+      targetAmount: amount,
+      icon: _icon,
+      color: 0xFF1E6B4E,
     );
 
     // Funds already owned are recorded as deposits without a wallet, so that
     // progress is instantly correct without deducting any wallet balance.
     final fundStart = parseRupiah(_fundStart.text) ?? 0;
     if (fundStart > 0) {
-      await repo.addFund(goalId: id, nominal: fundStart);
+      await repo.addFund(goalId: id, amount: fundStart);
     }
     await syncWidget(ref);
 
@@ -364,7 +367,7 @@ class _SheetTargetState extends ConsumerState<_SheetTarget> {
               title: 'Ikon',
               summary: 'Ketuk untuk memilih',
               preview: PlotIcon(
-                ikon: _icon,
+                icon: _icon,
                 active: true,
                 onTap: () => setState(() => _iconOpen = !_iconOpen),
               ),
@@ -373,8 +376,8 @@ class _SheetTargetState extends ConsumerState<_SheetTarget> {
               child: SelectorIcon(
                 active: _icon,
                 list: iconTargetSavings,
-                onSelect: (nama) => setState(() {
-                  _icon = nama;
+                onSelect: (name) => setState(() {
+                  _icon = name;
                   _iconOpen = false;
                 }),
               ),

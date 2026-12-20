@@ -59,18 +59,18 @@ void main() {
   });
 
   testWidgets('dialog konfirmasi dipanggil sebelum menghapus', (tester) async {
-    final urutan = <String>[];
+    final sortOrder = <String>[];
     await install(
       tester,
       confirm: () async {
-        urutan.add('konfirmasi');
+        sortOrder.add('konfirmasi');
         return true;
       },
-      delete: () async => urutan.add('hapus'),
+      delete: () async => sortOrder.add('hapus'),
     );
 
     await slide(tester);
 
-    expect(urutan, ['konfirmasi', 'hapus']);
+    expect(sortOrder, ['konfirmasi', 'hapus']);
   });
 }

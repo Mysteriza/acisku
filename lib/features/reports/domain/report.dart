@@ -1,14 +1,14 @@
 /// One spending slice per category.
 class RowCategory {
   const RowCategory({
-    required this.nama,
+    required this.name,
     required this.total,
-    required this.warna,
+    required this.color,
   });
 
-  final String nama;
+  final String name;
   final int total;
-  final int warna;
+  final int color;
 }
 
 /// The largest spending transactions, enough to display and open.
@@ -16,13 +16,13 @@ class RowBiggest {
   const RowBiggest({
     required this.transactionId,
     required this.category,
-    required this.nominal,
+    required this.amount,
     required this.time,
   });
 
   final String transactionId;
   final String category;
-  final int nominal;
+  final int amount;
   final DateTime time;
 }
 
@@ -71,7 +71,7 @@ class Report {
   int get difference => income - expense;
 
   /// Average expenditure per calendar day in the period.
-  int get rataDaily => amountDay <= 0 ? 0 : (expense / amountDay).round();
+  int get dailyAverage => amountDay <= 0 ? 0 : (expense / amountDay).round();
 
   /// Unused portion of income, in percent.
   ///
@@ -82,11 +82,11 @@ class Report {
     return ((income - expense) / income * 100).round();
   }
 
-  /// Average nominal value of one expenditure transaction.
+  /// Average amount value of one expenditure transaction.
   ///
   /// `null` if there are no expenses, so that the UI does not display Rp0
   /// looks like zero division.
-  int? get rataPerTransaction =>
+  int? get averagePerTransaction =>
       amountExpense == 0 ? null : (expense / amountExpense).round();
 
   /// Changes in expenditure compared to the previous period.

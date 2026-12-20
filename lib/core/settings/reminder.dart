@@ -32,10 +32,10 @@ class Reminder {
 
   Map<String, Object?> toJson() => {
     'id': id,
-    'jam': hour,
-    'menit': minute,
-    'pesan': message,
-    'aktif': active,
+    'hour': hour,
+    'minute': minute,
+    'message': message,
+    'active': active,
   };
 
   /// Reading one entry; `null` if the data is damaged then one entry is defective
@@ -45,16 +45,16 @@ class Reminder {
     final id = data['id'];
     if (id is! String || id.isEmpty) return null;
 
-    final hour = data['jam'];
-    final minute = data['menit'];
+    final hour = data['hour'];
+    final minute = data['minute'];
     if (hour is! int || minute is! int) return null;
 
     return Reminder(
       id: id,
       hour: hour.clamp(0, 23),
       minute: minute.clamp(0, 59),
-      message: data['pesan'] is String ? data['pesan'] as String : '',
-      active: data['aktif'] is bool ? data['aktif'] as bool : true,
+      message: data['message'] is String ? data['message'] as String : '',
+      active: data['active'] is bool ? data['active'] as bool : true,
     );
   }
 }

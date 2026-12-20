@@ -31,21 +31,21 @@ class WalletPage extends ConsumerWidget {
   Future<void> _move(
     WidgetRef ref,
     List<Wallet> list,
-    int lama,
-    int baru,
+    int previous,
+    int fresh,
   ) async {
     // onReorderItem already adjusts the destination index after the old item is removed.
-    if (baru == lama) return;
+    if (fresh == previous) return;
     final sort = [...list];
-    final moved = sort.removeAt(lama);
-    sort.insert(baru, moved);
+    final moved = sort.removeAt(previous);
+    sort.insert(fresh, moved);
     final repo = await ref.read(walletRepositoryProvider.future);
     await repo.saveOrder([for (final d in sort) d.id]);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final wallet = ref.watch(walletActiveProvider);
     final balance =
         ref.watch(balanceWalletProvider).value ?? const <WalletBalance>[];
@@ -67,7 +67,7 @@ class WalletPage extends ConsumerWidget {
             return Padding(
               padding: const EdgeInsets.all(Spacing.lg),
               child: EmptySection(
-                ikon: Icons.account_balance_wallet_outlined,
+                icon: Icons.account_balance_wallet_outlined,
                 title: 'Belum ada dompet',
                 description:
                     'Dompet dipakai untuk mencatat ke mana uang masuk dan '
@@ -87,10 +87,11 @@ class WalletPage extends ConsumerWidget {
             ),
             buildDefaultDragHandles: false,
             itemCount: list.length,
-            onReorderItem: (lama, baru) => _move(ref, list, lama, baru),
+            onReorderItem: (previous, fresh) =>
+                _move(ref, list, previous, fresh),
             itemBuilder: (context, i) {
               final d = list[i];
-              final balanceWallet = map[d.id] ?? d.saldoAwal;
+              final balanceWallet = map[d.id] ?? d.initialBalance;
               return SwipeDelete(
                 key: ValueKey(d.id),
                 itemKey: ValueKey('dompet-${d.id}'),
@@ -117,23 +118,23 @@ class WalletPage extends ConsumerWidget {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: Color(d.warna).withValues(alpha: 0.12),
+                      color: Color(d.color).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(Radii.control),
                     ),
                     child: Icon(
-                      iconFrom(d.ikon),
+                      iconFrom(d.icon),
                       size: 20,
-                      color: Color(d.warna),
+                      color: Color(d.color),
                     ),
                   ),
-                  title: Text(d.nama),
-                  subtitle: Text(labelType(d.tipe)),
+                  title: Text(d.name),
+                  subtitle: Text(labelType(d.type)),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         formatRupiah(balanceWallet),
-                        style: tema.textTheme.bodyLarge?.copyWith(
+                        style: themeData.textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),

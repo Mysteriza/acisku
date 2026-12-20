@@ -238,7 +238,7 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
   Future<void> _startFromEmpty() async {
     setState(() => _stage = _Stage.loading);
     await ref.read(keyManagerProvider).deleteKeyDatabase();
-    await _closeDanDeleteFile();
+    await _closeAndDeleteFile();
     await _check();
   }
 
@@ -249,7 +249,7 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
   /// as usual after the user opens the application with his PIN.
   Future<void> _deleteDataBroken() async {
     setState(() => _stage = _Stage.loading);
-    await _closeDanDeleteFile();
+    await _closeAndDeleteFile();
     await _check();
   }
 
@@ -259,7 +259,7 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
   /// just removing the name, while the connection can still be regenerated
   /// `-wal`/`-shm` in the path that now belongs to the new database. Close first
   /// ensures that no authors remain when the file is discarded.
-  Future<void> _closeDanDeleteFile() async {
+  Future<void> _closeAndDeleteFile() async {
     try {
       final db = await ref.read(appDatabaseProvider.future);
       await db.close();
@@ -393,7 +393,7 @@ class _ScreenErrorDatabase extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Scaffold(
       body: SafeArea(
@@ -403,12 +403,16 @@ class _ScreenErrorDatabase extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.lock_reset, size: 48, color: tema.colorScheme.error),
+                Icon(
+                  Icons.lock_reset,
+                  size: 48,
+                  color: themeData.colorScheme.error,
+                ),
                 const SizedBox(height: Spacing.lg),
                 Text(
                   'Data lokal tidak bisa dibuka',
                   textAlign: TextAlign.center,
-                  style: tema.textTheme.headlineSmall,
+                  style: themeData.textTheme.headlineSmall,
                 ),
                 const SizedBox(height: Spacing.sm),
                 Text(
@@ -417,7 +421,7 @@ class _ScreenErrorDatabase extends StatelessWidget {
                   'Mulai dari kosong akan menghapus berkas itu; cadangan di '
                   'cloud tetap bisa dipulihkan pada langkah berikutnya.',
                   textAlign: TextAlign.center,
-                  style: tema.textTheme.bodySmall,
+                  style: themeData.textTheme.bodySmall,
                 ),
                 const SizedBox(height: Spacing.xl),
                 FilledButton(
@@ -450,7 +454,7 @@ class _ScreenDataBroken extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Scaffold(
       body: SafeArea(
@@ -463,13 +467,13 @@ class _ScreenDataBroken extends StatelessWidget {
                 Icon(
                   Icons.healing_outlined,
                   size: 48,
-                  color: tema.colorScheme.error,
+                  color: themeData.colorScheme.error,
                 ),
                 const SizedBox(height: Spacing.lg),
                 Text(
                   'Berkas data rusak',
                   textAlign: TextAlign.center,
-                  style: tema.textTheme.headlineSmall,
+                  style: themeData.textTheme.headlineSmall,
                 ),
                 const SizedBox(height: Spacing.sm),
                 Text(
@@ -477,14 +481,14 @@ class _ScreenDataBroken extends StatelessWidget {
                   'karena perangkat mati saat aplikasi sedang menyimpan. '
                   'PIN Anda tetap berlaku.',
                   textAlign: TextAlign.center,
-                  style: tema.textTheme.bodySmall,
+                  style: themeData.textTheme.bodySmall,
                 ),
                 const SizedBox(height: Spacing.sm),
                 Text(
                   'Setelah dimulai dari kosong, buka Pengaturan → Cadangan dan '
                   'pulihkan dari backup terakhir.',
                   textAlign: TextAlign.center,
-                  style: tema.textTheme.bodySmall,
+                  style: themeData.textTheme.bodySmall,
                 ),
                 const SizedBox(height: Spacing.xl),
                 FilledButton(

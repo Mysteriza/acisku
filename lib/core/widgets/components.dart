@@ -14,7 +14,7 @@ class HeadSection extends StatelessWidget {
     required this.title,
     this.action,
     this.onAction,
-    this.ikon,
+    this.icon,
     this.iconAction,
     this.onIconAction,
     this.tooltipIconAction,
@@ -23,24 +23,24 @@ class HeadSection extends StatelessWidget {
   final String title;
   final String? action;
   final VoidCallback? onAction;
-  final IconData? ikon;
+  final IconData? icon;
   final IconData? iconAction;
   final VoidCallback? onIconAction;
   final String? tooltipIconAction;
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: Spacing.sm),
       child: Row(
         children: [
-          if (ikon != null) ...[
-            Icon(ikon, size: 18, color: tema.colorScheme.onSurfaceVariant),
+          if (icon != null) ...[
+            Icon(icon, size: 18, color: themeData.colorScheme.onSurfaceVariant),
             const SizedBox(width: Spacing.sm),
           ],
-          Expanded(child: Text(title, style: tema.textTheme.titleMedium)),
+          Expanded(child: Text(title, style: themeData.textTheme.titleMedium)),
           if (iconAction != null)
             IconButton(
               onPressed: onIconAction,
@@ -48,8 +48,8 @@ class HeadSection extends StatelessWidget {
               // The tonal background makes the icon read as a button, not a glyph
               // which slips between the title and the text action.
               style: IconButton.styleFrom(
-                backgroundColor: tema.colorScheme.surfaceContainerHigh,
-                foregroundColor: tema.colorScheme.primary,
+                backgroundColor: themeData.colorScheme.surfaceContainerHigh,
+                foregroundColor: themeData.colorScheme.primary,
                 padding: EdgeInsets.zero,
                 minimumSize: const Size(32, 32),
                 maximumSize: const Size(32, 32),
@@ -80,26 +80,26 @@ class SoftCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(Spacing.lg),
-    this.warna,
+    this.color,
     this.onTap,
     this.line,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final Color? warna;
+  final Color? color;
   final Color? line;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final isi = Container(
+    final themeData = Theme.of(context);
+    final content = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: warna ?? tema.colorScheme.surfaceContainer,
+        color: color ?? themeData.colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(Radii.sheet),
-        border: Border.all(color: line ?? tema.colorScheme.outline),
+        border: Border.all(color: line ?? themeData.colorScheme.outline),
       ),
       // Transparent material is required ListTile in the card: without this
       // The ink wash (ripple) is drawn under the color of the card so it doesn't
@@ -107,11 +107,11 @@ class SoftCard extends StatelessWidget {
       child: Material(type: MaterialType.transparency, child: child),
     );
 
-    if (onTap == null) return isi;
+    if (onTap == null) return content;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(Radii.sheet),
-      child: isi,
+      child: content,
     );
   }
 }
@@ -125,14 +125,14 @@ class SoftCard extends StatelessWidget {
 class EmptySection extends StatelessWidget {
   const EmptySection({
     super.key,
-    required this.ikon,
+    required this.icon,
     required this.title,
     this.description,
     this.action,
     this.onAction,
   });
 
-  final IconData ikon;
+  final IconData icon;
   final String title;
   final String? description;
   final String? action;
@@ -140,7 +140,7 @@ class EmptySection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return SoftCard(
       padding: const EdgeInsets.symmetric(
@@ -153,13 +153,13 @@ class EmptySection extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: tema.colorScheme.surfaceContainerHigh,
+              color: themeData.colorScheme.surfaceContainerHigh,
               shape: BoxShape.circle,
             ),
             child: Icon(
-              ikon,
+              icon,
               size: 20,
-              color: tema.colorScheme.onSurfaceVariant,
+              color: themeData.colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(width: Spacing.md),
@@ -168,9 +168,9 @@ class EmptySection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: tema.textTheme.bodyLarge),
+                Text(title, style: themeData.textTheme.bodyLarge),
                 if (description != null)
-                  Text(description!, style: tema.textTheme.bodySmall),
+                  Text(description!, style: themeData.textTheme.bodySmall),
               ],
             ),
           ),
@@ -196,18 +196,18 @@ class EmptySection extends StatelessWidget {
 class PlotIcon extends StatelessWidget {
   const PlotIcon({
     super.key,
-    required this.ikon,
+    required this.icon,
     required this.active,
     required this.onTap,
   });
 
-  final String ikon;
+  final String icon;
   final bool active;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return InkWell(
       onTap: onTap,
@@ -217,20 +217,22 @@ class PlotIcon extends StatelessWidget {
         height: 52,
         decoration: BoxDecoration(
           color: active
-              ? tema.colorScheme.primaryContainer
-              : tema.colorScheme.surfaceContainer,
+              ? themeData.colorScheme.primaryContainer
+              : themeData.colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(Radii.control),
           border: Border.all(
-            color: active ? tema.colorScheme.primary : tema.colorScheme.outline,
+            color: active
+                ? themeData.colorScheme.primary
+                : themeData.colorScheme.outline,
             width: active ? 2 : 1,
           ),
         ),
         child: Icon(
-          iconFrom(ikon),
+          iconFrom(icon),
           size: 22,
           color: active
-              ? tema.colorScheme.primary
-              : tema.colorScheme.onSurfaceVariant,
+              ? themeData.colorScheme.primary
+              : themeData.colorScheme.onSurfaceVariant,
         ),
       ),
     );
@@ -258,11 +260,11 @@ class SelectorIcon extends StatelessWidget {
       spacing: Spacing.sm,
       runSpacing: Spacing.sm,
       children: [
-        for (final nama in list)
+        for (final name in list)
           PlotIcon(
-            ikon: nama,
-            active: nama == active,
-            onTap: () => onSelect(nama),
+            icon: name,
+            active: name == active,
+            onTap: () => onSelect(name),
           ),
       ],
     );
@@ -320,7 +322,7 @@ class SelectorColor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final custom = list.contains(active) ? null : active;
 
     return Wrap(
@@ -330,12 +332,12 @@ class SelectorColor extends StatelessWidget {
       children: [
         // The special color that is being used remains at the forefront so that
         // visible as an active option, not missing from the list.
-        if (custom != null) _Circle(active: true, warna: custom),
-        for (final warna in list)
+        if (custom != null) _Circle(active: true, color: custom),
+        for (final color in list)
           _Circle(
-            active: warna == active,
-            warna: warna,
-            onTap: () => onSelect(warna),
+            active: color == active,
+            color: color,
+            onTap: () => onSelect(color),
           ),
         Semantics(
           button: true,
@@ -366,12 +368,12 @@ class SelectorColor extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: tema.colorScheme.surfaceContainer,
+                    color: themeData.colorScheme.surfaceContainer,
                   ),
                   child: Icon(
                     Icons.colorize,
                     size: 15,
-                    color: tema.colorScheme.onSurfaceVariant,
+                    color: themeData.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -385,15 +387,15 @@ class SelectorColor extends StatelessWidget {
 
 /// One color circle; can be tapped if [onTap] is given.
 class _Circle extends StatelessWidget {
-  const _Circle({required this.active, required this.warna, this.onTap});
+  const _Circle({required this.active, required this.color, this.onTap});
 
   final bool active;
-  final int warna;
+  final int color;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return InkWell(
       onTap: onTap,
@@ -402,12 +404,12 @@ class _Circle extends StatelessWidget {
         width: 36,
         height: 36,
         decoration: BoxDecoration(
-          color: Color(warna),
+          color: Color(color),
           shape: BoxShape.circle,
           border: Border.all(
             color: active
-                ? tema.colorScheme.onSurface
-                : tema.colorScheme.outline,
+                ? themeData.colorScheme.onSurface
+                : themeData.colorScheme.outline,
             width: active ? 2 : 1,
           ),
         ),
@@ -447,9 +449,9 @@ class _DialogColorState extends State<_DialogColor> {
     super.dispose();
   }
 
-  void _editHsv(HSVColor baru) {
-    setState(() => _hsv = baru);
-    final text = hexColor(baru.toColor().toARGB32());
+  void _editHsv(HSVColor fresh) {
+    setState(() => _hsv = fresh);
+    final text = hexColor(fresh.toColor().toARGB32());
     if (_hex.text.toUpperCase() != text) {
       _hex.value = TextEditingValue(
         text: text,
@@ -461,15 +463,15 @@ class _DialogColorState extends State<_DialogColor> {
   void _editHex(String text) {
     final clean = text.replaceAll('#', '').trim();
     if (clean.length != 6) return;
-    final nilai = int.tryParse(clean, radix: 16);
-    if (nilai == null) return;
-    setState(() => _hsv = HSVColor.fromColor(Color(0xFF000000 | nilai)));
+    final value = int.tryParse(clean, radix: 16);
+    if (value == null) return;
+    setState(() => _hsv = HSVColor.fromColor(Color(0xFF000000 | value)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final warna = _hsv.toColor();
+    final themeData = Theme.of(context);
+    final color = _hsv.toColor();
 
     return AlertDialog(
       title: const Text('Warna khusus'),
@@ -483,16 +485,16 @@ class _DialogColorState extends State<_DialogColor> {
               Container(
                 height: 64,
                 decoration: BoxDecoration(
-                  color: warna,
+                  color: color,
                   borderRadius: BorderRadius.circular(Radii.control),
-                  border: Border.all(color: tema.colorScheme.outline),
+                  border: Border.all(color: themeData.colorScheme.outline),
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  hexColor(warna.toARGB32()),
-                  style: tema.textTheme.titleMedium?.copyWith(
+                  hexColor(color.toARGB32()),
+                  style: themeData.textTheme.titleMedium?.copyWith(
                     color:
-                        ThemeData.estimateBrightnessForColor(warna) ==
+                        ThemeData.estimateBrightnessForColor(color) ==
                             Brightness.dark
                         ? Colors.white
                         : Colors.black,
@@ -516,23 +518,23 @@ class _DialogColorState extends State<_DialogColor> {
               const SizedBox(height: Spacing.md),
               _RowSlider(
                 label: 'Rona',
-                nilai: _hsv.hue,
+                value: _hsv.hue,
                 max: 360,
                 colorActive: HSVColor.fromAHSV(1, _hsv.hue, 1, 1).toColor(),
                 onEdit: (v) => _editHsv(_hsv.withHue(v)),
               ),
               _RowSlider(
                 label: 'Saturasi',
-                nilai: _hsv.saturation,
+                value: _hsv.saturation,
                 max: 1,
-                colorActive: warna,
+                colorActive: color,
                 onEdit: (v) => _editHsv(_hsv.withSaturation(v)),
               ),
               _RowSlider(
                 label: 'Kecerahan',
-                nilai: _hsv.value,
+                value: _hsv.value,
                 max: 1,
-                colorActive: warna,
+                colorActive: color,
                 onEdit: (v) => _editHsv(_hsv.withValue(v)),
               ),
             ],
@@ -545,7 +547,7 @@ class _DialogColorState extends State<_DialogColor> {
           child: const Text('Batal'),
         ),
         TextButton(
-          onPressed: () => Navigator.pop(context, warna),
+          onPressed: () => Navigator.pop(context, color),
           child: const Text('Pakai'),
         ),
       ],
@@ -556,21 +558,21 @@ class _DialogColorState extends State<_DialogColor> {
 class _RowSlider extends StatelessWidget {
   const _RowSlider({
     required this.label,
-    required this.nilai,
+    required this.value,
     required this.max,
     required this.colorActive,
     required this.onEdit,
   });
 
   final String label;
-  final double nilai;
+  final double value;
   final double max;
   final Color colorActive;
   final ValueChanged<double> onEdit;
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: Spacing.sm),
@@ -579,10 +581,12 @@ class _RowSlider extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(label, style: tema.textTheme.labelMedium)),
+              Expanded(
+                child: Text(label, style: themeData.textTheme.labelMedium),
+              ),
               Text(
-                max == 360 ? '${nilai.round()}°' : '${(nilai * 100).round()}%',
-                style: tema.textTheme.labelSmall,
+                max == 360 ? '${value.round()}°' : '${(value * 100).round()}%',
+                style: themeData.textTheme.labelSmall,
               ),
             ],
           ),
@@ -593,10 +597,10 @@ class _RowSlider extends StatelessWidget {
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
             ),
             child: Slider(
-              value: nilai,
+              value: value,
               max: max,
               activeColor: colorActive,
-              inactiveColor: tema.colorScheme.surfaceContainerHigh,
+              inactiveColor: themeData.colorScheme.surfaceContainerHigh,
               onChanged: onEdit,
             ),
           ),
@@ -635,14 +639,14 @@ class PartFold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final corner = BorderRadius.circular(Radii.control);
 
     return Container(
       decoration: BoxDecoration(
-        color: tema.colorScheme.surfaceContainer,
+        color: themeData.colorScheme.surfaceContainer,
         borderRadius: corner,
-        border: Border.all(color: tema.colorScheme.outline),
+        border: Border.all(color: themeData.colorScheme.outline),
       ),
       child: Column(
         children: [
@@ -663,11 +667,11 @@ class PartFold extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(title, style: tema.textTheme.bodyLarge),
+                        Text(title, style: themeData.textTheme.bodyLarge),
                         if (summary != null)
                           Text(
                             summary!,
-                            style: tema.textTheme.bodySmall,
+                            style: themeData.textTheme.bodySmall,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -680,7 +684,7 @@ class PartFold extends StatelessWidget {
                     curve: Curves.easeOut,
                     child: Icon(
                       Icons.expand_more,
-                      color: tema.colorScheme.onSurfaceVariant,
+                      color: themeData.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -701,7 +705,10 @@ class PartFold extends StatelessWidget {
                     ),
                     child: Column(
                       children: [
-                        Divider(color: tema.colorScheme.outline, height: 1),
+                        Divider(
+                          color: themeData.colorScheme.outline,
+                          height: 1,
+                        ),
                         const SizedBox(height: Spacing.md),
                         child,
                       ],
@@ -823,7 +830,7 @@ class SwipeDelete extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Dismissible(
       key: itemKey,
@@ -837,12 +844,12 @@ class SwipeDelete extends StatelessWidget {
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
         decoration: BoxDecoration(
-          color: tema.colorScheme.errorContainer,
+          color: themeData.colorScheme.errorContainer,
           borderRadius: BorderRadius.circular(Radii.sheet),
         ),
         child: Icon(
           Icons.delete_outline,
-          color: tema.colorScheme.onErrorContainer,
+          color: themeData.colorScheme.onErrorContainer,
         ),
       ),
       child: child,

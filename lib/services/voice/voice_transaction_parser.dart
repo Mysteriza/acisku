@@ -7,25 +7,25 @@ import 'transaction_parser.dart';
 @immutable
 class ParseTransaction {
   const ParseTransaction({
-    required this.tipe,
+    required this.type,
     this.transfer = false,
-    this.nominal,
+    this.amount,
     this.walletId,
     this.walletFromId,
     this.walletToId,
     this.categoryId,
-    this.catatan,
+    this.note,
   });
 
-  /// `pemasukan` or `pengeluaran`. Ignore if [transfer] evaluates to true,
+  /// `income` or `expense`. Ignore if [transfer] evaluates to true,
   /// because wallet transfers do not have an in/out type.
-  final String tipe;
+  final String type;
 
   /// `true` if the statement contains the word "transfer" → move funds between wallets.
   final bool transfer;
 
   /// `null` means the speech does not mention numbers that can be read.
-  final int? nominal;
+  final int? amount;
   final String? walletId;
 
   /// Origin and destination wallets for transfer greetings.
@@ -33,7 +33,7 @@ class ParseTransaction {
   final String? walletToId;
 
   final String? categoryId;
-  final String? catatan;
+  final String? note;
 }
 
 /// Keywords that indicate a specific default category.
@@ -41,7 +41,7 @@ class ParseTransaction {
 /// Used only if the category with that name still exists in the user list,
 /// so deleted or renamed categories never reappear from
 /// here. All recognition runs locally — voice input doesn't call the AI.
-const Map<String, List<String>> _kataKeyCategory = {
+const Map<String, List<String>> _categoryKeyWords = {
   'Makan & Minum': [
     'makan',
     'minum',
@@ -288,48 +288,48 @@ ParseTransaction parseSpeech({
   Map<String, String> categoryNote = const {},
 }) {
   final text = transcript.trim();
-  final nameWallet = [for (final d in wallet) d.nama];
+  final walletName = [for (final d in wallet) d.name];
 
   // The word "transfer" determines its own type: as long as the sentence moves
   // funds, no category selected.
   if (TransactionParser.transfer(text)) {
-    final fromTo = TransactionParser.walletTransfer(text, nameWallet);
+    final fromTo = TransactionParser.walletTransfer(text, walletName);
     return ParseTransaction(
-      tipe: typeStart,
+      type: typeStart,
       transfer: true,
-      nominal: TransactionParser.nominal(text),
+      amount: TransactionParser.amount(text),
       walletFromId: _idWallet(wallet, fromTo.from),
       walletToId: _idWallet(wallet, fromTo.to),
-      catatan: _noteTransfer(text, nameWallet, noteSaved),
+      note: _noteTransfer(text, walletName, noteSaved),
     );
   }
 
-  final tipe = TransactionParser.tipe(text) ?? typeStart;
+  final type = TransactionParser.type(text) ?? typeStart;
   final categoryInline = [
     for (final k in category)
-      if (k.tipe == tipe) k,
+      if (k.type == type) k,
   ];
 
-  final nameWalletUsed = _walletFromSpeech(text, nameWallet);
+  final nameWalletUsed = _walletFromSpeech(text, walletName);
   final nameCategory = _categoryFromSpeech(text, categoryInline);
 
   // Notes are tidied up first: wallet and numbers are used at the top,
   // so all that remains is the gist of the notes.
-  final catatan = selectNote(
-    tidyupNote(text, nameWallet: nameWallet, capitalEachKata: true),
+  final note = selectNote(
+    tidyupNote(text, walletName: walletName, capitalizeEachWord: true),
     noteSaved,
   );
 
   return ParseTransaction(
-    tipe: tipe,
-    nominal: TransactionParser.nominal(text),
+    type: type,
+    amount: TransactionParser.amount(text),
     walletId: _idWallet(wallet, nameWalletUsed),
     // Category names and keywords are more powerful than history; history of use
     // when neither finds anything, e.g. saying "kwetiau 17000".
     categoryId:
         _idWalletCategory(categoryInline, nameCategory) ??
-        _categoryFromHistory(catatan, categoryInline, categoryNote),
-    catatan: catatan,
+        _categoryFromHistory(note, categoryInline, categoryNote),
+    note: note,
   );
 }
 
@@ -339,26 +339,26 @@ ParseTransaction parseSpeech({
 /// with this transaction, there will be no categories that are deleted or changed types
 /// never reappeared from here.
 String? _categoryFromHistory(
-  String? catatan,
+  String? note,
   List<Category> candidate,
   Map<String, String> categoryNote,
 ) {
-  if (catatan == null) return null;
-  final id = categoryNote[catatan.toLowerCase()];
+  if (note == null) return null;
+  final id = categoryNote[note.toLowerCase()];
   if (id == null) return null;
   return candidate.any((k) => k.id == id) ? id : null;
 }
 
 /// Wallet ID of the matching name.
-String? _idWallet(List<Wallet> wallet, String? nama) {
-  if (nama == null) return null;
-  return wallet.where((d) => d.nama == nama).map((d) => d.id).firstOrNull;
+String? _idWallet(List<Wallet> wallet, String? name) {
+  if (name == null) return null;
+  return wallet.where((d) => d.name == name).map((d) => d.id).firstOrNull;
 }
 
 /// The category id of the matched name.
-String? _idWalletCategory(List<Category> category, String? nama) {
-  if (nama == null) return null;
-  return category.where((k) => k.nama == nama).map((k) => k.id).firstOrNull;
+String? _idWalletCategory(List<Category> category, String? name) {
+  if (name == null) return null;
+  return category.where((k) => k.name == name).map((k) => k.id).firstOrNull;
 }
 
 /// The wallet mentioned in the speech.
@@ -379,29 +379,29 @@ String? _walletFromSpeech(String text, List<String> candidate) {
 /// The order: the name of the category mentioned in its entirety, then keywords specific to the category
 /// default ("coffee" → Eating & Drinking), then important words from the category name.
 String? _categoryFromSpeech(String text, List<Category> candidate) {
-  final nama = [for (final k in candidate) k.nama];
-  final intact = TransactionParser.suitableName(text, nama);
+  final name = [for (final k in candidate) k.name];
+  final intact = TransactionParser.suitableName(text, name);
   if (intact != null) return intact;
 
-  final kata = _kataSpeech(text);
+  final word = _speechWords(text);
   String? best;
   var longest = 0;
   for (final k in candidate) {
-    for (final kunci in _kataKeyCategory[k.nama] ?? const <String>[]) {
-      if (!kata.contains(kunci)) continue;
-      if (kunci.length > longest) {
-        best = k.nama;
-        longest = kunci.length;
+    for (final key in _categoryKeyWords[k.name] ?? const <String>[]) {
+      if (!word.contains(key)) continue;
+      if (key.length > longest) {
+        best = k.name;
+        longest = key.length;
       }
     }
   }
   if (best != null) return best;
 
-  return _matchFree(text, nama);
+  return _matchFree(text, name);
 }
 
 /// Speech words without punctuation, ready to be matched exactly.
-Set<String> _kataSpeech(String text) => text
+Set<String> _speechWords(String text) => text
     .toLowerCase()
     .split(RegExp(r'[^a-z0-9]+'))
     .where((k) => k.isNotEmpty)
@@ -416,16 +416,16 @@ String? _matchFree(String text, List<String> candidate) {
   final nameIntact = TransactionParser.suitableName(text, candidate);
   if (nameIntact != null) return nameIntact;
 
-  final kata = _kataSpeech(text).where((k) => k.length >= 4).toSet();
-  if (kata.isEmpty) return null;
+  final word = _speechWords(text).where((k) => k.length >= 4).toSet();
+  if (word.isEmpty) return null;
 
   String? best;
   var longest = 0;
-  for (final nama in candidate) {
-    for (final part in nama.toLowerCase().split(RegExp(r'[^a-z]+'))) {
-      if (part.length < 4 || !kata.contains(part)) continue;
+  for (final name in candidate) {
+    for (final part in name.toLowerCase().split(RegExp(r'[^a-z]+'))) {
+      if (part.length < 4 || !word.contains(part)) continue;
       if (part.length > longest) {
-        best = nama;
+        best = name;
         longest = part.length;
       }
     }
@@ -441,10 +441,14 @@ String? _matchFree(String text, List<String> candidate) {
 /// discarded rather than repeated as a note.
 String? _noteTransfer(
   String text,
-  List<String> nameWallet,
+  List<String> walletName,
   List<String> saved,
 ) {
-  final neat = tidyupNote(text, nameWallet: nameWallet, capitalEachKata: true);
+  final neat = tidyupNote(
+    text,
+    walletName: walletName,
+    capitalizeEachWord: true,
+  );
   if (neat == null) return null;
   if (TransactionParser.transfer(neat)) return null;
   return selectNote(neat, saved);
@@ -461,8 +465,8 @@ String? _noteTransfer(
 /// a blank is worse than a slightly redundant note.
 String? tidyupNote(
   String? text, {
-  List<String> nameWallet = const [],
-  bool capitalEachKata = false,
+  List<String> walletName = const [],
+  bool capitalizeEachWord = false,
 }) {
   if (text == null || text.trim().isEmpty) return null;
 
@@ -485,13 +489,13 @@ String? tidyupNote(
 
   // The name of the wallet is discarded first, including the long form ("Bank Jago"
   // also delete the words "bank" and "jago").
-  for (final nama in nameWallet) {
-    if (nama.trim().isEmpty) continue;
+  for (final name in walletName) {
+    if (name.trim().isEmpty) continue;
     results = results.replaceAll(
-      RegExp(RegExp.escape(nama), caseSensitive: false),
+      RegExp(RegExp.escape(name), caseSensitive: false),
       ' ',
     );
-    for (final part in nama.split(RegExp(r'\s+'))) {
+    for (final part in name.split(RegExp(r'\s+'))) {
       if (part.length < 4) continue;
       results = results.replaceAll(
         RegExp('\\b${RegExp.escape(part)}\\b', caseSensitive: false),
@@ -518,20 +522,20 @@ String? tidyupNote(
   // The verb eat/drink is only discarded if there are other words
   // remaining: “eat savanna chickens” → “savanna chickens”, but “lunch” remains
   // intact and not become "daytime".
-  final kata = results.isEmpty ? <String>[] : results.split(' ');
-  if (kata.length > 1 &&
+  final word = results.isEmpty ? <String>[] : results.split(' ');
+  if (word.length > 1 &&
       const {
         'makan',
         'minum',
         'sarapan',
         'jajan',
-      }.contains(kata.first.toLowerCase())) {
-    kata.removeAt(0);
-    results = kata.join(' ').trim();
+      }.contains(word.first.toLowerCase())) {
+    word.removeAt(0);
+    results = word.join(' ').trim();
   }
 
   if (results.isEmpty) return text.trim();
-  if (!capitalEachKata) {
+  if (!capitalizeEachWord) {
     return results[0].toUpperCase() + results.substring(1);
   }
   return _capitalization(results);
@@ -654,12 +658,12 @@ int _distanceLetters(String a, String b) {
 String _capitalization(String text) {
   return text
       .split(' ')
-      .map((kata) {
-        if (kata.isEmpty) return kata;
-        final availableCapital = kata.substring(1).contains(RegExp('[A-Z]'));
-        final allCapital = kata == kata.toUpperCase();
-        if (availableCapital || allCapital) return kata;
-        return kata[0].toUpperCase() + kata.substring(1);
+      .map((word) {
+        if (word.isEmpty) return word;
+        final availableCapital = word.substring(1).contains(RegExp('[A-Z]'));
+        final allCapital = word == word.toUpperCase();
+        if (availableCapital || allCapital) return word;
+        return word[0].toUpperCase() + word.substring(1);
       })
       .join(' ');
 }

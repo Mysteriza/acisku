@@ -70,7 +70,7 @@ class AppLockController extends Notifier<LockStatus> {
 
   void open() => state = LockStatus.open;
 
-  void kunci() => state = LockStatus.locked;
+  void key() => state = LockStatus.locked;
 }
 
 final appLockProvider = NotifierProvider<AppLockController, LockStatus>(

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Database Acisku sudah terenkripsi SQLCipher dan kuncinya ada di Android
-  Keystore. Cadangan sistem tidak bisa membuka keduanya, jadi mengecualikan
-  seluruh isi aplikasi mencegah berkas terenkripsi menyebar ke luar perangkat
-  tanpa manfaat pemulihan.
+  The Acisku database is already SQLCipher-encrypted and its key is in the Android
+  Keystore. System backup cannot open either, so excluding the entire
+  app contents prevents encrypted files from spreading off the device
+  without any recovery benefit.
 -->
 <data-extraction-rules>
     <cloud-backup>

@@ -4,14 +4,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-    <!-- Pengingat harian disusun sebagai notifikasi terjadwal. Setelah HP
-         dimatikan, jadwalnya hilang dari sistem; izin ini yang membuat Acisku
-         boleh menyusunnya ulang saat HP menyala lagi. -->
+    <!-- Daily reminders are scheduled notifications. After the phone is
+         turned off, the schedule is lost from the system; this permission lets Acisku
+         reschedule them when the phone boots again. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <!-- Pengingat harus berbunyi pada jam yang ditulis pengguna. Android 12+
-         memakai izin ini untuk alarm presisi; bila pengguna menolaknya, jadwal
-         tetap berjalan dengan mode tidak presisi (bisa terlambat beberapa
-         menit), bukan gagal. -->
+    <!-- Reminders must ring at the time written by the user. Android 12+
+         uses this permission for exact alarms; if the user denies it, the schedule
+         still runs in inexact mode (may be late by a few
+         minutes), not fail. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
 
     <application
@@ -44,10 +44,10 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Deep link `acisku://add` sengaja TIDAK didaftarkan sebagai
-                 intent-filter: tombol pada widget memakai intent eksplisit ke
-                 aktivitas ini, jadi filter hanya akan membuka pintu bagi
-                 aplikasi lain untuk memancing formulir yang sama. -->
+            <!-- The `acisku://add` deep link is deliberately NOT registered as an
+                 intent-filter: the widget button uses an explicit intent to
+                 this activity, so a filter would only open a door for
+                 other apps to trigger the same form. -->
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
@@ -67,8 +67,8 @@
                 android:resource="@xml/acisku_widget_info" />
         </receiver>
 
-        <!-- Menyusun ulang widget saat tema sistem berubah (terang ↔ gelap).
-             export tidak diperlukan: hanya sistem yang mengirim broadcast ini. -->
+        <!-- Reorders widgets when the system theme changes (light ↔ dark).
+             export is not needed: only the system sends this broadcast. -->
         <receiver
             android:name=".ThemeChangeReceiver"
             android:exported="false">
@@ -77,11 +77,11 @@
             </intent-filter>
         </receiver>
 
-        <!-- Dua penerima milik flutter_local_notifications. Pluginnya TIDAK
-             mendaftarkannya sendiri, dan tanpa keduanya notifikasi terjadwal
-             tidak pernah muncul sama sekali — pengingat harian yang sudah
-             dijadwalkan hanya tersimpan sebagai jadwal yang tidak pernah
-             ditepati. Jangan dihapus. -->
+        <!-- Two receivers owned by flutter_local_notifications. The plugin does NOT
+             register them itself, and without both scheduled notifications
+             never appear at all — daily reminders that were already
+             scheduled are only stored as a schedule that is never
+             honored. Do not delete. -->
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
             android:exported="false" />
@@ -96,9 +96,9 @@
             </intent-filter>
         </receiver>
 
-        <!-- Penerima alarm penyegaran widget milik home_widget. Pluginnya TIDAK
-             mendaftarkannya sendiri; tanpa ini `scheduleWidgetUpdates` tidak
-             pernah dikirim dan widget hanya ikut berubah saat aplikasi dibuka. -->
+        <!-- Widget refresh alarm receiver owned by home_widget. The plugin does NOT
+             register it itself; without it `scheduleWidgetUpdates` is never
+             sent and the widget only changes when the app is opened. -->
         <receiver
             android:name="es.antonborri.home_widget.HomeWidgetScheduledUpdateReceiver"
             android:exported="false">
@@ -109,10 +109,10 @@
             </intent-filter>
         </receiver>
 
-        <!-- Membaca notifikasi transaksi bank. Hanya paket bank yang didukung
-             yang dibaca, dan hanya bila sakelar "Baca notifikasi bank" di
-             Pengaturan menyala. Izin sistem tetap harus diberikan pengguna
-             lewat Pengaturan → Notifikasi → Akses notifikasi. -->
+        <!-- Reads bank transaction notifications. Only supported bank packages
+             are read, and only when the "Baca notifikasi bank" switch in
+             Settings is on. The system permission must still be granted by the user
+             via Settings → Notifications → Notification access. -->
         <service
             android:name=".BankNotificationService"
             android:exported="true"

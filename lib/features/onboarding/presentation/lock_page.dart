@@ -177,24 +177,27 @@ class _LockPageState extends ConsumerState<LockPage>
   /// there is Argon2id which must be re-run and the PIN no longer needs to be remembered
   /// when backing up.
   Future<void> _saveBackupKey() async {
-    final bahan = await ref.read(pinHasherProvider).bahanBackup();
-    if (bahan == null) return;
-    final kunci = await BackupKey.fromHashPin(bahan.hash, pinSalt: bahan.salt);
+    final material = await ref.read(pinHasherProvider).backupMaterial();
+    if (material == null) return;
+    final key = await BackupKey.fromHashPin(
+      material.hash,
+      pinSalt: material.salt,
+    );
     if (!mounted) return;
-    ref.read(backupKeyProvider.notifier).save(kunci);
+    ref.read(backupKeyProvider.notifier).save(key);
   }
 
   Future<void> _type(String digit) async {
     if (_busy || _remainingSecond > 0) return;
     if (_pin.length >= lengthPin) return;
 
-    final baru = '$_pin$digit';
+    final fresh = '$_pin$digit';
     setState(() {
-      _pin = baru;
+      _pin = fresh;
       _error = null;
     });
 
-    if (baru.length == lengthPin) await _check(baru);
+    if (fresh.length == lengthPin) await _check(fresh);
   }
 
   void _delete() {
@@ -235,7 +238,7 @@ class _LockPageState extends ConsumerState<LockPage>
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     // Exiting the app is only permitted from Home (with confirmation),
     // so the back button on the lock screen doesn't close the app.
@@ -272,13 +275,16 @@ class _LockPageState extends ConsumerState<LockPage>
                         ),
                         const SizedBox(height: Spacing.lg),
                       ],
-                      Text('Masukkan PIN', style: tema.textTheme.headlineSmall),
+                      Text(
+                        'Masukkan PIN',
+                        style: themeData.textTheme.headlineSmall,
+                      ),
                       const SizedBox(height: Spacing.xs),
                       Text(
                         _remainingSecond > 0
                             ? 'Coba lagi dalam $_remainingSecond detik'
                             : 'Acisku terkunci',
-                        style: tema.textTheme.bodySmall,
+                        style: themeData.textTheme.bodySmall,
                       ),
                       SizedBox(height: short ? Spacing.sm : Spacing.xl),
                       PinPad(

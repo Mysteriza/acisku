@@ -57,7 +57,7 @@ void main() {
 
     // WAL only creates accompanying files after writing; his presence
     // proves the write path does go through WAL, not the default journal.
-    db.execute('CREATE TABLE uji (nilai INTEGER)');
+    db.execute('CREATE TABLE uji (value INTEGER)');
     db.execute('INSERT INTO uji VALUES (1)');
     expect(File('$file-wal').existsSync(), isTrue);
   });

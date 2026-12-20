@@ -17,7 +17,7 @@ class _TokenUji implements StorageToken {
   Future<String?> read() async => 'token-uji';
 
   @override
-  Future<void> write(String nilai) async {}
+  Future<void> write(String value) async {}
 
   @override
   Future<void> delete() async {}

@@ -6,13 +6,13 @@ import '../domain/report.dart';
 
 /// Report filters. `null` means all.
 class FilterReport {
-  const FilterReport({this.walletId, this.tipe, this.categoryIds = const []});
+  const FilterReport({this.walletId, this.type, this.categoryIds = const []});
 
   final String? walletId;
-  final String? tipe;
+  final String? type;
   final List<String> categoryIds;
 
-  bool get empty => walletId == null && tipe == null && categoryIds.isEmpty;
+  bool get empty => walletId == null && type == null && categoryIds.isEmpty;
 }
 
 /// Report aggregation.
@@ -49,40 +49,40 @@ class ReportRepository {
     );
   }
 
-  ({String clause, List<Variable<Object>> nilai}) _filterOut(
+  ({String clause, List<Variable<Object>> value}) _filterOut(
     RangePeriod range,
     FilterReport filter,
   ) {
     final part = <String>[
-      't.dihapus_pada IS NULL',
+      't.deleted_at IS NULL',
       // Balance adjustments are not cash flows: they change wallet balances, however
       // may not add income/expenses, categories, trends, or
       // period comparison.
-      "t.sumber != 'penyesuaian'",
-      't.terjadi_pada BETWEEN ? AND ?',
+      "t.source != 'adjustment'",
+      't.occurred_at BETWEEN ? AND ?',
     ];
-    final nilai = <Variable<Object>>[
+    final value = <Variable<Object>>[
       Variable.withInt(range.start.millisecondsSinceEpoch),
       Variable.withInt(range.end.millisecondsSinceEpoch),
     ];
 
-    if (filter.tipe != null && filter.tipe!.isNotEmpty) {
-      part.add('t.tipe = ?');
-      nilai.add(Variable.withString(filter.tipe!));
+    if (filter.type != null && filter.type!.isNotEmpty) {
+      part.add('t.type = ?');
+      value.add(Variable.withString(filter.type!));
     }
     if (filter.walletId != null && filter.walletId!.isNotEmpty) {
       part.add('t.wallet_id = ?');
-      nilai.add(Variable.withString(filter.walletId!));
+      value.add(Variable.withString(filter.walletId!));
     }
     if (filter.categoryIds.isNotEmpty) {
       final slot = List.filled(filter.categoryIds.length, '?').join(', ');
       part.add('t.category_id IN ($slot)');
       for (final id in filter.categoryIds) {
-        nilai.add(Variable.withString(id));
+        value.add(Variable.withString(id));
       }
     }
 
-    return (clause: part.join(' AND '), nilai: nilai);
+    return (clause: part.join(' AND '), value: value);
   }
 
   Future<({int inflow, int outflow, int amount, int amountOutflow})> _total(
@@ -94,23 +94,23 @@ class ReportRepository {
         .customSelect(
           '''
 SELECT
-  COALESCE(SUM(CASE WHEN t.tipe = 'pemasukan' THEN t.nominal ELSE 0 END), 0) AS masuk,
-  COALESCE(SUM(CASE WHEN t.tipe = 'pengeluaran' THEN t.nominal ELSE 0 END), 0) AS keluar,
-  COUNT(*) AS jumlah,
-  COALESCE(SUM(CASE WHEN t.tipe = 'pengeluaran' THEN 1 ELSE 0 END), 0) AS jumlahKeluar
+  COALESCE(SUM(CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END), 0) AS inflow,
+  COALESCE(SUM(CASE WHEN t.type = 'expense' THEN t.amount ELSE 0 END), 0) AS outflow,
+  COUNT(*) AS transaction_count,
+  COALESCE(SUM(CASE WHEN t.type = 'expense' THEN 1 ELSE 0 END), 0) AS outflow_count
 FROM transactions t
 WHERE ${filterOut.clause}
 ''',
-          variables: filterOut.nilai,
+          variables: filterOut.value,
           readsFrom: {_db.transactions},
         )
         .getSingle();
 
     return (
-      inflow: row.read<int>('masuk'),
-      outflow: row.read<int>('keluar'),
-      amount: row.read<int>('jumlah'),
-      amountOutflow: row.read<int>('jumlahKeluar'),
+      inflow: row.read<int>('inflow'),
+      outflow: row.read<int>('outflow'),
+      amount: row.read<int>('transaction_count'),
+      amountOutflow: row.read<int>('outflow_count'),
     );
   }
 
@@ -122,14 +122,14 @@ WHERE ${filterOut.clause}
     final row = await _db
         .customSelect(
           '''
-SELECT c.nama AS nama, c.warna AS warna, SUM(t.nominal) AS total
+SELECT c.name AS name, c.color AS color, SUM(t.amount) AS total
 FROM transactions t
 JOIN categories c ON c.id = t.category_id
-WHERE ${filterOut.clause} AND t.tipe = 'pengeluaran'
+WHERE ${filterOut.clause} AND t.type = 'expense'
 GROUP BY c.id
 ORDER BY total DESC
 ''',
-          variables: filterOut.nilai,
+          variables: filterOut.value,
           readsFrom: {_db.transactions, _db.categories},
         )
         .get();
@@ -137,9 +137,9 @@ ORDER BY total DESC
     return [
       for (final b in row)
         RowCategory(
-          nama: b.read<String>('nama'),
+          name: b.read<String>('name'),
           total: b.read<int>('total'),
-          warna: b.read<int>('warna'),
+          color: b.read<int>('color'),
         ),
     ];
   }
@@ -152,15 +152,15 @@ ORDER BY total DESC
     final row = await _db
         .customSelect(
           '''
-SELECT t.id AS id, c.nama AS kategori, t.nominal AS nominal,
-       t.terjadi_pada AS waktu
+SELECT t.id AS id, c.name AS category, t.amount AS amount,
+       t.occurred_at AS time
 FROM transactions t
 JOIN categories c ON c.id = t.category_id
-WHERE ${filterOut.clause} AND t.tipe = 'pengeluaran'
-ORDER BY t.nominal DESC
+WHERE ${filterOut.clause} AND t.type = 'expense'
+ORDER BY t.amount DESC
 LIMIT 5
 ''',
-          variables: filterOut.nilai,
+          variables: filterOut.value,
           readsFrom: {_db.transactions, _db.categories},
         )
         .get();
@@ -169,9 +169,9 @@ LIMIT 5
       for (final b in row)
         RowBiggest(
           transactionId: b.read<String>('id'),
-          category: b.read<String>('kategori'),
-          nominal: b.read<int>('nominal'),
-          time: DateTime.fromMillisecondsSinceEpoch(b.read<int>('waktu')),
+          category: b.read<String>('category'),
+          amount: b.read<int>('amount'),
+          time: DateTime.fromMillisecondsSinceEpoch(b.read<int>('time')),
         ),
     ];
   }
@@ -195,16 +195,16 @@ LIMIT 5
         .customSelect(
           '''
 SELECT
-  strftime('%Y-%m-%d', t.terjadi_pada / 1000, 'unixepoch', 'localtime') AS hari,
-  strftime('%Y-%m', t.terjadi_pada / 1000, 'unixepoch', 'localtime') AS bulan,
-  COALESCE(SUM(CASE WHEN t.tipe = 'pemasukan' THEN t.nominal ELSE 0 END), 0) AS masuk,
-  COALESCE(SUM(CASE WHEN t.tipe = 'pengeluaran' THEN t.nominal ELSE 0 END), 0) AS keluar
+  strftime('%Y-%m-%d', t.occurred_at / 1000, 'unixepoch', 'localtime') AS day,
+  strftime('%Y-%m', t.occurred_at / 1000, 'unixepoch', 'localtime') AS month,
+  COALESCE(SUM(CASE WHEN t.type = 'income' THEN t.amount ELSE 0 END), 0) AS inflow,
+  COALESCE(SUM(CASE WHEN t.type = 'expense' THEN t.amount ELSE 0 END), 0) AS outflow
 FROM transactions t
 WHERE ${filterOut.clause}
-GROUP BY hari, bulan
-ORDER BY hari ASC
+GROUP BY day, month
+ORDER BY day ASC
 ''',
-          variables: filterOut.nilai,
+          variables: filterOut.value,
           readsFrom: {_db.transactions},
         )
         .get();
@@ -214,19 +214,19 @@ ORDER BY hari ASC
     final outflow = <DateTime, int>{};
 
     for (final b in row) {
-      final kunci = _keyTrend(
-        b.read<String>(monthly ? 'bulan' : 'hari'),
+      final key = _keyTrend(
+        b.read<String>(monthly ? 'month' : 'day'),
         monthly: monthly,
       );
-      if (kunci == null) continue;
-      inflow[kunci] = (inflow[kunci] ?? 0) + b.read<int>('masuk');
-      outflow[kunci] = (outflow[kunci] ?? 0) + b.read<int>('keluar');
+      if (key == null) continue;
+      inflow[key] = (inflow[key] ?? 0) + b.read<int>('inflow');
+      outflow[key] = (outflow[key] ?? 0) + b.read<int>('outflow');
     }
 
-    final kunci = {...inflow.keys, ...outflow.keys}.toList()..sort();
+    final key = {...inflow.keys, ...outflow.keys}.toList()..sort();
 
     return [
-      for (final k in kunci)
+      for (final k in key)
         PointTrend(
           date: k,
           inflow: inflow[k] ?? 0,

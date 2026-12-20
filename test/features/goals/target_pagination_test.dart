@@ -11,12 +11,12 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   SavingsGoal target(int i) => SavingsGoal(
     id: 'g$i',
-    nama: 'Target $i',
-    targetNominal: 1000000,
-    ikon: 'savings',
-    warna: 0xFF1E6B4E,
-    dibuatPada: 0,
-    diubahPada: 0,
+    name: 'Target $i',
+    targetAmount: 1000000,
+    icon: 'savings',
+    color: 0xFF1E6B4E,
+    createdAt: 0,
+    updatedAt: 0,
   );
 
   Future<void> install(WidgetTester tester, int amount) async {

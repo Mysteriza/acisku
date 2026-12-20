@@ -58,18 +58,18 @@ class _CategoryPageState extends ConsumerState<CategoryPage>
       body: TabBarView(
         controller: _tab,
         children: const [
-          _ListCategory(tipe: TransactionType.expense),
-          _ListCategory(tipe: TransactionType.income),
+          _ListCategory(type: TransactionType.expense),
+          _ListCategory(type: TransactionType.income),
         ],
       ),
     );
   }
 
-  void _openSheet(BuildContext context, String tipe, {Category? start}) {
+  void _openSheet(BuildContext context, String type, {Category? start}) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _SheetCategory(tipe: tipe, start: start),
+      builder: (_) => _SheetCategory(type: type, start: start),
     );
   }
 }
@@ -78,43 +78,43 @@ class _CategoryPageState extends ConsumerState<CategoryPage>
 ///
 /// Use the Add Transaction page: users who don't have a category can
 /// create it on the spot, then the category is immediately selected.
-Future<String?> addCategory(BuildContext context, {required String tipe}) {
+Future<String?> addCategory(BuildContext context, {required String type}) {
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _SheetCategory(tipe: tipe),
+    builder: (_) => _SheetCategory(type: type),
   );
 }
 
 /// List of categories for a single type, complete with swipe-to-delete.
 class _ListCategory extends ConsumerWidget {
-  const _ListCategory({required this.tipe});
+  const _ListCategory({required this.type});
 
-  final String tipe;
+  final String type;
 
   Future<void> _edit(BuildContext context, Category k) =>
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        builder: (_) => _SheetCategory(tipe: k.tipe, start: k),
+        builder: (_) => _SheetCategory(type: k.type, start: k),
       );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final category = ref.watch(categoryAllProvider);
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return category.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (_, _) =>
           const Center(child: Text('Kategori tidak dapat dimuat.')),
       data: (all) {
-        final list = all.where((k) => k.tipe == tipe).toList();
+        final list = all.where((k) => k.type == type).toList();
         if (list.isEmpty) {
           return const Padding(
             padding: EdgeInsets.all(Spacing.lg),
             child: EmptySection(
-              ikon: Icons.category_outlined,
+              icon: Icons.category_outlined,
               title: 'Belum ada kategori',
               description: 'Tekan tombol Kategori untuk menambah.',
             ),
@@ -131,7 +131,7 @@ class _ListCategory extends ConsumerWidget {
           children: [
             Text(
               'Geser baris ke kiri untuk menghapus.',
-              style: tema.textTheme.bodySmall,
+              style: themeData.textTheme.bodySmall,
             ),
             const SizedBox(height: Spacing.md),
             for (final k in list)
@@ -143,7 +143,7 @@ class _ListCategory extends ConsumerWidget {
                     context,
                     title: 'Hapus kategori?',
                     message:
-                        'Transaksi lama tetap tersimpan, tetapi "${k.nama}" '
+                        'Transaksi lama tetap tersimpan, tetapi "${k.name}" '
                         'hilang dari pilihan baru.',
                   ),
                   delete: () async {
@@ -174,37 +174,38 @@ class _RowCategory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final warna = Color(k.warna);
+    final themeData = Theme.of(context);
+    final color = Color(k.color);
 
     return SoftCard(
       padding: const EdgeInsets.all(Spacing.md),
-      onTap: () => onEdit(context, k.tipe, start: k),
+      onTap: () => onEdit(context, k.type, start: k),
       child: Row(
         children: [
           Container(
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: warna.withValues(alpha: 0.14),
+              color: color.withValues(alpha: 0.14),
               shape: BoxShape.circle,
             ),
-            child: Icon(iconFrom(k.ikon), size: 20, color: warna),
+            child: Icon(iconFrom(k.icon), size: 20, color: color),
           ),
           const SizedBox(width: Spacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(k.nama, style: tema.textTheme.bodyLarge),
-                if (k.bawaan) Text('Bawaan', style: tema.textTheme.bodySmall),
+                Text(k.name, style: themeData.textTheme.bodyLarge),
+                if (k.defaultValue)
+                  Text('Bawaan', style: themeData.textTheme.bodySmall),
               ],
             ),
           ),
           Icon(
             Icons.edit_outlined,
             size: 18,
-            color: tema.colorScheme.onSurfaceVariant,
+            color: themeData.colorScheme.onSurfaceVariant,
           ),
         ],
       ),
@@ -213,9 +214,9 @@ class _RowCategory extends StatelessWidget {
 }
 
 class _SheetCategory extends ConsumerStatefulWidget {
-  const _SheetCategory({required this.tipe, this.start});
+  const _SheetCategory({required this.type, this.start});
 
-  final String tipe;
+  final String type;
   final Category? start;
 
   @override
@@ -233,9 +234,9 @@ class _SheetCategoryState extends ConsumerState<_SheetCategory> {
   @override
   void initState() {
     super.initState();
-    _name = TextEditingController(text: widget.start?.nama ?? '');
-    _icon = widget.start?.ikon ?? 'more_horiz';
-    _color = widget.start?.warna ?? colorAvailable.first;
+    _name = TextEditingController(text: widget.start?.name ?? '');
+    _icon = widget.start?.icon ?? 'more_horiz';
+    _color = widget.start?.color ?? colorAvailable.first;
   }
 
   @override
@@ -245,13 +246,13 @@ class _SheetCategoryState extends ConsumerState<_SheetCategory> {
   }
 
   Future<void> _save() async {
-    final nama = _name.text.trim();
-    if (nama.isEmpty) return;
+    final name = _name.text.trim();
+    if (name.isEmpty) return;
 
     final repo = await ref.read(categoryRepositoryProvider.future);
     final used = await repo.nameUsed(
-      nama,
-      widget.tipe,
+      name,
+      widget.type,
       exceptId: widget.start?.id,
     );
     if (used) {
@@ -261,10 +262,10 @@ class _SheetCategoryState extends ConsumerState<_SheetCategory> {
 
     final id = await repo.save(
       id: widget.start?.id,
-      nama: nama,
-      tipe: widget.tipe,
-      ikon: _icon,
-      warna: _color,
+      name: name,
+      type: widget.type,
+      icon: _icon,
+      color: _color,
     );
     // The ID is returned so that the transaction form can immediately select the category
     // new ones are created without reopening the list.
@@ -273,7 +274,7 @@ class _SheetCategoryState extends ConsumerState<_SheetCategory> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -289,7 +290,7 @@ class _SheetCategoryState extends ConsumerState<_SheetCategory> {
           children: [
             Text(
               widget.start == null ? 'Kategori baru' : 'Ubah kategori',
-              style: tema.textTheme.titleMedium,
+              style: themeData.textTheme.titleMedium,
             ),
             const SizedBox(height: Spacing.lg),
             TextField(
@@ -305,7 +306,7 @@ class _SheetCategoryState extends ConsumerState<_SheetCategory> {
               title: 'Ikon',
               summary: 'Ketuk untuk memilih',
               preview: PlotIcon(
-                ikon: _icon,
+                icon: _icon,
                 active: true,
                 onTap: () => setState(() => _iconOpen = !_iconOpen),
               ),
@@ -313,8 +314,8 @@ class _SheetCategoryState extends ConsumerState<_SheetCategory> {
               onToggle: () => setState(() => _iconOpen = !_iconOpen),
               child: SelectorIcon(
                 active: _icon,
-                onSelect: (nama) => setState(() {
-                  _icon = nama;
+                onSelect: (name) => setState(() {
+                  _icon = name;
                   _iconOpen = false;
                 }),
               ),
@@ -329,15 +330,15 @@ class _SheetCategoryState extends ConsumerState<_SheetCategory> {
                 decoration: BoxDecoration(
                   color: Color(_color),
                   shape: BoxShape.circle,
-                  border: Border.all(color: tema.colorScheme.outline),
+                  border: Border.all(color: themeData.colorScheme.outline),
                 ),
               ),
               open: _colorOpen,
               onToggle: () => setState(() => _colorOpen = !_colorOpen),
               child: SelectorColor(
                 active: _color,
-                onSelect: (warna) => setState(() {
-                  _color = warna;
+                onSelect: (color) => setState(() {
+                  _color = color;
                   _colorOpen = false;
                 }),
               ),
@@ -363,7 +364,7 @@ class _SheetCategoryState extends ConsumerState<_SheetCategory> {
                 },
                 child: Text(
                   'Hapus kategori',
-                  style: TextStyle(color: tema.colorScheme.error),
+                  style: TextStyle(color: themeData.colorScheme.error),
                 ),
               ),
           ],

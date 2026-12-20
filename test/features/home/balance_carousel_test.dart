@@ -8,14 +8,14 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   BalanceCardData card(
     String title, {
-    int nominal = 100000,
+    int amount = 100000,
     VoidCallback? onTap,
-    Color warna = const Color(0xFF1E6B4E),
+    Color color = const Color(0xFF1E6B4E),
   }) => BalanceCardData(
     title: title,
-    nominal: nominal,
-    warna: warna,
-    ikon: 'wallet',
+    amount: amount,
+    color: color,
+    icon: 'wallet',
     onTap: onTap,
   );
 
@@ -33,12 +33,12 @@ void main() {
               card: [
                 card(
                   'Total Saldo',
-                  nominal: 250000,
-                  warna: const Color(0xFF2A8462),
+                  amount: 250000,
+                  color: const Color(0xFF2A8462),
                 ),
-                card('Tunai', nominal: 120000, onTap: onTapWallet),
-                card('Bank Jago', nominal: 60000),
-                card('BRI', nominal: 70000),
+                card('Tunai', amount: 120000, onTap: onTapWallet),
+                card('Bank Jago', amount: 60000),
+                card('BRI', amount: 70000),
               ],
               hidden: hidden,
               onToggleHide: () {},
@@ -96,7 +96,7 @@ void main() {
     expect(knocked, 1);
   });
 
-  testWidgets('nominal disamarkan saat mode sembunyi', (tester) async {
+  testWidgets('amount disamarkan saat mode sembunyi', (tester) async {
     await install(tester, hidden: true);
 
     expect(find.text('Rp••••••'), findsWidgets);

@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-        Android 12+ menggambar splash sendiri sebelum Flutter siap. Animasi ikon
-        bawaan menambah waktu yang terasa sebagai "splash lambat", jadi
-        durasinya dinolkan; warna latar disamakan dengan latar aplikasi supaya
-        peralihannya tidak berkedip.
+        Android 12+ draws its own splash before Flutter is ready. The default icon
+        animation adds time that feels like a "slow splash", so its
+        duration is zeroed; the background color matches the app background so
+        the transition does not flicker.
     -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:windowSplashScreenAnimationDuration">0</item>
-        <item name="android:windowSplashScreenBackground">@color/latar_aplikasi</item>
+        <item name="android:windowSplashScreenBackground">@color/app_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">@color/latar_aplikasi</item>
+        <item name="android:windowBackground">@color/app_background</item>
     </style>
 </resources>

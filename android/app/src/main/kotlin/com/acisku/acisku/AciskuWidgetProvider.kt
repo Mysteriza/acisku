@@ -38,28 +38,28 @@ class AciskuWidgetProvider : AppWidgetProvider() {
         )
         // The entry/exit figures are only valid for the date written. After
         // midnight yesterday's number should not appear as "today's".
-        val dateMatchesToday = data.getString("w_tanggal", null)?.let {
+        val dateMatchesToday = data.getString("w_date", null)?.let {
             it == LocalDate.now().toString()
         } ?: false
-        val zero = context.getString(R.string.widget_nominal_nol)
+        val zero = context.getString(R.string.widget_zero_amount)
 
         for (widgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.acisku_widget)
             views.setTextViewText(
                 R.id.widget_total,
-                data.getString("w_total_saldo", zero),
+                data.getString("w_total_balance", zero),
             )
             views.setTextViewText(
-                R.id.widget_keluar,
-                if (dateMatchesToday) data.getString("w_pengeluaran_hari_ini", zero) else zero,
+                R.id.widget_expense,
+                if (dateMatchesToday) data.getString("w_expense_today", zero) else zero,
             )
             views.setTextViewText(
-                R.id.widget_masuk,
-                if (dateMatchesToday) data.getString("w_pemasukan_hari_ini", zero) else zero,
+                R.id.widget_income,
+                if (dateMatchesToday) data.getString("w_income_today", zero) else zero,
             )
 
-            views.setOnClickPendingIntent(R.id.widget_akar, openApp)
-            views.setOnClickPendingIntent(R.id.widget_tambah, openAdd)
+            views.setOnClickPendingIntent(R.id.widget_root, openApp)
+            views.setOnClickPendingIntent(R.id.widget_add, openAdd)
             appWidgetManager.updateAppWidget(widgetId, views)
         }
     }

@@ -234,16 +234,18 @@ class _RestoreStartPageState extends ConsumerState<RestoreStartPage> {
 
     // The session backup key is prepared from the new hash, so that the first backup
     // after recovery does not ask for PIN.
-    final bahan = await hasher.bahanBackup();
-    if (bahan == null) return;
+    final material = await hasher.backupMaterial();
+    if (material == null) return;
     ref
         .read(backupKeyProvider.notifier)
-        .save(await BackupKey.fromHashPin(bahan.hash, pinSalt: bahan.salt));
+        .save(
+          await BackupKey.fromHashPin(material.hash, pinSalt: material.salt),
+        );
   }
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final writeToken = !_tokenAvailable || _useTokenOther;
 
     // The back button returns to PIN creation, not closing the app:
@@ -264,13 +266,13 @@ class _RestoreStartPageState extends ConsumerState<RestoreStartPage> {
                   width: 64,
                   height: 64,
                   decoration: BoxDecoration(
-                    color: tema.colorScheme.surfaceContainerHigh,
+                    color: themeData.colorScheme.surfaceContainerHigh,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     Icons.cloud_download_outlined,
                     size: 28,
-                    color: tema.colorScheme.primary,
+                    color: themeData.colorScheme.primary,
                   ),
                 ),
               ),
@@ -278,7 +280,7 @@ class _RestoreStartPageState extends ConsumerState<RestoreStartPage> {
               Text(
                 'Pulihkan dari cadangan',
                 textAlign: TextAlign.center,
-                style: tema.textTheme.headlineSmall,
+                style: themeData.textTheme.headlineSmall,
               ),
               const SizedBox(height: Spacing.xs),
               Text(
@@ -286,7 +288,7 @@ class _RestoreStartPageState extends ConsumerState<RestoreStartPage> {
                 'itu juga jadi PIN Acisku di HP ini, jadi tidak perlu bikin PIN '
                 'baru.',
                 textAlign: TextAlign.center,
-                style: tema.textTheme.bodySmall,
+                style: themeData.textTheme.bodySmall,
               ),
               const SizedBox(height: Spacing.xl),
               if (_loading)
@@ -298,7 +300,7 @@ class _RestoreStartPageState extends ConsumerState<RestoreStartPage> {
                       Icon(
                         Icons.check_circle_outline,
                         size: 18,
-                        color: tema.colorScheme.primary,
+                        color: themeData.colorScheme.primary,
                       ),
                       const SizedBox(width: Spacing.sm),
                       const Expanded(

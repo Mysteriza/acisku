@@ -13,9 +13,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// Fund source selections are ticked on their own row, not properties
 /// `selected` belongs to the chip.
-bool sourceChosen(WidgetTester tester, String nama) {
+bool sourceChosen(WidgetTester tester, String name) {
   final row = find
-      .ancestor(of: find.text(nama), matching: find.byType(InkWell))
+      .ancestor(of: find.text(name), matching: find.byType(InkWell))
       .first;
   return tester
       .widgetList(find.descendant(of: row, matching: find.byIcon(Icons.check)))
@@ -81,31 +81,31 @@ void main() {
     machine = _MachineFake();
     final wallet = WalletRepository(db);
     await wallet.save(
-      nama: 'Tunai',
-      tipe: WalletType.cash,
-      saldoAwal: 1000000,
-      ikon: 'wallet',
-      warna: 0xFF1E6B4E,
+      name: 'Tunai',
+      type: WalletType.cash,
+      initialBalance: 1000000,
+      icon: 'wallet',
+      color: 0xFF1E6B4E,
     );
     await wallet.save(
-      nama: 'Bank Jago',
-      tipe: WalletType.bank,
-      saldoAwal: 500000,
-      ikon: 'account_balance',
-      warna: 0xFF17513C,
+      name: 'Bank Jago',
+      type: WalletType.bank,
+      initialBalance: 500000,
+      icon: 'account_balance',
+      color: 0xFF17513C,
     );
     final category = CategoryRepository(db);
     await category.save(
-      nama: 'Makan & Minum',
-      tipe: TransactionType.expense,
-      ikon: 'restaurant',
-      warna: 0xFFB4553C,
+      name: 'Makan & Minum',
+      type: TransactionType.expense,
+      icon: 'restaurant',
+      color: 0xFFB4553C,
     );
     await category.save(
-      nama: 'Transportasi',
-      tipe: TransactionType.expense,
-      ikon: 'directions_car',
-      warna: 0xFF1E6B4E,
+      name: 'Transportasi',
+      type: TransactionType.expense,
+      icon: 'directions_car',
+      color: 0xFF1E6B4E,
     );
   });
 
@@ -191,7 +191,7 @@ void main() {
     await release(tester);
   });
 
-  testWidgets('ucapan mengisi kategori, bukan hanya nominal dan dompet', (
+  testWidgets('ucapan mengisi kategori, bukan hanya amount dan dompet', (
     tester,
   ) async {
     await install(tester);

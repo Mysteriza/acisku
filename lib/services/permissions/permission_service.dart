@@ -24,7 +24,7 @@ class PermissionService {
   final SpeechService _sound;
 
   /// Channel to `MainActivity` to read permission status without dialog.
-  static const MethodChannel _kanal = MethodChannel('acisku/izin');
+  static const MethodChannel _channel = MethodChannel('acisku/permission');
 
   /// Returns `true` if notifications are allowed.
   Future<bool> requestNotification() async {
@@ -53,12 +53,12 @@ class PermissionService {
   Future<({bool notification, bool microphone, bool accessNotification})?>
   status() async {
     try {
-      final results = await _kanal.invokeMapMethod<String, dynamic>('status');
+      final results = await _channel.invokeMapMethod<String, dynamic>('status');
       if (results == null) return null;
       return (
-        notification: results['notifikasi'] == true,
-        microphone: results['mikrofon'] == true,
-        accessNotification: results['aksesNotifikasi'] == true,
+        notification: results['notifications'] == true,
+        microphone: results['microphone'] == true,
+        accessNotification: results['notificationAccess'] == true,
       );
     } on Object {
       return null;
@@ -72,7 +72,8 @@ class PermissionService {
   /// can be opened on this device.
   Future<bool> openAccessNotification() async {
     try {
-      return await _kanal.invokeMethod<bool>('bukaAksesNotifikasi') ?? false;
+      return await _channel.invokeMethod<bool>('openNotificationAccess') ??
+          false;
     } on Object {
       return false;
     }
@@ -84,7 +85,8 @@ class PermissionService {
   /// not from within the application. `false` means the screen cannot be opened.
   Future<bool> openSettingsSound() async {
     try {
-      return await _kanal.invokeMethod<bool>('bukaPengaturanSuara') ?? false;
+      return await _channel.invokeMethod<bool>('openVoiceInputSettings') ??
+          false;
     } on Object {
       return false;
     }

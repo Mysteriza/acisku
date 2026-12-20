@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_masuk">Masuk</string>
-    <string name="widget_keluar">Keluar</string>
-    <string name="widget_tambah">Catat Transaksi</string>
-    <string name="widget_nominal_nol">Rp0</string>
+    <string name="widget_income">Masuk</string>
+    <string name="widget_expense">Keluar</string>
+    <string name="widget_add">Catat Transaksi</string>
+    <string name="widget_zero_amount">Rp0</string>
 </resources>

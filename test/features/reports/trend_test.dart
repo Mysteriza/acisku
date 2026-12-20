@@ -5,7 +5,7 @@ import 'package:acisku/features/reports/domain/period.dart';
 import 'package:drift/drift.dart' show InsertMode, Value;
 import 'package:flutter_test/flutter_test.dart';
 
-/// Trends are calculated SQL, not by moving each row to Dart. Yang
+/// Trends are calculated in SQL, not by moving each row to Dart. What is
 /// tested here: fixed day limit using device time zone, and all
 /// funding sources are also counted.
 void main() {
@@ -21,12 +21,12 @@ void main() {
         .insert(
           WalletsCompanion.insert(
             id: 'w1',
-            nama: 'Tunai',
-            dibuatPada: cap,
-            diubahPada: cap,
+            name: 'Tunai',
+            createdAt: cap,
+            updatedAt: cap,
           ),
         );
-    for (final (id, nama, tipe) in [
+    for (final (id, name, type) in [
       ('k1', 'Makan', TransactionType.expense),
       ('k2', 'Gaji', TransactionType.income),
     ]) {
@@ -35,12 +35,12 @@ void main() {
           .insert(
             CategoriesCompanion.insert(
               id: id,
-              nama: nama,
-              tipe: tipe,
-              ikon: 'label',
-              warna: 0xFF1E6B4E,
-              dibuatPada: cap,
-              diubahPada: cap,
+              name: name,
+              type: type,
+              icon: 'label',
+              color: 0xFF1E6B4E,
+              createdAt: cap,
+              updatedAt: cap,
             ),
             mode: InsertMode.insertOrIgnore,
           );
@@ -49,20 +49,20 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> record(int nominal, DateTime time, {bool inflow = false}) async {
+  Future<void> record(int amount, DateTime time, {bool inflow = false}) async {
     final cap = DateTime.now().millisecondsSinceEpoch;
     await db
         .into(db.transactions)
         .insert(
           TransactionsCompanion.insert(
-            id: 't${time.microsecondsSinceEpoch}$nominal',
-            tipe: inflow ? TransactionType.income : TransactionType.expense,
-            nominal: nominal,
+            id: 't${time.microsecondsSinceEpoch}$amount',
+            type: inflow ? TransactionType.income : TransactionType.expense,
+            amount: amount,
             walletId: Value('w1'),
             categoryId: inflow ? 'k2' : 'k1',
-            terjadiPada: time.millisecondsSinceEpoch,
-            dibuatPada: cap,
-            diubahPada: cap,
+            occurredAt: time.millisecondsSinceEpoch,
+            createdAt: cap,
+            updatedAt: cap,
           ),
         );
   }
@@ -125,7 +125,7 @@ void main() {
     await record(10000, DateTime(2026, 3, 10, 9));
     await db
         .update(db.transactions)
-        .write(const TransactionsCompanion(dihapusPada: Value(1)));
+        .write(const TransactionsCompanion(deletedAt: Value(1)));
 
     final trend = await repo.compute(
       range: RangePeriod(

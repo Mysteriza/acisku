@@ -37,7 +37,7 @@ class AciskuApp extends ConsumerWidget {
       ],
       theme: buildLightTheme(),
       darkTheme: buildDarkTheme(),
-      themeMode: ref.watch(temaProvider),
+      themeMode: ref.watch(themeProvider),
       home: const OnboardingGate(),
     );
   }

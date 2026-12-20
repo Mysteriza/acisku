@@ -91,18 +91,18 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
     });
   }
 
-  Future<void> _setSummaryActive(bool nilai) async {
-    if (nilai) {
+  Future<void> _setSummaryActive(bool value) async {
+    if (value) {
       await _service.requestPermission();
       await _service.requestPermissionPrecision();
     }
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setSummaryNightActive(nilai);
+    await repo.setSummaryNightActive(value);
     await _scheduleitSummary();
     if (!mounted) return;
-    setState(() => _summaryActive = nilai);
+    setState(() => _summaryActive = value);
     LogDebug.instance.info(
-      '[ringkasan] ${nilai ? 'dinyalakan' : 'dimatikan'}.',
+      '[ringkasan] ${value ? 'dinyalakan' : 'dimatikan'}.',
     );
   }
 
@@ -143,26 +143,26 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
       '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
   /// Save a list and then reorder all notifications.
-  Future<void> _save(List<Reminder> baru) async {
+  Future<void> _save(List<Reminder> fresh) async {
     final repo = await ref.read(settingsRepositoryProvider.future);
-    if (baru.any((p) => p.active)) {
+    if (fresh.any((p) => p.active)) {
       await _service.requestPermission();
       // Precision alarm permission is requested first, so that a schedule is created
       // the bottom is immediately precise — not repaired later.
       await _service.requestPermissionPrecision();
     }
 
-    await repo.setReminderList(baru);
+    await repo.setReminderList(fresh);
     LogDebug.instance.info(
-      '[pengingat] disimpan: ${baru.length} jadwal, '
-      '${baru.where((p) => p.active).length} aktif.',
+      '[pengingat] disimpan: ${fresh.length} jadwal, '
+      '${fresh.where((p) => p.active).length} aktif.',
     );
-    await _service.scheduleitList(baru);
+    await _service.scheduleitList(fresh);
 
     final ok = await _service.canScheduleExact();
     if (!mounted) return;
     setState(() {
-      _list = baru;
+      _list = fresh;
       _precision = ok;
     });
   }
@@ -213,7 +213,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pengingat')),
@@ -235,7 +235,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                 Text(
                   'Setiap pengingat muncul sebagai notifikasi harian pada '
                   'jamnya sendiri.',
-                  style: tema.textTheme.bodySmall,
+                  style: themeData.textTheme.bodySmall,
                 ),
                 const SizedBox(height: Spacing.md),
                 SoftCard(
@@ -259,7 +259,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                           title: const Text('Jam kirim'),
                           trailing: Text(
                             _timeText(_summaryHour, _summaryMinute),
-                            style: tema.textTheme.labelLarge,
+                            style: themeData.textTheme.labelLarge,
                           ),
                           onTap: _selectHourSummary,
                         ),
@@ -274,7 +274,7 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                 const SizedBox(height: Spacing.md),
                 if (_list.isEmpty)
                   EmptySection(
-                    ikon: Icons.alarm_outlined,
+                    icon: Icons.alarm_outlined,
                     title: 'Belum ada pengingat',
                     description: 'Tambahkan lewat tombol + di kanan bawah.',
                   )
@@ -288,8 +288,8 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
                           leading: Icon(
                             p.active ? Icons.alarm_on : Icons.alarm_off,
                             color: p.active
-                                ? tema.colorScheme.primary
-                                : tema.colorScheme.onSurfaceVariant,
+                                ? themeData.colorScheme.primary
+                                : themeData.colorScheme.onSurfaceVariant,
                           ),
                           title: Text(_hour(p)),
                           subtitle: Text(
@@ -323,11 +323,11 @@ class _WarningPrecision extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return SoftCard(
-      warna: tema.colorScheme.errorContainer,
-      line: tema.colorScheme.error.withValues(alpha: 0.4),
+      color: themeData.colorScheme.errorContainer,
+      line: themeData.colorScheme.error.withValues(alpha: 0.4),
       padding: const EdgeInsets.all(Spacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,14 +337,14 @@ class _WarningPrecision extends StatelessWidget {
               Icon(
                 Icons.alarm_off,
                 size: 18,
-                color: tema.colorScheme.onErrorContainer,
+                color: themeData.colorScheme.onErrorContainer,
               ),
               const SizedBox(width: Spacing.sm),
               Expanded(
                 child: Text(
                   'Pengingat bisa terlambat',
-                  style: tema.textTheme.labelLarge?.copyWith(
-                    color: tema.colorScheme.onErrorContainer,
+                  style: themeData.textTheme.labelLarge?.copyWith(
+                    color: themeData.colorScheme.onErrorContainer,
                   ),
                 ),
               ),
@@ -354,8 +354,8 @@ class _WarningPrecision extends StatelessWidget {
           Text(
             'Acisku belum diizinkan menyetel alarm presisi, jadi Android boleh '
             'menundanya sampai satu jam. Izinkan lewat "Alarm & pengingat".',
-            style: tema.textTheme.bodySmall?.copyWith(
-              color: tema.colorScheme.onErrorContainer,
+            style: themeData.textTheme.bodySmall?.copyWith(
+              color: themeData.colorScheme.onErrorContainer,
             ),
           ),
           Align(
@@ -420,7 +420,7 @@ class _SheetReminderState extends State<_SheetReminder> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -436,7 +436,7 @@ class _SheetReminderState extends State<_SheetReminder> {
           children: [
             Text(
               widget.start == null ? 'Pengingat baru' : 'Ubah pengingat',
-              style: tema.textTheme.titleMedium,
+              style: themeData.textTheme.titleMedium,
             ),
             const SizedBox(height: Spacing.lg),
             ListTile(
@@ -457,7 +457,7 @@ class _SheetReminderState extends State<_SheetReminder> {
               title: const Text('Aktif'),
               subtitle: const Text('Matikan agar jadwal ini tidak berbunyi.'),
               value: _active,
-              onChanged: (nilai) => setState(() => _active = nilai),
+              onChanged: (value) => setState(() => _active = value),
             ),
             TextField(
               controller: _message,
@@ -476,7 +476,7 @@ class _SheetReminderState extends State<_SheetReminder> {
                 onPressed: () => Navigator.pop(context, widget.start!.id),
                 child: Text(
                   'Hapus pengingat',
-                  style: TextStyle(color: tema.colorScheme.error),
+                  style: TextStyle(color: themeData.colorScheme.error),
                 ),
               ),
           ],

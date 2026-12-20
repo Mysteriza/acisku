@@ -50,7 +50,7 @@ class RemoteBackupFailure extends AciskuFailure {
 ///
 /// Separated from general errors so that the form can display the remaining funds
 /// actually, it's not "saved failed, try again" which doesn't explain what
-/// too. The nominal is mentioned because users need to know the limit.
+/// too. The amount is mentioned because users need to know the limit.
 class FundNotEnoughFailure extends AciskuFailure {
   const FundNotEnoughFailure(super.message);
 }

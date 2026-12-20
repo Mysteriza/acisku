@@ -19,7 +19,7 @@ extension ProviderAiInfo on ProviderAi {
     ProviderAi.deepSeek => 'deepseek',
   };
 
-  String get nama => switch (this) {
+  String get name => switch (this) {
     ProviderAi.google => 'Google AI',
     ProviderAi.groq => 'Groq',
     ProviderAi.openRouter => 'OpenRouter',
@@ -66,15 +66,15 @@ extension ProviderAiInfo on ProviderAi {
   /// Therefore the form is restricted: no `/`, no `..`, and no spaces —
   /// so that there is no way to write the name that moves the request address.
   String? errorModel(String model) {
-    final nama = model.trim();
-    if (nama.isEmpty) return 'Nama model belum diisi.';
-    if (nama.contains('..')) return 'Nama model tidak boleh berisi "..".';
-    if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:/-]*$').hasMatch(nama)) {
+    final name = model.trim();
+    if (name.isEmpty) return 'Nama model belum diisi.';
+    if (name.contains('..')) return 'Nama model tidak boleh berisi "..".';
+    if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:/-]*$').hasMatch(name)) {
       return 'Nama model hanya boleh huruf, angka, titik, garis miring, '
           'garis bawah, dan titik dua.';
     }
-    if (!useShapeOpenAi && nama.contains('/')) {
-      return 'Nama model ${this.nama} tidak boleh berisi "/".';
+    if (!useShapeOpenAi && name.contains('/')) {
+      return 'Nama model ${this.name} tidak boleh berisi "/".';
     }
     return null;
   }
@@ -107,7 +107,7 @@ extension ProviderAiInfo on ProviderAi {
 /// One user-saved AI source.
 ///
 /// The key **isn't** here: the secret value lives in the Android Keystore
-/// with key `ai_kunci_<id>_v1`. This object only contains things that are allowed
+/// with key `ai_key_<id>_v1`. This object only contains things that are allowed
 /// read by anyone who opens preferences.
 class SourceAi {
   const SourceAi({
@@ -136,17 +136,17 @@ class SourceAi {
 
   Map<String, dynamic> toMap() => {
     'id': id,
-    'penyedia': provider.code,
+    'provider': provider.code,
     'label': label,
     'model': model,
-    'aktif': active,
+    'active': active,
   };
 
   /// `null` if one of the critical parts is not recognized — the source is corrupt
   /// skipped, rather than making the entire list fail to read.
   static SourceAi? fromMap(Map<String, dynamic> map) {
     final id = map['id'];
-    final code = map['penyedia'];
+    final code = map['provider'];
     final label = map['label'];
     final model = map['model'];
     if (id is! String || code is! String || model is! String) return null;
@@ -157,24 +157,24 @@ class SourceAi {
       provider: provider,
       label: label is String && label.trim().isNotEmpty
           ? label.trim()
-          : provider.nama,
+          : provider.name,
       model: model.trim(),
-      active: map['aktif'] is bool ? map['aktif'] as bool : true,
+      active: map['active'] is bool ? map['active'] as bool : true,
     );
   }
 
   static List<SourceAi> listFromJson(String? json) {
     if (json == null || json.trim().isEmpty) return const [];
-    final Object? isi;
+    final Object? content;
     try {
-      isi = jsonDecode(json);
+      content = jsonDecode(json);
     } on FormatException {
       return const [];
     }
-    if (isi is! List) return const [];
+    if (content is! List) return const [];
 
     return [
-      for (final row in isi)
+      for (final row in content)
         if (row is Map<String, dynamic>) ?SourceAi.fromMap(row),
     ];
   }
@@ -186,12 +186,12 @@ class SourceAi {
 
 /// One answer along with the source that produced it.
 class AnswerAi {
-  const AnswerAi({required this.text, required this.sumber});
+  const AnswerAi({required this.text, required this.source});
 
   final String text;
 
   /// `null` if the answer comes from the old Google key (single path).
-  final SourceAi? sumber;
+  final SourceAi? source;
 }
 
 /// Indonesian error message for HTTP status code.

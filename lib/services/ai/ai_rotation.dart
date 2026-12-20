@@ -26,23 +26,22 @@ class _Pause {
 /// other.
 class RotationAi {
   RotationAi({
-    required this.sumber,
+    required this.source,
     required this.sender,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
-  final SourceAiRepository sumber;
+  final SourceAiRepository source;
   final SenderAi sender;
   final DateTime Function() _now;
 
   final Map<String, _Pause> _pause = {};
 
   /// `true` if there is at least one source that can be used.
-  Future<bool> availableYangReady() async =>
-      (await sumber.readyUse()).isNotEmpty;
+  Future<bool> availableReady() async => (await source.readyUse()).isNotEmpty;
 
   Future<AnswerAi> ask({required RequestAi request}) async {
-    final list = await sumber.readyUse();
+    final list = await source.readyUse();
     if (list.isEmpty) {
       throw const AiFailure(
         'Belum ada sumber AI yang bisa dipakai. Tambahkan kuncinya di '
@@ -57,17 +56,17 @@ class RotationAi {
       final pause = _pause[candidate.id];
       if (pause != null && pause.until.isAfter(time)) continue;
 
-      final kunci = await sumber.kunci(candidate.id);
-      if (kunci == null) continue;
+      final key = await source.key(candidate.id);
+      if (key == null) continue;
 
       try {
         final text = await sender.send(
-          sumber: candidate,
-          kunci: kunci,
+          source: candidate,
+          key: key,
           request: request,
         );
         _pause.remove(candidate.id);
-        return AnswerAi(text: text, sumber: candidate);
+        return AnswerAi(text: text, source: candidate);
       } on ErrorSourceAi catch (error) {
         _pause[candidate.id] = _Pause(
           time.add(Duration(seconds: error.pauseSecond ?? 60)),
@@ -93,10 +92,10 @@ class RotationAi {
   }
 
   /// Test a single source without changing the order or pausing.
-  Future<void> uji(SourceAi sumber, String kunci) async {
+  Future<void> uji(SourceAi source, String key) async {
     await sender.send(
-      sumber: sumber,
-      kunci: kunci,
+      source: source,
+      key: key,
       request: const RequestAi(
         prompt: 'Balas dengan satu kata: siap.',
         maxToken: 16,

@@ -239,7 +239,7 @@ TextTheme buildTextTheme({required Color tinta, required Color tintaDim}) {
   TextStyle basic({
     required double size,
     required FontWeight berat,
-    Color? warna,
+    Color? color,
     double? heightRow,
     double? spaceLetters,
   }) {
@@ -247,7 +247,7 @@ TextTheme buildTextTheme({required Color tinta, required Color tintaDim}) {
       fontFamily: kFontFamily,
       fontSize: size,
       fontWeight: berat,
-      color: warna ?? tinta,
+      color: color ?? tinta,
       height: heightRow,
       letterSpacing: spaceLetters,
     );
@@ -275,16 +275,16 @@ TextTheme buildTextTheme({required Color tinta, required Color tintaDim}) {
     bodyMedium: basic(size: 15, berat: FontWeight.w400, heightRow: 1.45),
     // Amount on the list (largest expense, transaction line).
     bodyLarge: basic(size: 16, berat: FontWeight.w400, heightRow: 1.4),
-    bodySmall: basic(size: 12, berat: FontWeight.w400, warna: tintaDim),
+    bodySmall: basic(size: 12, berat: FontWeight.w400, color: tintaDim),
     // Labels and descriptions.
-    labelMedium: basic(size: 13, berat: FontWeight.w500, warna: tintaDim),
+    labelMedium: basic(size: 13, berat: FontWeight.w500, color: tintaDim),
     // Button.
     labelLarge: basic(size: 15, berat: FontWeight.w600),
   );
 }
 
 extension TabularNums on TextStyle {
-  /// Column average number. Used whenever the nominal value is displayed.
+  /// Column average number. Used whenever the amount value is displayed.
   TextStyle get tabular =>
       copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 }

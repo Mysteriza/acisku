@@ -34,7 +34,7 @@ class ConnectionService {
   final ValueNotifier<bool> online = ValueNotifier<bool>(true);
 
   Timer? _timer;
-  bool _sedangCheck = false;
+  bool _checking = false;
   bool _running = false;
   bool _thrownaway = false;
 
@@ -57,9 +57,9 @@ class ConnectionService {
   /// Never throws: network failure just means `false`.
   Future<bool> checkNow() async {
     if (_thrownaway) return false;
-    if (_sedangCheck) return online.value;
+    if (_checking) return online.value;
 
-    _sedangCheck = true;
+    _checking = true;
     var results = false;
     try {
       final response = await _client
@@ -69,7 +69,7 @@ class ConnectionService {
     } on Object {
       results = false;
     } finally {
-      _sedangCheck = false;
+      _checking = false;
     }
 
     if (_thrownaway) return results;
@@ -78,11 +78,11 @@ class ConnectionService {
     return results;
   }
 
-  void _update(bool nilai) {
-    if (online.value == nilai) return;
+  void _update(bool value) {
+    if (online.value == value) return;
     // Wrapped in microtask: listeners can trigger async jobs without
     // interfere with the value notifier notification itself.
-    online.value = nilai;
+    online.value = value;
   }
 
   void _scheduleitRepeat() {

@@ -87,7 +87,7 @@ class _PermissionPageState extends ConsumerState<PermissionPage> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Scaffold(
       body: SafeArea(
@@ -100,13 +100,13 @@ class _PermissionPageState extends ConsumerState<PermissionPage> {
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
-                  color: tema.colorScheme.surfaceContainerHigh,
+                  color: themeData.colorScheme.surfaceContainerHigh,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   Icons.notifications_active_outlined,
                   size: 28,
-                  color: tema.colorScheme.primary,
+                  color: themeData.colorScheme.primary,
                 ),
               ),
             ),
@@ -114,7 +114,7 @@ class _PermissionPageState extends ConsumerState<PermissionPage> {
             Text(
               'Izinkan Acisku bekerja penuh',
               textAlign: TextAlign.center,
-              style: tema.textTheme.headlineSmall,
+              style: themeData.textTheme.headlineSmall,
             ),
             const SizedBox(height: Spacing.xs),
             Text(
@@ -122,18 +122,18 @@ class _PermissionPageState extends ConsumerState<PermissionPage> {
               'bisa dilewati dan dinyalakan lagi kapan saja lewat pengaturan '
               'Android.',
               textAlign: TextAlign.center,
-              style: tema.textTheme.bodySmall,
+              style: themeData.textTheme.bodySmall,
             ),
             const SizedBox(height: Spacing.xl),
             _RowPermission(
-              ikon: Icons.notifications_outlined,
+              icon: Icons.notifications_outlined,
               title: 'Notifikasi',
               description: 'Untuk pengingat harian mencatat transaksi.',
               status: _notification,
             ),
             const SizedBox(height: Spacing.sm),
             _RowPermission(
-              ikon: Icons.mic_none,
+              icon: Icons.mic_none,
               title: 'Mikrofon',
               description: 'Untuk mencatat transaksi dengan suara.',
               status: _microphone,
@@ -165,7 +165,7 @@ class _PermissionPageState extends ConsumerState<PermissionPage> {
                 'Izin yang ditolak tidak bisa diminta ulang dari aplikasi. '
                 'Nyalakan lewat Pengaturan Android → Aplikasi → Acisku → Izin.',
                 textAlign: TextAlign.center,
-                style: tema.textTheme.bodySmall,
+                style: themeData.textTheme.bodySmall,
               ),
             ],
           ],
@@ -177,13 +177,13 @@ class _PermissionPageState extends ConsumerState<PermissionPage> {
 
 class _RowPermission extends StatelessWidget {
   const _RowPermission({
-    required this.ikon,
+    required this.icon,
     required this.title,
     required this.description,
     required this.status,
   });
 
-  final IconData ikon;
+  final IconData icon;
   final String title;
   final String description;
 
@@ -192,19 +192,19 @@ class _RowPermission extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final (IconData? badge, Color warna) = switch (status) {
-      true => (Icons.check_circle, tema.colorScheme.primary),
-      false => (Icons.cancel_outlined, tema.colorScheme.error),
-      null => (null, tema.colorScheme.onSurfaceVariant),
+    final themeData = Theme.of(context);
+    final (IconData? badge, Color color) = switch (status) {
+      true => (Icons.check_circle, themeData.colorScheme.primary),
+      false => (Icons.cancel_outlined, themeData.colorScheme.error),
+      null => (null, themeData.colorScheme.onSurfaceVariant),
     };
 
     return Container(
       padding: const EdgeInsets.all(Spacing.md),
       decoration: BoxDecoration(
-        color: tema.colorScheme.surfaceContainer,
+        color: themeData.colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(color: tema.colorScheme.outline),
+        border: Border.all(color: themeData.colorScheme.outline),
       ),
       child: Row(
         children: [
@@ -212,24 +212,24 @@ class _RowPermission extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: tema.colorScheme.surfaceContainerHigh,
+              color: themeData.colorScheme.surfaceContainerHigh,
               shape: BoxShape.circle,
             ),
-            child: Icon(ikon, size: 20, color: tema.colorScheme.primary),
+            child: Icon(icon, size: 20, color: themeData.colorScheme.primary),
           ),
           const SizedBox(width: Spacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: tema.textTheme.bodyLarge),
-                Text(description, style: tema.textTheme.bodySmall),
+                Text(title, style: themeData.textTheme.bodyLarge),
+                Text(description, style: themeData.textTheme.bodySmall),
               ],
             ),
           ),
           if (badge != null) ...[
             const SizedBox(width: Spacing.sm),
-            Icon(badge, size: 20, color: warna),
+            Icon(badge, size: 20, color: color),
           ],
         ],
       ),

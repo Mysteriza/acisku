@@ -8,9 +8,9 @@ import '../providers.dart';
 import '../stream_providers.dart';
 
 /// Translates stored values into theme mode.
-ThemeMode temaModeFrom(String nilai) => switch (nilai) {
-  'terang' => ThemeMode.light,
-  'gelap' => ThemeMode.dark,
+ThemeMode themeModeFrom(String value) => switch (value) {
+  'light' => ThemeMode.light,
+  'dark' => ThemeMode.dark,
   _ => ThemeMode.system,
 };
 
@@ -21,8 +21,8 @@ ThemeMode temaModeFrom(String nilai) => switch (nilai) {
 /// can appear with a system theme even if the user chooses dark or light.
 Future<void> loadPreferencesSaved(WidgetRef ref) async {
   final repo = await ref.read(settingsRepositoryProvider.future);
-  final mode = temaModeFrom(await repo.tema());
-  ref.read(temaProvider.notifier).state = mode;
+  final mode = themeModeFrom(await repo.theme());
+  ref.read(themeProvider.notifier).state = mode;
   ref.read(includeTargetsInTotalProvider.notifier).state = await repo
       .includeTargetsInTotal();
 }

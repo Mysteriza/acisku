@@ -22,7 +22,7 @@ internal object WidgetAction {
     const val SCHEME = "acisku"
 
     /** Nonce lock in widget data storage (app private). */
-    const val NONCE_KEY = "w_nonce_aksi"
+    const val NONCE_KEY = "w_action_nonce"
 
     private const val PARAM_NONCE = "n"
 

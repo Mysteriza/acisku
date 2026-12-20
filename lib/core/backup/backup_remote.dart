@@ -44,7 +44,7 @@ const String tokenFromBuild = String.fromEnvironment('ACISKU_BACKUP_TOKEN');
 /// Android Keystore.
 abstract class StorageToken {
   Future<String?> read();
-  Future<void> write(String nilai);
+  Future<void> write(String value);
   Future<void> delete();
 }
 
@@ -54,27 +54,62 @@ abstract class StorageToken {
 /// PIN, so that failure in one does not delete the other.
 /// `resetOnError: false` is used to make decryption failure an error, right?
 /// automatic cleaning that removes tokens without a trace.
-class StorageTokenAman implements StorageToken {
-  StorageTokenAman([FlutterSecureStorage? storage])
-    : _storage = storage ?? const FlutterSecureStorage(aOptions: _options);
+class SecureTokenStorage implements StorageToken {
+  SecureTokenStorage([FlutterSecureStorage? storage])
+    : _storage = storage ?? const FlutterSecureStorage(aOptions: _options),
+      _legacy = storage == null
+          ? const FlutterSecureStorage(aOptions: _legacyOptions)
+          : null;
 
-  static const String kunci = 'backup_token_v1';
+  static const String key = 'backup_token_v1';
 
   static const AndroidOptions _options = AndroidOptions(
+    storageNamespace: 'acisku_backup',
+    resetOnError: false,
+  );
+
+  static const AndroidOptions _legacyOptions = AndroidOptions(
     storageNamespace: 'acisku_cadangan',
     resetOnError: false,
   );
 
   final FlutterSecureStorage _storage;
+  final FlutterSecureStorage? _legacy;
 
   @override
-  Future<String?> read() => _storage.read(key: kunci);
+  Future<String?> read() async {
+    final current = await _storage.read(key: key);
+    if (current != null && current.isNotEmpty) return current;
+    final old = await _legacy?.read(key: key);
+    if (old == null || old.isEmpty) return current;
+    await _storage.write(key: key, value: old);
+    try {
+      await _legacy?.delete(key: key);
+    } on Object {
+      // The migrated token is already in the current namespace.
+    }
+    return old;
+  }
 
   @override
-  Future<void> write(String nilai) => _storage.write(key: kunci, value: nilai);
+  Future<void> write(String value) async {
+    await _storage.write(key: key, value: value);
+    try {
+      await _legacy?.delete(key: key);
+    } on Object {
+      // Stale legacy token is harmless once the current token is written.
+    }
+  }
 
   @override
-  Future<void> delete() => _storage.delete(key: kunci);
+  Future<void> delete() async {
+    await _storage.delete(key: key);
+    try {
+      await _legacy?.delete(key: key);
+    } on Object {
+      // Current token is already deleted.
+    }
+  }
 }
 
 /// One backup file stored on the server.
@@ -93,7 +128,7 @@ class BackupInfo {
 class BackupRemote {
   BackupRemote({http.Client? client, StorageToken? storage, String? urlServer})
     : _client = client ?? http.Client(),
-      _storage = storage ?? StorageTokenAman(),
+      _storage = storage ?? SecureTokenStorage(),
       _urlServer = urlServer ?? urlServerBackup;
 
   final http.Client _client;
@@ -208,8 +243,8 @@ class BackupRemote {
     final token = await _token();
     final text = await _download(Uri.parse('${_server()}/backups'), token);
 
-    final isi = _json(text);
-    final row = isi['backups'];
+    final content = _json(text);
+    final row = content['backups'];
     if (row is! List) return const [];
 
     return [
@@ -336,9 +371,9 @@ class BackupRemote {
 
   Map<String, dynamic> _json(String text) {
     try {
-      final isi = jsonDecode(text);
-      if (isi is Map<String, dynamic>) return isi;
-      if (isi is Map) return isi.cast<String, dynamic>();
+      final content = jsonDecode(text);
+      if (content is Map<String, dynamic>) return content;
+      if (content is Map) return content.cast<String, dynamic>();
     } on FormatException {
       // Fall into error below.
     }
@@ -346,17 +381,17 @@ class BackupRemote {
   }
 
   /// The server can send the time as ISO-8601 or epoch (seconds/milliseconds).
-  DateTime? _time(Object? nilai) {
-    if (nilai is num) {
-      final angka = nilai.toInt();
-      final milliseconds = angka > 100000000000 ? angka : angka * 1000;
+  DateTime? _time(Object? value) {
+    if (value is num) {
+      final number = value.toInt();
+      final milliseconds = number > 100000000000 ? number : number * 1000;
       return DateTime.fromMillisecondsSinceEpoch(milliseconds);
     }
-    if (nilai is String) {
-      final parsed = DateTime.tryParse(nilai);
+    if (value is String) {
+      final parsed = DateTime.tryParse(value);
       if (parsed != null) return parsed.toLocal();
-      final angka = int.tryParse(nilai);
-      if (angka != null) return _time(angka);
+      final number = int.tryParse(value);
+      if (number != null) return _time(number);
     }
     return null;
   }

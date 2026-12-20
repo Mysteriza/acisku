@@ -55,14 +55,14 @@ class SecretField extends ConsumerStatefulWidget {
   const SecretField({
     super.key,
     required this.label,
-    required this.nilai,
+    required this.value,
     this.description,
   });
 
   final String label;
 
   /// Full marks. `null` or empty means not set.
-  final String? nilai;
+  final String? value;
 
   final String? description;
 
@@ -74,13 +74,13 @@ class _MedanSecretState extends ConsumerState<SecretField> {
   bool _open = false;
   bool _visible = false;
 
-  bool get _availableIsi => (widget.nilai ?? '').trim().isNotEmpty;
+  bool get _availableContent => (widget.value ?? '').trim().isNotEmpty;
 
   /// The beginning and end remain visible; the number of points is fixed so it is wide
   /// the row does not jump when the value is displayed.
-  String _samar(String nilai) {
-    if (nilai.length <= 8) return '••••••';
-    return '${nilai.substring(0, 4)}••••••${nilai.substring(nilai.length - 4)}';
+  String _samar(String value) {
+    if (value.length <= 8) return '••••••';
+    return '${value.substring(0, 4)}••••••${value.substring(value.length - 4)}';
   }
 
   Future<bool> _makesureOpen() async {
@@ -91,7 +91,7 @@ class _MedanSecretState extends ConsumerState<SecretField> {
     return true;
   }
 
-  Future<void> _tapMata() async {
+  Future<void> _tapEye() async {
     if (!await _makesureOpen()) return;
     if (!mounted) return;
     setState(() => _visible = !_visible);
@@ -99,10 +99,10 @@ class _MedanSecretState extends ConsumerState<SecretField> {
 
   Future<void> _copy() async {
     if (!await _makesureOpen()) return;
-    final nilai = widget.nilai;
-    if (nilai == null || !mounted) return;
+    final value = widget.value;
+    if (value == null || !mounted) return;
 
-    await Clipboard.setData(ClipboardData(text: nilai));
+    await Clipboard.setData(ClipboardData(text: value));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -113,8 +113,8 @@ class _MedanSecretState extends ConsumerState<SecretField> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final nilai = widget.nilai;
+    final themeData = Theme.of(context);
+    final value = widget.value;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(
@@ -125,36 +125,36 @@ class _MedanSecretState extends ConsumerState<SecretField> {
       ),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Radii.control),
-        border: Border.all(color: tema.colorScheme.outlineVariant),
+        border: Border.all(color: themeData.colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             widget.label,
-            style: tema.textTheme.labelSmall?.copyWith(
-              color: tema.colorScheme.onSurfaceVariant,
+            style: themeData.textTheme.labelSmall?.copyWith(
+              color: themeData.colorScheme.onSurfaceVariant,
             ),
           ),
           Row(
             children: [
               Expanded(
-                child: _availableIsi
+                child: _availableContent
                     ? SelectableText(
-                        _visible ? nilai! : _samar(nilai!),
+                        _visible ? value! : _samar(value!),
                         maxLines: 2,
-                        style: tema.textTheme.bodyMedium?.copyWith(
+                        style: themeData.textTheme.bodyMedium?.copyWith(
                           fontFamily: 'monospace',
                         ),
                       )
                     : Text(
                         'Belum diatur',
-                        style: tema.textTheme.bodyMedium?.copyWith(
-                          color: tema.colorScheme.onSurfaceVariant,
+                        style: themeData.textTheme.bodyMedium?.copyWith(
+                          color: themeData.colorScheme.onSurfaceVariant,
                         ),
                       ),
               ),
-              if (_availableIsi) ...[
+              if (_availableContent) ...[
                 IconButton(
                   tooltip: _visible ? 'Sembunyikan' : 'Tampilkan',
                   icon: Icon(
@@ -162,7 +162,7 @@ class _MedanSecretState extends ConsumerState<SecretField> {
                         ? Icons.visibility_off_outlined
                         : Icons.visibility_outlined,
                   ),
-                  onPressed: _tapMata,
+                  onPressed: _tapEye,
                 ),
                 IconButton(
                   tooltip: 'Salin',
@@ -176,8 +176,8 @@ class _MedanSecretState extends ConsumerState<SecretField> {
             const SizedBox(height: Spacing.xs),
             Text(
               widget.description!,
-              style: tema.textTheme.bodySmall?.copyWith(
-                color: tema.colorScheme.onSurfaceVariant,
+              style: themeData.textTheme.bodySmall?.copyWith(
+                color: themeData.colorScheme.onSurfaceVariant,
               ),
             ),
           ],

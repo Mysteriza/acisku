@@ -47,9 +47,9 @@ Future<BackupKey?> fetchKeyBackup(
 
   // Without a saved PIN, a new salt PIN is created and written onto the envelope.
   // so that other devices can still open it with the same PIN.
-  final kunci = await BackupKey.fromPin(pin, pinSalt: randomByte(16));
-  ref.read(backupKeyProvider.notifier).save(kunci);
-  return kunci;
+  final key = await BackupKey.fromPin(pin, pinSalt: randomByte(16));
+  ref.read(backupKeyProvider.notifier).save(key);
+  return key;
 }
 
 /// Restore a backup, requesting a PIN only when necessary.
@@ -85,10 +85,10 @@ Future<PreviewRecovery> previewWithPin(
   required BackupService service,
   required BackupInfo backup,
 }) async {
-  final bahan = await ref.read(pinHasherProvider).bahanBackup();
+  final material = await ref.read(pinHasherProvider).backupMaterial();
 
   String? pin;
-  if (await service.necessaryPin(backup, bahan: bahan)) {
+  if (await service.necessaryPin(backup, material: material)) {
     if (!context.mounted) {
       throw const RemoteBackupFailure('Pemulihan dibatalkan.');
     }
@@ -104,7 +104,11 @@ Future<PreviewRecovery> previewWithPin(
   }
 
   try {
-    final preview = await service.openPreview(backup, pin: pin, bahan: bahan);
+    final preview = await service.openPreview(
+      backup,
+      pin: pin,
+      material: material,
+    );
     LogDebug.instance.info(
       'Pratinjau pemulihan: ${preview.amountTransaction} transaksi, '
       'PIN ${pin == null ? 'dari perangkat' : 'diketik'}.',
@@ -134,15 +138,15 @@ Future<ResultsBackup?> backupManualToCloud(
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  final kunci = await fetchKeyBackup(context, ref);
-  if (kunci == null) {
+  final key = await fetchKeyBackup(context, ref);
+  if (key == null) {
     message('Backup dibatalkan: PIN tidak diisi.');
     return null;
   }
 
   try {
     final service = await ref.read(backupServiceProvider.future);
-    final results = await service.backup(kunci: kunci);
+    final results = await service.backup(key: key);
 
     LogDebug.instance.info(
       'Backup: ${results.status.name}, ${results.amountTransaction} transaksi.',

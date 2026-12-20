@@ -7,7 +7,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Kredensial rilis tidak pernah masuk repo. `key.properties` di-gitignore.
+// Release credentials never enter the repo. `key.properties` is gitignored.
 val keystoreProperties = Properties()
 val keystoreFile = rootProject.file("key.properties")
 if (keystoreFile.exists()) {
@@ -18,14 +18,14 @@ android {
     namespace = "com.acisku.acisku"
     // 37: flutter_local_notifications 23 membutuhkan compileSdk 37.
     compileSdk = 37
-    // Dipatok ke NDK yang benar-benar terpasang. `flutter.ndkVersion` bisa
-    // menunjuk versi lain, dan Gradle lalu berhenti dengan "NDK is not
-    // installed" saat hook sqlite3/sqlcipher perlu dikompilasi.
+    // Pinned to the actually installed NDK. `flutter.ndkVersion` may
+    // point to another version, and Gradle then stops with "NDK is not
+    // installed" when the sqlite3/sqlcipher hook needs to compile.
     ndkVersion = "28.2.13676358"
 
     compileOptions {
-        // Dibutuhkan flutter_local_notifications untuk API tanggal/waktu
-        // java.time di bawah Android 12.
+        // Required by flutter_local_notifications for java.time date/time APIs
+        // below Android 12.
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -33,8 +33,8 @@ android {
 
     defaultConfig {
         applicationId = "com.acisku.acisku"
-        // 26 minimum: Android Keystore dan perilaku lifecycle yang dibutuhkan
-        // lapisan keamanan Acisku tidak stabil di bawah API 26.
+        // 26 minimum: Android Keystore and the lifecycle behavior required by
+        // the Acisku security layer are unstable below API 26.
         minSdk = 26
         targetSdk = 36
         versionCode = flutter.versionCode
@@ -54,15 +54,15 @@ android {
 
     buildTypes {
         release {
-            // Tanpa key.properties, build rilis memakai kunci debug supaya CI
-            // tidak gagal, tetapi SHA-1-nya berbeda dari kunci rilis asli.
+            // Without key.properties, the release build uses the debug key so CI
+            // does not fail, but its SHA-1 differs from the real release key.
             signingConfig = if (keystoreFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
             }
-            // R8 membuang kode Java/Kotlin yang tidak terpakai dan merapatkan
-            // resource. Plugin Flutter menyumbang keep-rule sendiri.
+            // R8 removes unused Java/Kotlin code and shrinks
+            // resources. Flutter plugins contribute their own keep rules.
             isMinifyEnabled = true
             isShrinkResources = true
         }

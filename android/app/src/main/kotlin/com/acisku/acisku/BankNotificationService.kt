@@ -79,11 +79,11 @@ class BankNotificationService : NotificationListenerService() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(
             NotificationChannel(
-                KANAL,
-                getString(R.string.bank_kanal),
+                CHANNEL_ID,
+                getString(R.string.bank_channel),
                 NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
-                description = getString(R.string.bank_kanal_ket)
+                description = getString(R.string.bank_channel_description)
                 setShowBadge(true)
             },
         )
@@ -91,9 +91,9 @@ class BankNotificationService : NotificationListenerService() {
         // `this` inside apply{} is an Intent, so the context is saved first.
         val ctx = this
         val launch = Intent(this, MainActivity::class.java).apply {
-            data = WidgetAction.uri(ctx, "catat-bank")
+            data = WidgetAction.uri(ctx, "record-bank")
                 .buildUpon()
-                .appendQueryParameter("k", entry.id)
+                .appendQueryParameter("id", entry.id)
                 .build()
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
@@ -104,10 +104,10 @@ class BankNotificationService : NotificationListenerService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val notification = Notification.Builder(this, KANAL)
+        val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("${rupiah(result.nominal)} · ${bank.label}")
-            .setContentText(getString(R.string.bank_permintaan))
+            .setContentTitle("${formatRupiah(result.amount)} · ${bank.label}")
+            .setContentText(getString(R.string.bank_request))
             .setContentIntent(openForm)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
@@ -119,7 +119,7 @@ class BankNotificationService : NotificationListenerService() {
         manager.notify(entry.notifId, notification)
     }
 
-    private fun rupiah(value: Long): String =
+    private fun formatRupiah(value: Long): String =
         "Rp" + NumberFormat.getNumberInstance(Locale("in", "ID")).format(value)
 
     /**
@@ -156,14 +156,14 @@ class BankNotificationService : NotificationListenerService() {
 internal object BankParser {
 
     data class BankParseResult(
-        val nominal: Long,
+        val amount: Long,
         val type: String,
         val counterparty: String?,
         val doubtful: Boolean,
     )
 
-    const val OUTFLOW = "keluar"
-    const val INFLOW = "masuk"
+    const val OUTFLOW = "expense"
+    const val INFLOW = "income"
 
     /** `Rp. 39,000`, `Rp. 39,000`, `Rp. 50,000.00`. */
     private val AMOUNT_PATTERN = Regex("""Rp\.?\s?(\d[\d.,]*)""", RegexOption.IGNORE_CASE)
@@ -194,14 +194,14 @@ internal object BankParser {
 
     fun parse(title: String, text: String): BankParseResult? {
         val combined = "$title $text".trim()
-        val nominal = amountFrom(combined) ?: return null
-        if (nominal <= 0L) return null
+        val amount = amountFrom(combined) ?: return null
+        if (amount <= 0L) return null
 
         val direction = directionFrom(combined.lowercase(Locale.ROOT))
         val type = if (direction == true) INFLOW else OUTFLOW
 
         return BankParseResult(
-            nominal = nominal,
+            amount = amount,
             type = type,
             counterparty = counterpartyFrom(text, type),
             // Without a definite direction, transactions are still offered as
@@ -283,9 +283,9 @@ internal object BankParser {
 
 /** Bookmarks used with this service and the Dart side. */
 internal object BankPreferences {
-    const val ACTIVE_KEY = "w_baca_bank"
-    const val CANDIDATE_KEY = "w_kandidat_bank"
-    const val SEQUENCE_KEY = "w_urut_bank"
+    const val ACTIVE_KEY = "w_read_bank"
+    const val CANDIDATE_KEY = "w_candidate_bank"
+    const val SEQUENCE_KEY = "w_sequence_bank"
     const val DEBUG_KEY = "w_debug"
     const val LOG_KEY = "w_log_bank"
     private const val MAX_LOG_LINES = 20
@@ -337,12 +337,12 @@ internal object BankPreferences {
             JSONObject().apply {
                 put("id", id)
                 put("notif", notifId)
-                put("aplikasi", bank.label)
-                put("nominal", result.nominal)
-                put("tipe", result.type)
-                put("ragu", result.doubtful)
-                put("lawan", result.counterparty.orEmpty())
-                put("waktu", System.currentTimeMillis())
+                put("app", bank.label)
+                put("amount", result.amount)
+                put("type", result.type)
+                put("doubtful", result.doubtful)
+                put("counterparty", result.counterparty.orEmpty())
+                put("time", System.currentTimeMillis())
             },
         )
 
@@ -382,4 +382,4 @@ internal object BankPreferences {
 }
 
 /** Name of Acisku notification channel for listing offers. */
-private const val KANAL = "acisku_bank"
+private const val CHANNEL_ID = "acisku_bank"

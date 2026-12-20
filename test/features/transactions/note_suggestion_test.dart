@@ -27,24 +27,24 @@ void main() {
     db = AppDatabase.memory();
     final wallet = WalletRepository(db);
     walletId = await wallet.save(
-      nama: 'Tunai',
-      tipe: WalletType.cash,
-      saldoAwal: 1000000,
-      ikon: 'wallet',
-      warna: 0xFF1E6B4E,
+      name: 'Tunai',
+      type: WalletType.cash,
+      initialBalance: 1000000,
+      icon: 'wallet',
+      color: 0xFF1E6B4E,
     );
     final category = CategoryRepository(db);
     categoryEat = await category.save(
-      nama: 'Makan & Minum',
-      tipe: TransactionType.expense,
-      ikon: 'restaurant',
-      warna: 0xFFB4553C,
+      name: 'Makan & Minum',
+      type: TransactionType.expense,
+      icon: 'restaurant',
+      color: 0xFFB4553C,
     );
     categoryTransport = await category.save(
-      nama: 'Transportasi',
-      tipe: TransactionType.expense,
-      ikon: 'directions_car',
-      warna: 0xFF1E6B4E,
+      name: 'Transportasi',
+      type: TransactionType.expense,
+      icon: 'directions_car',
+      color: 0xFF1E6B4E,
     );
 
     // Seven Eating & Drinking records (even) and seven Transportation (odd).
@@ -52,12 +52,12 @@ void main() {
     final basic = DateTime(2026, 10, 20, 8);
     for (var i = 0; i < 14; i++) {
       await transaction.save(
-        tipe: TransactionType.expense,
-        nominal: 10000 + i,
+        type: TransactionType.expense,
+        amount: 10000 + i,
         walletId: walletId,
         categoryId: i.isEven ? categoryEat : categoryTransport,
-        catatan: 'Makanan $i',
-        terjadiPada: basic.add(Duration(minutes: i)),
+        note: 'Makanan $i',
+        occurredAt: basic.add(Duration(minutes: i)),
       );
     }
   });
@@ -331,13 +331,13 @@ void main() {
     // what is tested is really the matching rank, not the most recent order.
     await tester.runAsync(() async {
       final transaction = TransactionRepository(db);
-      Future<void> record(String catatan, int minute) => transaction.save(
-        tipe: TransactionType.expense,
-        nominal: 1000,
+      Future<void> record(String note, int minute) => transaction.save(
+        type: TransactionType.expense,
+        amount: 1000,
         walletId: walletId,
         categoryId: categoryEat,
-        catatan: catatan,
-        terjadiPada: DateTime(2026, 10, 25, 9).add(Duration(minutes: minute)),
+        note: note,
+        occurredAt: DateTime(2026, 10, 25, 9).add(Duration(minutes: minute)),
       );
 
       await record('Bukopi', 0);
@@ -471,18 +471,18 @@ void main() {
     // A second wallet is required for funds transfer.
     final cash = (await db.select(db.wallets).get()).first;
     final jago = await WalletRepository(db).save(
-      nama: 'Bank Jago',
-      tipe: WalletType.bank,
-      saldoAwal: 0,
-      ikon: 'bank',
-      warna: 0xFF1E6B4E,
+      name: 'Bank Jago',
+      type: WalletType.bank,
+      initialBalance: 0,
+      icon: 'bank',
+      color: 0xFF1E6B4E,
     );
     await TransactionRepository(db).saveTransfer(
-      dariWalletId: cash.id,
-      keWalletId: jago,
-      nominal: 50000,
-      catatan: 'Isi Jago',
-      terjadiPada: DateTime(2026, 10, 20, 9),
+      fromWalletId: cash.id,
+      toWalletId: jago,
+      amount: 50000,
+      note: 'Isi Jago',
+      occurredAt: DateTime(2026, 10, 20, 9),
     );
 
     await install(tester);

@@ -17,26 +17,26 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<String> targetBaru() => repo.save(
-    nama: 'Motor Baru',
-    targetNominal: 20000000,
-    ikon: 'savings',
-    warna: 0xFF1E6B4E,
+  Future<String> newTarget() => repo.save(
+    name: 'Motor Baru',
+    targetAmount: 20000000,
+    icon: 'savings',
+    color: 0xFF1E6B4E,
   );
 
   test('tanpa batas seluruh riwayat terbaca', () async {
-    final id = await targetBaru();
+    final id = await newTarget();
     for (var i = 0; i < 35; i++) {
-      await repo.addFund(goalId: id, nominal: 1000);
+      await repo.addFund(goalId: id, amount: 1000);
     }
 
     expect(await repo.watchHistory(id).first, hasLength(35));
   });
 
   test('batas 30 hanya membaca 30 baris terbaru', () async {
-    final id = await targetBaru();
+    final id = await newTarget();
     for (var i = 0; i < 35; i++) {
-      await repo.addFund(goalId: id, nominal: 1000);
+      await repo.addFund(goalId: id, amount: 1000);
     }
 
     final stageFirst = await repo.watchHistory(id, limit: 30).first;
@@ -48,14 +48,14 @@ void main() {
   });
 
   test('riwayat tetap terbaru dulu setelah dibatasi', () async {
-    final id = await targetBaru();
-    await repo.addFund(goalId: id, nominal: 5000);
+    final id = await newTarget();
+    await repo.addFund(goalId: id, amount: 5000);
     await Future<void>.delayed(const Duration(milliseconds: 5));
-    await repo.addFund(goalId: id, nominal: 7000);
+    await repo.addFund(goalId: id, amount: 7000);
 
     final row = await repo.watchHistory(id, limit: 1).first;
 
     expect(row, hasLength(1));
-    expect(row.single.deposit.nominal, 7000);
+    expect(row.single.deposit.amount, 7000);
   });
 }

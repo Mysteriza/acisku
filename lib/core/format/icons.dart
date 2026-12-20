@@ -217,4 +217,4 @@ const List<String> iconAvailable = [
   'more_horiz',
 ];
 
-IconData iconFrom(String nama) => _map[nama] ?? Icons.category_outlined;
+IconData iconFrom(String name) => _map[name] ?? Icons.category_outlined;

@@ -13,22 +13,22 @@ class WalletRepository {
 
   Stream<List<Wallet>> watchActive() =>
       (_db.select(_db.wallets)
-            ..where((t) => t.dihapusPada.isNull() & t.diarsipkan.equals(false))
+            ..where((t) => t.deletedAt.isNull() & t.archived.equals(false))
             ..orderBy([
-              (t) => OrderingTerm.asc(t.urutan),
+              (t) => OrderingTerm.asc(t.sortOrder),
               // Tie breaker: sequences can be twins (e.g. recovery results
               // backup or old data), and without this the card sequence can be
               // varies between readings.
-              (t) => OrderingTerm.asc(t.dibuatPada),
+              (t) => OrderingTerm.asc(t.createdAt),
             ]))
           .watch();
 
   Stream<List<Wallet>> watchAll() =>
       (_db.select(_db.wallets)
-            ..where((t) => t.dihapusPada.isNull())
+            ..where((t) => t.deletedAt.isNull())
             ..orderBy([
-              (t) => OrderingTerm.asc(t.urutan),
-              (t) => OrderingTerm.asc(t.dibuatPada),
+              (t) => OrderingTerm.asc(t.sortOrder),
+              (t) => OrderingTerm.asc(t.createdAt),
             ]))
           .watch();
 
@@ -38,46 +38,46 @@ class WalletRepository {
 
   Future<String> save({
     String? id,
-    required String nama,
-    required String tipe,
-    required int saldoAwal,
-    required String ikon,
-    required int warna,
+    required String name,
+    required String type,
+    required int initialBalance,
+    required String icon,
+    required int color,
   }) async {
     LogDebug.instance.info(
       '[aksi] simpan dompet (${id == null ? 'baru' : 'ubah'}).',
     );
     final now = DateTime.now().millisecondsSinceEpoch;
-    final urutan = await _orderFollowing();
+    final sortOrder = await _orderFollowing();
 
     if (id == null) {
-      final baru = _uuid.v4();
+      final fresh = _uuid.v4();
       await _db
           .into(_db.wallets)
           .insert(
             WalletsCompanion.insert(
-              id: baru,
-              nama: nama,
-              tipe: Value(tipe),
-              saldoAwal: Value(saldoAwal),
-              ikon: Value(ikon),
-              warna: Value(warna),
-              urutan: Value(urutan),
-              dibuatPada: now,
-              diubahPada: now,
+              id: fresh,
+              name: name,
+              type: Value(type),
+              initialBalance: Value(initialBalance),
+              icon: Value(icon),
+              color: Value(color),
+              sortOrder: Value(sortOrder),
+              createdAt: now,
+              updatedAt: now,
             ),
           );
-      return baru;
+      return fresh;
     }
 
     await (_db.update(_db.wallets)..where((t) => t.id.equals(id))).write(
       WalletsCompanion(
-        nama: Value(nama),
-        tipe: Value(tipe),
-        saldoAwal: Value(saldoAwal),
-        ikon: Value(ikon),
-        warna: Value(warna),
-        diubahPada: Value(now),
+        name: Value(name),
+        type: Value(type),
+        initialBalance: Value(initialBalance),
+        icon: Value(icon),
+        color: Value(color),
+        updatedAt: Value(now),
       ),
     );
     return id;
@@ -92,7 +92,7 @@ class WalletRepository {
     await _db.transaction(() async {
       for (var i = 0; i < ids.length; i++) {
         await (_db.update(_db.wallets)..where((t) => t.id.equals(ids[i])))
-            .write(WalletsCompanion(urutan: Value(i + 1)));
+            .write(WalletsCompanion(sortOrder: Value(i + 1)));
       }
     });
   }
@@ -100,7 +100,7 @@ class WalletRepository {
   Future<int> _orderFollowing() async {
     final row = await _db.select(_db.wallets).get();
     if (row.isEmpty) return 0;
-    return row.map((d) => d.urutan).reduce((a, b) => a > b ? a : b) + 1;
+    return row.map((d) => d.sortOrder).reduce((a, b) => a > b ? a : b) + 1;
   }
 
   /// Soft delete. Transaction history remains intact and still counts on reports
@@ -109,19 +109,19 @@ class WalletRepository {
     LogDebug.instance.info('[aksi] hapus dompet.');
     final now = DateTime.now().millisecondsSinceEpoch;
     await (_db.update(_db.wallets)..where((t) => t.id.equals(id))).write(
-      WalletsCompanion(dihapusPada: Value(now), diubahPada: Value(now)),
+      WalletsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
     );
   }
 
   Future<int> amountTransaction(String walletId) async {
     final results = await _db
         .customSelect(
-          'SELECT COUNT(*) AS jumlah FROM transactions '
-          'WHERE wallet_id = ? AND dihapus_pada IS NULL',
+          'SELECT COUNT(*) AS transaction_count FROM transactions '
+          'WHERE wallet_id = ? AND deleted_at IS NULL',
           variables: [Variable<String>(walletId)],
           readsFrom: {_db.transactions},
         )
         .getSingle();
-    return results.read<int>('jumlah');
+    return results.read<int>('transaction_count');
   }
 }

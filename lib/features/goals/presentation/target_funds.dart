@@ -69,7 +69,7 @@ class _SheetFund extends ConsumerStatefulWidget {
 }
 
 class _SheetFundState extends ConsumerState<_SheetFund> {
-  final _nominal = TextEditingController();
+  final _amount = TextEditingController();
 
   /// `null` means don't use a wallet.
   String? _walletId;
@@ -80,13 +80,13 @@ class _SheetFundState extends ConsumerState<_SheetFund> {
   void initState() {
     super.initState();
     if (widget.direction == FundDirection.set && widget.collected > 0) {
-      _nominal.text = formatRupiah(widget.collected, withSymbol: false);
+      _amount.text = formatRupiah(widget.collected, withSymbol: false);
     }
   }
 
   @override
   void dispose() {
-    _nominal.dispose();
+    _amount.dispose();
     super.dispose();
   }
 
@@ -98,23 +98,23 @@ class _SheetFundState extends ConsumerState<_SheetFund> {
     FundDirection.set => 'Setel saldo target',
   };
 
-  String get _labelNominal => switch (widget.direction) {
+  String get _amountLabel => switch (widget.direction) {
     FundDirection.inflow => 'Nominal',
     FundDirection.outflow => 'Nominal ditarik',
     FundDirection.set => 'Saldo target sekarang',
   };
 
   Future<void> _save() async {
-    final nominal = parseRupiah(_nominal.text) ?? 0;
+    final amount = parseRupiah(_amount.text) ?? 0;
 
     if (widget.direction == FundDirection.set) {
-      if (nominal == widget.collected || _busy) return;
-    } else if (nominal <= 0 || _busy) {
+      if (amount == widget.collected || _busy) return;
+    } else if (amount <= 0 || _busy) {
       return;
     }
 
     if (widget.direction == FundDirection.outflow &&
-        nominal > widget.collected) {
+        amount > widget.collected) {
       setState(() {
         _error =
             'Dana terkumpul hanya ${formatRupiah(widget.collected)}. '
@@ -134,16 +134,16 @@ class _SheetFundState extends ConsumerState<_SheetFund> {
         await repo.addFund(
           goalId: widget.goal.id,
           walletId: _walletId,
-          nominal: nominal,
+          amount: amount,
         );
       case FundDirection.outflow:
         await repo.withdrawFund(
           goalId: widget.goal.id,
           walletId: _walletId,
-          nominal: nominal,
+          amount: amount,
         );
       case FundDirection.set:
-        await repo.adjustBalance(goalId: widget.goal.id, balanceBaru: nominal);
+        await repo.adjustBalance(goalId: widget.goal.id, newBalance: amount);
     }
     await syncWidget(ref);
 
@@ -152,7 +152,7 @@ class _SheetFundState extends ConsumerState<_SheetFund> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final wallet = ref.watch(walletActiveProvider);
 
     return Padding(
@@ -168,24 +168,24 @@ class _SheetFundState extends ConsumerState<_SheetFund> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '$_title: ${widget.goal.nama}',
-              style: tema.textTheme.titleMedium,
+              '$_title: ${widget.goal.name}',
+              style: themeData.textTheme.titleMedium,
             ),
             if (_useWallet)
               Padding(
                 padding: const EdgeInsets.only(top: Spacing.xs),
                 child: Text(
                   'Terkumpul saat ini ${formatRupiah(widget.collected)}.',
-                  style: tema.textTheme.bodySmall,
+                  style: themeData.textTheme.bodySmall,
                 ),
               ),
             const SizedBox(height: Spacing.lg),
             TextField(
-              controller: _nominal,
+              controller: _amount,
               keyboardType: TextInputType.number,
               inputFormatters: const [RupiahInputFormatter()],
               decoration: InputDecoration(
-                labelText: _labelNominal,
+                labelText: _amountLabel,
                 errorText: _error,
               ),
             ),
@@ -195,7 +195,7 @@ class _SheetFundState extends ConsumerState<_SheetFund> {
                 widget.direction == FundDirection.outflow
                     ? 'Kembalikan ke dompet'
                     : 'Sumber dana',
-                style: tema.textTheme.labelMedium,
+                style: themeData.textTheme.labelMedium,
               ),
               const SizedBox(height: Spacing.xs),
               wallet.maybeWhen(
@@ -210,7 +210,7 @@ class _SheetFundState extends ConsumerState<_SheetFund> {
                     ),
                     for (final d in list)
                       ChoiceChip(
-                        label: Text(d.nama),
+                        label: Text(d.name),
                         selected: _walletId == d.id,
                         onSelected: (_) => setState(() => _walletId = d.id),
                       ),
@@ -226,7 +226,7 @@ class _SheetFundState extends ConsumerState<_SheetFund> {
                     : widget.direction == FundDirection.outflow
                     ? 'Dana dikembalikan ke dompet yang dipilih.'
                     : 'Dana dicatat sebagai keluar dari dompet yang dipilih.',
-                style: tema.textTheme.bodySmall,
+                style: themeData.textTheme.bodySmall,
               ),
             ],
             const SizedBox(height: Spacing.lg),
@@ -263,7 +263,7 @@ class _SheetHistoryState extends ConsumerState<_SheetHistory> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final history = ref.watch(
       historyTargetProvider((goalId: widget.goal.id, limit: _limit)),
     );
@@ -288,12 +288,12 @@ class _SheetHistoryState extends ConsumerState<_SheetHistory> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Riwayat: ${widget.goal.nama}',
-                        style: tema.textTheme.titleMedium,
+                        'Riwayat: ${widget.goal.name}',
+                        style: themeData.textTheme.titleMedium,
                       ),
                       Text(
                         'Menghapus catatan mengembalikan dananya ke dompet asal.',
-                        style: tema.textTheme.bodySmall,
+                        style: themeData.textTheme.bodySmall,
                       ),
                     ],
                   ),
@@ -347,24 +347,23 @@ class _SheetHistoryState extends ConsumerState<_SheetHistory> {
                     }
 
                     final b = row[i];
-                    final inflow = b.deposit.nominal >= 0;
-                    final nominal = b.deposit.nominal.abs();
+                    final inflow = b.deposit.amount >= 0;
+                    final amount = b.deposit.amount.abs();
                     final time = DateTime.fromMillisecondsSinceEpoch(
-                      b.deposit.terjadiPada,
+                      b.deposit.occurredAt,
                     );
 
                     return _CardDeposit(
                       title: inflow ? 'Setoran' : 'Penarikan',
-                      nominal: nominal,
+                      amount: amount,
                       inflow: inflow,
                       description: [
                         '${formatDateComplete(time)} · ${formatHour(time)}',
-                        if (b.nameWallet != null) b.nameWallet!,
-                        if (b.deposit.catatan != null &&
-                            b.deposit.catatan!.isNotEmpty)
-                          b.deposit.catatan!,
-                        if (b.deposit.walletId == null &&
-                            b.deposit.nominal >= 0)
+                        if (b.walletName != null) b.walletName!,
+                        if (b.deposit.note != null &&
+                            b.deposit.note!.isNotEmpty)
+                          b.deposit.note!,
+                        if (b.deposit.walletId == null && b.deposit.amount >= 0)
                           'tanpa asal dompet',
                       ].join(' · '),
                       onDelete: () async {
@@ -401,52 +400,54 @@ class _SheetHistoryState extends ConsumerState<_SheetHistory> {
 class _CardDeposit extends StatelessWidget {
   const _CardDeposit({
     required this.title,
-    required this.nominal,
+    required this.amount,
     required this.inflow,
     required this.description,
     required this.onDelete,
   });
 
   final String title;
-  final int nominal;
+  final int amount;
   final bool inflow;
   final String description;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final warna = inflow ? tema.colorScheme.primary : tema.colorScheme.error;
+    final themeData = Theme.of(context);
+    final color = inflow
+        ? themeData.colorScheme.primary
+        : themeData.colorScheme.error;
 
     return Container(
       padding: const EdgeInsets.all(Spacing.md),
       decoration: BoxDecoration(
-        color: tema.colorScheme.surfaceContainer,
+        color: themeData.colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(color: tema.colorScheme.outline),
+        border: Border.all(color: themeData.colorScheme.outline),
       ),
       child: Row(
         children: [
           Icon(
             inflow ? Icons.south_west : Icons.north_east,
             size: 20,
-            color: warna,
+            color: color,
           ),
           const SizedBox(width: Spacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: tema.textTheme.bodyMedium),
-                Text(description, style: tema.textTheme.bodySmall),
+                Text(title, style: themeData.textTheme.bodyMedium),
+                Text(description, style: themeData.textTheme.bodySmall),
               ],
             ),
           ),
           const SizedBox(width: Spacing.sm),
           Text(
-            '${inflow ? '+' : '-'}${formatRupiah(nominal)}',
-            style: tema.textTheme.bodyMedium?.copyWith(
-              color: warna,
+            '${inflow ? '+' : '-'}${formatRupiah(amount)}',
+            style: themeData.textTheme.bodyMedium?.copyWith(
+              color: color,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -454,7 +455,7 @@ class _CardDeposit extends StatelessWidget {
             onPressed: onDelete,
             icon: const Icon(Icons.delete_outline, size: 18),
             tooltip: 'Hapus catatan',
-            color: tema.colorScheme.error,
+            color: themeData.colorScheme.error,
           ),
         ],
       ),

@@ -101,8 +101,8 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
   /// runs (bank notification reader) to `debug.log`.
   Future<void> _recordLogBank() async {
     final row = await HomeWidgetService.fetchLogBank();
-    for (final isi in row) {
-      LogDebug.instance.info('[bank] $isi');
+    for (final content in row) {
+      LogDebug.instance.info('[bank] $content');
     }
   }
 
@@ -168,7 +168,7 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
     if (!mounted || !actionWidgetSah(uri, nonce)) return;
     if (uri.host == 'add') {
       unawaited(_openAdd());
-    } else if (uri.host == 'catat-bank') {
+    } else if (uri.host == 'record-bank') {
       unawaited(_openRecordBank());
     }
   }
@@ -194,17 +194,17 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
     final walletId = candidate.walletSuitable(wallet);
     // Nominals are not logged: normal file debug.log.
     LogDebug.instance.info(
-      'Kandidat bank ${candidate.app}: ${candidate.tipe}, dompet '
+      'Kandidat bank ${candidate.app}: ${candidate.type}, dompet '
       '${walletId == null ? 'tidak cocok' : 'cocok'}.',
     );
 
     unawaited(
       _openAdd(
         prefix: PrefixTransaction(
-          nominal: candidate.nominal,
-          tipe: candidate.tipe,
+          amount: candidate.amount,
+          type: candidate.type,
           walletId: walletId,
-          catatan: candidate.counterparty,
+          note: candidate.counterparty,
           doubtful: candidate.doubtful,
         ),
       ),
@@ -262,7 +262,7 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     // The note button is always on Home. Other tabs don't use it; don't
     // relies on viewInsets for the remaining height of the new keyboard
     // closed can make the buttons disappear momentarily while the screen rebuilds.
@@ -305,8 +305,8 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
                   child: FloatingActionButton(
                     onPressed: _openAdd,
                     tooltip: 'Catat transaksi',
-                    backgroundColor: tema.colorScheme.primary,
-                    foregroundColor: tema.colorScheme.onPrimary,
+                    backgroundColor: themeData.colorScheme.primary,
+                    foregroundColor: themeData.colorScheme.onPrimary,
                     elevation: 3,
                     shape: const CircleBorder(),
                     child: const Icon(Icons.add, size: 32),
@@ -328,20 +328,20 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
           elevation: 0,
           // Solid color. The previous version of the pill hangs above `extendBody`,
           // so that the content is visible through the navigation bar.
-          color: tema.colorScheme.surfaceContainerHigh,
+          color: themeData.colorScheme.surfaceContainerHigh,
           padding: EdgeInsets.zero,
           height: 68,
           child: Row(
             children: [
               _ItemNav(
-                ikon: Icons.home_outlined,
+                icon: Icons.home_outlined,
                 iconActive: Icons.home,
                 label: 'Beranda',
                 active: _index == 0,
                 onTap: () => setState(() => _index = 0),
               ),
               _ItemNav(
-                ikon: Icons.auto_awesome_outlined,
+                icon: Icons.auto_awesome_outlined,
                 iconActive: Icons.auto_awesome,
                 label: 'Asisten',
                 active: _index == 1,
@@ -350,14 +350,14 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
               // The center space follows the width of the button plus the notch.
               const SizedBox(width: _sizeButton + _marginNotch),
               _ItemNav(
-                ikon: Icons.bar_chart_outlined,
+                icon: Icons.bar_chart_outlined,
                 iconActive: Icons.bar_chart,
                 label: 'Laporan',
                 active: _index == 2,
                 onTap: () => setState(() => _index = 2),
               ),
               _ItemNav(
-                ikon: Icons.settings_outlined,
+                icon: Icons.settings_outlined,
                 iconActive: Icons.settings,
                 label: 'Pengaturan',
                 active: _index == 3,
@@ -373,14 +373,14 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
 
 class _ItemNav extends StatelessWidget {
   const _ItemNav({
-    required this.ikon,
+    required this.icon,
     required this.iconActive,
     required this.label,
     required this.active,
     required this.onTap,
   });
 
-  final IconData ikon;
+  final IconData icon;
   final IconData iconActive;
   final String label;
   final bool active;
@@ -388,10 +388,10 @@ class _ItemNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final warna = active
-        ? tema.colorScheme.primary
-        : tema.colorScheme.onSurfaceVariant;
+    final themeData = Theme.of(context);
+    final color = active
+        ? themeData.colorScheme.primary
+        : themeData.colorScheme.onSurfaceVariant;
 
     // Text scale is locked: navigation labels only have one narrow line, and
     // system text enlargement makes "Settings" truncated.
@@ -404,15 +404,15 @@ class _ItemNav extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(active ? iconActive : ikon, size: 22, color: warna),
+              Icon(active ? iconActive : icon, size: 22, color: color),
               const SizedBox(height: 2),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
                   label,
                   maxLines: 1,
-                  style: tema.textTheme.labelMedium?.copyWith(
-                    color: warna,
+                  style: themeData.textTheme.labelMedium?.copyWith(
+                    color: color,
                     fontSize: 11,
                   ),
                 ),

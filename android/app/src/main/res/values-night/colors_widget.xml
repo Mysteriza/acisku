@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Palet widget untuk tema gelap. Dipakai otomatis oleh Android saat sistem
-    memakai mode gelap; tidak ada kode tambahan yang perlu memilih warna.
+    Widget palette for the dark theme. Used automatically by Android when the system
+    uses dark mode; no extra code needs to choose colors.
 -->
 <resources>
-    <color name="widget_latar_solid">#111A16</color>
-    <color name="widget_latar_garis">#2B3A33</color>
-    <color name="widget_teks">#E9F1EC</color>
-    <color name="widget_teks_redup">#9AB0A4</color>
-    <color name="widget_masuk">#7ED3A6</color>
-    <color name="widget_keluar">#FF9C90</color>
-    <color name="widget_lencana_latar">#1E2F27</color>
-    <color name="widget_tombol">#2F8F65</color>
-    <color name="widget_tombol_teks">#08130E</color>
+    <color name="widget_background_solid">#111A16</color>
+    <color name="widget_background_line">#2B3A33</color>
+    <color name="widget_text">#E9F1EC</color>
+    <color name="widget_text_dim">#9AB0A4</color>
+    <color name="widget_income">#7ED3A6</color>
+    <color name="widget_expense">#FF9C90</color>
+    <color name="widget_badge_background">#1E2F27</color>
+    <color name="widget_button">#2F8F65</color>
+    <color name="widget_button_text">#08130E</color>
 </resources>

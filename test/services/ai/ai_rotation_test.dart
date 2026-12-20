@@ -13,18 +13,18 @@ import 'package:flutter_test/flutter_test.dart';
 class _SenderFake extends SenderAi {
   _SenderFake(this._behavior);
 
-  final Future<String> Function(SourceAi sumber) _behavior;
+  final Future<String> Function(SourceAi source) _behavior;
 
-  final List<String> urutan = [];
+  final List<String> sortOrder = [];
 
   @override
   Future<String> send({
-    required SourceAi sumber,
-    required String kunci,
+    required SourceAi source,
+    required String key,
     required RequestAi request,
   }) {
-    urutan.add(sumber.id);
-    return _behavior(sumber);
+    sortOrder.add(source.id);
+    return _behavior(source);
   }
 }
 
@@ -53,17 +53,17 @@ void main() {
   tearDown(() => db.close());
 
   RotationAi rotation(SenderAi sender) =>
-      RotationAi(sumber: repo, sender: sender, now: () => time);
+      RotationAi(source: repo, sender: sender, now: () => time);
 
   Future<void> installSource(List<SourceAi> list) async {
     await repo.saveList(list);
     for (final s in list) {
-      await repo.saveKey(s.id, 'kunci-${s.id}');
+      await repo.saveKey(s.id, 'key-${s.id}');
     }
   }
 
-  group('Belum ada sumber', () {
-    test('bertanya tanpa sumber memberi arahan, bukan diam', () async {
+  group('Belum ada source', () {
+    test('bertanya tanpa source memberi arahan, bukan diam', () async {
       final sender = _SenderFake((_) async => 'tidak dipakai');
 
       await expectLater(
@@ -76,39 +76,39 @@ void main() {
           ),
         ),
       );
-      expect(sender.urutan, isEmpty);
+      expect(sender.sortOrder, isEmpty);
     });
 
-    test('belum siap selama sumber tidak aktif atau tanpa kunci', () async {
+    test('belum siap selama source tidak aktif atau tanpa key', () async {
       final r = rotation(_SenderFake((_) async => ''));
-      expect(await r.availableYangReady(), isFalse);
+      expect(await r.availableReady(), isFalse);
 
       await repo.saveList([_source('mati').copy(active: false)]);
       await repo.saveKey('mati', 'ada');
-      expect(await r.availableYangReady(), isFalse);
+      expect(await r.availableReady(), isFalse);
 
       await repo.saveList([_source('hidup')]);
-      expect(await r.availableYangReady(), isFalse);
+      expect(await r.availableReady(), isFalse);
 
       await repo.saveKey('hidup', 'ada');
-      expect(await r.availableYangReady(), isTrue);
+      expect(await r.availableReady(), isTrue);
     });
   });
 
-  group('Migrasi kunci Google lama', () {
-    test('kunci tunggal versi lama dipindahkan menjadi sumber', () async {
+  group('Migrasi key Google lama', () {
+    test('key tunggal versi lama dipindahkan menjadi source', () async {
       await const FlutterSecureStorage().write(
         key: SecureKeys.keyAi,
-        value: 'kunci-google-lama',
+        value: 'key-google-lama',
       );
 
-      await repo.migrationKeyLama();
+      await repo.migrateLegacyKey();
 
       final list = await repo.list();
       expect(list, hasLength(1));
       expect(list.single.provider, ProviderAi.google);
       expect(list.single.label, 'Google AI');
-      expect(await repo.kunci(list.single.id), 'kunci-google-lama');
+      expect(await repo.key(list.single.id), 'key-google-lama');
       // The old place was vacated so that there were no idle secrets.
       expect(
         await const FlutterSecureStorage().read(key: SecureKeys.keyAi),
@@ -116,45 +116,45 @@ void main() {
       );
     });
 
-    test('dipanggil ulang tidak menggandakan sumber', () async {
+    test('dipanggil ulang tidak menggandakan source', () async {
       await const FlutterSecureStorage().write(
         key: SecureKeys.keyAi,
-        value: 'kunci-google-lama',
+        value: 'key-google-lama',
       );
 
-      await repo.migrationKeyLama();
-      await repo.migrationKeyLama();
+      await repo.migrateLegacyKey();
+      await repo.migrateLegacyKey();
 
       expect(await repo.list(), hasLength(1));
     });
 
-    test('tanpa kunci lama tidak terjadi apa-apa', () async {
-      await repo.migrationKeyLama();
+    test('tanpa key lama tidak terjadi apa-apa', () async {
+      await repo.migrateLegacyKey();
       expect(await repo.list(), isEmpty);
     });
 
-    test('sumber Google yang sudah ada tidak ditimpa', () async {
+    test('source Google yang sudah ada tidak ditimpa', () async {
       await installSource([
         _source('punya-sendiri', provider: ProviderAi.google),
       ]);
       await const FlutterSecureStorage().write(
         key: SecureKeys.keyAi,
-        value: 'kunci-google-lama',
+        value: 'key-google-lama',
       );
 
-      await repo.migrationKeyLama();
+      await repo.migrateLegacyKey();
 
       final list = await repo.list();
       expect(list, hasLength(2));
       expect(list.first.id, 'punya-sendiri');
-      expect(await repo.kunci('punya-sendiri'), 'kunci-punya-sendiri');
+      expect(await repo.key('punya-sendiri'), 'key-punya-sendiri');
       expect(list.last.label, contains('versi lama'));
     });
   });
 
   group('Urutan percobaan', () {
     test(
-      'sumber pertama yang berhasil dipakai, sisanya tidak dihubungi',
+      'source pertama yang berhasil dipakai, sisanya tidak dihubungi',
       () async {
         await installSource([_source('a'), _source('b')]);
         final sender = _SenderFake((s) async => 'jawaban ${s.id}');
@@ -162,17 +162,17 @@ void main() {
         final results = await rotation(sender).ask(request: _request);
 
         expect(results.text, 'jawaban a');
-        expect(results.sumber?.id, 'a');
-        expect(sender.urutan, ['a']);
+        expect(results.source?.id, 'a');
+        expect(sender.sortOrder, ['a']);
       },
     );
 
-    test('sumber yang tidak aktif atau tanpa kunci dilewati', () async {
+    test('source yang tidak aktif atau tanpa key dilewati', () async {
       await repo.saveList([_source('mati').copy(active: false)]);
       await repo.saveKey('mati', 'ada');
       await repo.saveList([
         _source('mati').copy(active: false),
-        _source('tanpa-kunci'),
+        _source('tanpa-key'),
       ]);
       await repo.save(_source('hidup'));
       await repo.saveKey('hidup', 'ada');
@@ -180,13 +180,13 @@ void main() {
       final sender = _SenderFake((s) async => 'jawaban ${s.id}');
       final results = await rotation(sender).ask(request: _request);
 
-      expect(sender.urutan, ['hidup']);
-      expect(results.sumber?.id, 'hidup');
+      expect(sender.sortOrder, ['hidup']);
+      expect(results.source?.id, 'hidup');
     });
   });
 
   group('Berpindah saat gagal', () {
-    test('gagal di sumber pertama berpindah ke sumber kedua', () async {
+    test('gagal di source pertama berpindah ke source kedua', () async {
       await installSource([_source('a'), _source('b')]);
       final sender = _SenderFake((s) async {
         if (s.id == 'a') {
@@ -198,10 +198,10 @@ void main() {
       final results = await rotation(sender).ask(request: _request);
 
       expect(results.text, 'jawaban b');
-      expect(sender.urutan, ['a', 'b']);
+      expect(sender.sortOrder, ['a', 'b']);
     });
 
-    test('semua gagal: galat menyebut setiap sumber yang dicoba', () async {
+    test('semua gagal: galat menyebut setiap source yang dicoba', () async {
       await installSource([
         _source('a'),
         _source('b', provider: ProviderAi.openRouter),
@@ -223,7 +223,7 @@ void main() {
           ),
         ),
       );
-      expect(sender.urutan, ['a', 'b']);
+      expect(sender.sortOrder, ['a', 'b']);
     });
 
     test(
@@ -238,14 +238,14 @@ void main() {
           rotation(sender).ask(request: _request),
           throwsA(isA<AiFailure>()),
         );
-        expect(sender.urutan, ['a']);
+        expect(sender.sortOrder, ['a']);
       },
     );
   });
 
   group('Jeda setelah gagal', () {
     test(
-      'sumber yang baru gagal dilewati, sumber sehat tetap dipakai',
+      'source yang baru gagal dilewati, source sehat tetap dipakai',
       () async {
         await installSource([_source('a'), _source('b')]);
         final sender = _SenderFake((s) async {
@@ -260,11 +260,11 @@ void main() {
         await r.ask(request: _request);
 
         // 'a' is only tried once; after that go straight to 'b'.
-        expect(sender.urutan, ['a', 'b', 'b']);
+        expect(sender.sortOrder, ['a', 'b', 'b']);
       },
     );
 
-    test('jeda berakhir: sumber dicoba lagi setelah waktunya lewat', () async {
+    test('jeda berakhir: source dicoba lagi setelah waktunya lewat', () async {
       await installSource([_source('a')]);
       var failed = true;
       final sender = _SenderFake((s) async {
@@ -291,27 +291,30 @@ void main() {
       expect((await r.ask(request: _request)).text, 'pulih');
     });
 
-    test('kuota habis memakai jeda panjang, bukan jeda bawaan', () async {
-      await installSource([_source('a')]);
-      final sender = _SenderFake(
-        (_) async => throw const ErrorSourceAi(
-          'Kuota habis.',
-          tryOther: true,
-          pauseSecond: 300,
-        ),
-      );
-      final r = rotation(sender);
+    test(
+      'kuota habis memakai jeda panjang, bukan jeda default_value',
+      () async {
+        await installSource([_source('a')]);
+        final sender = _SenderFake(
+          (_) async => throw const ErrorSourceAi(
+            'Kuota habis.',
+            tryOther: true,
+            pauseSecond: 300,
+          ),
+        );
+        final r = rotation(sender);
 
-      await expectLater(r.ask(request: _request), throwsA(isA<AiFailure>()));
+        await expectLater(r.ask(request: _request), throwsA(isA<AiFailure>()));
 
-      // Still in the 300 second gap.
-      time = time.add(const Duration(minutes: 4));
-      await expectLater(r.ask(request: _request), throwsA(isA<AiFailure>()));
-      expect(sender.urutan, ['a']);
-    });
+        // Still in the 300 second gap.
+        time = time.add(const Duration(minutes: 4));
+        await expectLater(r.ask(request: _request), throwsA(isA<AiFailure>()));
+        expect(sender.sortOrder, ['a']);
+      },
+    );
   });
 
-  group('Penyimpanan sumber', () {
+  group('Penyimpanan source', () {
     test(
       'menyimpan ulang mengganti di tempat, bukan menambah baris baru',
       () async {
@@ -325,20 +328,20 @@ void main() {
       },
     );
 
-    test('menghapus sumber ikut menghapus kuncinya', () async {
+    test('menghapus source ikut menghapus kuncinya', () async {
       await installSource([_source('a')]);
-      expect(await repo.kunci('a'), isNotNull);
+      expect(await repo.key('a'), isNotNull);
 
       await repo.delete('a');
 
       expect(await repo.list(), isEmpty);
-      expect(await repo.kunci('a'), isNull);
+      expect(await repo.key('a'), isNull);
     });
 
     test(
-      'kunci disimpan di namespace sendiri, bukan namespace database',
+      'key disimpan di namespace sendiri, bukan namespace database',
       () async {
-        const keySource = 'ai_kunci_abc_v1';
+        const keySource = 'ai_key_abc_v1';
         expect(SourceAiRepository.nameKey('abc'), keySource);
         // This name must not conflict with the application's own keys.
         expect(keySource, isNot(SecureKeys.keyAi));

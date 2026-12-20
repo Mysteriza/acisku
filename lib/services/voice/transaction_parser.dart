@@ -33,13 +33,13 @@ class TransactionParser {
   /// Speech text comes from outside and can contain very long strings of digits
   /// or repeated scales. Without limit, the result becomes `Infinity`
   /// and `round()` throws an error instead of returning `null`.
-  static const double _limitNominal = 1e15;
+  static const double _amountLimit = 1e15;
 
   /// Returns the nominal value, or `null` if no number is recognized.
-  static int? nominal(String text) {
-    final angkaDigit = _fromDigit(text);
-    if (angkaDigit != null) return angkaDigit;
-    return _fromKata(text);
+  static int? amount(String text) {
+    final numberDigits = _fromDigit(text);
+    if (numberDigits != null) return numberDigits;
+    return _fromWord(text);
   }
 
   /// Reading nominals called words.
@@ -57,14 +57,14 @@ class TransactionParser {
   ///
   /// Rupiah is not decimal, so fractions that do not follow a scale are discarded:
   /// "twenty thousand point five" is still 20,000, not 20,005.
-  static int? _fromKata(String text) {
-    final kata = text
+  static int? _fromWord(String text) {
+    final word = text
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z\s]'), ' ')
         .split(RegExp(r'\s+'))
         .where((k) => k.isNotEmpty)
         .toList();
-    if (kata.isEmpty) return null;
+    if (word.isEmpty) return null;
 
     final run = <int>[];
     final fraction = <int>[];
@@ -72,33 +72,33 @@ class TransactionParser {
     var group = 0.0;
     var half = false;
     var modeFraction = false;
-    var availableAngka = false;
+    var availableNumber = false;
 
     /// Series of digits as one number: `[0, 5, 1]` becomes 51.
     double valueRun() {
-      var nilai = 0;
+      var value = 0;
       for (final d in run) {
-        nilai = nilai * 10 + d;
+        value = value * 10 + d;
       }
-      return nilai.toDouble();
+      return value.toDouble();
     }
 
     /// The multiplier uses the entire series of digits in front of it: "five one thousand"
     /// means 51 thousand, not 5 thousand then 1 thousand.
     double fetchRun() {
-      final nilai = valueRun();
+      final value = valueRun();
       run.clear();
-      return nilai;
+      return value;
     }
 
     double valueFraction() {
-      var nilai = 0.0;
+      var value = 0.0;
       var share = 1.0;
       for (final d in fraction) {
-        nilai = nilai * 10 + d;
+        value = value * 10 + d;
         share *= 10;
       }
-      return nilai / share;
+      return value / share;
     }
 
     void cleanitFraction() {
@@ -106,19 +106,19 @@ class TransactionParser {
       modeFraction = false;
     }
 
-    for (final k in kata) {
-      final angka = _unit[k];
-      if (angka != null) {
-        if (angka >= 10) {
+    for (final k in word) {
+      final number = _unit[k];
+      if (number != null) {
+        if (number >= 10) {
           // "ten" and "eleven" are already whole values, not digits.
-          group += angka;
+          group += number;
           run.clear();
         } else if (modeFraction) {
-          fraction.add(angka);
+          fraction.add(number);
         } else {
-          run.add(angka);
+          run.add(number);
         }
-        availableAngka = true;
+        availableNumber = true;
         continue;
       }
 
@@ -129,7 +129,7 @@ class TransactionParser {
 
       if (k == 'setengah') {
         half = true;
-        availableAngka = true;
+        availableNumber = true;
         continue;
       }
 
@@ -137,17 +137,17 @@ class TransactionParser {
         case 'seratus':
           group += 100;
           run.clear();
-          availableAngka = true;
+          availableNumber = true;
         case 'ratus':
         case 'ratusan':
           group += (run.isEmpty ? 1 : fetchRun()) * 100;
-          availableAngka = true;
+          availableNumber = true;
         case 'puluh':
           group += (run.isEmpty ? 1 : fetchRun()) * 10;
-          availableAngka = true;
+          availableNumber = true;
         case 'belas':
           group += 10 + (run.isEmpty ? 0 : fetchRun());
-          availableAngka = true;
+          availableNumber = true;
         default:
           final scale = _scale[k];
           if (scale == null) continue;
@@ -167,17 +167,17 @@ class TransactionParser {
           run.clear();
           cleanitFraction();
           half = false;
-          availableAngka = true;
+          availableNumber = true;
       }
     }
 
     total += group + (run.isEmpty ? 0 : valueRun());
-    final nilai = total.round();
-    if (!availableAngka || !total.isFinite || total > _limitNominal) {
+    final value = total.round();
+    if (!availableNumber || !total.isFinite || total > _amountLimit) {
       return null;
     }
-    if (nilai <= 0) return null;
-    return nilai;
+    if (value <= 0) return null;
+    return value;
   }
 
   /// Numbers written with digits, for example "25000" or "25,000".
@@ -199,32 +199,32 @@ class TransactionParser {
     var availableUnit = false;
     int? biggest;
     for (final m in pola.allMatches(text)) {
-      final angka = _valueAngka(m.group(1)!);
-      if (angka == null || !angka.isFinite) continue;
+      final number = _numberValue(m.group(1)!);
+      if (number == null || !number.isFinite) continue;
       final factor = _factorUnit(m.group(2));
-      final nilai = angka * factor;
-      if (!nilai.isFinite || nilai <= 0 || nilai > _limitNominal) continue;
+      final value = number * factor;
+      if (!value.isFinite || value <= 0 || value > _amountLimit) continue;
 
       if (factor > 1) {
         availableUnit = true;
-        amount += nilai;
+        amount += value;
       } else if (availableUnit) {
         // The smaller part after the main nominal is also attached.
-        amount += nilai;
+        amount += value;
       }
-      if (biggest == null || nilai > biggest) biggest = nilai.round();
+      if (biggest == null || value > biggest) biggest = value.round();
     }
 
     if (biggest == null) return null;
     final results = availableUnit ? amount : biggest.toDouble();
-    if (!results.isFinite || results > _limitNominal || results <= 0) {
+    if (!results.isFinite || results > _amountLimit || results <= 0) {
       return null;
     }
     return results.round();
   }
 
   /// The numeric value of numeric chunks, including thousands and decimal points.
-  static double? _valueAngka(String text) {
+  static double? _numberValue(String text) {
     final clean = text.trim().replaceAll(RegExp(r'[.,]$'), '');
     if (clean.isEmpty) return null;
 
@@ -253,15 +253,15 @@ class TransactionParser {
   /// The name of the wallet or category mentioned in the greeting.
   static String? suitableName(String text, Iterable<String> candidate) {
     final lettersSmall = text.toLowerCase();
-    for (final nama in candidate) {
-      if (lettersSmall.contains(nama.toLowerCase())) return nama;
+    for (final name in candidate) {
+      if (lettersSmall.contains(name.toLowerCase())) return name;
     }
     // The voice recognizer sometimes combines the words: "bankjago". Compared again
     // without a space before giving up.
     final meeting = lettersSmall.replaceAll(RegExp(r'\s+'), '');
-    for (final nama in candidate) {
-      final nameMeeting = nama.toLowerCase().replaceAll(RegExp(r'\s+'), '');
-      if (nameMeeting.isNotEmpty && meeting.contains(nameMeeting)) return nama;
+    for (final name in candidate) {
+      final nameMeeting = name.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+      if (nameMeeting.isNotEmpty && meeting.contains(nameMeeting)) return name;
     }
     return null;
   }
@@ -300,7 +300,7 @@ class TransactionParser {
   /// mentioned another wallet.
   static String? walletAfterLiaison(String text, Iterable<String> candidate) {
     for (final s in _designationWallet(text, candidate)) {
-      if (s.liaison != null) return s.nama;
+      if (s.liaison != null) return s.name;
     }
     return null;
   }
@@ -320,40 +320,40 @@ class TransactionParser {
     String? from;
     String? to;
     for (final s in designation) {
-      if (s.liaison == 'dari' && from == null) from = s.nama;
-      if (s.liaison == 'ke' && to == null) to = s.nama;
+      if (s.liaison == 'dari' && from == null) from = s.name;
+      if (s.liaison == 'ke' && to == null) to = s.name;
     }
 
     // Without a clear conjunction, the order of designation is used: wallet first
     // considered the origin, the second wallet the destination.
     if (from == null && to == null) {
-      from = designation.first.nama;
-      if (designation.length > 1) to = designation[1].nama;
+      from = designation.first.name;
+      if (designation.length > 1) to = designation[1].name;
     }
     return (from: from, to: to);
   }
 
   /// All wallet names that appear, in order, along with their closest link.
-  static List<({String nama, String? liaison})> _designationWallet(
+  static List<({String name, String? liaison})> _designationWallet(
     String text,
     Iterable<String> candidate,
   ) {
     final lettersSmall = text.toLowerCase();
-    final findings = <({int start, int end, String nama})>[];
+    final findings = <({int start, int end, String name})>[];
 
-    for (final nama in candidate) {
-      final clean = nama.trim().toLowerCase();
+    for (final name in candidate) {
+      final clean = name.trim().toLowerCase();
       if (clean.isEmpty) continue;
       for (final m in RegExp(RegExp.escape(clean)).allMatches(lettersSmall)) {
-        findings.add((start: m.start, end: m.end, nama: nama));
+        findings.add((start: m.start, end: m.end, name: name));
       }
     }
     if (findings.isEmpty) return const [];
 
     // The name spoken together ("bankjago") is searched in text without spaces.
     final meeting = _closeit(lettersSmall);
-    for (final nama in candidate) {
-      final nameMeeting = nama.trim().toLowerCase().replaceAll(
+    for (final name in candidate) {
+      final nameMeeting = name.trim().toLowerCase().replaceAll(
         RegExp(r'\s+'),
         '',
       );
@@ -367,7 +367,7 @@ class TransactionParser {
           (t) => start < t.end && t.start < end,
         );
         if (!alreadyAvailable) {
-          findings.add((start: start, end: end, nama: nama));
+          findings.add((start: start, end: end, name: name));
         }
       }
     }
@@ -380,17 +380,17 @@ class TransactionParser {
           ? different
           : (b.end - b.start).compareTo(a.end - a.start);
     });
-    final used = <({int start, int end, String nama})>[];
+    final used = <({int start, int end, String name})>[];
     for (final t in findings) {
       final overlaps = used.any((d) => t.start < d.end && d.start < t.end);
       if (!overlaps) used.add(t);
     }
 
-    final results = <({String nama, String? liaison})>[];
+    final results = <({String name, String? liaison})>[];
     var limit = 0;
     for (final t in used) {
       results.add((
-        nama: t.nama,
+        name: t.name,
         liaison: _liaisonLast(lettersSmall.substring(limit, t.start)),
       ));
       limit = t.end;
@@ -408,7 +408,7 @@ class TransactionParser {
   }
 
   /// A word that indicates outgoing money.
-  static const List<String> _kataOutflow = [
+  static const List<String> _outflowWords = [
     'beli',
     'bayar',
     'jajan',
@@ -421,7 +421,7 @@ class TransactionParser {
   ];
 
   /// A word that indicates incoming money.
-  static const List<String> _kataInflow = [
+  static const List<String> _inflowWords = [
     'terima',
     'nerima',
     'menerima',
@@ -441,18 +441,18 @@ class TransactionParser {
   /// Determine the list of categories to search for before matching, and use
   /// completely local — voice input doesn't call the AI. `null` means no
   /// there is a recognized marker word.
-  static String? tipe(String text) {
-    final kata = text
+  static String? type(String text) {
+    final word = text
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z\s]'), ' ')
         .split(RegExp(r'\s+'))
         .toSet();
 
-    for (final k in _kataInflow) {
-      if (kata.contains(k)) return 'pemasukan';
+    for (final k in _inflowWords) {
+      if (word.contains(k)) return 'income';
     }
-    for (final k in _kataOutflow) {
-      if (kata.contains(k)) return 'pengeluaran';
+    for (final k in _outflowWords) {
+      if (word.contains(k)) return 'expense';
     }
     return null;
   }

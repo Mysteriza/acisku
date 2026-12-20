@@ -41,11 +41,11 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
 
   String get _active => _stageConfirm ? _second : _first;
 
-  void _setActive(String nilai) {
+  void _setActive(String value) {
     if (_stageConfirm) {
-      _second = nilai;
+      _second = value;
     } else {
-      _first = nilai;
+      _first = value;
     }
   }
 
@@ -80,15 +80,15 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
         .then((repo) => repo.setBiometricActive(_biometric));
     // The backup key is prepared now from the newly created PIN hash, in order
     // the first backup doesn't ask for the PIN again.
-    final bahan = await ref.read(pinHasherProvider).bahanBackup();
+    final material = await ref.read(pinHasherProvider).backupMaterial();
     if (!mounted) return;
-    if (bahan != null) {
-      final kunci = await BackupKey.fromHashPin(
-        bahan.hash,
-        pinSalt: bahan.salt,
+    if (material != null) {
+      final key = await BackupKey.fromHashPin(
+        material.hash,
+        pinSalt: material.salt,
       );
       if (!mounted) return;
-      ref.read(backupKeyProvider.notifier).save(kunci);
+      ref.read(backupKeyProvider.notifier).save(key);
     }
     widget.onDone();
   }
@@ -124,7 +124,7 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     // Screenshots and screen recordings are intentionally left active throughout
     // applications, including this PIN page.
@@ -138,14 +138,14 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
               children: [
                 Text(
                   _stageConfirm ? 'Ulangi PIN' : 'Buat PIN',
-                  style: tema.textTheme.headlineSmall,
+                  style: themeData.textTheme.headlineSmall,
                 ),
                 const SizedBox(height: Spacing.xs),
                 Text(
                   'Enam angka. Dipakai membuka Acisku dan melindungi catatan '
                   'Anda bila perangkat dipinjam orang lain.',
                   textAlign: TextAlign.center,
-                  style: tema.textTheme.bodySmall,
+                  style: themeData.textTheme.bodySmall,
                 ),
                 const SizedBox(height: Spacing.md),
                 PinPad(

@@ -46,16 +46,16 @@ void main() {
 
   /// Writes a single expense directly to the database, as recorded
   /// from the Add Transaction page.
-  Future<void> recordExpense(int nominal) async {
+  Future<void> recordExpense(int amount) async {
     final cap = DateTime.now().millisecondsSinceEpoch;
     await db
         .into(db.wallets)
         .insert(
           WalletsCompanion.insert(
             id: 'w1',
-            nama: 'Tunai',
-            dibuatPada: cap,
-            diubahPada: cap,
+            name: 'Tunai',
+            createdAt: cap,
+            updatedAt: cap,
           ),
           mode: InsertMode.insertOrIgnore,
         );
@@ -64,12 +64,12 @@ void main() {
         .insert(
           CategoriesCompanion.insert(
             id: 'k1',
-            nama: 'Makan & Minum',
-            tipe: TransactionType.expense,
-            ikon: 'restaurant',
-            warna: 0xFFE07A5F,
-            dibuatPada: cap,
-            diubahPada: cap,
+            name: 'Makan & Minum',
+            type: TransactionType.expense,
+            icon: 'restaurant',
+            color: 0xFFE07A5F,
+            createdAt: cap,
+            updatedAt: cap,
           ),
           mode: InsertMode.insertOrIgnore,
         );
@@ -78,13 +78,13 @@ void main() {
         .insert(
           TransactionsCompanion.insert(
             id: 't$cap',
-            tipe: TransactionType.expense,
-            nominal: nominal,
+            type: TransactionType.expense,
+            amount: amount,
             walletId: Value('w1'),
             categoryId: 'k1',
-            terjadiPada: cap,
-            dibuatPada: cap,
-            diubahPada: cap,
+            occurredAt: cap,
+            createdAt: cap,
+            updatedAt: cap,
           ),
         );
   }
@@ -117,7 +117,7 @@ void main() {
 
     // The category name also appears on the donut; renaming it should be visible.
     await (db.update(db.categories)..where((c) => c.id.equals('k1'))).write(
-      const CategoriesCompanion(nama: Value('Jajan')),
+      const CategoriesCompanion(name: Value('Jajan')),
     );
     await forward(tester);
 

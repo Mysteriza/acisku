@@ -14,7 +14,7 @@ class _TokenUji implements StorageToken {
   Future<String?> read() async => 'token-uji';
 
   @override
-  Future<void> write(String nilai) async {}
+  Future<void> write(String value) async {}
 
   @override
   Future<void> delete() async {}
@@ -66,10 +66,10 @@ void main() {
   });
 
   /// One new instance = one app open.
-  BackupAutomatically baru() => BackupAutomatically(container.read(_refUji));
+  BackupAutomatically fresh() => BackupAutomatically(container.read(_refUji));
 
   test('hanya berjalan sekali per pembukaan aplikasi', () async {
-    final automatically = baru();
+    final automatically = fresh();
 
     await automatically.runOnce();
     await automatically.runOnce();
@@ -78,14 +78,14 @@ void main() {
   });
 
   test('pembukaan berikutnya mendapat kesempatan baru', () async {
-    await baru().runOnce();
-    await baru().runOnce();
+    await fresh().runOnce();
+    await fresh().runOnce();
 
     expect(service.amountCall, 2);
   });
 
   test('tanpa token dilewati tanpa suara', () async {
-    expect(await baru().run(), isFalse);
+    expect(await fresh().run(), isFalse);
     expect(service.amountCall, 1);
   });
 
@@ -93,7 +93,7 @@ void main() {
     service.throwing = true;
 
     // Applications should not fail just because a backup was not sent.
-    expect(await baru().run(), isFalse);
+    expect(await fresh().run(), isFalse);
   });
 }
 

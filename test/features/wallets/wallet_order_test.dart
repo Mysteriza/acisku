@@ -14,20 +14,20 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<String> create(String nama) => repo.save(
-    nama: nama,
-    tipe: WalletType.cash,
-    saldoAwal: 10000,
-    ikon: 'wallet',
-    warna: 0xFF1E6B4E,
+  Future<String> create(String name) => repo.save(
+    name: name,
+    type: WalletType.cash,
+    initialBalance: 10000,
+    icon: 'wallet',
+    color: 0xFF1E6B4E,
   );
 
-  test('urutan kartu mengikuti simpanUrutan', () async {
+  test('sort_order kartu mengikuti simpanUrutan', () async {
     final a = await create('A');
     final b = await create('B');
     final c = await create('C');
 
-    expect((await repo.watchActive().first).map((d) => d.nama), [
+    expect((await repo.watchActive().first).map((d) => d.name), [
       'A',
       'B',
       'C',
@@ -35,7 +35,7 @@ void main() {
 
     await repo.saveOrder([c, a, b]);
 
-    expect((await repo.watchActive().first).map((d) => d.nama), [
+    expect((await repo.watchActive().first).map((d) => d.name), [
       'C',
       'A',
       'B',
@@ -49,7 +49,7 @@ void main() {
     await repo.saveOrder([b, a]);
 
     final list = await repo.watchActive().first;
-    expect(list.map((d) => d.nama), ['B', 'A']);
-    expect(list.every((d) => d.saldoAwal == 10000), isTrue);
+    expect(list.map((d) => d.name), ['B', 'A']);
+    expect(list.every((d) => d.initialBalance == 10000), isTrue);
   });
 }

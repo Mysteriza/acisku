@@ -15,12 +15,14 @@ class TransactionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final income = row.transaction.tipe == TransactionType.income;
-    final adjustment = row.transaction.sumber == TransactionSource.adjustment;
-    final warna = adjustment
-        ? tema.colorScheme.onSurfaceVariant
-        : (income ? tema.colorScheme.secondary : tema.colorScheme.error);
+    final themeData = Theme.of(context);
+    final income = row.transaction.type == TransactionType.income;
+    final adjustment = row.transaction.source == TransactionSource.adjustment;
+    final color = adjustment
+        ? themeData.colorScheme.onSurfaceVariant
+        : (income
+              ? themeData.colorScheme.secondary
+              : themeData.colorScheme.error);
 
     return InkWell(
       onTap: onTap,
@@ -36,13 +38,13 @@ class TransactionTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: Color(row.category.warna).withValues(alpha: 0.12),
+                color: Color(row.category.color).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(Radii.control),
               ),
               child: Icon(
-                iconFrom(row.category.ikon),
+                iconFrom(row.category.icon),
                 size: 20,
-                color: Color(row.category.warna),
+                color: Color(row.category.color),
               ),
             ),
             const SizedBox(width: Spacing.md),
@@ -51,8 +53,8 @@ class TransactionTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    row.category.nama,
-                    style: tema.textTheme.bodyMedium?.copyWith(
+                    row.category.name,
+                    style: themeData.textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -64,15 +66,15 @@ class TransactionTile extends StatelessWidget {
                             // The source of funds can be a wallet or savings. Target name
                             // stated as is so that it is clear that the money was taken
                             // from where.
-                            row.wallet?.nama ??
-                                row.savings?.nama ??
+                            row.wallet?.name ??
+                                row.savings?.name ??
                                 'Sumber dihapus',
-                            if (row.transaction.catatan?.isNotEmpty ?? false)
-                              row.transaction.catatan!,
+                            if (row.transaction.note?.isNotEmpty ?? false)
+                              row.transaction.note!,
                           ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: tema.textTheme.bodySmall,
+                          style: themeData.textTheme.bodySmall,
                         ),
                       ),
                       const SizedBox(width: Spacing.sm),
@@ -82,11 +84,11 @@ class TransactionTile extends StatelessWidget {
                       Text(
                         formatHour(
                           DateTime.fromMillisecondsSinceEpoch(
-                            row.transaction.terjadiPada,
+                            row.transaction.occurredAt,
                           ),
                         ),
-                        style: tema.textTheme.bodySmall?.copyWith(
-                          color: tema.colorScheme.onSurfaceVariant,
+                        style: themeData.textTheme.bodySmall?.copyWith(
+                          color: themeData.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -99,11 +101,11 @@ class TransactionTile extends StatelessWidget {
               // Non-income/expenditure adjustments: the sign is "±" and
               // the colors are neutral so it doesn't read as shopping.
               adjustment
-                  ? '±${formatRupiah(row.transaction.nominal)}'
-                  : formatRupiahMarked(row.transaction.nominal, income: income),
-              style: tema.textTheme.bodyLarge?.copyWith(
+                  ? '±${formatRupiah(row.transaction.amount)}'
+                  : formatRupiahMarked(row.transaction.amount, income: income),
+              style: themeData.textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.w600,
-                color: warna,
+                color: color,
               ),
             ),
           ],

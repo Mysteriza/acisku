@@ -28,7 +28,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        catatWidgetAction(intent)
+        recordWidgetAction(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -36,7 +36,7 @@ class MainActivity : FlutterFragmentActivity() {
         // The new intent must be an activity intent, so that it reads
         // The plugin's `initiallyLaunchedFromHomeWidget` still sees it.
         setIntent(intent)
-        catatWidgetAction(intent)
+        recordWidgetAction(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -48,10 +48,10 @@ class MainActivity : FlutterFragmentActivity() {
             when (call.method) {
                 "status" -> result.success(
                     mapOf(
-                        "notifikasi" to NotificationManagerCompat
+                        "notifications" to NotificationManagerCompat
                             .from(this)
                             .areNotificationsEnabled(),
-                        "mikrofon" to (
+                        "microphone" to (
                             ContextCompat.checkSelfPermission(
                                 this,
                                 Manifest.permission.RECORD_AUDIO,
@@ -59,15 +59,15 @@ class MainActivity : FlutterFragmentActivity() {
                         ),
                         // Notification access has no permission dialog; user
                         // provide it on the System settings screen.
-                        "aksesNotifikasi" to isNotificationAccessGranted(),
+                        "notificationAccess" to isNotificationAccessGranted(),
                     ),
                 )
-                "bukaAksesNotifikasi" -> {
+                "openNotificationAccess" -> {
                     result.success(openNotificationAccess())
                 }
                 // Opens the HP Voice input settings screen, where the language is
                 // voice recognition is set up and the language pack is downloaded.
-                "bukaPengaturanSuara" -> {
+                "openVoiceInputSettings" -> {
                     result.success(openVoiceInputSettings())
                 }
                 else -> result.notImplemented()
@@ -147,17 +147,17 @@ class MainActivity : FlutterFragmentActivity() {
      * opens one form. The URI must carry the nonce belonging to this installation:
      * This activity is exported, so other applications can run it with
      * Custom URI when the URI is considered a command. */
-    private fun catatWidgetAction(intent: Intent?) {
+    private fun recordWidgetAction(intent: Intent?) {
         val data = intent?.data ?: return
         if (!WidgetAction.isValid(this, data)) return
         val action = when (data.host) {
             "add" -> ACTION_ADD
             // Listing offer notification from BankNotificationService.
-            "catat-bank" -> ACTION_RECORD_BANK
+            "record-bank" -> ACTION_RECORD_BANK
             else -> return
         }
         val editor = HomeWidgetPlugin.getData(this).edit().putString(ACTION_KEY, action)
-        val candidate = if (action == ACTION_RECORD_BANK) data.getQueryParameter("k") else null
+        val candidate = if (action == ACTION_RECORD_BANK) data.getQueryParameter("id") else null
         if (candidate.isNullOrEmpty()) {
             // Don't let the old ID stick to your next action.
             editor.remove(ACTION_CANDIDATE_KEY)
@@ -170,13 +170,13 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     companion object {
-        const val PERMISSION_CHANNEL = "acisku/izin"
+        const val PERMISSION_CHANNEL = "acisku/permission"
 
         /** The same key Dart reads via `HomeWidget.getWidgetData`. */
-        const val ACTION_KEY = "w_aksi"
-        const val ACTION_CANDIDATE_KEY = "w_aksi_kandidat"
-        const val ACTION_ADD = "tambah"
-        const val ACTION_RECORD_BANK = "catatBank"
+        const val ACTION_KEY = "w_action"
+        const val ACTION_CANDIDATE_KEY = "w_action_candidate"
+        const val ACTION_ADD = "add"
+        const val ACTION_RECORD_BANK = "record_bank"
 
         /** Settings application package that can be opened from Acisku. */
         private val SETTINGS_PACKAGES = listOf(

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Acisku hanya bicara lewat HTTPS: server cadangan dan layanan AI
-  dan layanan AI. Trafik tanpa enkripsi ditolak di tingkat platform, bukan hanya
-  di kode Dart, sehingga salah konfigurasi URL tidak diam-diam mengirim token
-  lewat jalur terbuka.
+  Acisku only talks over HTTPS: backup server and AI services.
+  Unencrypted traffic is rejected at the platform level, not just in
+  Dart code, so a misconfigured URL cannot silently send tokens
+  over an open channel.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">

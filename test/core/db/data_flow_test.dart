@@ -19,39 +19,39 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<String> categoryFirst(String tipe) async {
+  Future<String> categoryFirst(String type) async {
     final row = await (db.select(
       db.categories,
-    )..where((t) => t.tipe.equals(tipe))).get();
+    )..where((t) => t.type.equals(type))).get();
     return row.first.id;
   }
 
   test('transaksi mengubah saldo dompet dan ringkasan hari', () async {
     final walletId = await wallet.save(
-      nama: 'Tunai',
-      tipe: WalletType.cash,
-      saldoAwal: 500000,
-      ikon: 'wallet',
-      warna: 0xFF1E6B4E,
+      name: 'Tunai',
+      type: WalletType.cash,
+      initialBalance: 500000,
+      icon: 'wallet',
+      color: 0xFF1E6B4E,
     );
     final categoryOutflow = await categoryFirst(TransactionType.expense);
     final categoryInflow = await categoryFirst(TransactionType.income);
     final now = DateTime.now();
 
     await transaction.save(
-      tipe: TransactionType.expense,
-      nominal: 125000,
+      type: TransactionType.expense,
+      amount: 125000,
       walletId: walletId,
       categoryId: categoryOutflow,
-      catatan: 'makan siang',
-      terjadiPada: now,
+      note: 'makan siang',
+      occurredAt: now,
     );
     await transaction.save(
-      tipe: TransactionType.income,
-      nominal: 50000,
+      type: TransactionType.income,
+      amount: 50000,
       walletId: walletId,
       categoryId: categoryInflow,
-      terjadiPada: now,
+      occurredAt: now,
     );
 
     final balance = await db.watchBalanceAll().first;
@@ -64,74 +64,74 @@ void main() {
 
   test('saldo awal saja sudah tercatat sebagai saldo dompet', () async {
     await wallet.save(
-      nama: 'Tabungan',
-      tipe: WalletType.bank,
-      saldoAwal: 750000,
-      ikon: 'savings',
-      warna: 0xFF2A8462,
+      name: 'Tabungan',
+      type: WalletType.bank,
+      initialBalance: 750000,
+      icon: 'savings',
+      color: 0xFF2A8462,
     );
 
     final balance = await db.watchBalanceAll().first;
     expect(balance.single.balance, 750000);
-    expect(balance.single.nama, 'Tabungan');
+    expect(balance.single.name, 'Tabungan');
   });
 
-  test('pencarian menemukan transaksi lewat catatan', () async {
+  test('pencarian menemukan transaksi lewat note', () async {
     final walletId = await wallet.save(
-      nama: 'Tunai',
-      tipe: WalletType.cash,
-      saldoAwal: 100000,
-      ikon: 'wallet',
-      warna: 0xFF1E6B4E,
+      name: 'Tunai',
+      type: WalletType.cash,
+      initialBalance: 100000,
+      icon: 'wallet',
+      color: 0xFF1E6B4E,
     );
     final category = await categoryFirst(TransactionType.expense);
 
     await transaction.save(
-      tipe: TransactionType.expense,
-      nominal: 20000,
+      type: TransactionType.expense,
+      amount: 20000,
       walletId: walletId,
       categoryId: category,
-      catatan: 'kopi pagi',
-      terjadiPada: DateTime.now(),
+      note: 'kopi pagi',
+      occurredAt: DateTime.now(),
     );
     await transaction.save(
-      tipe: TransactionType.expense,
-      nominal: 30000,
+      type: TransactionType.expense,
+      amount: 30000,
       walletId: walletId,
       categoryId: category,
-      catatan: 'bensin',
-      terjadiPada: DateTime.now(),
+      note: 'bensin',
+      occurredAt: DateTime.now(),
     );
 
-    final results = await transaction.search(kata: 'kopi').first;
+    final results = await transaction.search(word: 'kopi').first;
     expect(results.length, 1);
-    expect(results.single.transaction.catatan, 'kopi pagi');
+    expect(results.single.transaction.note, 'kopi pagi');
   });
 
-  test('filter rentang nominal menyaring hasil pencarian', () async {
+  test('filter rentang amount menyaring hasil pencarian', () async {
     final walletId = await wallet.save(
-      nama: 'Tunai',
-      tipe: WalletType.cash,
-      saldoAwal: 1000000,
-      ikon: 'wallet',
-      warna: 0xFF1E6B4E,
+      name: 'Tunai',
+      type: WalletType.cash,
+      initialBalance: 1000000,
+      icon: 'wallet',
+      color: 0xFF1E6B4E,
     );
     final category = await categoryFirst(TransactionType.expense);
 
-    for (final nominal in [15000, 150000, 1500000]) {
+    for (final amount in [15000, 150000, 1500000]) {
       await transaction.save(
-        tipe: TransactionType.expense,
-        nominal: nominal,
+        type: TransactionType.expense,
+        amount: amount,
         walletId: walletId,
         categoryId: category,
-        terjadiPada: DateTime.now(),
+        occurredAt: DateTime.now(),
       );
     }
 
     final results = await transaction
-        .search(minNominal: 100000, maxNominal: 200000)
+        .search(minAmount: 100000, maxAmount: 200000)
         .first;
     expect(results.length, 1);
-    expect(results.single.transaction.nominal, 150000);
+    expect(results.single.transaction.amount, 150000);
   });
 }

@@ -17,8 +17,8 @@ abstract final class SecureKeys {
   static const String pinParam = 'pin_param_v1';
 
   static const String keyAi = 'gemini_api_key_v1';
-  static const String pinFailedSuccessively = 'pin_gagal_v1';
-  static const String pinLockedUntil = 'pin_terkunci_v1';
+  static const String pinFailedConsecutively = 'pin_failed_v1';
+  static const String pinLockedUntil = 'pin_locked_until_v1';
 }
 
 /// Manage database keys stored in Android Keystore.
@@ -33,9 +33,9 @@ class KeyManager {
     final saved = await _storage.read(key: SecureKeys.keyDatabase);
     if (saved != null && saved.length == 64) return saved;
 
-    final baru = randomHex(32);
-    await _storage.write(key: SecureKeys.keyDatabase, value: baru);
-    return baru;
+    final fresh = randomHex(32);
+    await _storage.write(key: SecureKeys.keyDatabase, value: fresh);
+    return fresh;
   }
 
   /// Accepted form `PRAGMA key`. Raw key circumvents PBKDF2 SQLCipher

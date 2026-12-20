@@ -8,9 +8,9 @@ import '../../../core/theme/metrics.dart';
 class BalanceCardData {
   const BalanceCardData({
     required this.title,
-    required this.nominal,
-    required this.warna,
-    required this.ikon,
+    required this.amount,
+    required this.color,
+    required this.icon,
     this.id,
     this.onTap,
     this.description,
@@ -26,9 +26,9 @@ class BalanceCardData {
   final VoidCallback? onTap;
 
   final String title;
-  final int nominal;
-  final Color warna;
-  final String ikon;
+  final int amount;
+  final Color color;
+  final String icon;
   final String? description;
 
   /// Two small numbers at the foot of the card. Both use the same wide slot,
@@ -82,8 +82,8 @@ class _StackBalanceState extends State<BalanceCarousel> {
   }
 
   @override
-  void didUpdateWidget(covariant BalanceCarousel lama) {
-    super.didUpdateWidget(lama);
+  void didUpdateWidget(covariant BalanceCarousel previous) {
+    super.didUpdateWidget(previous);
     // Wallets can be added, deleted, or archived while Home is open.
     final amount = widget.card.length;
     if (amount > 0 && _page >= amount) {
@@ -105,7 +105,7 @@ class _StackBalanceState extends State<BalanceCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     final amount = widget.card.length;
     if (amount == 0) return const SizedBox.shrink();
 
@@ -126,7 +126,7 @@ class _StackBalanceState extends State<BalanceCarousel> {
                 bottom: _spaceShadow,
               ),
               child: _CardFront(
-                isi: widget.card[i],
+                content: widget.card[i],
                 hidden: widget.hidden,
                 onToggleHide: widget.onToggleHide,
               ),
@@ -159,8 +159,8 @@ class _StackBalanceState extends State<BalanceCarousel> {
                           height: 6,
                           decoration: BoxDecoration(
                             color: i == _page
-                                ? tema.colorScheme.primary
-                                : tema.colorScheme.outlineVariant,
+                                ? themeData.colorScheme.primary
+                                : themeData.colorScheme.outlineVariant,
                             borderRadius: BorderRadius.circular(3),
                           ),
                         ),
@@ -179,25 +179,25 @@ class _StackBalanceState extends State<BalanceCarousel> {
 /// Front card: title, large amount, and small details at the foot of the card.
 class _CardFront extends StatelessWidget {
   const _CardFront({
-    required this.isi,
+    required this.content,
     required this.hidden,
     required this.onToggleHide,
   });
 
-  final BalanceCardData isi;
+  final BalanceCardData content;
   final bool hidden;
   final VoidCallback onToggleHide;
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final top = _colorText(isi.warna);
+    final themeData = Theme.of(context);
+    final top = _colorText(content.color);
     final dim = top.withValues(alpha: 0.74);
 
     return GestureDetector(
       // The wallet card can be tapped to change it. Button inside
       // (eyes, Transfer) still wins because it has its own gestures.
-      onTap: isi.onTap,
+      onTap: content.onTap,
       child: Container(
         padding: const EdgeInsets.fromLTRB(
           Spacing.lg,
@@ -206,7 +206,7 @@ class _CardFront extends StatelessWidget {
           Spacing.md,
         ),
         decoration: BoxDecoration(
-          color: isi.warna,
+          color: content.color,
           borderRadius: BorderRadius.circular(Radii.sheet),
           boxShadow: [
             BoxShadow(
@@ -235,15 +235,17 @@ class _CardFront extends StatelessWidget {
                         color: top.withValues(alpha: 0.16),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(iconFrom(isi.ikon), size: 15, color: top),
+                      child: Icon(iconFrom(content.icon), size: 15, color: top),
                     ),
                     const SizedBox(width: Spacing.sm),
                     Expanded(
                       child: Text(
-                        isi.title,
+                        content.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: tema.textTheme.titleSmall?.copyWith(color: top),
+                        style: themeData.textTheme.titleSmall?.copyWith(
+                          color: top,
+                        ),
                       ),
                     ),
                     IconButton(
@@ -261,13 +263,13 @@ class _CardFront extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: Spacing.xs),
-                _nominal(tema, top),
-                if (isi.description != null && !concise)
+                _amount(themeData, top),
+                if (content.description != null && !concise)
                   Text(
-                    isi.description!,
+                    content.description!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: tema.textTheme.bodySmall?.copyWith(color: dim),
+                    style: themeData.textTheme.bodySmall?.copyWith(color: dim),
                   ),
                 const Spacer(),
                 Row(
@@ -277,34 +279,35 @@ class _CardFront extends StatelessWidget {
                     Expanded(
                       child: Row(
                         children: [
-                          if (isi.detailLeft != null)
+                          if (content.detailLeft != null)
                             Flexible(
                               child: _Detail(
-                                text: isi.detailLeft!,
-                                warna: isi.highlightDetail
+                                text: content.detailLeft!,
+                                color: content.highlightDetail
                                     ? _colorDirection(
                                         top,
                                         _DirectionDetail.inflow,
                                       )
                                     : dim,
-                                highlight: isi.highlightDetail,
+                                highlight: content.highlightDetail,
                                 concise: concise,
                                 direction: _DirectionDetail.inflow,
                               ),
                             ),
-                          if (isi.detailLeft != null && isi.detailRight != null)
+                          if (content.detailLeft != null &&
+                              content.detailRight != null)
                             const SizedBox(width: Spacing.sm),
-                          if (isi.detailRight != null)
+                          if (content.detailRight != null)
                             Flexible(
                               child: _Detail(
-                                text: isi.detailRight!,
-                                warna: isi.highlightDetail
+                                text: content.detailRight!,
+                                color: content.highlightDetail
                                     ? _colorDirection(
                                         top,
                                         _DirectionDetail.outflow,
                                       )
                                     : dim,
-                                highlight: isi.highlightDetail,
+                                highlight: content.highlightDetail,
                                 concise: concise,
                                 direction: _DirectionDetail.outflow,
                               ),
@@ -312,11 +315,13 @@ class _CardFront extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (isi.onTap != null) ...[
+                    if (content.onTap != null) ...[
                       const SizedBox(width: Spacing.sm),
                       Text(
                         'Ubah',
-                        style: tema.textTheme.labelSmall?.copyWith(color: dim),
+                        style: themeData.textTheme.labelSmall?.copyWith(
+                          color: dim,
+                        ),
                       ),
                       Icon(Icons.chevron_right, size: 14, color: dim),
                     ],
@@ -338,14 +343,14 @@ class _CardFront extends StatelessWidget {
   /// the start of the animation exactly overlaps the small numbers on the card at the back — no
   /// there are two numbers that seem to be fighting for space — and the right edge of the text isn't
   /// never dropped out of the card in the middle of the trip.
-  Widget _nominal(ThemeData tema, Color top) {
-    final text = hidden ? 'Rp••••••' : formatRupiah(isi.nominal);
+  Widget _amount(ThemeData themeData, Color top) {
+    final text = hidden ? 'Rp••••••' : formatRupiah(content.amount);
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
       child: Text(
         text,
-        style: tema.textTheme.displaySmall?.copyWith(color: top),
+        style: themeData.textTheme.displaySmall?.copyWith(color: top),
       ),
     );
   }
@@ -357,14 +362,14 @@ enum _DirectionDetail { inflow, outflow }
 class _Detail extends StatelessWidget {
   const _Detail({
     required this.text,
-    required this.warna,
+    required this.color,
     this.highlight = false,
     this.concise = false,
     this.direction = _DirectionDetail.inflow,
   });
 
   final String text;
-  final Color warna;
+  final Color color;
 
   /// `true` draws a background badge instead of the usual small text.
   final bool highlight;
@@ -383,21 +388,21 @@ class _Detail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     if (!highlight) {
       return Text(
         _textVisible,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: tema.textTheme.labelSmall?.copyWith(color: warna),
+        style: themeData.textTheme.labelSmall?.copyWith(color: color),
       );
     }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Spacing.sm, vertical: 3),
       decoration: BoxDecoration(
-        color: warna.withValues(alpha: 0.18),
+        color: color.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(Radii.small),
       ),
       child: Row(
@@ -408,7 +413,7 @@ class _Detail extends StatelessWidget {
                 ? Icons.south_west
                 : Icons.north_east,
             size: 13,
-            color: warna,
+            color: color,
           ),
           const SizedBox(width: Spacing.xs),
           Flexible(
@@ -421,11 +426,11 @@ class _Detail extends StatelessWidget {
               child: Text(
                 _textVisible,
                 maxLines: 1,
-                style: tema.textTheme.labelMedium?.copyWith(
+                style: themeData.textTheme.labelMedium?.copyWith(
                   // Badge text is raised one step and bolded: numbers
                   // in/out should read as main numbers, right?
                   // additional information.
-                  color: warna,
+                  color: color,
                   fontWeight: FontWeight.w700,
                 ),
               ),

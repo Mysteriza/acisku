@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Artwork ikon kini satu kesatuan: bidang hijau membulat dengan logo di
-    tengahnya. Karena itu bidangnya dipakai sebagai lapisan latar (penuh sampai
-    108 dp), dan lapisan depan dibiarkan transparan. Mask launcher — bulat,
-    squircle, atau kotak — hanya memotong tepi artwork, sementara logo tetap di
-    dalam zona aman 72 dp sehingga tidak ikut terpotong.
+    The icon artwork is now one piece: a rounded green field with the logo in
+    its center. Because of that, the field is used as the background layer (full up to
+    108 dp), and the foreground layer is left transparent. The launcher mask — circle,
+    squircle, or square — only clips the artwork edges, while the logo stays within
+    the 72 dp safe zone so it is not clipped.
 -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@mipmap/ic_launcher_background" />

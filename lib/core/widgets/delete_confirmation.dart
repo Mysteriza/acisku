@@ -11,7 +11,7 @@ Future<bool> confirmDelete(
   BuildContext context, {
   required String title,
   required String message,
-  String kataKey = 'KONFIRMASI',
+  String keyWords = 'KONFIRMASI',
 }) async {
   final next = await showDialog<bool>(
     context: context,
@@ -45,7 +45,7 @@ Future<bool> confirmDelete(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Ketik $kataKey untuk melanjutkan. Tindakan ini tidak bisa '
+              'Ketik $keyWords untuk melanjutkan. Tindakan ini tidak bisa '
               'dibatalkan.',
             ),
             const SizedBox(height: Spacing.md),
@@ -59,7 +59,7 @@ Future<bool> confirmDelete(
           ),
           TextButton(
             onPressed: () =>
-                Navigator.pop(ctx, controller.text.trim() == kataKey),
+                Navigator.pop(ctx, controller.text.trim() == keyWords),
             child: const Text('Hapus permanen'),
           ),
         ],

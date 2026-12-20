@@ -6,8 +6,8 @@ import '../db/tables.dart';
 ///
 /// Used wallets and categories so that the color summary on the form is always
 /// same shape.
-String hexColor(int warna) {
-  final rgb = warna & 0xFFFFFF;
+String hexColor(int color) {
+  final rgb = color & 0xFFFFFF;
   return '#${rgb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
 }
 
@@ -16,10 +16,10 @@ final NumberFormat _separatorThousands = NumberFormat.decimalPattern('id_ID');
 /// Rupiah nominal without decimals.
 ///
 /// `1000000` becomes `Rp1.000.000`, `-25000` becomes `-Rp25.000`.
-String formatRupiah(int nilai, {bool withSymbol = true}) {
-  final text = _separatorThousands.format(nilai.abs());
+String formatRupiah(int value, {bool withSymbol = true}) {
+  final text = _separatorThousands.format(value.abs());
   final inti = withSymbol ? 'Rp$text' : text;
-  return nilai < 0 ? '-$inti' : inti;
+  return value < 0 ? '-$inti' : inti;
 }
 
 /// Converts free text to nominal.
@@ -33,9 +33,9 @@ int? parseRupiah(String text) {
 }
 
 /// Marked nominal for transaction list: `+Rp25.000`, `-Rp9.500`.
-String formatRupiahMarked(int nilai, {required bool income}) {
+String formatRupiahMarked(int value, {required bool income}) {
   final sign = income ? '+' : '-';
-  return '$sign${formatRupiah(nilai.abs())}';
+  return '$sign${formatRupiah(value.abs())}';
 }
 
 /// All Acisku dates use Indonesian locale. `initializeDateFormatting`
@@ -91,4 +91,4 @@ const Map<String, String> labelTypeWallet = {
 
 /// Wallet type label; Unknown values are returned as is so that the data
 /// remains unreadable for a long time.
-String labelType(String tipe) => labelTypeWallet[tipe] ?? tipe;
+String labelType(String type) => labelTypeWallet[type] ?? type;

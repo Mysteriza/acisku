@@ -76,8 +76,8 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   /// Stores tokens only when the server receives them. If rejected, old token
   /// restored again so that the existing settings are not damaged.
   Future<void> _saveToken() async {
-    final isi = _token.text.trim();
-    if (isi.isEmpty) {
+    final content = _token.text.trim();
+    if (content.isEmpty) {
       setState(() => _errorToken = 'Token belum diisi.');
       return;
     }
@@ -89,13 +89,13 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
     try {
       final service = await _service();
-      await service.saveTokenVerified(isi);
+      await service.saveTokenVerified(content);
       LogDebug.instance.info('[cadangan] token disimpan.');
       if (!mounted) return;
 
       setState(() {
         _tokenAvailable = true;
-        _tokenValue = isi;
+        _tokenValue = content;
         _editToken = false;
         _token.clear();
       });
@@ -281,7 +281,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Cadangan')),
@@ -295,12 +295,12 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                 Spacing.xxl,
               ),
               children: [
-                Text('Status cloud', style: tema.textTheme.titleMedium),
+                Text('Status cloud', style: themeData.textTheme.titleMedium),
                 const SizedBox(height: Spacing.xs),
                 _Row(
-                  ikon: Icons.cloud_done_outlined,
+                  icon: Icons.cloud_done_outlined,
                   title: 'Terakhir backup ke cloud',
-                  nilai: _last == null
+                  value: _last == null
                       ? 'Belum pernah'
                       : '${formatDateComplete(_last!)} · '
                             '${formatHour(_last!)}',
@@ -315,7 +315,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                 ],
                 SecretField(
                   label: 'Token tersimpan',
-                  nilai: _tokenValue,
+                  value: _tokenValue,
                   description: _tokenAvailable
                       ? 'Ketuk mata atau salin untuk memakai token ini di '
                             'perangkat lain. PIN diminta lebih dulu.'
@@ -327,7 +327,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                   'selama PIN aktif dan Token terpasang. Tarik Beranda ke bawah '
                   'untuk mengirim sekarang; pengiriman dilewati bila tidak ada '
                   'perubahan sejak backup terakhir.',
-                  style: tema.textTheme.bodySmall,
+                  style: themeData.textTheme.bodySmall,
                 ),
                 const SizedBox(height: Spacing.md),
                 FilledButton.tonal(
@@ -339,12 +339,12 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                 ),
                 const SizedBox(height: Spacing.xl),
 
-                Text('Token baru', style: tema.textTheme.titleMedium),
+                Text('Token baru', style: themeData.textTheme.titleMedium),
                 const SizedBox(height: Spacing.xs),
                 Text(
                   'Tempel token dari server cadangan Acisku. Token disimpan di '
                   'Android Keystore, tidak ikut ke dalam cadangan.',
-                  style: tema.textTheme.bodySmall,
+                  style: themeData.textTheme.bodySmall,
                 ),
                 if (_tokenAvailable && !_editToken) ...[
                   const SizedBox(height: Spacing.md),
@@ -419,12 +419,12 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                 ],
                 const SizedBox(height: Spacing.xl),
 
-                Text('Pemulihan', style: tema.textTheme.titleMedium),
+                Text('Pemulihan', style: themeData.textTheme.titleMedium),
                 const SizedBox(height: Spacing.xs),
                 Text(
                   'Mengganti seluruh data lokal dengan cadangan terbaru dari '
                   'server. Data yang sekarang ada di perangkat akan hilang.',
-                  style: tema.textTheme.bodySmall,
+                  style: themeData.textTheme.bodySmall,
                 ),
                 const SizedBox(height: Spacing.md),
                 OutlinedButton.icon(
@@ -442,14 +442,14 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.ikon, required this.title, required this.nilai});
-  final IconData ikon;
+  const _Row({required this.icon, required this.title, required this.value});
+  final IconData icon;
   final String title;
-  final String nilai;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
     // Titles and values are stacked, not placed on a row: values are like time
     // The complete text can be long, and if you force it, a line of the title will be cut off
     // per syllable.
@@ -458,18 +458,18 @@ class _Row extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(ikon, size: 20, color: tema.colorScheme.onSurfaceVariant),
+          Icon(icon, size: 20, color: themeData.colorScheme.onSurfaceVariant),
           const SizedBox(width: Spacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: tema.textTheme.bodyMedium),
+                Text(title, style: themeData.textTheme.bodyMedium),
                 const SizedBox(height: 2),
                 Text(
-                  nilai,
-                  style: tema.textTheme.bodyMedium?.copyWith(
-                    color: tema.colorScheme.primary,
+                  value,
+                  style: themeData.textTheme.bodyMedium?.copyWith(
+                    color: themeData.colorScheme.primary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -493,12 +493,12 @@ class _CardWarning extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Container(
       padding: const EdgeInsets.all(Spacing.md),
       decoration: BoxDecoration(
-        color: tema.colorScheme.errorContainer,
+        color: themeData.colorScheme.errorContainer,
         borderRadius: BorderRadius.circular(Radii.control),
       ),
       child: Row(
@@ -507,14 +507,14 @@ class _CardWarning extends StatelessWidget {
           Icon(
             Icons.cloud_off_outlined,
             size: 20,
-            color: tema.colorScheme.onErrorContainer,
+            color: themeData.colorScheme.onErrorContainer,
           ),
           const SizedBox(width: Spacing.sm),
           Expanded(
             child: Text(
               message,
-              style: tema.textTheme.bodySmall?.copyWith(
-                color: tema.colorScheme.onErrorContainer,
+              style: themeData.textTheme.bodySmall?.copyWith(
+                color: themeData.colorScheme.onErrorContainer,
               ),
             ),
           ),

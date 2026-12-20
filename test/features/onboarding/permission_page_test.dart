@@ -13,17 +13,17 @@ class _PermissionFake extends PermissionService {
 
   final bool resultsNotification;
   final bool resultsMicrophone;
-  final List<String> urutan = [];
+  final List<String> sortOrder = [];
 
   @override
   Future<bool> requestNotification() async {
-    urutan.add('notifikasi');
+    sortOrder.add('notifikasi');
     return resultsNotification;
   }
 
   @override
   Future<bool> requestMicrophone() async {
-    urutan.add('mikrofon');
+    sortOrder.add('mikrofon');
     return resultsMicrophone;
   }
 
@@ -66,7 +66,7 @@ void main() {
     await tester.tap(find.text('Izinkan'));
     await tester.pumpAndSettle();
 
-    expect(fake.urutan, ['notifikasi', 'mikrofon']);
+    expect(fake.sortOrder, ['notifikasi', 'mikrofon']);
     expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
   });
 
@@ -116,7 +116,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(done, isTrue);
-    expect(fake.urutan, isEmpty);
+    expect(fake.sortOrder, isEmpty);
   });
 
   testWidgets('kedua izin dijelaskan di layar', (tester) async {

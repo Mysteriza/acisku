@@ -45,7 +45,7 @@ abstract final class Motion {
   static const Duration standard = Duration(milliseconds: 220);
   static const Duration page = Duration(milliseconds: 300);
   static const Duration sheet = Duration(milliseconds: 260);
-  static const Duration angka = Duration(milliseconds: 400);
+  static const Duration number = Duration(milliseconds: 400);
   static const Duration stagger = Duration(milliseconds: 30);
 
   /// Animated item borders when the list first appears.

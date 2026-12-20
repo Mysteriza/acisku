@@ -24,49 +24,49 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> isiExample() async {
+  Future<void> sampleContent() async {
     final w1 = await wallet.save(
-      nama: 'Tunai',
-      tipe: WalletType.cash,
-      saldoAwal: 100000,
-      ikon: 'wallet',
-      warna: 1,
+      name: 'Tunai',
+      type: WalletType.cash,
+      initialBalance: 100000,
+      icon: 'wallet',
+      color: 1,
     );
     final w2 = await wallet.save(
-      nama: 'Jago',
-      tipe: WalletType.bank,
-      saldoAwal: 0,
-      ikon: 'wallet',
-      warna: 1,
+      name: 'Jago',
+      type: WalletType.bank,
+      initialBalance: 0,
+      icon: 'wallet',
+      color: 1,
     );
     final category =
         await (db.select(db.categories)
-              ..where((c) => c.tipe.equals(TransactionType.expense))
+              ..where((c) => c.type.equals(TransactionType.expense))
               ..limit(1))
             .getSingle();
 
     await transaction.save(
-      tipe: TransactionType.expense,
-      nominal: 25000,
+      type: TransactionType.expense,
+      amount: 25000,
       walletId: w1,
       categoryId: category.id,
-      terjadiPada: DateTime(2026, 3, 10),
+      occurredAt: DateTime(2026, 3, 10),
     );
     await transaction.saveTransfer(
-      dariWalletId: w1,
-      keWalletId: w2,
-      nominal: 10000,
-      terjadiPada: DateTime(2026, 3, 11),
+      fromWalletId: w1,
+      toWalletId: w2,
+      amount: 10000,
+      occurredAt: DateTime(2026, 3, 11),
     );
     await db
         .into(db.savingGoals)
         .insert(
           SavingGoalsCompanion.insert(
             id: 'g1',
-            nama: 'Liburan',
-            targetNominal: 500000,
-            dibuatPada: 1,
-            diubahPada: 1,
+            name: 'Liburan',
+            targetAmount: 500000,
+            createdAt: 1,
+            updatedAt: 1,
           ),
         );
     await db
@@ -76,16 +76,16 @@ void main() {
             id: 'c1',
             goalId: 'g1',
             walletId: Value(w1),
-            nominal: 50000,
-            terjadiPada: 1,
-            dibuatPada: 1,
-            diubahPada: 1,
+            amount: 50000,
+            occurredAt: 1,
+            createdAt: 1,
+            updatedAt: 1,
           ),
         );
   }
 
   test('reset mengosongkan seluruh tabel data', () async {
-    await isiExample();
+    await sampleContent();
     expect(await db.select(db.transactions).get(), isNotEmpty);
 
     await db.deleteEntireData();
@@ -104,7 +104,7 @@ void main() {
   });
 
   test('reset yang gagal di tengah tidak menghapus apa pun', () async {
-    await isiExample();
+    await sampleContent();
     final transactionStart = (await db.select(db.transactions).get()).length;
     final walletStart = (await db.select(db.wallets).get()).length;
 
@@ -125,19 +125,19 @@ void main() {
 
   test('transfer ke dompet yang sama ditolak repository', () async {
     final id = await wallet.save(
-      nama: 'Tunai',
-      tipe: WalletType.cash,
-      saldoAwal: 0,
-      ikon: 'wallet',
-      warna: 1,
+      name: 'Tunai',
+      type: WalletType.cash,
+      initialBalance: 0,
+      icon: 'wallet',
+      color: 1,
     );
 
     await expectLater(
       transaction.saveTransfer(
-        dariWalletId: id,
-        keWalletId: id,
-        nominal: 1000,
-        terjadiPada: DateTime(2026, 3, 10),
+        fromWalletId: id,
+        toWalletId: id,
+        amount: 1000,
+        occurredAt: DateTime(2026, 3, 10),
       ),
       throwsArgumentError,
     );
@@ -146,26 +146,26 @@ void main() {
 
   test('transfer bernominal nol ditolak repository', () async {
     final a = await wallet.save(
-      nama: 'Tunai',
-      tipe: WalletType.cash,
-      saldoAwal: 0,
-      ikon: 'wallet',
-      warna: 1,
+      name: 'Tunai',
+      type: WalletType.cash,
+      initialBalance: 0,
+      icon: 'wallet',
+      color: 1,
     );
     final b = await wallet.save(
-      nama: 'Jago',
-      tipe: WalletType.bank,
-      saldoAwal: 0,
-      ikon: 'wallet',
-      warna: 1,
+      name: 'Jago',
+      type: WalletType.bank,
+      initialBalance: 0,
+      icon: 'wallet',
+      color: 1,
     );
 
     await expectLater(
       transaction.saveTransfer(
-        dariWalletId: a,
-        keWalletId: b,
-        nominal: 0,
-        terjadiPada: DateTime(2026, 3, 10),
+        fromWalletId: a,
+        toWalletId: b,
+        amount: 0,
+        occurredAt: DateTime(2026, 3, 10),
       ),
       throwsArgumentError,
     );

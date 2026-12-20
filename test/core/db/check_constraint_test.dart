@@ -21,14 +21,14 @@ void main() {
         .insert(
           WalletsCompanion.insert(
             id: walletId,
-            nama: 'Tunai',
-            dibuatPada: 1,
-            diubahPada: 1,
+            name: 'Tunai',
+            createdAt: 1,
+            updatedAt: 1,
           ),
         );
     categoryOutflow = 'k1';
     categoryInflow = 'k2';
-    for (final (id, tipe) in [
+    for (final (id, type) in [
       (categoryOutflow, TransactionType.expense),
       (categoryInflow, TransactionType.income),
     ]) {
@@ -37,12 +37,12 @@ void main() {
           .insert(
             CategoriesCompanion.insert(
               id: id,
-              nama: 'Kategori $id',
-              tipe: tipe,
-              ikon: 'label',
-              warna: 1,
-              dibuatPada: 1,
-              diubahPada: 1,
+              name: 'Kategori $id',
+              type: type,
+              icon: 'label',
+              color: 1,
+              createdAt: 1,
+              updatedAt: 1,
             ),
           );
     }
@@ -50,19 +50,19 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<int> insert({required int nominal, required String tipe}) {
+  Future<int> insert({required int amount, required String type}) {
     return db
         .into(db.transactions)
         .insert(
           TransactionsCompanion.insert(
-            id: 'tx$nominal$tipe',
-            tipe: tipe,
-            nominal: nominal,
+            id: 'tx$amount$type',
+            type: type,
+            amount: amount,
             walletId: Value(walletId),
             categoryId: categoryOutflow,
-            terjadiPada: 1,
-            dibuatPada: 1,
-            diubahPada: 1,
+            occurredAt: 1,
+            createdAt: 1,
+            updatedAt: 1,
           ),
         );
   }
@@ -85,29 +85,29 @@ void main() {
     }
   });
 
-  test('nominal nol ditolak database', () async {
+  test('amount nol ditolak database', () async {
     await expectLater(
-      insert(nominal: 0, tipe: TransactionType.expense),
+      insert(amount: 0, type: TransactionType.expense),
       throwsA(isA<SqliteException>()),
     );
   });
 
-  test('nominal negatif ditolak database', () async {
+  test('amount negatif ditolak database', () async {
     await expectLater(
-      insert(nominal: -5000, tipe: TransactionType.expense),
+      insert(amount: -5000, type: TransactionType.expense),
       throwsA(isA<SqliteException>()),
     );
   });
 
   test('jenis transaksi asing ditolak database', () async {
     await expectLater(
-      insert(nominal: 5000, tipe: 'transfer'),
+      insert(amount: 5000, type: 'transfer'),
       throwsA(isA<SqliteException>()),
     );
   });
 
-  test('nominal positif dengan jenis yang sah diterima', () async {
-    await insert(nominal: 5000, tipe: TransactionType.expense);
+  test('amount positif dengan jenis yang sah diterima', () async {
+    await insert(amount: 5000, type: TransactionType.expense);
     expect(await db.select(db.transactions).get(), hasLength(1));
   });
 
@@ -118,12 +118,12 @@ void main() {
           .insert(
             TransfersCompanion.insert(
               id: 't1',
-              dariWalletId: walletId,
-              keWalletId: walletId,
-              nominal: 1000,
-              terjadiPada: 1,
-              dibuatPada: 1,
-              diubahPada: 1,
+              fromWalletId: walletId,
+              toWalletId: walletId,
+              amount: 1000,
+              occurredAt: 1,
+              createdAt: 1,
+              updatedAt: 1,
             ),
           ),
       throwsA(isA<SqliteException>()),
@@ -136,9 +136,9 @@ void main() {
         .insert(
           WalletsCompanion.insert(
             id: 'w2',
-            nama: 'Jago',
-            dibuatPada: 1,
-            diubahPada: 1,
+            name: 'Jago',
+            createdAt: 1,
+            updatedAt: 1,
           ),
         );
     await expectLater(
@@ -147,25 +147,25 @@ void main() {
           .insert(
             TransfersCompanion.insert(
               id: 't2',
-              dariWalletId: walletId,
-              keWalletId: 'w2',
-              nominal: 0,
-              terjadiPada: 1,
-              dibuatPada: 1,
-              diubahPada: 1,
+              fromWalletId: walletId,
+              toWalletId: 'w2',
+              amount: 0,
+              occurredAt: 1,
+              createdAt: 1,
+              updatedAt: 1,
             ),
           ),
       throwsA(isA<SqliteException>()),
     );
   });
 
-  test('mengubah nominal menjadi nol juga ditolak', () async {
-    await insert(nominal: 5000, tipe: TransactionType.expense);
+  test('mengubah amount menjadi nol juga ditolak', () async {
+    await insert(amount: 5000, type: TransactionType.expense);
     final id = (await db.select(db.transactions).getSingle()).id;
 
     await expectLater(
       (db.update(db.transactions)..where((t) => t.id.equals(id))).write(
-        const TransactionsCompanion(nominal: Value(0)),
+        const TransactionsCompanion(amount: Value(0)),
       ),
       throwsA(isA<SqliteException>()),
     );

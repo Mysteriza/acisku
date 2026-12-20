@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Widget card background.
+
+    Deliberately **without** its own corners and line: the launcher already clips
+    the widget with its own shape (OneUI uses a 24dp squircle). When the background
+    draws its own radius, the 1dp line is also clipped by the mask at the curves and
+    leaves a line only on the straight sides — exactly what looks like an "asymmetric
+    border". Colors still follow the system theme via values-night.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/widget_background_solid" />
+</shape>

@@ -9,7 +9,7 @@ import 'package:http/testing.dart';
 SourceAi _source(ProviderAi provider, {String? model}) => SourceAi(
   id: 'x',
   provider: provider,
-  label: provider.nama,
+  label: provider.name,
   model: model ?? provider.exampleModel,
 );
 
@@ -21,7 +21,7 @@ void main() {
     temperature: 0.5,
   );
 
-  test('kunci Google dikirim di header, tidak di alamat', () async {
+  test('key Google dikirim di header, tidak di alamat', () async {
     late http.Request recorded;
     final sender = SenderAi(
       client: MockClient((r) async {
@@ -44,15 +44,15 @@ void main() {
     );
 
     final text = await sender.send(
-      sumber: _source(ProviderAi.google),
-      kunci: 'kunci-rahasia',
+      source: _source(ProviderAi.google),
+      key: 'key-rahasia',
       request: request,
     );
 
     expect(text, 'siap');
-    expect(recorded.headers['x-goog-api-key'], 'kunci-rahasia');
+    expect(recorded.headers['x-goog-api-key'], 'key-rahasia');
     expect(recorded.url.query, isEmpty);
-    expect(recorded.url.toString(), isNot(contains('kunci-rahasia')));
+    expect(recorded.url.toString(), isNot(contains('key-rahasia')));
 
     final badan = jsonDecode(recorded.body) as Map<String, dynamic>;
     expect(badan['generationConfig'], {
@@ -87,13 +87,13 @@ void main() {
     );
 
     final text = await sender.send(
-      sumber: _source(ProviderAi.groq),
-      kunci: 'kunci-groq',
+      source: _source(ProviderAi.groq),
+      key: 'key-groq',
       request: request,
     );
 
     expect(text, 'siap');
-    expect(recorded.headers['Authorization'], 'Bearer kunci-groq');
+    expect(recorded.headers['Authorization'], 'Bearer key-groq');
     expect(
       recorded.url.toString(),
       'https://api.groq.com/openai/v1/chat/completions',
@@ -108,7 +108,7 @@ void main() {
   });
 
   test(
-    'kuota habis meminta jeda panjang dan sumber lain boleh dicoba',
+    'kuota habis meminta jeda panjang dan source lain boleh dicoba',
     () async {
       final sender = SenderAi(
         client: MockClient((_) async => http.Response('{}', 429)),
@@ -116,8 +116,8 @@ void main() {
 
       await expectLater(
         sender.send(
-          sumber: _source(ProviderAi.groq),
-          kunci: 'k',
+          source: _source(ProviderAi.groq),
+          key: 'k',
           request: request,
         ),
         throwsA(
@@ -139,8 +139,8 @@ void main() {
 
       await expectLater(
         sender.send(
-          sumber: _source(ProviderAi.google),
-          kunci: 'k',
+          source: _source(ProviderAi.google),
+          key: 'k',
           request: request,
         ),
         throwsA(
@@ -163,8 +163,8 @@ void main() {
 
       await expectLater(
         sender.send(
-          sumber: _source(ProviderAi.google),
-          kunci: 'k',
+          source: _source(ProviderAi.google),
+          key: 'k',
           request: request,
         ),
         throwsA(
@@ -178,7 +178,7 @@ void main() {
     },
   );
 
-  test('nama model tidak wajar ditolak tanpa menghubungi jaringan', () async {
+  test('name model tidak wajar ditolak tanpa menghubungi jaringan', () async {
     var called = 0;
     final sender = SenderAi(
       client: MockClient((_) async {
@@ -189,8 +189,8 @@ void main() {
 
     await expectLater(
       sender.send(
-        sumber: _source(ProviderAi.google, model: '../../v1/models/x'),
-        kunci: 'k',
+        source: _source(ProviderAi.google, model: '../../v1/models/x'),
+        key: 'k',
         request: request,
       ),
       throwsA(isA<ErrorSourceAi>()),

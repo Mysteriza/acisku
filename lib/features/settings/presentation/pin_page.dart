@@ -8,7 +8,7 @@ import '../../../core/providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/pin_pad.dart';
 
-enum _Mode { selecting, verifyReplace, verifyTurnitoff, pinBaru, repeat }
+enum _Mode { selecting, verifyReplace, verifyTurnitoff, newPin, repeat }
 
 /// Application PIN management: enable, change or disable.
 ///
@@ -30,7 +30,7 @@ class _PinPageState extends ConsumerState<PinPage> {
   bool _availablePin = false;
   bool _busy = false;
   String _pin = '';
-  String _pinBaru = '';
+  String _newPin = '';
   String? _error;
   int _remainingSecond = 0;
   Timer? _timer;
@@ -59,12 +59,12 @@ class _PinPageState extends ConsumerState<PinPage> {
   Future<void> _type(String digit) async {
     if (_busy || _remainingSecond > 0 || _pin.length >= _length) return;
 
-    final baru = '$_pin$digit';
+    final fresh = '$_pin$digit';
     setState(() {
-      _pin = baru;
+      _pin = fresh;
       _error = null;
     });
-    if (baru.length == _length) await _proses(baru);
+    if (fresh.length == _length) await _proses(fresh);
   }
 
   void _delete() {
@@ -79,28 +79,28 @@ class _PinPageState extends ConsumerState<PinPage> {
           pin,
           next: () async {
             setState(() {
-              _mode = _Mode.pinBaru;
+              _mode = _Mode.newPin;
               _pin = '';
             });
           },
         );
       case _Mode.verifyTurnitoff:
         await _verify(pin, next: _requestConfirmTurnitoff);
-      case _Mode.pinBaru:
+      case _Mode.newPin:
         setState(() {
-          _pinBaru = pin;
+          _newPin = pin;
           _pin = '';
           _mode = _Mode.repeat;
         });
       case _Mode.repeat:
-        if (pin != _pinBaru) {
+        if (pin != _newPin) {
           setState(() {
             _pin = '';
             _error = 'PIN tidak sama. Ulangi PIN baru.';
           });
           return;
         }
-        await _savePinBaru();
+        await _saveNewPin();
       case _Mode.selecting:
         return;
     }
@@ -154,11 +154,11 @@ class _PinPageState extends ConsumerState<PinPage> {
     });
   }
 
-  Future<void> _savePinBaru() async {
+  Future<void> _saveNewPin() async {
     setState(() => _busy = true);
 
     final hasher = ref.read(pinHasherProvider);
-    await hasher.setPin(_pinBaru);
+    await hasher.setPin(_newPin);
     await hasher.resetFailed();
     LogDebug.instance.info(
       '[keamanan] PIN ${_availablePin ? 'diperbarui' : 'diaktifkan'}.',
@@ -221,14 +221,14 @@ class _PinPageState extends ConsumerState<PinPage> {
     setState(() {
       _mode = mode;
       _pin = '';
-      _pinBaru = '';
+      _newPin = '';
       _error = null;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('PIN aplikasi')),
@@ -239,27 +239,27 @@ class _PinPageState extends ConsumerState<PinPage> {
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(Spacing.lg),
                   child: _mode == _Mode.selecting
-                      ? _option(tema)
-                      : _input(tema),
+                      ? _option(themeData)
+                      : _input(themeData),
                 ),
               ),
             ),
     );
   }
 
-  Widget _option(ThemeData tema) {
+  Widget _option(ThemeData themeData) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(
           _availablePin ? Icons.lock_outline : Icons.lock_open,
           size: 40,
-          color: tema.colorScheme.primary,
+          color: themeData.colorScheme.primary,
         ),
         const SizedBox(height: Spacing.md),
         Text(
           _availablePin ? 'PIN aktif' : 'PIN tidak aktif',
-          style: tema.textTheme.titleMedium,
+          style: themeData.textTheme.titleMedium,
         ),
         const SizedBox(height: Spacing.xs),
         Text(
@@ -267,7 +267,7 @@ class _PinPageState extends ConsumerState<PinPage> {
               ? 'Acisku meminta PIN saat dibuka atau setelah ditinggalkan.'
               : 'Acisku terbuka tanpa kunci. Catatan tetap terenkripsi.',
           textAlign: TextAlign.center,
-          style: tema.textTheme.bodySmall,
+          style: themeData.textTheme.bodySmall,
         ),
         const SizedBox(height: Spacing.xl),
         if (_availablePin) ...[
@@ -283,13 +283,13 @@ class _PinPageState extends ConsumerState<PinPage> {
             onPressed: () => _startEdit(_Mode.verifyTurnitoff),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(Spacing.targetTouch),
-              foregroundColor: tema.colorScheme.error,
+              foregroundColor: themeData.colorScheme.error,
             ),
             child: const Text('Matikan PIN'),
           ),
         ] else
           FilledButton(
-            onPressed: () => _startEdit(_Mode.pinBaru),
+            onPressed: () => _startEdit(_Mode.newPin),
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(Spacing.targetTouch),
             ),
@@ -301,16 +301,16 @@ class _PinPageState extends ConsumerState<PinPage> {
           'bisa dipulihkan bila lupa. Kalau itu terjadi, pasang ulang Acisku '
           'lalu pulihkan dari backup cloud.',
           textAlign: TextAlign.center,
-          style: tema.textTheme.bodySmall,
+          style: themeData.textTheme.bodySmall,
         ),
       ],
     );
   }
 
-  Widget _input(ThemeData tema) {
+  Widget _input(ThemeData themeData) {
     final title = switch (_mode) {
       _Mode.verifyReplace || _Mode.verifyTurnitoff => 'Masukkan PIN saat ini',
-      _Mode.pinBaru => _availablePin ? 'PIN baru' : 'Buat PIN',
+      _Mode.newPin => _availablePin ? 'PIN baru' : 'Buat PIN',
       _Mode.repeat => 'Ulangi PIN baru',
       _Mode.selecting => '',
     };
@@ -319,7 +319,7 @@ class _PinPageState extends ConsumerState<PinPage> {
       _Mode.verifyTurnitoff =>
         'Untuk memastikan yang mematikan PIN memang '
             'pemilik perangkat ini.',
-      _Mode.pinBaru => 'Enam angka. Hindari tanggal lahir atau angka berulang.',
+      _Mode.newPin => 'Enam angka. Hindari tanggal lahir atau angka berulang.',
       _Mode.repeat =>
         'Ketik sekali lagi untuk memastikan tidak ada salah ketik.',
       _Mode.selecting => '',
@@ -328,12 +328,12 @@ class _PinPageState extends ConsumerState<PinPage> {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text(title, style: tema.textTheme.headlineSmall),
+        Text(title, style: themeData.textTheme.headlineSmall),
         const SizedBox(height: Spacing.xs),
         Text(
           description,
           textAlign: TextAlign.center,
-          style: tema.textTheme.bodySmall,
+          style: themeData.textTheme.bodySmall,
         ),
         const SizedBox(height: Spacing.xl),
         PinPad(

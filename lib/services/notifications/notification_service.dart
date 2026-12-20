@@ -9,7 +9,7 @@ import '../../core/format/format.dart';
 import '../../core/settings/reminder.dart';
 
 /// One wallet balance for summary notification body.
-typedef BalanceSummary = ({String nama, int balance});
+typedef BalanceSummary = ({String name, int balance});
 
 /// Summary text: one line per wallet, then the total.
 String balanceSummaryText(List<BalanceSummary> balance) {
@@ -18,7 +18,7 @@ String balanceSummaryText(List<BalanceSummary> balance) {
     return 'Belum ada dompet. Total: ${formatRupiah(total)}';
   }
   return [
-    for (final row in balance) '${row.nama}: ${formatRupiah(row.balance)}',
+    for (final row in balance) '${row.name}: ${formatRupiah(row.balance)}',
     'Total: ${formatRupiah(total)}',
   ].join('\n');
 }
@@ -34,14 +34,14 @@ class NotificationService {
   /// completely before drawing up a new schedule.
   static const int _idStart = 1001;
   static const int _idEnd = 1100;
-  static const String _kanal = 'acisku_pengingat';
+  static const String _channel = 'acisku_pengingat';
 
   /// Fixed ID for nightly balance summary; outside the reminder range.
   static const int idSummaryNight = 900;
-  static const String _kanalSummary = 'acisku_ringkasan';
+  static const String _summaryChannel = 'acisku_ringkasan';
 
   /// Reminder notification payload: tapping it opens the notes form.
-  static const String actionAdd = 'tambah';
+  static const String actionAdd = 'add';
 
   /// The knock that comes when the application is already running.
   static final StreamController<String> _knock =
@@ -66,7 +66,7 @@ class NotificationService {
       payload == actionAdd ? actionAdd : null;
 
   bool _ready = false;
-  bool _zonaReady = false;
+  bool _timezoneReady = false;
 
   /// Setting up the plugin and reading the tap that opens the app.
   ///
@@ -105,16 +105,16 @@ class NotificationService {
 
   /// Time zone data is only needed when creating a schedule, not during the application
   /// opened — loading it early delays the first screen for no benefit.
-  Future<void> _prepareZona() async {
-    if (_zonaReady) return;
+  Future<void> _prepareTimezone() async {
+    if (_timezoneReady) return;
 
     tzdata.initializeTimeZones();
     // The time zone is taken from the device. `timezone` documentation states
     // the package can't read the device's own zone and suggest
     // `flutter_timezone`; setting "Asia/Jakarta" makes the reminder sound
     // at the wrong time once the user is in another zone.
-    tz.setLocalLocation(tz.getLocation(await _nameZonaDevice()));
-    _zonaReady = true;
+    tz.setLocalLocation(tz.getLocation(await _deviceTimezoneName()));
+    _timezoneReady = true;
   }
 
   /// Device time zone name, e.g. `Asia/Jakarta`.
@@ -122,17 +122,17 @@ class NotificationService {
   /// If the platform does not respond, the schedule uses the current device offset
   /// instead — not a fixed zone — so that the reminder clock keeps track
   /// users, not factories.
-  Future<String> _nameZonaDevice() async {
+  Future<String> _deviceTimezoneName() async {
     try {
-      final zona = await FlutterTimezone.getLocalTimezone();
-      if (zona.identifier.isNotEmpty) return zona.identifier;
+      final timezone = await FlutterTimezone.getLocalTimezone();
+      if (timezone.identifier.isNotEmpty) return timezone.identifier;
     } on Object {
       // Left: the backup below still produces the correct schedule.
     }
 
     final offset = DateTime.now().timeZoneOffset;
-    for (final nama in tz.timeZoneDatabase.locations.keys) {
-      if (tz.getLocation(nama).currentTimeZone.offset == offset) return nama;
+    for (final name in tz.timeZoneDatabase.locations.keys) {
+      if (tz.getLocation(name).currentTimeZone.offset == offset) return name;
     }
     return 'UTC';
   }
@@ -181,7 +181,7 @@ class NotificationService {
   /// then each active reminder is scheduled daily at its own hour.
   Future<void> scheduleitList(List<Reminder> list) async {
     await prepare();
-    await _prepareZona();
+    await _prepareTimezone();
     for (var id = _idStart; id <= _idEnd; id++) {
       await _plugin.cancel(id: id);
     }
@@ -225,7 +225,7 @@ class NotificationService {
         scheduledDate: schedule,
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
-            _kanal,
+            _channel,
             'Pengingat harian',
             channelDescription: 'Pengingat mencatat transaksi',
             importance: Importance.defaultImportance,
@@ -252,7 +252,7 @@ class NotificationService {
     required List<BalanceSummary> balance,
   }) async {
     await prepare();
-    await _prepareZona();
+    await _prepareTimezone();
     await _plugin.cancel(id: idSummaryNight);
 
     final now = tz.TZDateTime.now(tz.local);
@@ -284,7 +284,7 @@ class NotificationService {
       scheduledDate: schedule,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          _kanalSummary,
+          _summaryChannel,
           'Ringkasan saldo malam',
           channelDescription: 'Sisa saldo tiap dompet dan totalnya',
           importance: Importance.defaultImportance,

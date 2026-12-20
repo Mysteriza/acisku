@@ -33,12 +33,12 @@ class _DebugLogPageState extends State<DebugLogPage> {
     // Writes are queued; wait one turn for the last row to follow
     // read.
     await Future<void>.delayed(const Duration(milliseconds: 120));
-    final isi = await _log.read();
+    final content = await _log.read();
     final location = await _log.location();
     if (!mounted) return;
 
     setState(() {
-      _row = isi
+      _row = content
           .split('\n')
           .where((b) => b.trim().isNotEmpty)
           .toList()
@@ -74,7 +74,7 @@ class _DebugLogPageState extends State<DebugLogPage> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final themeData = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -97,11 +97,11 @@ class _DebugLogPageState extends State<DebugLogPage> {
           ),
         ],
       ),
-      body: _log.active ? _isi(tema) : _disabled(tema),
+      body: _log.active ? _content(themeData) : _disabled(themeData),
     );
   }
 
-  Widget _disabled(ThemeData tema) {
+  Widget _disabled(ThemeData themeData) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(Spacing.lg),
@@ -109,13 +109,13 @@ class _DebugLogPageState extends State<DebugLogPage> {
           'Mode debugging sedang mati, jadi tidak ada yang dicatat. '
           'Nyalakan di Pengaturan → Lanjutan.',
           textAlign: TextAlign.center,
-          style: tema.textTheme.bodyMedium,
+          style: themeData.textTheme.bodyMedium,
         ),
       ),
     );
   }
 
-  Widget _isi(ThemeData tema) {
+  Widget _content(ThemeData themeData) {
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -127,7 +127,7 @@ class _DebugLogPageState extends State<DebugLogPage> {
               ? Center(
                   child: Text(
                     'Belum ada catatan.',
-                    style: tema.textTheme.bodyMedium,
+                    style: themeData.textTheme.bodyMedium,
                   ),
                 )
               : ListView.builder(
@@ -140,7 +140,7 @@ class _DebugLogPageState extends State<DebugLogPage> {
                     padding: const EdgeInsets.only(bottom: 4),
                     child: SelectableText(
                       _row[i],
-                      style: tema.textTheme.bodySmall?.copyWith(
+                      style: themeData.textTheme.bodySmall?.copyWith(
                         fontFamily: 'monospace',
                         height: 1.35,
                       ),
@@ -156,11 +156,11 @@ class _DebugLogPageState extends State<DebugLogPage> {
             Spacing.md,
             Spacing.md,
           ),
-          color: tema.colorScheme.surfaceContainerHighest,
+          color: themeData.colorScheme.surfaceContainerHighest,
           child: SelectableText(
             _location,
-            style: tema.textTheme.bodySmall?.copyWith(
-              color: tema.colorScheme.onSurfaceVariant,
+            style: themeData.textTheme.bodySmall?.copyWith(
+              color: themeData.colorScheme.onSurfaceVariant,
             ),
           ),
         ),

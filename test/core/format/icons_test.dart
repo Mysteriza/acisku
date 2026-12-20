@@ -8,27 +8,27 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   const backup = Icons.category_outlined;
 
-  test('ikon kategori dan dompet semuanya terpetakan', () {
-    for (final nama in iconAvailable) {
+  test('icon kategori dan dompet semuanya terpetakan', () {
+    for (final name in iconAvailable) {
       expect(
-        iconFrom(nama),
+        iconFrom(name),
         isNot(backup),
-        reason: 'ikon tidak dikenal: $nama',
+        reason: 'icon tidak dikenal: $name',
       );
     }
   });
 
-  test('ikon target tabungan semuanya terpetakan', () {
-    for (final nama in iconTargetSavings) {
+  test('icon target tabungan semuanya terpetakan', () {
+    for (final name in iconTargetSavings) {
       expect(
-        iconFrom(nama),
+        iconFrom(name),
         isNot(backup),
-        reason: 'ikon tidak dikenal: $nama',
+        reason: 'icon tidak dikenal: $name',
       );
     }
   });
 
-  test('pilihan ikon target cukup banyak dan unik', () {
+  test('pilihan icon target cukup banyak dan unik', () {
     expect(iconTargetSavings.length, greaterThanOrEqualTo(40));
     expect(iconTargetSavings.toSet(), hasLength(iconTargetSavings.length));
   });

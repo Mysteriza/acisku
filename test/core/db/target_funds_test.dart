@@ -21,19 +21,19 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<String> walletBaru() => wallet.save(
-    nama: 'Tunai',
-    tipe: WalletType.cash,
-    saldoAwal: 1000000,
-    ikon: 'wallet',
-    warna: 0xFF1E6B4E,
+  Future<String> newWallet() => wallet.save(
+    name: 'Tunai',
+    type: WalletType.cash,
+    initialBalance: 1000000,
+    icon: 'wallet',
+    color: 0xFF1E6B4E,
   );
 
-  Future<String> targetBaru({int nominal = 500000}) => target.save(
-    nama: 'Liburan',
-    targetNominal: nominal,
-    ikon: 'flight',
-    warna: 0xFF1E6B4E,
+  Future<String> newTarget({int amount = 500000}) => target.save(
+    name: 'Liburan',
+    targetAmount: amount,
+    icon: 'flight',
+    color: 0xFF1E6B4E,
   );
 
   Future<int> collected(String goalId) async {
@@ -42,35 +42,35 @@ void main() {
   }
 
   test('dana tanpa dompet menambah progres tanpa mengubah saldo', () async {
-    final walletId = await walletBaru();
-    final goalId = await targetBaru();
-    final saldoAwal = await db.balanceWallet(walletId);
+    final walletId = await newWallet();
+    final goalId = await newTarget();
+    final initialBalance = await db.balanceWallet(walletId);
 
-    await target.addFund(goalId: goalId, nominal: 150000);
+    await target.addFund(goalId: goalId, amount: 150000);
 
     expect(await collected(goalId), 150000);
     expect(
       await db.balanceWallet(walletId),
-      saldoAwal,
+      initialBalance,
       reason: 'tanpa dompet berarti tidak ada saldo yang dipotong',
     );
   });
 
   test('dana dari dompet memotong saldo dompet', () async {
-    final walletId = await walletBaru();
-    final goalId = await targetBaru();
-    final saldoAwal = await db.balanceWallet(walletId);
+    final walletId = await newWallet();
+    final goalId = await newTarget();
+    final initialBalance = await db.balanceWallet(walletId);
 
-    await target.addFund(goalId: goalId, walletId: walletId, nominal: 200000);
+    await target.addFund(goalId: goalId, walletId: walletId, amount: 200000);
 
     expect(await collected(goalId), 200000);
-    expect(await db.balanceWallet(walletId), saldoAwal - 200000);
+    expect(await db.balanceWallet(walletId), initialBalance - 200000);
   });
 
   test('dana awal saat membuat target langsung tercatat', () async {
-    final goalId = await targetBaru();
+    final goalId = await newTarget();
 
-    await target.addFund(goalId: goalId, nominal: 50000);
+    await target.addFund(goalId: goalId, amount: 50000);
 
     expect(await collected(goalId), 50000);
     final contribution = await db.select(db.savingContributions).get();
@@ -78,10 +78,10 @@ void main() {
   });
 
   test('dana target ikut dihitung ke Total Saldo seperti dompet', () async {
-    final walletId = await walletBaru();
-    final goalId = await targetBaru();
+    final walletId = await newWallet();
+    final goalId = await newTarget();
 
-    await target.addFund(goalId: goalId, walletId: walletId, nominal: 200000);
+    await target.addFund(goalId: goalId, walletId: walletId, amount: 200000);
 
     final progress = await target.watchProgress().first;
     final components = composeComponentsBalance(
@@ -89,7 +89,7 @@ void main() {
       progress,
     );
 
-    expect(progress.single.nama, 'Liburan');
+    expect(progress.single.name, 'Liburan');
     expect(progress.single.collected, 200000);
     expect(await db.balanceWallet(walletId), 800000);
     expect(totalComponentsBalance(components), 1000000);
@@ -108,18 +108,18 @@ void main() {
   });
 
   test('tarik, setel, dan hapus target menjaga Total Saldo', () async {
-    final walletId = await walletBaru();
-    final goalId = await targetBaru();
+    final walletId = await newWallet();
+    final goalId = await newTarget();
 
-    await target.addFund(goalId: goalId, walletId: walletId, nominal: 300000);
+    await target.addFund(goalId: goalId, walletId: walletId, amount: 300000);
     await target.withdrawFund(
       goalId: goalId,
       walletId: walletId,
-      nominal: 100000,
+      amount: 100000,
     );
     expect(await db.balanceWallet(walletId), 800000);
 
-    await target.adjustBalance(goalId: goalId, balanceBaru: 350000);
+    await target.adjustBalance(goalId: goalId, newBalance: 350000);
     var components = composeComponentsBalance(
       await db.watchBalanceAll().first,
       await target.watchProgress().first,
@@ -135,12 +135,12 @@ void main() {
     expect(totalComponentsBalance(components), 1000000);
   });
 
-  test('progres dirujuk lewat id target, bukan nominal', () async {
-    // Two targets with the same nominal value still have their own progress.
-    final a = await targetBaru(nominal: 300000);
-    final b = await targetBaru(nominal: 300000);
+  test('progres dirujuk lewat id target, bukan amount', () async {
+    // Two targets with the same amount value still have their own progress.
+    final a = await newTarget(amount: 300000);
+    final b = await newTarget(amount: 300000);
 
-    await target.addFund(goalId: a, nominal: 75000);
+    await target.addFund(goalId: a, amount: 75000);
 
     expect(await collected(a), 75000);
     expect(await collected(b), 0);

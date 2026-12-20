@@ -10,97 +10,97 @@ void main() {
   const pause = Duration(milliseconds: 40);
   const wait = Duration(milliseconds: 90);
 
-  test('nilai pertama diteruskan seketika', () async {
-    final sumber = StreamController<int>();
+  test('value pertama diteruskan seketika', () async {
+    final source = StreamController<int>();
     final received = <int>[];
     final subscription = postponeChange(
-      sumber.stream,
+      source.stream,
       pause,
     ).listen(received.add);
 
-    sumber.add(1);
+    source.add(1);
     await Future<void>.delayed(const Duration(milliseconds: 5));
     expect(received, [1], reason: 'layar tidak boleh menunggu jeda');
 
-    await sumber.close();
+    await source.close();
     await subscription.cancel();
   });
 
-  test('rentetan perubahan hanya menghasilkan nilai terakhir', () async {
-    final sumber = StreamController<int>();
+  test('rentetan perubahan hanya menghasilkan value terakhir', () async {
+    final source = StreamController<int>();
     final received = <int>[];
     final subscription = postponeChange(
-      sumber.stream,
+      source.stream,
       pause,
     ).listen(received.add);
 
-    sumber.add(1);
+    source.add(1);
     await Future<void>.delayed(const Duration(milliseconds: 5));
     for (var i = 2; i <= 5; i++) {
-      sumber.add(i);
+      source.add(i);
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
     expect(received, [1], reason: 'belum ada yang boleh lolos saat beruntun');
 
     await Future<void>.delayed(wait);
-    expect(received, [1, 5], reason: 'hanya nilai terakhir yang diteruskan');
+    expect(received, [1, 5], reason: 'hanya value terakhir yang diteruskan');
 
-    await sumber.close();
+    await source.close();
     await subscription.cancel();
   });
 
   test('perubahan terpisah jauh tetap diteruskan semua', () async {
-    final sumber = StreamController<int>();
+    final source = StreamController<int>();
     final received = <int>[];
     final subscription = postponeChange(
-      sumber.stream,
+      source.stream,
       pause,
     ).listen(received.add);
 
-    sumber.add(1);
+    source.add(1);
     await Future<void>.delayed(wait);
-    sumber.add(2);
+    source.add(2);
     await Future<void>.delayed(wait);
 
     expect(received, [1, 2]);
 
-    await sumber.close();
+    await source.close();
     await subscription.cancel();
   });
 
-  test('segeraPertama dimatikan menunda nilai pertama juga', () async {
-    final sumber = StreamController<int>();
+  test('segeraPertama dimatikan menunda value pertama juga', () async {
+    final source = StreamController<int>();
     final received = <int>[];
     final subscription = postponeChange(
-      sumber.stream,
+      source.stream,
       pause,
       immediateFirst: false,
     ).listen(received.add);
 
-    sumber.add(1);
+    source.add(1);
     await Future<void>.delayed(const Duration(milliseconds: 5));
     expect(received, isEmpty);
 
     await Future<void>.delayed(wait);
     expect(received, [1]);
 
-    await sumber.close();
+    await source.close();
     await subscription.cancel();
   });
 
-  test('nilai tertunda tetap dikirim saat sumber ditutup', () async {
-    final sumber = StreamController<int>();
+  test('value tertunda tetap dikirim saat source ditutup', () async {
+    final source = StreamController<int>();
     final received = <int>[];
     final done = Completer<void>();
     final subscription = postponeChange(
-      sumber.stream,
+      source.stream,
       pause,
     ).listen(received.add, onDone: done.complete);
 
-    sumber.add(1);
+    source.add(1);
     await Future<void>.delayed(const Duration(milliseconds: 5));
-    sumber.add(2);
-    await sumber.close();
+    source.add(2);
+    await source.close();
     await done.future;
 
     expect(received, [1, 2], reason: 'keadaan akhir tidak boleh hilang');
@@ -108,23 +108,23 @@ void main() {
     await subscription.cancel();
   });
 
-  test('galat sumber diteruskan tanpa menghentikan penundaan', () async {
-    final sumber = StreamController<int>();
+  test('galat source diteruskan tanpa menghentikan penundaan', () async {
+    final source = StreamController<int>();
     final error = <Object>[];
     final received = <int>[];
     final subscription = postponeChange(
-      sumber.stream,
+      source.stream,
       pause,
     ).listen(received.add, onError: error.add);
 
-    sumber.addError(StateError('gagal'));
-    sumber.add(1);
+    source.addError(StateError('gagal'));
+    source.add(1);
     await Future<void>.delayed(wait);
 
     expect(error, hasLength(1));
     expect(received, [1]);
 
-    await sumber.close();
+    await source.close();
     await subscription.cancel();
   });
 }

@@ -18,12 +18,14 @@ import 'backup_remote.dart';
 /// Version 2: added `settings` (non-secret application preference).
 /// Version 3: transactions may come from savings (`goal_id`), and
 ///          `wallet_id` may be empty.
-/// Backups of older versions can still be restored: missing parts are skipped.
-const int versionSchemaBackup = 3;
+/// Version 4: English database schema, enum values, meta keys, and JSON keys.
+/// Backups from versions before 4 are deliberately not restored: the user
+/// creates a new backup to replace the old one on the server.
+const int versionSchemaBackup = 4;
 
 /// Table key that determines the fingerprint of the backup contents. The order remains that way
 /// fingerprints can always be compared.
-const List<String> _keyIsi = [
+const List<String> _fingerprintKeys = [
   'transactions',
   'wallets',
   'categories',
@@ -37,15 +39,15 @@ const List<String> _keyIsi = [
 ///
 /// Deliberately left out: backup tokens and API keys (both on Android
 /// Keystore, never entered payload), as well as device accounting such as
-/// `onboarding_selesai`, `izin_diminta`, last backup time, and fingerprint
+/// `onboarding_done`, `permission_requested`, last backup time, and fingerprint
 /// reserve. Restoring the book will make the new device count
 /// onboarding is complete, even though the PIN has not been created.
 ///
-/// `baca_bank_aktif` and `debug_aktif` are stored in the database even on the Android side
+/// `read_bank_active` and `debug_active` are stored in the database even on the Android side
 /// read it from other storage; the value is copied back after
 /// recovery so the user doesn't have to turn the switch on again.
 const Set<String> keySettingsBackedUp = {
-  MetaKey.tema,
+  MetaKey.theme,
   MetaKey.autoLockSecond,
   MetaKey.biometricActive,
   MetaKey.balanceHidden,
@@ -91,7 +93,7 @@ class ResultsBackup {
 class PreviewRecovery {
   const PreviewRecovery({
     required this.backup,
-    required this.isi,
+    required this.content,
     required this.amountTransaction,
     required this.amountWallet,
     required this.amountCategory,
@@ -102,7 +104,7 @@ class PreviewRecovery {
   final BackupInfo backup;
 
   /// The decrypted payload is ready to be applied.
-  final Map<String, dynamic> isi;
+  final Map<String, dynamic> content;
 
   final int amountTransaction;
   final int amountWallet;
@@ -168,15 +170,15 @@ class BackupService {
   /// If rejected, the old token is restored again to the correct settings
   /// the road is not damaged by misplacement.
   Future<void> saveTokenVerified(String token) async {
-    final lama = await _remote.tokenSaved();
+    final previous = await _remote.tokenSaved();
     await _remote.saveToken(token);
     try {
       await _ujiToken();
     } on Object {
-      if (lama == null || lama.isEmpty) {
+      if (previous == null || previous.isEmpty) {
         await _remote.deleteToken();
       } else {
-        await _remote.saveToken(lama);
+        await _remote.saveToken(previous);
       }
       rethrow;
     }
@@ -210,7 +212,7 @@ class BackupService {
 
       return {
         'schemaVersion': versionSchemaBackup,
-        'dibuat_pada': DateTime.now().toIso8601String(),
+        'created_at': DateTime.now().toIso8601String(),
         'transactions': [for (final t in transaction) _transaction(t)],
         'wallets': [for (final d in wallet) _wallet(d)],
         'categories': [for (final k in category) _category(k)],
@@ -225,9 +227,9 @@ class BackupService {
   /// Decent app preferences transfer to other devices.
   Future<Map<String, String>> _settingsNotSecret() async {
     final results = <String, String>{};
-    for (final kunci in keySettingsBackedUp) {
-      final nilai = await _db.readMeta(kunci);
-      if (nilai != null) results[kunci] = nilai;
+    for (final key in keySettingsBackedUp) {
+      final value = await _db.readMeta(key);
+      if (value != null) results[key] = value;
     }
     return results;
   }
@@ -241,10 +243,10 @@ class BackupService {
   ///
   /// Throws [RemoteBackupFailure] if token has not been set, server rejected,
   /// or network failure; Local data is never touched in this path.
-  Future<ResultsBackup> backup({required BackupKey kunci}) async {
-    final isi = await payload();
-    final fingerprint = await _fingerprint(isi);
-    final amount = (isi['transactions']! as List).length;
+  Future<ResultsBackup> backup({required BackupKey key}) async {
+    final content = await payload();
+    final fingerprint = await _fingerprint(content);
+    final amount = (content['transactions']! as List).length;
     final last = await _settings.backupLast();
 
     // The database is empty and there has never been a backup: nothing whatsoever
@@ -266,7 +268,7 @@ class BackupService {
     }
 
     try {
-      await _remote.send(await wrapBackup(isi, kunci));
+      await _remote.send(await wrapBackup(content, key));
     } on RemoteBackupFailure catch (e) {
       // Only failures that will not self-recover are recorded. Network
       // off will recover when the user switches signal, and save it only
@@ -290,10 +292,10 @@ class BackupService {
 
   /// Stable content fingerprint: only the table content, no content creation timestamp.
   Future<String> _fingerprint(Map<String, Object?> payload) async {
-    final bahan = jsonEncode({
-      for (final kunci in _keyIsi) kunci: payload[kunci],
+    final material = jsonEncode({
+      for (final key in _fingerprintKeys) key: payload[key],
     });
-    final hash = await Sha256().hash(utf8.encode(bahan));
+    final hash = await Sha256().hash(utf8.encode(material));
     return hash.bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
 
@@ -318,9 +320,9 @@ class BackupService {
   Future<ResultsRecovery> restoreBackup(
     BackupInfo backup, {
     String? pin,
-    ({List<int> hash, List<int> salt})? bahan,
+    ({List<int> hash, List<int> salt})? material,
   }) async {
-    final preview = await openPreview(backup, pin: pin, bahan: bahan);
+    final preview = await openPreview(backup, pin: pin, material: material);
     return applyPreview(preview);
   }
 
@@ -330,19 +332,19 @@ class BackupService {
   Future<PreviewRecovery> openPreview(
     BackupInfo backup, {
     String? pin,
-    ({List<int> hash, List<int> salt})? bahan,
+    ({List<int> hash, List<int> salt})? material,
   }) async {
     final raw = await _remote.fetch(backup.id);
-    final isi = await _openWhenEncrypted(raw, pin, bahan: bahan);
+    final content = await _openWhenEncrypted(raw, pin, material: material);
 
-    int amount(String kunci) {
-      final row = isi[kunci];
+    int amount(String key) {
+      final row = content[key];
       return row is List ? row.length : 0;
     }
 
     return PreviewRecovery(
       backup: backup,
-      isi: isi,
+      content: content,
       amountTransaction: amount('transactions'),
       amountWallet: amount('wallets'),
       amountCategory: amount('categories'),
@@ -353,7 +355,7 @@ class BackupService {
 
   /// Replaces the contents of the database with the preview that has been opened.
   Future<ResultsRecovery> applyPreview(PreviewRecovery preview) async {
-    final amount = await restore(preview.isi);
+    final amount = await restore(preview.content);
 
     // The local data is now the same as the backup on the server, so it's local
     // equalized: pull Home after recovery does not resend that data
@@ -373,13 +375,15 @@ class BackupService {
   /// used when the backup is created — in that case the restore runs itself.
   Future<bool> necessaryPin(
     BackupInfo backup, {
-    ({List<int> hash, List<int> salt})? bahan,
+    ({List<int> hash, List<int> salt})? material,
   }) async {
     final raw = await _remote.fetch(backup.id);
     _makesureEncrypted(raw);
 
     final pinSalt = pinSaltEnvelope(raw);
-    if (bahan != null && pinSalt != null && _sama(bahan.salt, pinSalt)) {
+    if (material != null &&
+        pinSalt != null &&
+        _sameBytes(material.salt, pinSalt)) {
       return false;
     }
     return true;
@@ -390,10 +394,10 @@ class BackupService {
   /// The message states why, not just "failed": the owner needs to know that
   /// the file is not trustworthy, not that the application is corrupt.
   void _makesureEncrypted(Map<String, dynamic> raw) {
-    if (backupEncrypted(raw)) return;
+    if (backupEncrypted(raw) && raw['version'] == versionEnvelope) return;
     throw const RemoteBackupFailure(
-      'Cadangan ini tidak terenkripsi, jadi tidak bisa dipercaya dan tidak '
-      'dipulihkan. Buat cadangan baru dari aplikasi versi ini.',
+      'Cadangan dari versi lama tidak didukung atau tidak terenkripsi. '
+      'Buat cadangan baru dari aplikasi versi ini untuk menimpa cadangan lama.',
     );
   }
 
@@ -410,20 +414,22 @@ class BackupService {
   Future<Map<String, dynamic>> _openWhenEncrypted(
     Map<String, dynamic> raw,
     String? pin, {
-    ({List<int> hash, List<int> salt})? bahan,
+    ({List<int> hash, List<int> salt})? material,
   }) async {
     _makesureEncrypted(raw);
 
     final pinSalt = pinSaltEnvelope(raw);
-    if (bahan != null && pinSalt != null && _sama(bahan.salt, pinSalt)) {
+    if (material != null &&
+        pinSalt != null &&
+        _sameBytes(material.salt, pinSalt)) {
       // The backup salt is in the envelope, so the key is derived with that salt.
-      final kunci = await BackupKey.fromHashPin(
-        bahan.hash,
+      final key = await BackupKey.fromHashPin(
+        material.hash,
         salt: saltEnvelope(raw),
-        pinSalt: bahan.salt,
+        pinSalt: material.salt,
       );
-      final isi = await openBackupWithKey(raw, kunci.kunci);
-      if (isi != null) return isi;
+      final content = await openBackupWithKey(raw, key.key);
+      if (content != null) return content;
       // Device keys do not match (e.g. PIN has been changed): go to PIN.
     }
 
@@ -434,12 +440,12 @@ class BackupService {
       );
     }
 
-    final isi = await openBackup(raw, pin.trim());
-    if (isi == null) throw const PinBackupWrongFailure();
-    return isi;
+    final content = await openBackup(raw, pin.trim());
+    if (content == null) throw const PinBackupWrongFailure();
+    return content;
   }
 
-  bool _sama(List<int> a, List<int> b) {
+  bool _sameBytes(List<int> a, List<int> b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
       if (a[i] != b[i]) return false;
@@ -452,12 +458,12 @@ class BackupService {
   /// The backup envelope is AES-GCM authenticated, so this is not a defense
   /// against intruders: what is guarded is a **damaged** backup — files from
   /// incorrect old version, or truncated payload. Without this check,
-  /// zero/negative nominal and foreign transaction types enter directly into the money table.
+  /// zero/negative amount and foreign transaction types enter directly into the money table.
   ///
   /// For complete backup, each transaction must also designate a wallet and
   /// saved categories. Without it recovery fails in the middle with
   /// general message, even though the reasons can be stated.
-  void _validationIsi({
+  void _validateContent({
     required List<Map<String, dynamic>> transaction,
     required List<Map<String, dynamic>> wallet,
     required List<Map<String, dynamic>> category,
@@ -470,8 +476,8 @@ class BackupService {
       'diubah.',
     );
 
-    bool sahNominal(Object? nilai, {bool okNol = false}) =>
-        nilai is int && (okNol ? nilai >= 0 : nilai > 0);
+    bool isValidAmount(Object? value, {bool okNol = false}) =>
+        value is int && (okNol ? value >= 0 : value > 0);
 
     final idWallet = {
       for (final d in wallet)
@@ -479,8 +485,8 @@ class BackupService {
     };
     final typeCategory = <String, String>{
       for (final k in category)
-        if (k['id'] is String && k['tipe'] is String)
-          k['id'] as String: k['tipe'] as String,
+        if (k['id'] is String && k['type'] is String)
+          k['id'] as String: k['type'] as String,
     };
     // Savings target that is saved, to check the source of funds in the form of
     // savings. Older version backups don't have `goal_id` at all.
@@ -493,7 +499,7 @@ class BackupService {
       if (d['id'] is! String || (d['id'] as String).isEmpty) {
         throw broken('dompet tanpa id.');
       }
-      if (d['saldo_awal'] is! int) {
+      if (d['initial_balance'] is! int) {
         throw broken('saldo awal dompet bukan angka.');
       }
     }
@@ -502,8 +508,8 @@ class BackupService {
       if (k['id'] is! String || (k['id'] as String).isEmpty) {
         throw broken('kategori tanpa id.');
       }
-      final tipe = k['tipe'];
-      if (tipe != TransactionType.income && tipe != TransactionType.expense) {
+      final type = k['type'];
+      if (type != TransactionType.income && type != TransactionType.expense) {
         throw broken('jenis kategori tidak dikenal.');
       }
     }
@@ -512,11 +518,11 @@ class BackupService {
       if (t['id'] is! String || (t['id'] as String).isEmpty) {
         throw broken('transaksi tanpa id.');
       }
-      if (!sahNominal(t['nominal'])) {
+      if (!isValidAmount(t['amount'])) {
         throw broken('nominal transaksi harus lebih besar dari nol.');
       }
-      final tipe = t['tipe'];
-      if (tipe != TransactionType.income && tipe != TransactionType.expense) {
+      final type = t['type'];
+      if (type != TransactionType.income && type != TransactionType.expense) {
         throw broken('jenis transaksi tidak dikenal.');
       }
       if (complete) {
@@ -537,7 +543,7 @@ class BackupService {
         if (availableSavings && !idTarget.contains(goalId)) {
           throw broken('transaksi menunjuk tabungan yang tidak ada.');
         }
-        if (tipe == TransactionType.income && !availableWallet) {
+        if (type == TransactionType.income && !availableWallet) {
           // Income must go into the wallet; adding to savings funds is
           // deposit, and the row is in the contribution table.
           throw broken('pemasukan harus bersumber dari dompet.');
@@ -545,18 +551,18 @@ class BackupService {
         if (categoryId is! String || !typeCategory.containsKey(categoryId)) {
           throw broken('transaksi menunjuk kategori yang tidak ada.');
         }
-        if (typeCategory[categoryId] != tipe) {
+        if (typeCategory[categoryId] != type) {
           throw broken('jenis kategori tidak cocok dengan jenis transaksi.');
         }
       }
     }
 
     for (final t in transfer) {
-      if (!sahNominal(t['nominal'])) {
+      if (!isValidAmount(t['amount'])) {
         throw broken('nominal transfer harus lebih besar dari nol.');
       }
-      final from = t['dari_wallet_id'];
-      final to = t['ke_wallet_id'];
+      final from = t['from_wallet_id'];
+      final to = t['to_wallet_id'];
       if (from is! String || to is! String) {
         throw broken('transfer tanpa dompet asal atau tujuan.');
       }
@@ -569,7 +575,7 @@ class BackupService {
     }
 
     for (final t in target) {
-      if (!sahNominal(t['target_nominal'])) {
+      if (!isValidAmount(t['target_amount'])) {
         throw broken('target tabungan harus lebih besar dari nol.');
       }
     }
@@ -581,7 +587,13 @@ class BackupService {
   /// `transactions`, only that table is replaced and other data is left.
   Future<int> restore(Map<String, dynamic> data) async {
     final version = data['schemaVersion'];
-    if (version is num && version.toInt() > versionSchemaBackup) {
+    if (version is! num || version.toInt() < versionSchemaBackup) {
+      throw const RemoteBackupFailure(
+        'Cadangan dari versi lama tidak didukung. Buat cadangan baru '
+        'dari aplikasi versi ini untuk menimpa cadangan lama.',
+      );
+    }
+    if (version.toInt() > versionSchemaBackup) {
       throw const RemoteBackupFailure(
         'Cadangan dibuat aplikasi versi lebih baru. Perbarui Acisku dulu.',
       );
@@ -604,7 +616,7 @@ class BackupService {
     // Checked before a single row is deleted. Corrupted backups are a no-no
     // bringing impossible money figures into the database; denial here
     // keeps local data intact and the message states why.
-    _validationIsi(
+    _validateContent(
       transaction: transaction,
       wallet: wallet,
       category: category,
@@ -614,7 +626,7 @@ class BackupService {
     );
 
     try {
-      await _replaceIsi(
+      await _replaceContent(
         complete: complete,
         wallet: wallet,
         category: category,
@@ -646,7 +658,7 @@ class BackupService {
   }
 
   /// Exchange the contents of an entire table in one database transaction.
-  Future<void> _replaceIsi({
+  Future<void> _replaceContent({
     required bool complete,
     required List<Map<String, dynamic>> wallet,
     required List<Map<String, dynamic>> category,
@@ -675,16 +687,16 @@ class BackupService {
             .insert(
               WalletsCompanion.insert(
                 id: d['id'] as String,
-                nama: d['nama'] as String,
-                tipe: Value(d['tipe'] as String),
-                saldoAwal: Value(d['saldo_awal'] as int),
-                ikon: Value(d['ikon'] as String),
-                warna: Value(d['warna'] as int),
-                urutan: Value(d['urutan'] as int),
-                diarsipkan: Value(d['diarsipkan'] == true),
-                dibuatPada: d['dibuat_pada'] as int,
-                diubahPada: d['diubah_pada'] as int,
-                dihapusPada: Value(d['dihapus_pada'] as int?),
+                name: d['name'] as String,
+                type: Value(d['type'] as String),
+                initialBalance: Value(d['initial_balance'] as int),
+                icon: Value(d['icon'] as String),
+                color: Value(d['color'] as int),
+                sortOrder: Value(d['sort_order'] as int),
+                archived: Value(d['archived'] == true),
+                createdAt: d['created_at'] as int,
+                updatedAt: d['updated_at'] as int,
+                deletedAt: Value(d['deleted_at'] as int?),
               ),
             );
       }
@@ -695,15 +707,15 @@ class BackupService {
             .insert(
               CategoriesCompanion.insert(
                 id: k['id'] as String,
-                nama: k['nama'] as String,
-                tipe: k['tipe'] as String,
-                ikon: k['ikon'] as String,
-                warna: k['warna'] as int,
-                urutan: Value(k['urutan'] as int),
-                bawaan: Value(k['bawaan'] == true),
-                dibuatPada: k['dibuat_pada'] as int,
-                diubahPada: k['diubah_pada'] as int,
-                dihapusPada: Value(k['dihapus_pada'] as int?),
+                name: k['name'] as String,
+                type: k['type'] as String,
+                icon: k['icon'] as String,
+                color: k['color'] as int,
+                sortOrder: Value(k['sort_order'] as int),
+                defaultValue: Value(k['default_value'] == true),
+                createdAt: k['created_at'] as int,
+                updatedAt: k['updated_at'] as int,
+                deletedAt: Value(k['deleted_at'] as int?),
               ),
             );
       }
@@ -718,15 +730,15 @@ class BackupService {
             .insert(
               SavingGoalsCompanion.insert(
                 id: g['id'] as String,
-                nama: g['nama'] as String,
-                targetNominal: g['target_nominal'] as int,
-                tenggat: Value(g['tenggat'] as int?),
-                ikon: Value(g['ikon'] as String),
-                warna: Value(g['warna'] as int),
-                tercapaiPada: Value(g['tercapai_pada'] as int?),
-                dibuatPada: g['dibuat_pada'] as int,
-                diubahPada: g['diubah_pada'] as int,
-                dihapusPada: Value(g['dihapus_pada'] as int?),
+                name: g['name'] as String,
+                targetAmount: g['target_amount'] as int,
+                deadline: Value(g['deadline'] as int?),
+                icon: Value(g['icon'] as String),
+                color: Value(g['color'] as int),
+                achievedAt: Value(g['achieved_at'] as int?),
+                createdAt: g['created_at'] as int,
+                updatedAt: g['updated_at'] as int,
+                deletedAt: Value(g['deleted_at'] as int?),
               ),
             );
       }
@@ -737,17 +749,17 @@ class BackupService {
             .insert(
               TransactionsCompanion.insert(
                 id: t['id'] as String,
-                tipe: t['tipe'] as String,
-                nominal: t['nominal'] as int,
+                type: t['type'] as String,
+                amount: t['amount'] as int,
                 walletId: Value(t['wallet_id'] as String?),
                 goalId: Value(t['goal_id'] as String?),
                 categoryId: t['category_id'] as String,
-                catatan: Value(t['catatan'] as String?),
-                terjadiPada: t['terjadi_pada'] as int,
-                sumber: Value(t['sumber'] as String),
-                dibuatPada: t['dibuat_pada'] as int,
-                diubahPada: t['diubah_pada'] as int,
-                dihapusPada: Value(t['dihapus_pada'] as int?),
+                note: Value(t['note'] as String?),
+                occurredAt: t['occurred_at'] as int,
+                source: Value(t['source'] as String),
+                createdAt: t['created_at'] as int,
+                updatedAt: t['updated_at'] as int,
+                deletedAt: Value(t['deleted_at'] as int?),
               ),
             );
       }
@@ -758,14 +770,14 @@ class BackupService {
             .insert(
               TransfersCompanion.insert(
                 id: t['id'] as String,
-                dariWalletId: t['dari_wallet_id'] as String,
-                keWalletId: t['ke_wallet_id'] as String,
-                nominal: t['nominal'] as int,
-                catatan: Value(t['catatan'] as String?),
-                terjadiPada: t['terjadi_pada'] as int,
-                dibuatPada: t['dibuat_pada'] as int,
-                diubahPada: t['diubah_pada'] as int,
-                dihapusPada: Value(t['dihapus_pada'] as int?),
+                fromWalletId: t['from_wallet_id'] as String,
+                toWalletId: t['to_wallet_id'] as String,
+                amount: t['amount'] as int,
+                note: Value(t['note'] as String?),
+                occurredAt: t['occurred_at'] as int,
+                createdAt: t['created_at'] as int,
+                updatedAt: t['updated_at'] as int,
+                deletedAt: Value(t['deleted_at'] as int?),
               ),
             );
       }
@@ -778,12 +790,12 @@ class BackupService {
                 id: k['id'] as String,
                 goalId: k['goal_id'] as String,
                 walletId: Value(k['wallet_id'] as String?),
-                nominal: k['nominal'] as int,
-                catatan: Value(k['catatan'] as String?),
-                terjadiPada: k['terjadi_pada'] as int,
-                dibuatPada: k['dibuat_pada'] as int,
-                diubahPada: k['diubah_pada'] as int,
-                dihapusPada: Value(k['dihapus_pada'] as int?),
+                amount: k['amount'] as int,
+                note: Value(k['note'] as String?),
+                occurredAt: k['occurred_at'] as int,
+                createdAt: k['created_at'] as int,
+                updatedAt: k['updated_at'] as int,
+                deletedAt: Value(k['deleted_at'] as int?),
               ),
             );
       }
@@ -798,23 +810,23 @@ class BackupService {
   }
 
   /// Reading the backup `settings` section, only the key should be restored.
-  Map<String, String> _settingsFromBackup(Object? nilai) {
-    if (nilai is! Map) return const {};
+  Map<String, String> _settingsFromBackup(Object? value) {
+    if (value is! Map) return const {};
     final results = <String, String>{};
-    for (final entry in nilai.entries) {
-      final kunci = entry.key;
-      final isi = entry.value;
-      if (kunci is! String || !keySettingsBackedUp.contains(kunci)) {
+    for (final entry in value.entries) {
+      final key = entry.key;
+      final content = entry.value;
+      if (key is! String || !keySettingsBackedUp.contains(key)) {
         continue;
       }
-      if (isi is String) results[kunci] = isi;
+      if (content is String) results[key] = content;
     }
     return results;
   }
 
-  List<Map<String, dynamic>> _list(Object? nilai) {
-    if (nilai is! List) return const [];
-    return nilai
+  List<Map<String, dynamic>> _list(Object? value) {
+    if (value is! List) return const [];
+    return value
         .whereType<Map>()
         .map((m) => m.cast<String, dynamic>())
         .toList();
@@ -822,80 +834,80 @@ class BackupService {
 
   Map<String, dynamic> _wallet(Wallet d) => {
     'id': d.id,
-    'nama': d.nama,
-    'tipe': d.tipe,
-    'saldo_awal': d.saldoAwal,
-    'ikon': d.ikon,
-    'warna': d.warna,
-    'urutan': d.urutan,
-    'diarsipkan': d.diarsipkan,
-    'dibuat_pada': d.dibuatPada,
-    'diubah_pada': d.diubahPada,
-    'dihapus_pada': d.dihapusPada,
+    'name': d.name,
+    'type': d.type,
+    'initial_balance': d.initialBalance,
+    'icon': d.icon,
+    'color': d.color,
+    'sort_order': d.sortOrder,
+    'archived': d.archived,
+    'created_at': d.createdAt,
+    'updated_at': d.updatedAt,
+    'deleted_at': d.deletedAt,
   };
 
   Map<String, dynamic> _category(Category k) => {
     'id': k.id,
-    'nama': k.nama,
-    'tipe': k.tipe,
-    'ikon': k.ikon,
-    'warna': k.warna,
-    'urutan': k.urutan,
-    'bawaan': k.bawaan,
-    'dibuat_pada': k.dibuatPada,
-    'diubah_pada': k.diubahPada,
-    'dihapus_pada': k.dihapusPada,
+    'name': k.name,
+    'type': k.type,
+    'icon': k.icon,
+    'color': k.color,
+    'sort_order': k.sortOrder,
+    'default_value': k.defaultValue,
+    'created_at': k.createdAt,
+    'updated_at': k.updatedAt,
+    'deleted_at': k.deletedAt,
   };
 
   Map<String, dynamic> _transaction(Transaction t) => {
     'id': t.id,
-    'tipe': t.tipe,
-    'nominal': t.nominal,
+    'type': t.type,
+    'amount': t.amount,
     'wallet_id': t.walletId,
     'goal_id': t.goalId,
     'category_id': t.categoryId,
-    'catatan': t.catatan,
-    'terjadi_pada': t.terjadiPada,
-    'sumber': t.sumber,
-    'dibuat_pada': t.dibuatPada,
-    'diubah_pada': t.diubahPada,
-    'dihapus_pada': t.dihapusPada,
+    'note': t.note,
+    'occurred_at': t.occurredAt,
+    'source': t.source,
+    'created_at': t.createdAt,
+    'updated_at': t.updatedAt,
+    'deleted_at': t.deletedAt,
   };
 
   Map<String, dynamic> _transfer(Transfer t) => {
     'id': t.id,
-    'dari_wallet_id': t.dariWalletId,
-    'ke_wallet_id': t.keWalletId,
-    'nominal': t.nominal,
-    'catatan': t.catatan,
-    'terjadi_pada': t.terjadiPada,
-    'dibuat_pada': t.dibuatPada,
-    'diubah_pada': t.diubahPada,
-    'dihapus_pada': t.dihapusPada,
+    'from_wallet_id': t.fromWalletId,
+    'to_wallet_id': t.toWalletId,
+    'amount': t.amount,
+    'note': t.note,
+    'occurred_at': t.occurredAt,
+    'created_at': t.createdAt,
+    'updated_at': t.updatedAt,
+    'deleted_at': t.deletedAt,
   };
 
   Map<String, dynamic> _target(SavingsGoal t) => {
     'id': t.id,
-    'nama': t.nama,
-    'target_nominal': t.targetNominal,
-    'tenggat': t.tenggat,
-    'ikon': t.ikon,
-    'warna': t.warna,
-    'tercapai_pada': t.tercapaiPada,
-    'dibuat_pada': t.dibuatPada,
-    'diubah_pada': t.diubahPada,
-    'dihapus_pada': t.dihapusPada,
+    'name': t.name,
+    'target_amount': t.targetAmount,
+    'deadline': t.deadline,
+    'icon': t.icon,
+    'color': t.color,
+    'achieved_at': t.achievedAt,
+    'created_at': t.createdAt,
+    'updated_at': t.updatedAt,
+    'deleted_at': t.deletedAt,
   };
 
   Map<String, dynamic> _contribution(SavingsContribution k) => {
     'id': k.id,
     'goal_id': k.goalId,
     'wallet_id': k.walletId,
-    'nominal': k.nominal,
-    'catatan': k.catatan,
-    'terjadi_pada': k.terjadiPada,
-    'dibuat_pada': k.dibuatPada,
-    'diubah_pada': k.diubahPada,
-    'dihapus_pada': k.dihapusPada,
+    'amount': k.amount,
+    'note': k.note,
+    'occurred_at': k.occurredAt,
+    'created_at': k.createdAt,
+    'updated_at': k.updatedAt,
+    'deleted_at': k.deletedAt,
   };
 }

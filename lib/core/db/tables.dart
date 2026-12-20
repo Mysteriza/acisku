@@ -3,42 +3,42 @@ import 'package:drift/drift.dart';
 /// Enum values are stored as text so they can be read immediately
 /// debug the database, and so that migration does not depend on ordinal order.
 abstract final class WalletType {
-  static const cash = 'tunai';
+  static const cash = 'cash';
   static const bank = 'bank';
   static const ewallet = 'ewallet';
-  static const other = 'lainnya';
+  static const other = 'other';
 
   static const all = {cash, bank, ewallet, other};
 }
 
 abstract final class TransactionType {
-  static const income = 'pemasukan';
-  static const expense = 'pengeluaran';
+  static const income = 'income';
+  static const expense = 'expense';
 }
 
 abstract final class TransactionSource {
   static const manual = 'manual';
-  static const sound = 'suara';
+  static const sound = 'voice';
 
   /// Difference set wallet balance. This line remains as a trace, however
   /// not cash flow: reports, daily summaries and Assistant context
-  /// ignore it via this `sumber`.
-  static const adjustment = 'penyesuaian';
+  /// ignore it via this `source`.
+  static const adjustment = 'adjustment';
 }
 
 @DataClassName('Wallet')
 class Wallets extends Table {
   TextColumn get id => text()();
-  TextColumn get nama => text().withLength(min: 1, max: 40)();
-  TextColumn get tipe => text().withDefault(const Constant(WalletType.cash))();
-  IntColumn get saldoAwal => integer().withDefault(const Constant(0))();
-  TextColumn get ikon => text().withDefault(const Constant('wallet'))();
-  IntColumn get warna => integer().withDefault(const Constant(0xFF1E6B4E))();
-  IntColumn get urutan => integer().withDefault(const Constant(0))();
-  BoolColumn get diarsipkan => boolean().withDefault(const Constant(false))();
-  IntColumn get dibuatPada => integer()();
-  IntColumn get diubahPada => integer()();
-  IntColumn get dihapusPada => integer().nullable()();
+  TextColumn get name => text().withLength(min: 1, max: 40)();
+  TextColumn get type => text().withDefault(const Constant(WalletType.cash))();
+  IntColumn get initialBalance => integer().withDefault(const Constant(0))();
+  TextColumn get icon => text().withDefault(const Constant('wallet'))();
+  IntColumn get color => integer().withDefault(const Constant(0xFF1E6B4E))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  BoolColumn get archived => boolean().withDefault(const Constant(false))();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+  IntColumn get deletedAt => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -47,15 +47,15 @@ class Wallets extends Table {
 @DataClassName('Category')
 class Categories extends Table {
   TextColumn get id => text()();
-  TextColumn get nama => text().withLength(min: 1, max: 40)();
-  TextColumn get tipe => text()();
-  TextColumn get ikon => text()();
-  IntColumn get warna => integer()();
-  IntColumn get urutan => integer().withDefault(const Constant(0))();
-  BoolColumn get bawaan => boolean().withDefault(const Constant(false))();
-  IntColumn get dibuatPada => integer()();
-  IntColumn get diubahPada => integer()();
-  IntColumn get dihapusPada => integer().nullable()();
+  TextColumn get name => text().withLength(min: 1, max: 40)();
+  TextColumn get type => text()();
+  TextColumn get icon => text()();
+  IntColumn get color => integer()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  BoolColumn get defaultValue => boolean().withDefault(const Constant(false))();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+  IntColumn get deletedAt => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -64,8 +64,8 @@ class Categories extends Table {
 @DataClassName('Transaction')
 class Transactions extends Table {
   TextColumn get id => text()();
-  TextColumn get tipe => text()();
-  IntColumn get nominal => integer()();
+  TextColumn get type => text()();
+  IntColumn get amount => integer()();
 
   /// Source of wallet funds. Empty if expenses are paid from savings.
   ///
@@ -80,13 +80,13 @@ class Transactions extends Table {
   TextColumn get goalId => text().nullable().references(SavingGoals, #id)();
 
   TextColumn get categoryId => text().references(Categories, #id)();
-  TextColumn get catatan => text().withLength(min: 0, max: 200).nullable()();
-  IntColumn get terjadiPada => integer()();
-  TextColumn get sumber =>
+  TextColumn get note => text().withLength(min: 0, max: 200).nullable()();
+  IntColumn get occurredAt => integer()();
+  TextColumn get source =>
       text().withDefault(const Constant(TransactionSource.manual))();
-  IntColumn get dibuatPada => integer()();
-  IntColumn get diubahPada => integer()();
-  IntColumn get dihapusPada => integer().nullable()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+  IntColumn get deletedAt => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -106,11 +106,11 @@ class Transactions extends Table {
   /// to savings is a deposit, and the path is already on the target page.
   @override
   List<String> get customConstraints => const [
-    'CHECK (nominal > 0)',
-    "CHECK (tipe IN ('pemasukan', 'pengeluaran'))",
+    'CHECK (amount > 0)',
+    "CHECK (type IN ('income', 'expense'))",
     'CHECK ((wallet_id IS NOT NULL AND goal_id IS NULL) OR '
         '(wallet_id IS NULL AND goal_id IS NOT NULL))',
-    "CHECK (tipe <> 'pemasukan' OR wallet_id IS NOT NULL)",
+    "CHECK (type <> 'income' OR wallet_id IS NOT NULL)",
   ];
 }
 
@@ -120,17 +120,17 @@ class Transfers extends Table {
 
   /// Reference names are differentiated so that drift does not result in two relations
   /// the same name to the table `wallets`.
-  @ReferenceName('transferKeluar')
-  TextColumn get dariWalletId => text().references(Wallets, #id)();
+  @ReferenceName('outgoingTransfers')
+  TextColumn get fromWalletId => text().references(Wallets, #id)();
 
-  @ReferenceName('transferMasuk')
-  TextColumn get keWalletId => text().references(Wallets, #id)();
-  IntColumn get nominal => integer()();
-  TextColumn get catatan => text().withLength(min: 0, max: 200).nullable()();
-  IntColumn get terjadiPada => integer()();
-  IntColumn get dibuatPada => integer()();
-  IntColumn get diubahPada => integer()();
-  IntColumn get dihapusPada => integer().nullable()();
+  @ReferenceName('incomingTransfers')
+  TextColumn get toWalletId => text().references(Wallets, #id)();
+  IntColumn get amount => integer()();
+  TextColumn get note => text().withLength(min: 0, max: 200).nullable()();
+  IntColumn get occurredAt => integer()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+  IntColumn get deletedAt => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -141,23 +141,23 @@ class Transfers extends Table {
   /// enter it.
   @override
   List<String> get customConstraints => const [
-    'CHECK (nominal > 0)',
-    'CHECK (dari_wallet_id <> ke_wallet_id)',
+    'CHECK (amount > 0)',
+    'CHECK (from_wallet_id <> to_wallet_id)',
   ];
 }
 
 @DataClassName('SavingsGoal')
 class SavingGoals extends Table {
   TextColumn get id => text()();
-  TextColumn get nama => text().withLength(min: 1, max: 60)();
-  IntColumn get targetNominal => integer()();
-  IntColumn get tenggat => integer().nullable()();
-  TextColumn get ikon => text().withDefault(const Constant('savings'))();
-  IntColumn get warna => integer().withDefault(const Constant(0xFF1E6B4E))();
-  IntColumn get tercapaiPada => integer().nullable()();
-  IntColumn get dibuatPada => integer()();
-  IntColumn get diubahPada => integer()();
-  IntColumn get dihapusPada => integer().nullable()();
+  TextColumn get name => text().withLength(min: 1, max: 60)();
+  IntColumn get targetAmount => integer()();
+  IntColumn get deadline => integer().nullable()();
+  TextColumn get icon => text().withDefault(const Constant('savings'))();
+  IntColumn get color => integer().withDefault(const Constant(0xFF1E6B4E))();
+  IntColumn get achievedAt => integer().nullable()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+  IntColumn get deletedAt => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -171,12 +171,12 @@ class SavingContributions extends Table {
   /// Empty means funds were added without deducting any wallet balance,
   /// for example, recording the money that has been collected before the target is set.
   TextColumn get walletId => text().nullable().references(Wallets, #id)();
-  IntColumn get nominal => integer()();
-  TextColumn get catatan => text().withLength(min: 0, max: 200).nullable()();
-  IntColumn get terjadiPada => integer()();
-  IntColumn get dibuatPada => integer()();
-  IntColumn get diubahPada => integer()();
-  IntColumn get dihapusPada => integer().nullable()();
+  IntColumn get amount => integer()();
+  TextColumn get note => text().withLength(min: 0, max: 200).nullable()();
+  IntColumn get occurredAt => integer()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+  IntColumn get deletedAt => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -185,9 +185,9 @@ class SavingContributions extends Table {
 /// Non-secret preferences. Secrets never enter this table.
 @DataClassName('MetaRow')
 class AppMeta extends Table {
-  TextColumn get kunci => text()();
-  TextColumn get nilai => text()();
+  TextColumn get key => text()();
+  TextColumn get value => text()();
 
   @override
-  Set<Column<Object>> get primaryKey => {kunci};
+  Set<Column<Object>> get primaryKey => {key};
 }

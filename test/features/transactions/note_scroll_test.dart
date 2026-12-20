@@ -27,29 +27,29 @@ void main() {
     db = AppDatabase.memory();
     final wallet = WalletRepository(db);
     final walletId = await wallet.save(
-      nama: 'Tunai',
-      tipe: WalletType.cash,
-      saldoAwal: 1000000,
-      ikon: 'wallet',
-      warna: 0xFF1E6B4E,
+      name: 'Tunai',
+      type: WalletType.cash,
+      initialBalance: 1000000,
+      icon: 'wallet',
+      color: 0xFF1E6B4E,
     );
     final category = CategoryRepository(db);
     final eat = await category.save(
-      nama: 'Makan & Minum',
-      tipe: TransactionType.expense,
-      ikon: 'restaurant',
-      warna: 0xFFB4553C,
+      name: 'Makan & Minum',
+      type: TransactionType.expense,
+      icon: 'restaurant',
+      color: 0xFFB4553C,
     );
 
     final transaction = TransactionRepository(db);
     for (var i = 0; i < 6; i++) {
       await transaction.save(
-        tipe: TransactionType.expense,
-        nominal: 10000 + i,
+        type: TransactionType.expense,
+        amount: 10000 + i,
         walletId: walletId,
         categoryId: eat,
-        catatan: 'Catatan $i',
-        terjadiPada: DateTime(2026, 10, 20, 8).add(Duration(minutes: i)),
+        note: 'Catatan $i',
+        occurredAt: DateTime(2026, 10, 20, 8).add(Duration(minutes: i)),
       );
     }
   });
@@ -93,7 +93,7 @@ void main() {
   ScrollController winder(WidgetTester tester) =>
       tester.widget<Scrollable>(find.byType(Scrollable).first).controller!;
 
-  testWidgets('papan ketik tidak menutupi kolom catatan yang sedang diisi', (
+  testWidgets('papan ketik tidak menutupi kolom note yang sedang diisi', (
     tester,
   ) async {
     await install(tester);
@@ -121,7 +121,7 @@ void main() {
       box.bottom,
       lessThanOrEqualTo(limitVisible),
       reason:
-          'bawah kolom catatan ${box.bottom} harus di atas papan ketik '
+          'bawah kolom note ${box.bottom} harus di atas papan ketik '
           '($limitVisible)',
     );
     expect(box.top, greaterThanOrEqualTo(0));
@@ -142,7 +142,7 @@ void main() {
     expect(
       scroll.position.pixels,
       start,
-      reason: 'hanya kolom catatan yang perlu disusul penggulirannya',
+      reason: 'hanya kolom note yang perlu disusul penggulirannya',
     );
 
     await release(tester);

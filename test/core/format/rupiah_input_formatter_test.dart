@@ -7,9 +7,9 @@ TextEditingValue _value(String text) => TextEditingValue(
   selection: TextSelection.collapsed(offset: text.length),
 );
 
-String _format(String lama, String baru) {
+String _format(String previous, String fresh) {
   const formatter = RupiahInputFormatter();
-  return formatter.formatEditUpdate(_value(lama), _value(baru)).text;
+  return formatter.formatEditUpdate(_value(previous), _value(fresh)).text;
 }
 
 void main() {

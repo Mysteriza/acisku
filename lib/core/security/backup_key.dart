@@ -12,7 +12,7 @@ class BackupKeySession extends Notifier<BackupKey?> {
   @override
   BackupKey? build() => null;
 
-  void save(BackupKey kunci) => state = kunci;
+  void save(BackupKey key) => state = key;
 
   void forget() => state = null;
 }

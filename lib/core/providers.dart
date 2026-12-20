@@ -58,8 +58,8 @@ final backupServiceProvider = FutureProvider<BackupService>((ref) async {
 
 /// Database opens lazily: lock screen appears first, data follows.
 final appDatabaseProvider = FutureProvider<AppDatabase>((ref) async {
-  final kunci = await ref.watch(keyManagerProvider).pragmaKey();
-  final db = await openDatabaseEncrypted(pragmaKey: kunci);
+  final key = await ref.watch(keyManagerProvider).pragmaKey();
+  final db = await openDatabaseEncrypted(pragmaKey: key);
   // The session marker is deleted here: after this the next opening knows that
   // the previous session ended neatly, so the integrity check was passed.
   ref.onDispose(() => closeDatabase(db));
@@ -78,21 +78,19 @@ final sourceAiRepositoryProvider = FutureProvider<SourceAiRepository>((
 ) async {
   final settings = await ref.watch(settingsRepositoryProvider.future);
   final repo = SourceAiRepository(settings: settings);
-  await repo.migrationKeyLama();
+  await repo.migrateLegacyKey();
   return repo;
 });
 
 /// A sender that switches sources when one source has problems.
 final rotationAiProvider = FutureProvider<RotationAi>((ref) async {
-  final sumber = await ref.watch(sourceAiRepositoryProvider.future);
-  return RotationAi(sumber: sumber, sender: ref.watch(senderAiProvider));
+  final source = await ref.watch(sourceAiRepositoryProvider.future);
+  return RotationAi(source: source, sender: ref.watch(senderAiProvider));
 });
 
 /// Whether Assistant can be used: there is at least one keyed active source.
 final availableKeyAiProvider = FutureProvider<bool>((ref) {
-  return ref
-      .watch(rotationAiProvider.future)
-      .then((r) => r.availableYangReady());
+  return ref.watch(rotationAiProvider.future).then((r) => r.availableReady());
 });
 
 /// List of AI sources in order of experiment. Invalidated after change.
@@ -143,7 +141,7 @@ final reportRepositoryProvider = FutureProvider<ReportRepository>((ref) async {
 
 /// Active theme. Loaded from the database after the first screen appears, so
 /// opening applications is not stuck waiting for the disk.
-final temaProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
+final themeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 
 /// Is the target savings balance calculated into the Total Balance?
 ///

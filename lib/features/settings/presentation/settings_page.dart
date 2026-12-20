@@ -104,14 +104,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   ///
   /// Backed up database; storage of read widgets
   /// `BankNotificationService`. Both must contain the same value.
-  Future<void> _saveReadBank(bool nilai) async {
+  Future<void> _saveReadBank(bool value) async {
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setReadBankActive(nilai);
-    await HomeWidgetService.setReadBank(nilai);
+    await repo.setReadBankActive(value);
+    await HomeWidgetService.setReadBank(value);
   }
 
-  Future<void> _setReadBank(bool nilai) async {
-    if (!nilai) {
+  Future<void> _setReadBank(bool value) async {
+    if (!value) {
       await _saveReadBank(false);
       LogDebug.instance.info('Baca notifikasi bank dimatikan.');
       if (mounted) setState(() => _readBank = false);
@@ -140,8 +140,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     if (mounted) setState(() => _readBank = true);
   }
 
-  Future<void> _setDebug(bool nilai) async {
-    await LogDebug.instance.setActive(nilai);
+  Future<void> _setDebug(bool value) async {
+    await LogDebug.instance.setActive(value);
     await HomeWidgetService.setDebugActive(LogDebug.instance.active);
     final repo = await ref.read(settingsRepositoryProvider.future);
     await repo.setDebugActive(LogDebug.instance.active);
@@ -152,13 +152,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   Future<void> _loadPreferences() async {
     final repo = await ref.read(settingsRepositoryProvider.future);
 
-    final tema = await repo.tema();
+    final value = await repo.theme();
     if (mounted) {
-      ref.read(temaProvider.notifier).state = switch (tema) {
-        'terang' => ThemeMode.light,
-        'gelap' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      };
+      ref.read(themeProvider.notifier).state = themeModeFrom(value);
     }
 
     final bio = await repo.biometricActive();
@@ -192,30 +188,30 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     });
   }
 
-  Future<void> _setIncludeTarget(bool nilai) async {
+  Future<void> _setIncludeTarget(bool value) async {
     LogDebug.instance.info(
-      '[setelan] target tabungan di Total Saldo: ${nilai ? 'ya' : 'tidak'}.',
+      '[setelan] target tabungan di Total Saldo: ${value ? 'ya' : 'tidak'}.',
     );
-    setState(() => _includeTarget = nilai);
-    ref.read(includeTargetsInTotalProvider.notifier).state = nilai;
+    setState(() => _includeTarget = value);
+    ref.read(includeTargetsInTotalProvider.notifier).state = value;
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setIncludeTargetsInTotal(nilai);
+    await repo.setIncludeTargetsInTotal(value);
     await syncWidget(ref);
   }
 
-  Future<void> _setTema(ThemeMode mode) async {
+  Future<void> _setTheme(ThemeMode mode) async {
     LogDebug.instance.info('[setelan] tema ${mode.name}.');
-    ref.read(temaProvider.notifier).state = mode;
+    ref.read(themeProvider.notifier).state = mode;
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setTema(switch (mode) {
-      ThemeMode.light => 'terang',
-      ThemeMode.dark => 'gelap',
-      ThemeMode.system => 'sistem',
+    await repo.setTheme(switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
     });
   }
 
-  Future<void> _setBiometric(bool nilai) async {
-    if (nilai && !await ref.read(biometricServiceProvider).available()) {
+  Future<void> _setBiometric(bool value) async {
+    if (value && !await ref.read(biometricServiceProvider).available()) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -224,10 +220,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       );
       return;
     }
-    LogDebug.instance.info('[setelan] biometrik ${nilai ? 'nyala' : 'mati'}.');
-    setState(() => _biometric = nilai);
+    LogDebug.instance.info('[setelan] biometrik ${value ? 'nyala' : 'mati'}.');
+    setState(() => _biometric = value);
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setBiometricActive(nilai);
+    await repo.setBiometricActive(value);
   }
 
   Future<void> _setAutoLock(int second) async {
@@ -252,7 +248,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     await ref.read(pinHasherProvider).delete();
     await ref
         .read(settingsRepositoryProvider.future)
-        .then((repo) => repo.setTema('sistem'));
+        .then((repo) => repo.setTheme('system'));
     ref.read(includeTargetsInTotalProvider.notifier).state = true;
 
     // The notification schedule lives in the system, not in the database: without this a reminder
@@ -319,8 +315,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final mode = ref.watch(temaProvider);
+    final themeData = Theme.of(context);
+    final mode = ref.watch(themeProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
@@ -332,7 +328,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           Spacing.xxl + 64,
         ),
         children: [
-          _Title('Tampilan', tema),
+          _Title('Tampilan', themeData),
           SegmentedButton<ThemeMode>(
             segments: const [
               ButtonSegment(value: ThemeMode.system, label: Text('Sistem')),
@@ -340,13 +336,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
               ButtonSegment(value: ThemeMode.dark, label: Text('Gelap')),
             ],
             selected: {mode},
-            onSelectionChanged: (option) => _setTema(option.first),
+            onSelectionChanged: (option) => _setTheme(option.first),
           ),
           const SizedBox(height: Spacing.lg),
 
-          _Title('Privasi', tema),
+          _Title('Privasi', themeData),
           _Link(
-            ikon: Icons.pin_outlined,
+            icon: Icons.pin_outlined,
             title: 'PIN aplikasi',
             description: _pinActive
                 ? 'Aktif · bisa diganti atau dimatikan'
@@ -368,14 +364,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             // the description actually explains how to activate it.
             title: Text(
               'Buka dengan sidik jari',
-              style: tema.textTheme.bodyMedium,
+              style: themeData.textTheme.bodyMedium,
             ),
             subtitle: Text(
               _pinActive
                   ? 'PIN tetap dipakai sebagai cadangan.'
                   : 'Aktifkan PIN dulu untuk memakai sidik jari.',
-              style: tema.textTheme.bodySmall?.copyWith(
-                color: tema.colorScheme.onSurfaceVariant,
+              style: themeData.textTheme.bodySmall?.copyWith(
+                color: themeData.colorScheme.onSurfaceVariant,
               ),
             ),
             value: _biometric,
@@ -391,7 +387,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
               // DropdownButton carries its own underscore; here all
               // the other control is without a line, so the line is discarded.
               underline: const SizedBox.shrink(),
-              onChanged: _load ? (nilai) => _setAutoLock(nilai ?? 0) : null,
+              onChanged: _load ? (value) => _setAutoLock(value ?? 0) : null,
               items: const [
                 DropdownMenuItem(value: 0, child: Text('Segera')),
                 DropdownMenuItem(value: 15, child: Text('15 detik')),
@@ -404,7 +400,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           ),
           const SizedBox(height: Spacing.lg),
 
-          _Title('Perhitungan', tema),
+          _Title('Perhitungan', themeData),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Hitung tabungan di Total Saldo'),
@@ -418,9 +414,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           ),
           const SizedBox(height: Spacing.lg),
 
-          _Title('Data', tema),
+          _Title('Data', themeData),
           _Link(
-            ikon: Icons.account_balance_wallet_outlined,
+            icon: Icons.account_balance_wallet_outlined,
             title: 'Dompet',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -430,7 +426,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             ),
           ),
           _Link(
-            ikon: Icons.category_outlined,
+            icon: Icons.category_outlined,
             title: 'Kategori',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -440,7 +436,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             ),
           ),
           _Link(
-            ikon: Icons.savings_outlined,
+            icon: Icons.savings_outlined,
             title: 'Target tabungan',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -450,7 +446,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             ),
           ),
           _Link(
-            ikon: Icons.backup_outlined,
+            icon: Icons.backup_outlined,
             title: 'Cadangan dan pemulihan',
             // Permanent failure takes precedence: "last backup 3 days ago"
             // sounds normal, but since then every backup has been rejected.
@@ -473,7 +469,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             },
           ),
           _Link(
-            ikon: Icons.notifications_outlined,
+            icon: Icons.notifications_outlined,
             title: 'Pengingat harian',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -495,7 +491,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           ),
           const SizedBox(height: Spacing.lg),
 
-          _Title('Lanjutan', tema),
+          _Title('Lanjutan', themeData),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Mode debugging'),
@@ -507,7 +503,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             onChanged: _setDebug,
           ),
           _Link(
-            ikon: Icons.bug_report_outlined,
+            icon: Icons.bug_report_outlined,
             title: 'Log debug',
             description: _debug
                 ? 'Terbuka untuk dibaca dan disalin'
@@ -521,9 +517,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           ),
           const SizedBox(height: Spacing.lg),
 
-          _Title('Asisten AI', tema),
+          _Title('Asisten AI', themeData),
           _Link(
-            ikon: Icons.auto_awesome_outlined,
+            icon: Icons.auto_awesome_outlined,
             title: 'Sumber AI',
             description: 'Google AI, Groq, OpenRouter, DeepSeek',
             onTap: () => Navigator.of(context).push(
@@ -539,14 +535,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             onPressed: _resetData,
             child: Text(
               'Reset seluruh catatan',
-              style: TextStyle(color: tema.colorScheme.error),
+              style: TextStyle(color: themeData.colorScheme.error),
             ),
           ),
           TextButton(
             onPressed: _deleteAccount,
             child: Text(
               'Hapus seluruh data dan cadangan',
-              style: TextStyle(color: tema.colorScheme.error),
+              style: TextStyle(color: themeData.colorScheme.error),
             ),
           ),
         ],
@@ -556,29 +552,29 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
 }
 
 class _Title extends StatelessWidget {
-  const _Title(this.text, this.tema);
+  const _Title(this.text, this.themeData);
 
   final String text;
-  final ThemeData tema;
+  final ThemeData themeData;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: Spacing.sm),
-      child: Text(text, style: tema.textTheme.titleMedium),
+      child: Text(text, style: themeData.textTheme.titleMedium),
     );
   }
 }
 
 class _Link extends StatelessWidget {
   const _Link({
-    required this.ikon,
+    required this.icon,
     required this.title,
     required this.onTap,
     this.description,
   });
 
-  final IconData ikon;
+  final IconData icon;
   final String title;
   final String? description;
   final VoidCallback onTap;
@@ -590,7 +586,7 @@ class _Link extends StatelessWidget {
       // Without this the icon stands 8 px further in than the section title.
       minLeadingWidth: 0,
       horizontalTitleGap: Spacing.md,
-      leading: Icon(ikon),
+      leading: Icon(icon),
       title: Text(title),
       subtitle: description == null ? null : Text(description!),
       trailing: const Icon(Icons.chevron_right),

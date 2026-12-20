@@ -23,23 +23,29 @@ Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di d
 
 | Beranda | Laporan |
 | --- | --- |
-| ![Beranda](docs/screenshots/beranda.png) | ![Laporan](docs/screenshots/laporan.png) |
+| ![Beranda](docs/screenshots/home.png) | ![Laporan](docs/screenshots/reports.png) |
 
 | Riwayat | Tambah transaksi |
 | --- | --- |
-| ![Riwayat](docs/screenshots/riwayat.png) | ![Tambah transaksi](docs/screenshots/tambah_transaksi.png) |
+| ![Riwayat](docs/screenshots/history.png) | ![Tambah transaksi](docs/screenshots/add_transaction.png) |
 
 | Dompet | Kategori |
 | --- | --- |
-| ![Dompet](docs/screenshots/dompet.png) | ![Kategori](docs/screenshots/kategori.png) |
+| ![Dompet](docs/screenshots/wallets.png) | ![Kategori](docs/screenshots/categories.png) |
 
 | Target tabungan | Pengingat |
 | --- | --- |
-| ![Target tabungan](docs/screenshots/target.png) | ![Pengingat](docs/screenshots/pengingat.png) |
+| ![Target tabungan](docs/screenshots/goals.png) | ![Pengingat](docs/screenshots/reminders.png) |
 
 | Pengaturan | Asisten AI |
 | --- | --- |
-| ![Pengaturan](docs/screenshots/pengaturan.png) | ![Asisten AI](docs/screenshots/asisten.png) |
+| ![Pengaturan](docs/screenshots/settings.png) | ![Asisten AI](docs/screenshots/assistant.png) |
+
+## Pembaruan dari versi lama
+
+Saat aplikasi diperbarui di perangkat, database lokal v1–v6 dimigrasikan otomatis ke skema Inggris v7 dalam satu transaksi, termasuk nilai enum, kunci `app_meta`, pengaturan tema, pengingat, dan kunci cadangan. Data lokal tetap utuh.
+
+Cadangan server format lama (`schemaVersion` di bawah 4) sengaja tidak dipulihkan. Setelah update, buat cadangan baru agar cadangan lama di server ditimpa oleh cadangan berformat baru. Token cadangan, kunci database, PIN, dan kunci API lama tetap dipertahankan lewat migrasi penyimpanan aman.
 
 ## Kebutuhan
 

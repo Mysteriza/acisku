@@ -40,7 +40,7 @@ void main() {
 
   Future<void> install(
     WidgetTester tester, {
-    required String? nilai,
+    required String? value,
     bool availablePin = true,
   }) async {
     await tester.pumpWidget(
@@ -54,7 +54,7 @@ void main() {
           home: Scaffold(
             body: Padding(
               padding: const EdgeInsets.all(16),
-              child: SecretField(label: 'API key tersimpan', nilai: nilai),
+              child: SecretField(label: 'API key tersimpan', value: value),
             ),
           ),
         ),
@@ -70,16 +70,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('nilai tersamar dan tidak terbaca sebelum PIN', (tester) async {
-    await install(tester, nilai: _key);
+  testWidgets('value tersamar dan tidak terbaca sebelum PIN', (tester) async {
+    await install(tester, value: _key);
 
     // Only the start/end connection is visible.
     expect(find.textContaining('AIza••••••cdef'), findsOneWidget);
     expect(find.text(_key), findsNothing);
   });
 
-  testWidgets('membatalkan PIN tidak membuka nilai', (tester) async {
-    await install(tester, nilai: _key);
+  testWidgets('membatalkan PIN tidak membuka value', (tester) async {
+    await install(tester, value: _key);
 
     await tester.tap(find.byTooltip('Tampilkan'));
     await tester.pumpAndSettle();
@@ -91,8 +91,8 @@ void main() {
     expect(find.text(_key), findsNothing);
   });
 
-  testWidgets('PIN benar membuka nilai penuh', (tester) async {
-    await install(tester, nilai: _key);
+  testWidgets('PIN benar membuka value penuh', (tester) async {
+    await install(tester, value: _key);
 
     await tester.tap(find.byTooltip('Tampilkan'));
     await tester.pumpAndSettle();
@@ -107,8 +107,8 @@ void main() {
     expect(find.text('Konfirmasi PIN'), findsNothing);
   });
 
-  testWidgets('PIN salah tidak membuka nilai', (tester) async {
-    await install(tester, nilai: _key);
+  testWidgets('PIN salah tidak membuka value', (tester) async {
+    await install(tester, value: _key);
 
     await tester.tap(find.byTooltip('Tampilkan'));
     await tester.pumpAndSettle();
@@ -118,8 +118,8 @@ void main() {
     expect(find.text('PIN salah.'), findsOneWidget);
   });
 
-  testWidgets('tanpa PIN, nilai langsung boleh dibuka', (tester) async {
-    await install(tester, nilai: _key, availablePin: false);
+  testWidgets('tanpa PIN, value langsung boleh dibuka', (tester) async {
+    await install(tester, value: _key, availablePin: false);
 
     await tester.tap(find.byTooltip('Tampilkan'));
     await tester.pumpAndSettle();
@@ -128,15 +128,15 @@ void main() {
     expect(find.text(_key), findsOneWidget);
   });
 
-  testWidgets('nilai kosong menyebut belum diatur', (tester) async {
-    await install(tester, nilai: null);
+  testWidgets('value kosong menyebut belum diatur', (tester) async {
+    await install(tester, value: null);
 
     expect(find.text('Belum diatur'), findsOneWidget);
     expect(find.byTooltip('Tampilkan'), findsNothing);
     expect(find.byTooltip('Salin'), findsNothing);
   });
 
-  testWidgets('tombol salin memakai nilai penuh', (tester) async {
+  testWidgets('tombol salin memakai value penuh', (tester) async {
     // A real clipboard is not present in the test environment; what is checked is the content
     // calls to platform channels, not their reading results.
     final calls = <MethodCall>[];
@@ -154,7 +154,7 @@ void main() {
       ),
     );
 
-    await install(tester, nilai: _key, availablePin: false);
+    await install(tester, value: _key, availablePin: false);
 
     await tester.tap(find.byTooltip('Salin'));
     await tester.pumpAndSettle();

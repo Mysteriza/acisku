@@ -26,7 +26,7 @@ void main() {
   });
 
   test(
-    'pilihan hitung target di Total Saldo bertahan dan bawaan menyala',
+    'pilihan hitung target di Total Saldo bertahan dan default_value menyala',
     () async {
       expect(await repo.includeTargetsInTotal(), isTrue);
 

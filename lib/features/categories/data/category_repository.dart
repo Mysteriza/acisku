@@ -13,71 +13,71 @@ class CategoryRepository {
 
   Stream<List<Category>> watchAll() =>
       (_db.select(_db.categories)
-            ..where((t) => t.dihapusPada.isNull())
+            ..where((t) => t.deletedAt.isNull())
             ..orderBy([
-              (t) => OrderingTerm.asc(t.tipe),
-              (t) => OrderingTerm.asc(t.urutan),
+              (t) => OrderingTerm.asc(t.type),
+              (t) => OrderingTerm.asc(t.sortOrder),
             ]))
           .watch();
 
   Future<String> save({
     String? id,
-    required String nama,
-    required String tipe,
-    required String ikon,
-    required int warna,
+    required String name,
+    required String type,
+    required String icon,
+    required int color,
   }) async {
     LogDebug.instance.info(
-      '[aksi] simpan kategori $tipe (${id == null ? 'baru' : 'ubah'}).',
+      '[aksi] simpan kategori $type (${id == null ? 'baru' : 'ubah'}).',
     );
     final now = DateTime.now().millisecondsSinceEpoch;
 
     if (id == null) {
-      final baru = _uuid.v4();
+      final fresh = _uuid.v4();
       await _db
           .into(_db.categories)
           .insert(
             CategoriesCompanion.insert(
-              id: baru,
-              nama: nama,
-              tipe: tipe,
-              ikon: ikon,
-              warna: warna,
-              urutan: Value(await _orderFollowing(tipe)),
-              dibuatPada: now,
-              diubahPada: now,
+              id: fresh,
+              name: name,
+              type: type,
+              icon: icon,
+              color: color,
+              sortOrder: Value(await _orderFollowing(type)),
+              createdAt: now,
+              updatedAt: now,
             ),
           );
-      return baru;
+      return fresh;
     }
 
     await (_db.update(_db.categories)..where((t) => t.id.equals(id))).write(
       CategoriesCompanion(
-        nama: Value(nama),
-        ikon: Value(ikon),
-        warna: Value(warna),
-        diubahPada: Value(now),
+        name: Value(name),
+        icon: Value(icon),
+        color: Value(color),
+        updatedAt: Value(now),
       ),
     );
     return id;
   }
 
-  Future<int> _orderFollowing(String tipe) async {
+  Future<int> _orderFollowing(String type) async {
     final row = await (_db.select(
       _db.categories,
-    )..where((t) => t.dihapusPada.isNull() & t.tipe.equals(tipe))).get();
+    )..where((t) => t.deletedAt.isNull() & t.type.equals(type))).get();
     if (row.isEmpty) return 0;
-    return row.map((k) => k.urutan).reduce((a, b) => a > b ? a : b) + 1;
+    return row.map((k) => k.sortOrder).reduce((a, b) => a > b ? a : b) + 1;
   }
 
   /// Category names must be unique per type among those that have not been removed.
-  Future<bool> nameUsed(String nama, String tipe, {String? exceptId}) async {
+  Future<bool> nameUsed(String name, String type, {String? exceptId}) async {
     final row =
         await (_db.select(_db.categories)..where(
               (t) =>
-                  t.dihapusPada.isNull() &
-                  t.tipe.equals(tipe) &
-                  t.nama.lower().equals(nama.toLowerCase()),
+                  t.deletedAt.isNull() &
+                  t.type.equals(type) &
+                  t.name.lower().equals(name.toLowerCase()),
             ))
             .get();
     return row.any((k) => k.id != exceptId);
@@ -92,19 +92,19 @@ class CategoryRepository {
     LogDebug.instance.info('[aksi] hapus kategori.');
     final now = DateTime.now().millisecondsSinceEpoch;
     await (_db.update(_db.categories)..where((t) => t.id.equals(id))).write(
-      CategoriesCompanion(dihapusPada: Value(now), diubahPada: Value(now)),
+      CategoriesCompanion(deletedAt: Value(now), updatedAt: Value(now)),
     );
   }
 
   Future<int> amountTransaction(String categoryId) async {
     final results = await _db
         .customSelect(
-          'SELECT COUNT(*) AS jumlah FROM transactions '
-          'WHERE category_id = ? AND dihapus_pada IS NULL',
+          'SELECT COUNT(*) AS transaction_count FROM transactions '
+          'WHERE category_id = ? AND deleted_at IS NULL',
           variables: [Variable<String>(categoryId)],
           readsFrom: {_db.transactions},
         )
         .getSingle();
-    return results.read<int>('jumlah');
+    return results.read<int>('transaction_count');
   }
 }

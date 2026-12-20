@@ -5,46 +5,46 @@ import 'reminder.dart';
 
 /// `app_meta` keys. All the values ​​here are not secret.
 abstract final class MetaKey {
-  static const tema = 'tema';
-  static const biometricActive = 'biometrik_aktif';
-  static const autoLockSecond = 'auto_lock_detik';
-  static const onboardingDone = 'onboarding_selesai';
+  static const theme = 'theme';
+  static const biometricActive = 'biometric_active';
+  static const autoLockSecond = 'auto_lock_seconds';
+  static const onboardingDone = 'onboarding_done';
 
   /// Notification and microphone permissions have already been requested (may be denied).
-  static const permissionRequested = 'izin_diminta';
-  static const reminderActive = 'pengingat_aktif';
-  static const reminderHour = 'pengingat_jam';
-  static const reminderMinute = 'pengingat_menit';
-  static const reminderMessage = 'pengingat_pesan';
-  static const reminderList = 'pengingat_daftar_v1';
-  static const summaryNightActive = 'ringkasan_malam_aktif';
-  static const summaryNightHour = 'ringkasan_malam_jam';
-  static const summaryNightMinute = 'ringkasan_malam_menit';
-  static const backupLast = 'backup_terakhir';
-  static const fingerprintBackup = 'backup_sidik_v1';
+  static const permissionRequested = 'permission_requested';
+  static const reminderActive = 'reminder_active';
+  static const reminderHour = 'reminder_hour';
+  static const reminderMinute = 'reminder_minute';
+  static const reminderMessage = 'reminder_message';
+  static const reminderList = 'reminder_list_v1';
+  static const summaryNightActive = 'nightly_summary_active';
+  static const summaryNightHour = 'nightly_summary_hour';
+  static const summaryNightMinute = 'nightly_summary_minute';
+  static const backupLast = 'backup_last';
+  static const fingerprintBackup = 'backup_fingerprint_v1';
 
   /// Backup failure that will not recover itself, as JSON
-  /// (`pesan`, `waktu`).
+  /// (`message`, `time`).
   ///
   /// Only permanent failures are recorded: network failure is the usual state
   /// and no need to chase users. Revoked tokens, on the other hand, create
   /// every subsequent backup failed as well — and that used to happen without one
   /// also notification.
-  static const backupFailed = 'backup_gagal_v1';
+  static const backupFailed = 'backup_failed_v1';
 
   /// List of AI sources (provider, name, model, sequence) as JSON.
   ///
   /// **Deliberately didn't back up**: the key is in the Android Keystore, so
   /// restoring this list on another device only results in that source
   /// can't be used.
-  static const sourceAi = 'sumber_ai_v1';
-  static const balanceHidden = 'saldo_tersembunyi';
+  static const sourceAi = 'ai_sources_v1';
+  static const balanceHidden = 'balance_hidden';
 
   /// Are the savings target funds added to the Total Balance?
-  static const includeTargetsInTotal = 'sertakan_target_di_total';
+  static const includeTargetsInTotal = 'include_targets_in_total';
 
   /// The Assistant privacy banner has already been closed once by the user.
-  static const privacyAssistant = 'privasi_asisten_v1';
+  static const privacyAssistant = 'assistant_privacy_v1';
 
   /// "Read bank notifications" switch.
   ///
@@ -52,11 +52,11 @@ abstract final class MetaKey {
   /// (`BankNotificationService`) read it without Flutter. **Database is
   /// source of truth**: the value is also backed up, then copied to the side
   /// Android while the application is running and after recovery.
-  static const readBankActive = 'baca_bank_aktif';
+  static const readBankActive = 'read_bank_active';
 
   /// "Debugging mode" switch. Just like [readActiveBank], the value is copied
   /// to a bookmark file that is read before the database is opened.
-  static const debugActive = 'debug_aktif';
+  static const debugActive = 'debug_active';
 }
 
 /// Application preferences stored in local database.
@@ -65,68 +65,67 @@ class SettingsRepository {
 
   final AppDatabase _db;
 
-  Future<String?> _read(String kunci) => _db.readMeta(kunci);
+  Future<String?> _read(String key) => _db.readMeta(key);
 
-  Future<void> _write(String kunci, String nilai) =>
-      _db.writeMeta(kunci, nilai);
+  Future<void> _write(String key, String value) => _db.writeMeta(key, value);
 
-  Future<bool> _readBool(String kunci, {bool bawaan = false}) async {
-    final nilai = await _read(kunci);
-    if (nilai == null) return bawaan;
-    return nilai == '1';
+  Future<bool> _readBool(String key, {bool defaultValue = false}) async {
+    final value = await _read(key);
+    if (value == null) return defaultValue;
+    return value == '1';
   }
 
   /// Same as [_readBool], but differentiates "unsaved" from "dead".
-  Future<bool?> _readBoolOrNull(String kunci) async {
-    final nilai = await _read(kunci);
-    if (nilai == null) return null;
-    return nilai == '1';
+  Future<bool?> _readBoolOrNull(String key) async {
+    final value = await _read(key);
+    if (value == null) return null;
+    return value == '1';
   }
 
-  Future<void> _writeBool(String kunci, bool nilai) =>
-      _write(kunci, nilai ? '1' : '0');
+  Future<void> _writeBool(String key, bool value) =>
+      _write(key, value ? '1' : '0');
 
-  Future<int> _readInt(String kunci, {int bawaan = 0}) async {
-    final nilai = await _read(kunci);
-    return int.tryParse(nilai ?? '') ?? bawaan;
+  Future<int> _readInt(String key, {int defaultValue = 0}) async {
+    final value = await _read(key);
+    return int.tryParse(value ?? '') ?? defaultValue;
   }
 
   // Theme
-  Future<String> tema() async => await _read(MetaKey.tema) ?? 'sistem';
-  Future<void> setTema(String nilai) => _write(MetaKey.tema, nilai);
+  Future<String> theme() async => await _read(MetaKey.theme) ?? 'system';
+  Future<void> setTheme(String value) => _write(MetaKey.theme, value);
 
   // Biometrics
   Future<bool> biometricActive() =>
-      _readBool(MetaKey.biometricActive, bawaan: false);
-  Future<void> setBiometricActive(bool nilai) =>
-      _writeBool(MetaKey.biometricActive, nilai);
+      _readBool(MetaKey.biometricActive, defaultValue: false);
+  Future<void> setBiometricActive(bool value) =>
+      _writeBool(MetaKey.biometricActive, value);
 
   // Auto-lock in seconds. 0 means immediately.
   Future<int> autoLockSecond() async =>
-      await _readInt(MetaKey.autoLockSecond, bawaan: 0);
-  Future<void> setAutoLockSecond(int nilai) =>
-      _write(MetaKey.autoLockSecond, '$nilai');
+      await _readInt(MetaKey.autoLockSecond, defaultValue: 0);
+  Future<void> setAutoLockSecond(int value) =>
+      _write(MetaKey.autoLockSecond, '$value');
 
   // Onboarding
   Future<bool> onboardingDone() =>
-      _readBool(MetaKey.onboardingDone, bawaan: false);
-  Future<void> setOnboardingDone(bool nilai) =>
-      _writeBool(MetaKey.onboardingDone, nilai);
+      _readBool(MetaKey.onboardingDone, defaultValue: false);
+  Future<void> setOnboardingDone(bool value) =>
+      _writeBool(MetaKey.onboardingDone, value);
 
   Future<bool> permissionRequested() =>
-      _readBool(MetaKey.permissionRequested, bawaan: false);
-  Future<void> setPermissionRequested(bool nilai) =>
-      _writeBool(MetaKey.permissionRequested, nilai);
+      _readBool(MetaKey.permissionRequested, defaultValue: false);
+  Future<void> setPermissionRequested(bool value) =>
+      _writeBool(MetaKey.permissionRequested, value);
 
   // Daily reminder
   Future<bool> reminderActive() =>
-      _readBool(MetaKey.reminderActive, bawaan: false);
-  Future<void> setReminderActive(bool nilai) =>
-      _writeBool(MetaKey.reminderActive, nilai);
+      _readBool(MetaKey.reminderActive, defaultValue: false);
+  Future<void> setReminderActive(bool value) =>
+      _writeBool(MetaKey.reminderActive, value);
 
   Future<({int hour, int minute})> reminderTime() async => (
-    hour: await _readInt(MetaKey.reminderHour, bawaan: 20),
-    minute: await _readInt(MetaKey.reminderMinute, bawaan: 0),
+    hour: await _readInt(MetaKey.reminderHour, defaultValue: 20),
+    minute: await _readInt(MetaKey.reminderMinute, defaultValue: 0),
   );
 
   Future<void> setReminderTime(int hour, int minute) async {
@@ -135,22 +134,22 @@ class SettingsRepository {
   }
 
   Future<bool> privacyAssistantRead() =>
-      _readBool(MetaKey.privacyAssistant, bawaan: false);
+      _readBool(MetaKey.privacyAssistant, defaultValue: false);
 
-  Future<void> setPrivacyAssistantRead(bool nilai) =>
-      _writeBool(MetaKey.privacyAssistant, nilai);
+  Future<void> setPrivacyAssistantRead(bool value) =>
+      _writeBool(MetaKey.privacyAssistant, value);
 
   // Daily balance summary. Separate from the reminder list because of its content
   // calculated from data, not user-written fixed messages.
   Future<bool> summaryNightActive() =>
-      _readBool(MetaKey.summaryNightActive, bawaan: false);
+      _readBool(MetaKey.summaryNightActive, defaultValue: false);
 
-  Future<void> setSummaryNightActive(bool nilai) =>
-      _writeBool(MetaKey.summaryNightActive, nilai);
+  Future<void> setSummaryNightActive(bool value) =>
+      _writeBool(MetaKey.summaryNightActive, value);
 
   Future<({int hour, int minute})> summaryNightTime() async => (
-    hour: await _readInt(MetaKey.summaryNightHour, bawaan: 21),
-    minute: await _readInt(MetaKey.summaryNightMinute, bawaan: 0),
+    hour: await _readInt(MetaKey.summaryNightHour, defaultValue: 21),
+    minute: await _readInt(MetaKey.summaryNightMinute, defaultValue: 0),
   );
 
   Future<void> setSummaryNightTime(int hour, int minute) async {
@@ -190,14 +189,14 @@ class SettingsRepository {
 
     if (await reminderActive()) {
       final time = await reminderTime();
-      final lama = Reminder(
+      final previous = Reminder(
         id: 'lama',
         hour: time.hour,
         minute: time.minute,
         message: await reminderMessage(),
       );
-      await setReminderList([lama]);
-      return [lama];
+      await setReminderList([previous]);
+      return [previous];
     }
 
     return const [];
@@ -214,9 +213,9 @@ class SettingsRepository {
 
   // Reserve
   Future<DateTime?> backupLast() async {
-    final nilai = await _readInt(MetaKey.backupLast);
-    if (nilai <= 0) return null;
-    return DateTime.fromMillisecondsSinceEpoch(nilai);
+    final value = await _readInt(MetaKey.backupLast);
+    if (value <= 0) return null;
+    return DateTime.fromMillisecondsSinceEpoch(value);
   }
 
   Future<void> setBackupLast(DateTime time) =>
@@ -227,20 +226,23 @@ class SettingsRepository {
   /// Used to skip sending when the contents of the database have not changed since
   /// final backup.
   Future<String?> fingerprintBackup() => _read(MetaKey.fingerprintBackup);
-  Future<void> setFingerprintBackup(String nilai) =>
-      _write(MetaKey.fingerprintBackup, nilai);
+  Future<void> setFingerprintBackup(String value) =>
+      _write(MetaKey.fingerprintBackup, value);
 
   /// Last backup failure that will not recover itself, or `null`.
   Future<({String message, DateTime time})?> backupFailed() async {
     final raw = await _read(MetaKey.backupFailed);
     if (raw == null || raw.isEmpty) return null;
     try {
-      final isi = jsonDecode(raw);
-      if (isi is! Map) return null;
-      final message = isi['pesan'];
-      final cap = isi['waktu'];
-      if (message is! String || cap is! int) return null;
-      return (message: message, time: DateTime.fromMillisecondsSinceEpoch(cap));
+      final content = jsonDecode(raw);
+      if (content is! Map) return null;
+      final message = content['message'];
+      final time = content['time'];
+      if (message is! String || time is! int) return null;
+      return (
+        message: message,
+        time: DateTime.fromMillisecondsSinceEpoch(time),
+      );
     } on FormatException {
       return null;
     }
@@ -249,8 +251,8 @@ class SettingsRepository {
   Future<void> setBackupFailed(String message) => _write(
     MetaKey.backupFailed,
     jsonEncode({
-      'pesan': message,
-      'waktu': DateTime.now().millisecondsSinceEpoch,
+      'message': message,
+      'time': DateTime.now().millisecondsSinceEpoch,
     }),
   );
 
@@ -262,30 +264,31 @@ class SettingsRepository {
 
   // Persistent session preferences are saved as they are useful between openings
   Future<bool> balanceHidden() =>
-      _readBool(MetaKey.balanceHidden, bawaan: false);
-  Future<void> setBalanceHidden(bool nilai) =>
-      _writeBool(MetaKey.balanceHidden, nilai);
+      _readBool(MetaKey.balanceHidden, defaultValue: false);
+  Future<void> setBalanceHidden(bool value) =>
+      _writeBool(MetaKey.balanceHidden, value);
 
   // Total calculation: savings target is calculated like a wallet by default.
   Future<bool> includeTargetsInTotal() =>
-      _readBool(MetaKey.includeTargetsInTotal, bawaan: true);
-  Future<void> setIncludeTargetsInTotal(bool nilai) =>
-      _writeBool(MetaKey.includeTargetsInTotal, nilai);
+      _readBool(MetaKey.includeTargetsInTotal, defaultValue: true);
+  Future<void> setIncludeTargetsInTotal(bool value) =>
+      _writeBool(MetaKey.includeTargetsInTotal, value);
 
   // A feature switch that is also read Android side
   Future<bool> readBankActive() =>
-      _readBool(MetaKey.readBankActive, bawaan: false);
+      _readBool(MetaKey.readBankActive, defaultValue: false);
 
   /// Saved value, or `null` if it has not been saved.
   Future<bool?> readBankSaved() => _readBoolOrNull(MetaKey.readBankActive);
 
-  Future<void> setReadBankActive(bool nilai) =>
-      _writeBool(MetaKey.readBankActive, nilai);
+  Future<void> setReadBankActive(bool value) =>
+      _writeBool(MetaKey.readBankActive, value);
 
-  Future<bool> debugActive() => _readBool(MetaKey.debugActive, bawaan: false);
+  Future<bool> debugActive() =>
+      _readBool(MetaKey.debugActive, defaultValue: false);
 
   Future<bool?> debugSaved() => _readBoolOrNull(MetaKey.debugActive);
 
-  Future<void> setDebugActive(bool nilai) =>
-      _writeBool(MetaKey.debugActive, nilai);
+  Future<void> setDebugActive(bool value) =>
+      _writeBool(MetaKey.debugActive, value);
 }
