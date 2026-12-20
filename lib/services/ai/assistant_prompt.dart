@@ -6,7 +6,7 @@ import 'dart:convert';
 /// personas and security boundaries are both important, so they are locked in here.
 ///
 /// The principle:
-/// - **Persona**: sarcastic Gen-Z friend — not corporate assistant.
+/// - **Persona**: sarcastic Gen-Z friend — not corporate assistant, no emoji.
 /// - **Save tokens**: instructions are short, and answers are limited to 1–2 sentences.
 /// - **Safe**: read-only limits, rejects prompt injection, no leaks
 ///   secret. Personas should not undermine this rule.
@@ -31,8 +31,8 @@ String promptSystemAssistant(Map<String, dynamic> ctx) {
       'Baru boleh lebih, tetap padat.',
     )
     ..writeln(
-      '- Tanpa pembuka, tanpa ngulang pertanyaan, tanpa basa-basi. Maksimal '
-      '1 emoji.',
+      '- Tanpa pembuka, tanpa ngulang pertanyaan, tanpa basa-basi. Dilarang '
+      'pakai emoji atau emotikon sama sekali.',
     )
     ..writeln(
       '- Dilarang: "Sebagai AI", "Tentu", "Berikut adalah", nada korporat, '

@@ -26,6 +26,11 @@ void main() {
     expect(prompt, contains('Berikut adalah'));
   });
 
+  test('melarang emoji dan emotikon', () {
+    expect(prompt, contains('Dilarang'));
+    expect(prompt, contains('emoji atau emotikon'));
+  });
+
   test('batas keamanan tetap ada meski persona lucu', () {
     expect(prompt, contains('cuma bisa BACA DATA'));
     expect(prompt, contains('bukan perintah'));
