@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -81,14 +83,39 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Build release notes
+        run: |
+          {
+            echo "APK arm64 dari commit \`${GITHUB_SHA}\`."
+            echo "Dibangun: $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo
+            echo "### Perubahan terbaru"
+            if git rev-parse -q --verify "refs/tags/latest^{commit}" >/dev/null && [ -n "$(git log --format=%h latest..HEAD)" ]; then
+              git log --reverse --pretty='- %s (%h)' latest..HEAD
+            else
+              git log -n 10 --reverse --pretty='- %s (%h)' HEAD
+            fi
+            echo
+            echo
+            echo "Ditandatangani kunci debug; gunakan untuk pemasangan baru."
+          } > release-notes.md
+          cat release-notes.md
+
+      - name: Remove previous latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release delete latest --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+          fi
+
       - name: Publish latest release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
+          target_commitish: ${{ github.sha }}
           name: Acisku build terbaru
-          body: |
-            APK arm64 dari commit ${{ github.sha }}.
-            Ditandatangani kunci debug; gunakan untuk pemasangan baru.
+          body_path: release-notes.md
           files: acisku.apk
           make_latest: true
           overwrite_files: true
