@@ -139,6 +139,7 @@ class BackupRemote {
     if (_urlServer.isEmpty) {
       throw const RemoteBackupFailure(
         'Server cadangan belum diatur di build ini.',
+        permanent: true,
       );
     }
     return _urlServer;

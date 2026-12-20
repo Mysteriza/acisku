@@ -53,6 +53,23 @@ void main() {
         storage: _TokenFake(token),
       );
 
+  test('URL server kosong dianggap kegagalan permanen', () async {
+    final remote = BackupRemote(
+      urlServer: '',
+      client: MockClient((_) async => http.Response('{}', 200)),
+      storage: _TokenFake('token-uji'),
+    );
+
+    await expectLater(
+      remote.send(payload),
+      throwsA(
+        isA<RemoteBackupFailure>()
+            .having((e) => e.permanent, 'permanent', isTrue)
+            .having((e) => e.message, 'message', contains('belum diatur')),
+      ),
+    );
+  });
+
   test('balasan pengiriman dibaca sebentar lalu dihentikan', () async {
     final length = _ClientResponseLength();
     final remote = client(length);

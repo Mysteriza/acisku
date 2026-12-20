@@ -48,7 +48,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [backupServiceProvider.overrideWith((ref) async => service)],
+        overrides: [
+          backupServiceProvider.overrideWith((ref) async => service),
+          settingsRepositoryProvider.overrideWith((ref) async => settings),
+        ],
         child: const MaterialApp(home: BackupPage()),
       ),
     );

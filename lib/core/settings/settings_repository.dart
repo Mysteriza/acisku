@@ -32,6 +32,9 @@ abstract final class MetaKey {
   /// also notification.
   static const backupFailed = 'backup_failed_v1';
 
+  /// Why automatic backup is currently inactive, or empty when active.
+  static const autoBackupBlocked = 'backup_blocked_v1';
+
   /// List of AI sources (provider, name, model, sequence) as JSON.
   ///
   /// **Deliberately didn't back up**: the key is in the Android Keystore, so
@@ -61,13 +64,33 @@ abstract final class MetaKey {
 
 /// Application preferences stored in local database.
 class SettingsRepository {
-  SettingsRepository(this._db);
+  SettingsRepository(this._db, {this.onBackupRelevantChange});
 
   final AppDatabase _db;
 
+  /// Called after a preference that is included in cloud backup changes.
+  final void Function()? onBackupRelevantChange;
+
+  /// `app_meta` keys included in backup payloads.
+  static const Set<String> backedUpKeys = {
+    MetaKey.theme,
+    MetaKey.autoLockSecond,
+    MetaKey.biometricActive,
+    MetaKey.balanceHidden,
+    MetaKey.reminderList,
+    MetaKey.summaryNightActive,
+    MetaKey.summaryNightHour,
+    MetaKey.summaryNightMinute,
+    MetaKey.readBankActive,
+    MetaKey.debugActive,
+  };
+
   Future<String?> _read(String key) => _db.readMeta(key);
 
-  Future<void> _write(String key, String value) => _db.writeMeta(key, value);
+  Future<void> _write(String key, String value) async {
+    await _db.writeMeta(key, value);
+    if (backedUpKeys.contains(key)) onBackupRelevantChange?.call();
+  }
 
   Future<bool> _readBool(String key, {bool defaultValue = false}) async {
     final value = await _read(key);
@@ -257,6 +280,18 @@ class SettingsRepository {
   );
 
   Future<void> deleteBackupFailed() => _write(MetaKey.backupFailed, '');
+
+  /// Reason automatic backup cannot run (e.g. PIN inactive or token missing).
+  Future<String?> backupBlocked() async {
+    final raw = await _read(MetaKey.autoBackupBlocked);
+    if (raw == null || raw.trim().isEmpty) return null;
+    return raw;
+  }
+
+  Future<void> setBackupBlocked(String reason) =>
+      _write(MetaKey.autoBackupBlocked, reason);
+
+  Future<void> deleteBackupBlocked() => _write(MetaKey.autoBackupBlocked, '');
 
   // AI Source
   Future<String?> sourceAi() => _read(MetaKey.sourceAi);

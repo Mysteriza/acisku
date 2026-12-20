@@ -1,9 +1,13 @@
 import 'package:acisku/core/backup/auto_backup.dart';
+import 'package:acisku/core/backup/backup_crypto.dart';
 import 'package:acisku/core/backup/backup_remote.dart';
 import 'package:acisku/core/backup/backup_service.dart';
 import 'package:acisku/core/db/app_database.dart';
+import 'package:acisku/core/errors/failure.dart';
+import 'package:acisku/core/network/connectivity_service.dart';
 import 'package:acisku/core/providers.dart';
 import 'package:acisku/core/settings/settings_repository.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -20,30 +24,80 @@ class _TokenUji implements StorageToken {
   Future<void> delete() async {}
 }
 
-/// Counts the number of times a service is actually requested to work.
-class _ServiceCompute extends BackupService {
-  _ServiceCompute(super.db, super.remote, super.settings);
+class _RecordingService extends BackupService {
+  _RecordingService(super.db, super.remote, super.settings);
 
-  int amountCall = 0;
-  bool haveThetoken = false;
-  bool throwing = false;
+  int backupCalls = 0;
+  int tokenCalls = 0;
+  int transientFailures = 0;
+  int permanentFailures = 0;
+  bool haveTokenValue = true;
+  DateTime? lastBackup;
 
   @override
   Future<bool> haveToken() async {
-    amountCall++;
-    if (throwing) throw StateError('jaringan mati');
-    return haveThetoken;
+    tokenCalls++;
+    return haveTokenValue;
+  }
+
+  @override
+  Future<DateTime?> lastBackedUp() async => lastBackup;
+
+  @override
+  Future<ResultsBackup> backup({required BackupKey key}) async {
+    backupCalls++;
+    if (permanentFailures > 0) {
+      permanentFailures--;
+      throw const RemoteBackupFailure('Token ditolak.', permanent: true);
+    }
+    if (transientFailures > 0) {
+      transientFailures--;
+      throw const RemoteBackupFailure('Jaringan terputus.');
+    }
+    final now = DateTime.now();
+    lastBackup = now;
+    return ResultsBackup(
+      status: StatusBackup.sent,
+      amountTransaction: 1,
+      time: now,
+    );
   }
 }
 
+class _TestAutoBackup extends BackupAutomatically {
+  _TestAutoBackup(
+    super.ref, {
+    this.testKey,
+    super.changeDebounce,
+    super.retryBase,
+    super.retryMax,
+    super.periodicCheck,
+  });
+
+  BackupKey? testKey;
+
+  @override
+  Future<BackupKey?> keyWithoutDialog() async => testKey;
+}
+
+BackupKey _key() => BackupKey(
+  key: List<int>.filled(32, 1),
+  salt: List<int>.filled(16, 2),
+  pinSalt: List<int>.filled(16, 3),
+);
+
 void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   late AppDatabase db;
-  late _ServiceCompute service;
+  late _RecordingService service;
+  late ConnectionService connection;
   late ProviderContainer container;
 
-  setUp(() {
+  setUp(() async {
     db = AppDatabase.memory();
-    service = _ServiceCompute(
+    // Open the schema before listeners attach so seed inserts are not changes.
+    await db.customSelect('SELECT 1').get();
+    service = _RecordingService(
       db,
       BackupRemote(
         urlServer: 'https://cadangan.test',
@@ -52,10 +106,20 @@ void main() {
       ),
       SettingsRepository(db),
     );
+    connection = ConnectionService(
+      client: MockClient((_) async => http.Response('', 204)),
+    );
+    final localDb = db;
+    final localService = service;
+    final localConnection = connection;
     container = ProviderContainer(
       overrides: [
-        appDatabaseProvider.overrideWith((ref) async => db),
-        backupServiceProvider.overrideWith((ref) async => service),
+        appDatabaseProvider.overrideWith((ref) async => localDb),
+        backupServiceProvider.overrideWith((ref) async => localService),
+        connectionProvider.overrideWith((ref) {
+          ref.onDispose(localConnection.dispose);
+          return localConnection;
+        }),
       ],
     );
   });
@@ -65,35 +129,249 @@ void main() {
     db.close();
   });
 
-  /// One new instance = one app open.
-  BackupAutomatically fresh() => BackupAutomatically(container.read(_refUji));
+  _TestAutoBackup make({
+    BackupKey? key,
+    Duration debounce = const Duration(milliseconds: 15),
+    Duration retryBase = const Duration(milliseconds: 20),
+    Duration retryMax = const Duration(milliseconds: 80),
+  }) {
+    final auto = _TestAutoBackup(
+      container.read(_refUji),
+      testKey: key,
+      changeDebounce: debounce,
+      retryBase: retryBase,
+      retryMax: retryMax,
+      periodicCheck: const Duration(hours: 1),
+    );
+    addTearDown(auto.stop);
+    return auto;
+  }
 
-  test('hanya berjalan sekali per pembukaan aplikasi', () async {
-    final automatically = fresh();
+  test('start idempotent dan langsung memeriksa backup', () async {
+    final auto = make(key: _key());
+    await auto.start();
+    await auto.start();
 
-    await automatically.runOnce();
-    await automatically.runOnce();
-
-    expect(service.amountCall, 1);
+    expect(service.tokenCalls, 1);
+    expect(service.backupCalls, 1);
   });
 
-  test('pembukaan berikutnya mendapat kesempatan baru', () async {
-    await fresh().runOnce();
-    await fresh().runOnce();
+  test('perubahan database memicu backup otomatis setelah debounce', () async {
+    final auto = make(key: _key());
+    await auto.start();
+    expect(service.backupCalls, 1);
 
-    expect(service.amountCall, 2);
+    await db
+        .into(db.wallets)
+        .insert(
+          WalletsCompanion.insert(
+            id: 'w1',
+            name: 'Tunai',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+
+    expect(service.backupCalls, 2);
   });
 
-  test('tanpa token dilewati tanpa suara', () async {
-    expect(await fresh().run(), isFalse);
-    expect(service.amountCall, 1);
+  test('stop melepas listener perubahan database', () async {
+    final auto = make(key: _key());
+    await auto.start();
+    auto.stop();
+
+    await db
+        .into(db.wallets)
+        .insert(
+          WalletsCompanion.insert(
+            id: 'w1',
+            name: 'Tunai',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+
+    expect(service.backupCalls, 1);
   });
 
-  test('kegagalan jaringan tidak dilempar ke pemanggil', () async {
-    service.throwing = true;
+  test('resume dan flush langsung menjalankan pemeriksaan', () async {
+    final auto = make(key: _key());
+    await auto.start();
+    expect(service.backupCalls, 1);
 
-    // Applications should not fail just because a backup was not sent.
-    expect(await fresh().run(), isFalse);
+    await auto.resume();
+    expect(service.backupCalls, 2);
+
+    await auto.flush();
+    expect(service.backupCalls, 3);
+  });
+
+  test('kegagalan sementara dicoba ulang otomatis', () async {
+    service.transientFailures = 1;
+    final auto = make(key: _key());
+    await auto.start();
+    expect(service.backupCalls, 1);
+
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+
+    expect(service.backupCalls, greaterThanOrEqualTo(2));
+    expect(service.lastBackup, isNotNull);
+  });
+
+  test(
+    'tanpa PIN menyimpan alasan blocked lalu bersih setelah PIN aktif',
+    () async {
+      service.lastBackup = DateTime(2026, 12, 5);
+      final auto = make();
+      await auto.start();
+
+      expect(service.backupCalls, 0);
+      expect(await SettingsRepository(db).backupBlocked(), 'PIN belum aktif');
+
+      auto.testKey = _key();
+      await auto.resume();
+
+      expect(service.backupCalls, 1);
+      expect(await SettingsRepository(db).backupBlocked(), isNull);
+    },
+  );
+
+  test('tanpa token dan tanpa riwayat tidak dianggap blocked', () async {
+    service.haveTokenValue = false;
+    final auto = make(key: _key());
+    await auto.start();
+
+    expect(service.backupCalls, 0);
+    expect(await SettingsRepository(db).backupBlocked(), isNull);
+  });
+
+  test('token hilang setelah punya riwayat ditandai blocked', () async {
+    service.haveTokenValue = false;
+    service.lastBackup = DateTime(2026, 12, 5);
+    final auto = make(key: _key());
+    await auto.start();
+
+    expect(await SettingsRepository(db).backupBlocked(), contains('token'));
+  });
+
+  test('offline menunda, online kembali langsung mengirim', () async {
+    connection.online.value = false;
+    final auto = make(key: _key());
+    await auto.start();
+    expect(service.backupCalls, 0);
+    expect(await SettingsRepository(db).backupBlocked(), isNull);
+
+    connection.online.value = true;
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+
+    expect(service.backupCalls, 1);
+  });
+
+  test('notifyDataChanged memicu backup setelah debounce', () async {
+    final auto = make(key: _key());
+    await auto.start();
+    expect(service.backupCalls, 1);
+
+    auto.notifyDataChanged();
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+
+    expect(service.backupCalls, 2);
+  });
+
+  test('preferensi cadangan memicu notify, meta internal tidak', () async {
+    final auto = make(key: _key());
+    await auto.start();
+    expect(service.backupCalls, 1);
+
+    var changes = 0;
+    final repo = SettingsRepository(
+      db,
+      onBackupRelevantChange: () {
+        changes++;
+        auto.notifyDataChanged();
+      },
+    );
+    await repo.setTheme('dark');
+    await repo.setBackupBlocked('uji');
+
+    expect(changes, 1);
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(service.backupCalls, 2);
+  });
+
+  test('kegagalan permanen tidak dicoba ulang otomatis', () async {
+    service.permanentFailures = 1;
+    final auto = make(key: _key());
+    await auto.start();
+    expect(service.backupCalls, 1);
+
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+
+    expect(service.backupCalls, 1);
+  });
+
+  test('database pengganti dipantau ulang setelah invalidasi', () async {
+    final secondDb = AppDatabase.memory();
+    await secondDb.customSelect('SELECT 1').get();
+    addTearDown(secondDb.close);
+    final secondConnection = ConnectionService(
+      client: MockClient((_) async => http.Response('', 204)),
+    );
+    final secondService = _RecordingService(
+      secondDb,
+      BackupRemote(
+        urlServer: 'https://cadangan.test',
+        client: MockClient((_) async => http.Response('{"backups":[]}', 200)),
+        storage: _TokenUji(),
+      ),
+      SettingsRepository(secondDb),
+    );
+    var current = db;
+    final localConnection = secondConnection;
+    final localService = secondService;
+    final second = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWith((ref) async => current),
+        backupServiceProvider.overrideWith((ref) async => localService),
+        connectionProvider.overrideWith((ref) {
+          ref.onDispose(localConnection.dispose);
+          return localConnection;
+        }),
+      ],
+    );
+    addTearDown(second.dispose);
+    final auto = _TestAutoBackup(
+      second.read(_refUji),
+      testKey: _key(),
+      changeDebounce: const Duration(milliseconds: 15),
+      retryBase: const Duration(milliseconds: 20),
+      retryMax: const Duration(milliseconds: 80),
+      periodicCheck: const Duration(hours: 1),
+    );
+    addTearDown(auto.stop);
+    await auto.start();
+    expect(secondService.backupCalls, 1);
+
+    current = secondDb;
+    second.invalidate(appDatabaseProvider);
+    await auto.resume();
+    expect(secondService.backupCalls, 2);
+
+    await secondDb
+        .into(secondDb.wallets)
+        .insert(
+          WalletsCompanion.insert(
+            id: 'w1',
+            name: 'Tunai',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+
+    expect(secondService.backupCalls, 3);
   });
 }
 

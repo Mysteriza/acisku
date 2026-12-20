@@ -44,6 +44,8 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
   /// Also used in `dispose`, so saved as a field.
   late final ConnectionService _connection = ref.read(connectionProvider);
 
+  BackupAutomatically? _backup;
+
   @override
   void initState() {
     super.initState();
@@ -53,10 +55,11 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
       if (action == NotificationService.actionAdd) unawaited(_openAdd());
     });
     unawaited(_refreshWidget());
-    // Automatic backup once per app open: the framework is just live
-    // once the lock screen is bypassed, so the backup never runs on
-    // behind the lock.
-    unawaited(ref.read(backupAutomaticallyProvider).runOnce());
+    // Automatic backup attaches to database changes, connectivity, and
+    // lifecycle; it never runs behind the lock because MainShell only exists
+    // after the lock screen is bypassed.
+    _backup = ref.read(backupAutomaticallyProvider);
+    unawaited(_backup!.start());
     // Newly opened apps from widgets or from reminders should be immediate
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -69,6 +72,7 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
 
   @override
   void dispose() {
+    _backup?.stop();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_knockWidget?.cancel());
     unawaited(_knockNotification?.cancel());
@@ -85,6 +89,8 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
       unawaited(_checkActionWidget());
       _checkActionNotification();
       unawaited(_recordLogBank());
+      final backup = _backup;
+      if (backup != null) unawaited(backup.resume());
       return;
     }
 
@@ -93,7 +99,8 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
     // forced closure, so this is an additional opportunity, not a guarantee.
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      unawaited(ref.read(backupAutomaticallyProvider).run());
+      final backup = _backup;
+      if (backup != null) unawaited(backup.flush());
     }
   }
 
@@ -251,12 +258,15 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
     );
     if (!outflow) return;
 
-    // Before app closes: send unsent backup. Experiment
-    // This is timed so that the Exit button doesn't feel like it's hanging.
-    await ref
-        .read(backupAutomaticallyProvider)
-        .run()
-        .timeout(const Duration(seconds: 5), onTimeout: () => false);
+    // Before app closes: flush unsent backup. Timed so the Exit button
+    // doesn't feel like it's hanging; pending work is retried on next open.
+    final backup = _backup;
+    if (backup != null) {
+      await backup.flush().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => false,
+      );
+    }
     await SystemNavigator.pop();
   }
 

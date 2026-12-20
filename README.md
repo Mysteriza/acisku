@@ -17,7 +17,7 @@ Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di d
 - **Pengingat**: pengingat harian dan ringkasan saldo tiap dompet, target tabungan, beserta totalnya pada jam pilihan.
 - **Widget layar utama**: ringkasan saldo dan tombol cepat untuk mencatat transaksi.
 - **Keamanan**: PIN 6 digit dengan Argon2id, biometrik, kunci otomatis, dan database terenkripsi.
-- **Cadangan**: cadangan terenkripsi ke server sendiri, otomatis atau manual.
+- **Cadangan**: cadangan terenkripsi ke server sendiri, otomatis atau manual. Otomatis berjalan setelah perubahan data (debounce 3 detik), saat aplikasi dibuka/kembali ke depan, saat aplikasi ditinggalkan/ditutup, saat koneksi pulih, dan dicoba ulang dengan backoff bila gagal. Backup hanya terkirim bila isi berubah dan membutuhkan PIN aktif serta token terpasang; bila belum, statusnya ditampilkan di Pengaturan dan halaman Cadangan.
 
 ## Tangkapan layar
 
@@ -110,7 +110,7 @@ flutter build apk --release \
   --dart-define-from-file=acisku.token.json
 ```
 
-Tanpa URL dan token, aplikasi tetap berjalan; fitur cadangan tidak aktif.
+Tanpa URL dan token, aplikasi tetap berjalan; fitur cadangan tidak aktif. `ACISKU_BACKUP_URL` wajib ada di file build: bila hanya token yang diisi, menyimpan token akan gagal dengan pesan **"Server cadangan belum diatur di build ini."** APK di halaman Releases publik sengaja dibangun tanpa URL/token agar rahasia tidak ikut terbit; untuk cadangan, build sendiri dengan file di atas.
 
 ## Instal
 

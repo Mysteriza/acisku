@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/backup/auto_backup.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/debug/log_debug.dart';
 import '../../../core/format/format.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/app_lock_controller.dart';
+import '../../../core/security/backup_key.dart';
 import '../../../core/settings/runtime_preferences.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/delete_confirmation.dart';
@@ -50,6 +52,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   /// Backup failure messages that will not restore themselves (e.g. token
   /// revoked). `null` means there are no issues to display.
   String? _backupFailed;
+
+  /// Automatic backup is inactive (e.g. PIN inactive or token missing).
+  String? _backupBlocked;
 
   /// Users are being taken to Android Settings to grant access
   /// notification; after returning, the switch was torn again once.
@@ -165,6 +170,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     if (lock != saved) await repo.setAutoLockSecond(lock);
     final lastBackup = await repo.backupLast();
     final failedBackup = await repo.backupFailed();
+    final blockedBackup = await repo.backupBlocked();
     final pinActive = await ref.read(pinHasherProvider).isConfigured();
     final includeTargets = await repo.includeTargetsInTotal();
     ref.read(includeTargetsInTotalProvider.notifier).state = includeTargets;
@@ -180,6 +186,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       _autoLock = lock;
       _lastBackup = lastBackup;
       _backupFailed = failedBackup?.message;
+      _backupBlocked = blockedBackup;
       _pinActive = pinActive;
       _readBank = readBank;
       _debug = debug;
@@ -246,6 +253,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     await db.deleteEntireData();
 
     await ref.read(pinHasherProvider).delete();
+    ref.read(backupKeyProvider.notifier).forget();
     await ref
         .read(settingsRepositoryProvider.future)
         .then((repo) => repo.setTheme('system'));
@@ -266,6 +274,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
 
     // The old connection is no longer valid (its files were deleted or its contents were emptied),
     // so all providers are discarded and the application gateway rechecks from the beginning.
+    ref.read(backupAutomaticallyProvider).notifyDataChanged();
     ref.invalidate(appDatabaseProvider);
     ref.read(updateSecurityProvider.notifier).state++;
     ref.read(navigatorKeyProvider).currentState?.popUntil((r) => r.isFirst);
@@ -450,7 +459,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             title: 'Cadangan dan pemulihan',
             // Permanent failure takes precedence: "last backup 3 days ago"
             // sounds normal, but since then every backup has been rejected.
-            description: _backupFailed != null
+            description: _backupBlocked != null
+                ? 'Otomatis nonaktif: $_backupBlocked'
+                : _backupFailed != null
                 ? 'Cadangan gagal: $_backupFailed'
                 : _lastBackup == null
                 ? 'Belum pernah backup ke cloud'

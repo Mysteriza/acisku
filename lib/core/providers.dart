@@ -12,6 +12,7 @@ import '../services/ai/ai_rotation.dart';
 import '../services/ai/ai_sender.dart';
 import '../services/ai/ai_source.dart';
 import '../services/ai/ai_source_repository.dart';
+import 'backup/auto_backup.dart';
 import 'backup/backup_remote.dart';
 import 'backup/backup_service.dart';
 import 'crypto/key_manager.dart';
@@ -104,7 +105,12 @@ final settingsRepositoryProvider = FutureProvider<SettingsRepository>((
   ref,
 ) async {
   final db = await ref.watch(appDatabaseProvider.future);
-  return SettingsRepository(db);
+  return SettingsRepository(
+    db,
+    onBackupRelevantChange: () {
+      ref.read(backupAutomaticallyProvider).notifyDataChanged();
+    },
+  );
 });
 
 /// Repository per feature. All share one database connection.

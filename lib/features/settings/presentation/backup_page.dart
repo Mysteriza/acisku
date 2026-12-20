@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/backup/auto_backup.dart';
 import '../../../core/backup/backup_remote.dart';
 import '../../../core/backup/backup_service.dart';
 import '../../../core/debug/log_debug.dart';
@@ -42,6 +43,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   /// Backup failure that will not recover on its own, or `null`.
   String? _failedPermanent;
 
+  /// Automatic backup is inactive (e.g. PIN inactive or token missing).
+  String? _blocked;
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +66,8 @@ class _BackupPageState extends ConsumerState<BackupPage> {
     final token = tokenAvailable ? await service.tokenSaved() : null;
     final last = await service.lastBackedUp();
     final failed = await service.failedPermanent();
+    final settings = await ref.read(settingsRepositoryProvider.future);
+    final blocked = await settings.backupBlocked();
     if (!mounted) return;
 
     setState(() {
@@ -69,6 +75,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       _tokenValue = token;
       _last = last;
       _failedPermanent = failed?.message;
+      _blocked = blocked;
       _loading = false;
     });
   }
@@ -99,6 +106,17 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         _editToken = false;
         _token.clear();
       });
+      // Token lives in Keystore, not the database; tell the automatic
+      // coordinator immediately so backup can resume without reopening the app.
+      final backup = ref.read(backupAutomaticallyProvider);
+      unawaited(
+        backup.run().then((_) async {
+          if (!mounted) return;
+          final settings = await ref.read(settingsRepositoryProvider.future);
+          final blocked = await settings.backupBlocked();
+          if (mounted) setState(() => _blocked = blocked);
+        }),
+      );
       _message('Token tersimpan. Backup manual sudah bisa dipakai.');
     } on AciskuFailure catch (e) {
       if (mounted) setState(() => _errorToken = e.message);
@@ -143,6 +161,15 @@ class _BackupPageState extends ConsumerState<BackupPage> {
       _editToken = false;
       _last = null;
     });
+    final backup = ref.read(backupAutomaticallyProvider);
+    unawaited(
+      backup.run().then((_) async {
+        if (!mounted) return;
+        final settings = await ref.read(settingsRepositoryProvider.future);
+        final blocked = await settings.backupBlocked();
+        if (mounted) setState(() => _blocked = blocked);
+      }),
+    );
     _message('Token cadangan dihapus.');
   }
 
@@ -305,6 +332,14 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                       : '${formatDateComplete(_last!)} · '
                             '${formatHour(_last!)}',
                 ),
+                if (_blocked != null) ...[
+                  const SizedBox(height: Spacing.md),
+                  _CardWarning(
+                    message:
+                        'Cadangan otomatis nonaktif: $_blocked. '
+                        'Aktifkan PIN atau pasang token, lalu kirim ulang.',
+                  ),
+                ],
                 if (_failedPermanent != null) ...[
                   const SizedBox(height: Spacing.md),
                   _CardWarning(
@@ -323,8 +358,10 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                 ),
                 const SizedBox(height: Spacing.md),
                 Text(
-                  'Cadangan dikirim otomatis setiap aplikasi dibuka dan ditutup, '
-                  'selama PIN aktif dan Token terpasang. Tarik Beranda ke bawah '
+                  'Cadangan dikirim otomatis setelah ada perubahan data, saat '
+                  'aplikasi ditutup, saat aplikasi dibuka kembali, dan saat '
+                  'koneksi pulih — selama PIN aktif dan Token terpasang. '
+                  'Gagal jaringan dicoba ulang otomatis. Tarik Beranda ke bawah '
                   'untuk mengirim sekarang; pengiriman dilewati bila tidak ada '
                   'perubahan sejak backup terakhir.',
                   style: themeData.textTheme.bodySmall,

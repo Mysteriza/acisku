@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/backup/auto_backup.dart';
 import '../../../core/debug/log_debug.dart';
 import '../../../core/providers.dart';
+import '../../../core/security/backup_key.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/pin_pad.dart';
 
@@ -163,7 +165,12 @@ class _PinPageState extends ConsumerState<PinPage> {
     LogDebug.instance.info(
       '[keamanan] PIN ${_availablePin ? 'diperbarui' : 'diaktifkan'}.',
     );
+    // The session backup key was derived from the previous PIN (or from a PIN
+    // typed only for one manual backup); derive the next backup from the new
+    // stored PIN.
+    ref.read(backupKeyProvider.notifier).forget();
     ref.read(updateSecurityProvider.notifier).state++;
+    ref.read(backupAutomaticallyProvider).notifyDataChanged();
 
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -203,9 +210,12 @@ class _PinPageState extends ConsumerState<PinPage> {
     setState(() => _busy = true);
     await ref.read(pinHasherProvider).delete();
     LogDebug.instance.info('[keamanan] PIN dimatikan.');
+    // Without a stored PIN automatic backup can no longer derive its key.
+    ref.read(backupKeyProvider.notifier).forget();
     final repo = await ref.read(settingsRepositoryProvider.future);
     await repo.setBiometricActive(false);
     ref.read(updateSecurityProvider.notifier).state++;
+    ref.read(backupAutomaticallyProvider).notifyDataChanged();
 
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);

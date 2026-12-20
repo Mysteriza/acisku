@@ -52,7 +52,7 @@ Bagian ini hanya yang khusus Acisku.
 
 1. **Semua pengujian dilakukan di emulator Android**, bukan di HP fisik — HP
    yang muncul di `adb devices` bukan alat uji (lihat §2c).
-   - AVD: `acisku_api36` (Pixel 7, API 36, x86_64).
+   - AVD: `acisku` (Pixel 7, API 36, x86_64).
    - Build uji: `--target-platform android-x64`; untuk HP: `android-arm64`.
    - `flutter`/`dart` dipanggil dari `C:\dev\flutter\bin\`.
 2. **Bukti, bukan klaim** (AGENTS.md §12). Untuk perubahan UI: screenshot atau
@@ -212,7 +212,9 @@ Sumber:
 2. **Memasang APK ke emulator adalah bagian dari pengujian itu** dan wajib
    dilakukan sebelum menguji (`adb -s emulator-5554 install -r …`). Tanpa
    dipasang tidak ada yang bisa diuji. Ini berbeda dari pemasangan ke HP, yang
-   bergantung pada HP sedang tersambung (§2.7b).
+   bergantung pada HP sedang tersambung (§2.7b). **Bila HP tidak tersambung,
+   jangan berhenti dan minta pengguna menyambungkan HP: nyalakan AVD `acisku`,
+   build x86_64 dengan `acisku.token.json`, lalu lanjutkan pengujian di emulator.**
 3. Perilaku khusus perangkat (mikrofon, pengenal suara, One UI, peluncur HP)
    **tidak bisa diwakili emulator**. Uji sisanya di emulator, lalu minta pemilik
    menguji bagian itu di HP — jangan mengklaim sudah teruji di sana.
@@ -221,11 +223,16 @@ Sumber:
    berikutnya di percakapan yang sama.
 5. Boleh membersihkan keadaan di dalam emulator (`pm clear`, atur ulang
    pengingat) tanpa mematikannya, asal disebutkan di laporan.
+6. Jalankan emulator dengan jendela (jangan `-no-window`): mode headless di
+   host ini membuat qemu crash `SIGILL`/`SIGSEGV` begitu aplikasi Flutter
+   dibuka. Emulator yang sudah berjalan dibiarkan menyala.
 
 ## 3. Pemulihan data saat menguji
 
 - Token cadangan uji ada di `acisku.token.json` (sudah di-gitignore) dan ikut
-  ke build lewat `--dart-define-from-file=acisku.token.json`.
+  ke build lewat `--dart-define-from-file=acisku.token.json`. Berkas itu wajib
+  memuat `ACISKU_BACKUP_URL` selain `ACISKU_BACKUP_TOKEN`; bila URL kosong,
+  menyimpan token gagal dengan pesan "Server cadangan belum diatur di build ini."
 - Setelah `pm clear`, onboarding → pulihkan dari cloud cukup satu ketukan
   ("Token cadangan siap dipakai" → "Pulihkan sekarang").
 - Jangan pernah menulis token ke README, kode, atau berkas yang di-commit.
@@ -701,20 +708,25 @@ Kalau sebuah kata tidak menambah informasi, hapus.
    model AI, sembunyikan saldo, **baca notifikasi bank**, **mode debugging**),
    **tetapi tidak pernah** token cadangan,
    API key, atau pembukuan perangkat (onboarding/izin/waktu backup).
-4a. **Cadangan berjalan otomatis tanpa mengganggu pengguna.** Tiga kesempatan:
-   (1) sekali setiap aplikasi dibuka — `ShellUtama` baru hidup setelah layar
-   kunci dilewati, jadi pencadangan tidak pernah berjalan di belakang kunci;
-   (2) saat aplikasi ditinggalkan ke latar belakang; (3) ketika pengguna
-   menekan **Keluar** dan menyetujuinya (dibatasi 5 detik supaya tombol tidak
-   menggantung). Logikanya di `lib/core/backup/auto_backup.dart`, bukan di
-   lapisan tampilan.
+4a. *(Diganti 2026-12-20.)* **Cadangan berjalan otomatis tanpa mengganggu
+   pengguna.** Pemicu: (1) perubahan tabel bisnis atau preferensi yang ikut
+   dicadangkan, digabung debounce 3 detik; (2) aplikasi dibuka/dikembalikan ke
+   depan (`resume`), termasuk saat baru lolos layar kunci; (3) aplikasi
+   ditinggalkan (`paused`/`detached`) atau tombol **Keluar** (flush maksimal
+   5 detik); (4) koneksi pulih; (5) coba ulang eksponensial 15 detik–15 menit
+   untuk gagal sementara; (6) cek periodik 15 menit selama masih ada perubahan
+   tertunda. Logikanya di `lib/core/backup/auto_backup.dart`, bukan di lapisan
+   tampilan.
    - **Tidak ada dialog dan tidak ada PIN baru.** Kunci diturunkan dari hash PIN
-     yang tersimpan (HKDF). Bila perangkat tidak memakai PIN, pencadangan
-     dilewati dan hanya dicatat di `debug.log`.
-   - Dilewati tanpa suara bila token belum diatur atau isi belum berubah sejak
-     cadangan terakhir (sidik isi sudah ada di `BackupService.cadangkan`).
-   - Kegagalan jaringan tidak pernah memunculkan pesan atau menghalangi
-     aplikasi; data lokal tidak tersentuh.
+     yang tersimpan (HKDF). Tanpa PIN atau token, status `blocked` disimpan di
+     `backup_blocked_v1` dan ditampilkan di Pengaturan serta halaman Cadangan;
+     perubahan PIN/token langsung memicu pemeriksaan ulang.
+   - Sidik isi di `BackupService` membuat semua pemicu idempoten: isi yang tidak
+     berubah tidak dikirim ulang. Perubahan yang belum terkirim tetap tertangkap
+     saat aplikasi dibuka berikutnya walau proses sebelumnya dimatikan paksa.
+   - Kegagalan jaringan sementara tidak menampilkan dialog atau menghalangi
+     aplikasi; data lokal tidak tersentuh. Kegagalan permanen (token ditolak)
+     ditampilkan dan tidak diulang otomatis sampai ada aksi pengguna.
    - **Tutup paksa tidak bisa dijamin.** Android boleh mematikan proses tanpa
      menjalankan kode apa pun; jangan menjanjikan pencadangan pada tutup paksa
      di dokumentasi pengguna.

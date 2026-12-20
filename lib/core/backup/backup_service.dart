@@ -46,18 +46,7 @@ const List<String> _fingerprintKeys = [
 /// `read_bank_active` and `debug_active` are stored in the database even on the Android side
 /// read it from other storage; the value is copied back after
 /// recovery so the user doesn't have to turn the switch on again.
-const Set<String> keySettingsBackedUp = {
-  MetaKey.theme,
-  MetaKey.autoLockSecond,
-  MetaKey.biometricActive,
-  MetaKey.balanceHidden,
-  MetaKey.reminderList,
-  MetaKey.summaryNightActive,
-  MetaKey.summaryNightHour,
-  MetaKey.summaryNightMinute,
-  MetaKey.readBankActive,
-  MetaKey.debugActive,
-};
+const Set<String> keySettingsBackedUp = SettingsRepository.backedUpKeys;
 
 /// What happens to one manual backup request.
 enum StatusBackup {
