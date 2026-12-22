@@ -1,6 +1,6 @@
 # Acisku
 
-Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di database SQLite biasa tanpa enkripsi, tanpa akun, iklan, atau pelacakan. Kunci aplikasi PIN/biometrik dan cadangan terenkripsi tetap tersedia sebagai lapisan keamanan. Versi ini memakai SQLite biasa tanpa enkripsi untuk mengecilkan dan mempercepat APK.
+Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di perangkat, tanpa akun, iklan, atau pelacakan. Kunci aplikasi PIN/biometrik dan cadangan terenkripsi tersedia sebagai lapisan keamanan.
 
 [![Build APK](https://github.com/Mysteriza/acisku/actions/workflows/build-apk.yml/badge.svg?branch=main)](https://github.com/Mysteriza/acisku/actions/workflows/build-apk.yml)
 [![Rilis terbaru](https://img.shields.io/github/v/release/Mysteriza/acisku?label=unduh%20APK)](https://github.com/Mysteriza/acisku/releases/latest)
@@ -15,8 +15,8 @@ Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di d
 - **Notifikasi bank**: transaksi dari notifikasi bank dapat diubah menjadi catatan. Aplikasi hanya membaca notifikasi setelah izin diberikan.
 - **Pengingat**: pengingat harian dan ringkasan saldo tiap dompet, target tabungan, beserta totalnya pada jam pilihan.
 - **Widget layar utama**: ringkasan saldo dan tombol cepat untuk mencatat transaksi.
-- **Keamanan**: PIN 6 digit dengan Argon2id, biometrik, dan kunci otomatis. Database lokal memakai SQLite biasa tanpa enkripsi; jangan simpan data sensitif di perangkat yang tidak terlindungi kunci layar.
-- **Cadangan**: cadangan terenkripsi ke server sendiri, otomatis atau manual. Otomatis berjalan setelah perubahan data (debounce 3 detik), saat aplikasi dibuka/kembali ke depan, saat aplikasi ditinggalkan/ditutup, saat koneksi pulih, dan dicoba ulang dengan backoff bila gagal. Backup hanya terkirim bila isi berubah dan membutuhkan PIN aktif serta token terpasang; bila belum, statusnya ditampilkan di Pengaturan dan halaman Cadangan.
+- **Keamanan**: PIN 6 digit dengan Argon2id, biometrik, kunci otomatis, dan cadangan terenkripsi.
+- **Cadangan**: cadangan terenkripsi ke server sendiri, otomatis setelah perubahan data dan saat aplikasi dibuka/ditutup, atau manual lewat tarik Beranda. Butuh PIN aktif dan token server; statusnya tampil di Pengaturan dan halaman Cadangan.
 
 ## Tangkapan layar
 
@@ -39,12 +39,6 @@ Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di d
 | Pengaturan | Asisten AI |
 | --- | --- |
 | ![Pengaturan](docs/screenshots/settings.png) | ![Asisten AI](docs/screenshots/assistant.png) |
-
-## Pembaruan dari versi lama
-
-Versi ini memakai database SQLite biasa tanpa enkripsi. Berkas database SQLCipher dari versi sebelumnya tidak dapat dibaca langsung: aplikasi menampilkan layar pemulihan, pilih mulai dari kosong, lalu pulihkan data dari cadangan terenkripsi. Pin, token cadangan, dan kunci API lama tetap tersimpan di Android Keystore.
-
-Untuk instalasi dengan database SQLite biasa, migrasi skema lama v1–v6 ke skema Inggris v7 tetap berjalan dalam satu transaksi dan mempertahankan data. Cadangan server format lama (`schemaVersion` di bawah 4) sengaja tidak dipulihkan; setelah update, buat cadangan baru agar cadangan lama di server ditimpa oleh cadangan berformat baru.
 
 ## Kebutuhan
 
