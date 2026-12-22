@@ -42,11 +42,9 @@ Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di d
 
 ## Pembaruan dari versi lama
 
-Saat aplikasi diperbarui di perangkat, database lokal v1–v6 dimigrasikan otomatis ke skema Inggris v7 dalam satu transaksi, termasuk nilai enum, kunci `app_meta`, pengaturan tema, pengingat, dan kunci cadangan. Data lokal tetap utuh.
+Versi ini memakai database SQLite biasa tanpa enkripsi. Berkas database SQLCipher dari versi sebelumnya tidak dapat dibaca langsung: aplikasi menampilkan layar pemulihan, pilih mulai dari kosong, lalu pulihkan data dari cadangan terenkripsi. Pin, token cadangan, dan kunci API lama tetap tersimpan di Android Keystore.
 
-Cadangan server format lama (`schemaVersion` di bawah 4) sengaja tidak dipulihkan. Setelah update, buat cadangan baru agar cadangan lama di server ditimpa oleh cadangan berformat baru. Token cadangan, PIN, dan kunci API lama tetap dipertahankan lewat migrasi penyimpanan aman.
-
-Versi ini mengganti SQLCipher dengan SQLite biasa tanpa enkripsi. Berkas database terenkripsi dari versi sebelumnya tidak dapat dibaca langsung: aplikasi menampilkan layar pemulihan, pilih mulai dari kosong lalu pulihkan data dari cadangan terenkripsi.
+Untuk instalasi dengan database SQLite biasa, migrasi skema lama v1–v6 ke skema Inggris v7 tetap berjalan dalam satu transaksi dan mempertahankan data. Cadangan server format lama (`schemaVersion` di bawah 4) sengaja tidak dipulihkan; setelah update, buat cadangan baru agar cadangan lama di server ditimpa oleh cadangan berformat baru.
 
 ## Kebutuhan
 
