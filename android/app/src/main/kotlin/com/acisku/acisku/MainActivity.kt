@@ -1,11 +1,8 @@
 package com.acisku.acisku
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import es.antonborri.home_widget.HomeWidgetPlugin
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -24,7 +21,7 @@ import io.flutter.plugin.common.MethodChannel
  * belongs to `home_widget`, then Dart reads when the application framework is ready. Path
  * This is used so that the button's destination remains active even when the application is running
  * locked and the Home page has not been created.
- * 2. Notification and microphone permission status, without popping up a dialog. */
+ * 2. Notification permission status, without popping up a dialog. */
 class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,12 +48,6 @@ class MainActivity : FlutterFragmentActivity() {
                         "notifications" to NotificationManagerCompat
                             .from(this)
                             .areNotificationsEnabled(),
-                        "microphone" to (
-                            ContextCompat.checkSelfPermission(
-                                this,
-                                Manifest.permission.RECORD_AUDIO,
-                            ) == PackageManager.PERMISSION_GRANTED
-                        ),
                         // Notification access has no permission dialog; user
                         // provide it on the System settings screen.
                         "notificationAccess" to isNotificationAccessGranted(),
@@ -64,11 +55,6 @@ class MainActivity : FlutterFragmentActivity() {
                 )
                 "openNotificationAccess" -> {
                     result.success(openNotificationAccess())
-                }
-                // Opens the HP Voice input settings screen, where the language is
-                // voice recognition is set up and the language pack is downloaded.
-                "openVoiceInputSettings" -> {
-                    result.success(openVoiceInputSettings())
                 }
                 else -> result.notImplemented()
             }
@@ -102,42 +88,6 @@ class MainActivity : FlutterFragmentActivity() {
                 false
             }
         }
-    }
-
-    /**
-     * Opens the HP's **Voice input** screen.
-     *
-     * The order: typical Samsung action (`samsung.voiceinput.action`), then action
-     * Android default (`android.settings.VOICE_INPUT_SETTINGS`), then settings
-     * this application. That screen is where the voice recognition language is selected and
-     * the language pack is downloaded — not something that can be set from within
-     * app.
-     *
-     * Samsung Action is a free name, not a system action, so other applications
-     * can register it. Therefore the goal is checked first: only
-     * System settings application can be opened from here. */
-    private fun openVoiceInputSettings(): Boolean {
-        val candidates = listOf(
-            Intent("samsung.voiceinput.action.GLOBAL_VOICE_INPUT_SETTINGS"),
-            Intent(android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS),
-            Intent(
-                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                android.net.Uri.parse("package:$packageName"),
-            ),
-        )
-
-        for (intent in candidates) {
-            val destination = intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            val pkgName = destination.resolveActivity(packageManager)?.packageName
-            if (pkgName == null || SETTINGS_PACKAGES.none { pkgName.startsWith(it) }) continue
-            try {
-                startActivity(destination)
-                return true
-            } catch (_: Exception) {
-                // Try the next entrance.
-            }
-        }
-        return false
     }
 
     /**
@@ -177,11 +127,5 @@ class MainActivity : FlutterFragmentActivity() {
         const val ACTION_CANDIDATE_KEY = "w_action_candidate"
         const val ACTION_ADD = "add"
         const val ACTION_RECORD_BANK = "record_bank"
-
-        /** Settings application package that can be opened from Acisku. */
-        private val SETTINGS_PACKAGES = listOf(
-            "com.android.settings",
-            "com.samsung.android.settings",
-        )
     }
 }

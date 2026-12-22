@@ -29,9 +29,9 @@ class _LockPageState extends ConsumerState<LockPage>
     with WidgetsBindingObserver {
   static const int lengthPin = 6;
 
-  /// A short pause after the application is completely up front, to allow for dialogue
-  /// biometrics are not requested while the screen transition is still in progress.
-  static const Duration _pauseAutomatically = Duration(milliseconds: 700);
+  /// A short pause after the application is completely up front, to let the
+  /// screen transition settle before requesting biometrics.
+  static const Duration _pauseAutomatically = Duration(milliseconds: 350);
 
   String _pin = '';
   String? _error;

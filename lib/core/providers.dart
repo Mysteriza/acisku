@@ -15,7 +15,6 @@ import '../services/ai/ai_source_repository.dart';
 import 'backup/auto_backup.dart';
 import 'backup/backup_remote.dart';
 import 'backup/backup_service.dart';
-import 'crypto/key_manager.dart';
 import 'crypto/pin_hasher.dart';
 import 'db/app_database.dart';
 import 'network/connectivity_service.dart';
@@ -31,7 +30,6 @@ final navigatorKeyProvider = Provider<GlobalKey<NavigatorState>>(
 );
 
 /// Keys and hashers. All secrets go through here, never through the table.
-final keyManagerProvider = Provider<KeyManager>((ref) => KeyManager());
 final pinHasherProvider = Provider<PinHasher>((ref) => PinHasher());
 
 /// Increased every time the PIN is changed or turned off.
@@ -57,15 +55,19 @@ final backupServiceProvider = FutureProvider<BackupService>((ref) async {
   return BackupService(db, ref.watch(backupRemoteProvider), settings);
 });
 
+/// Opening the database must fail fast: Riverpod 3 retries failed providers by
+/// default, which would leave the onboarding gate on a blank loading screen
+/// instead of showing the recovery screen for an unreadable database.
+Duration? _noRetry(int retryCount, Object error) => null;
+
 /// Database opens lazily: lock screen appears first, data follows.
 final appDatabaseProvider = FutureProvider<AppDatabase>((ref) async {
-  final key = await ref.watch(keyManagerProvider).pragmaKey();
-  final db = await openDatabaseEncrypted(pragmaKey: key);
+  final db = await openDatabase();
   // The session marker is deleted here: after this the next opening knows that
   // the previous session ended neatly, so the integrity check was passed.
   ref.onDispose(() => closeDatabase(db));
   return db;
-});
+}, retry: _noRetry);
 
 /// HTTP sender to a single AI source (Google or OpenAI-compatible).
 final senderAiProvider = Provider<SenderAi>((ref) => SenderAi());
@@ -111,7 +113,7 @@ final settingsRepositoryProvider = FutureProvider<SettingsRepository>((
       ref.read(backupAutomaticallyProvider).notifyDataChanged();
     },
   );
-});
+}, retry: _noRetry);
 
 /// Repository per feature. All share one database connection.
 final walletRepositoryProvider = FutureProvider<WalletRepository>((ref) async {

@@ -5,7 +5,7 @@ import '../../../core/backup/auto_backup.dart';
 import '../../../core/backup/backup_crypto.dart';
 import '../../../core/backup/backup_remote.dart';
 import '../../../core/backup/backup_service.dart';
-import '../../../core/crypto/key_manager.dart';
+import '../../../core/crypto/random.dart';
 import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/providers.dart';

@@ -17,8 +17,8 @@ class HomeWidgetService {
 
   /// The date (`yyyy-MM-dd`) to which the incoming/outgoing numbers refer.
   ///
-  /// The widget redraws stored numbers without being able to read the database
-  /// encrypted, so without this marker yesterday's numbers still appear as
+  /// The widget redraws stored numbers without reading the app database, so
+  /// without this marker yesterday's numbers still appear as
   /// "today" after midnight. `AciskuWidgetProvider` compares them
   /// with the device date and displays Rp0 when the day has passed.
   static const String keyDate = 'w_date';

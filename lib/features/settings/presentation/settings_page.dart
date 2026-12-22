@@ -245,7 +245,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   /// Backups on the server are not deleted: the server does not provide an endpoint
   /// delete it, and the old backup automatically replaces itself when the user returns
   /// record transactions.
-  Future<void> _cleanit({required bool withKey}) async {
+  Future<void> _cleanit({required bool deleteFile}) async {
     final db = await ref.read(appDatabaseProvider.future);
     // One transaction for the entire table. Previously seven separate `delete`:
     // dead processes in between leave deposits temporarily deleted
@@ -263,12 +263,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     // It keeps ringing for a long time even though the list has been deleted.
     await NotificationService().scheduleitList(const []);
 
-    if (withKey) {
-      // The key and file must go together. Files left with
-      // the new lock will never be unlocked, and the application will fail
-      // opens the database every time it is run.
+    if (deleteFile) {
       await db.close();
-      await ref.read(keyManagerProvider).deleteKeyDatabase();
       await deleteFileDatabase();
     }
 
@@ -285,13 +281,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       context,
       title: 'Hapus seluruh data Acisku?',
       message:
-          'Seluruh transaksi, dompet, kategori, target, PIN, dan kunci '
-          'database di perangkat ini akan dihapus. Cadangan yang sudah '
-          'terkirim ke server tetap ada, jadi data masih bisa dipulihkan.',
+          'Seluruh transaksi, dompet, kategori, target, PIN, dan data lokal '
+          'di perangkat ini akan dihapus. Cadangan yang sudah terkirim ke '
+          'server tetap ada, jadi data masih bisa dipulihkan.',
     );
     if (!next || !mounted) return;
 
-    await _cleanit(withKey: true);
+    await _cleanit(deleteFile: true);
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -314,7 +310,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     );
     if (!next || !mounted) return;
 
-    await _cleanit(withKey: false);
+    await _cleanit(deleteFile: false);
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(

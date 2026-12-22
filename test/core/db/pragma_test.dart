@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:acisku/core/crypto/key_manager.dart';
 import 'package:acisku/core/db/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -9,17 +8,15 @@ import 'package:sqlite3/sqlite3.dart';
 /// Each SQLite commit pays fsync in the built-in journal mode. WAL separates
 /// reader from the writer, and `synchronous = NORMAL` removes the second fsync.
 ///
-/// This test runs the same PRAGMA list that the application uses
-/// on a real database, then checking the state that actually applies —
-/// not just that the text is in the list.
+/// This test runs the same PRAGMA list that the application uses on a real
+/// plain SQLite database, then checks the state that actually applies.
 void main() {
-  test('daftar PRAGMA membawa key, WAL, dan synchronous NORMAL', () {
-    final list = pragmaStart(formatPragmaKey('00'));
+  test('daftar PRAGMA hanya membawa WAL dan synchronous NORMAL', () {
+    final list = pragmaStart();
     expect(list, contains('PRAGMA journal_mode = WAL;'));
     expect(list, contains('PRAGMA synchronous = NORMAL;'));
-    // The key must be a quoted string containing hex literals; without quotes,
-    // The PRAGMA syntax error (and that's what used to happen).
-    expect(list.first, '''PRAGMA key = "x'00'";''');
+    expect(list.any((sql) => sql.contains('key')), isFalse);
+    expect(list.any((sql) => sql.contains('cipher')), isFalse);
   });
 
   test('WAL benar-benar aktif setelah PRAGMA dijalankan', () async {
@@ -36,7 +33,7 @@ void main() {
       }
     });
 
-    for (final sql in pragmaStart(formatPragmaKey('00'))) {
+    for (final sql in pragmaStart()) {
       db.execute(sql);
     }
 
@@ -55,8 +52,6 @@ void main() {
       reason: 'synchronous harus NORMAL, bukan FULL (2)',
     );
 
-    // WAL only creates accompanying files after writing; his presence
-    // proves the write path does go through WAL, not the default journal.
     db.execute('CREATE TABLE uji (value INTEGER)');
     db.execute('INSERT INTO uji VALUES (1)');
     expect(File('$file-wal').existsSync(), isTrue);

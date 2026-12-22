@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
 
-import '../crypto/key_manager.dart';
+import '../crypto/random.dart';
 
 /// A backup load marker that has been encrypted by the application.
 const String formatBackupEncrypted = 'acisku-encrypted-backup';

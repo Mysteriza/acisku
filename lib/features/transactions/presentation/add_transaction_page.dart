@@ -16,9 +16,6 @@ import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/components.dart';
 import '../../../core/widgets/delete_confirmation.dart';
-import '../../../services/permissions/permission_service.dart';
-import '../../../services/voice/speech_service.dart';
-import '../../../services/voice/voice_transaction_parser.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 import '../../categories/presentation/category_page.dart';
 import '../../goals/data/goal_repository.dart';
@@ -53,25 +50,12 @@ enum ModeRecord { expense, income, transfer }
 
 /// Form to add and change transactions.
 class AddTransactionPage extends ConsumerStatefulWidget {
-  const AddTransactionPage({
-    super.key,
-    this.transactionId,
-    this.startWithSound = false,
-    this.prefix,
-    this.machineSound,
-  });
+  const AddTransactionPage({super.key, this.transactionId, this.prefix});
 
   final String? transactionId;
 
-  /// Opens the voice recording sheet as soon as the screen appears.
-  final bool startWithSound;
-
   /// Initial entry for new transactions; ignored when modifying old transactions.
   final PrefixTransaction? prefix;
-
-  /// Replacement sound machine, just for testing. `null` means microphone
-  /// device via [SpeechService].
-  final MachineSound? machineSound;
 
   @override
   ConsumerState<AddTransactionPage> createState() => _AddTransactionPageState();
@@ -107,9 +91,6 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
   String _source = TransactionSource.manual;
   bool _busy = false;
 
-  /// The ballot sheet is open; prevent two sheets fighting over the microphone.
-  bool _soundOpen = false;
-
   /// The type of transaction is still a guess from the bank notification. Disappears as soon as the user
   /// choose your own type.
   bool _doubtful = false;
@@ -140,11 +121,6 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
     _focusNote.addListener(_momentFocusNote);
     if (widget.transactionId != null) _load();
     _usePrefix();
-    if (widget.startWithSound) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _openSound();
-      });
-    }
   }
 
   @override
@@ -313,8 +289,8 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
           occurredAt: _time,
           source: _source,
         );
-        // The nominal is deliberately not recorded: debug.log is a normal file, while the contents
-        // finances are encrypted in the database.
+        // The nominal is deliberately not recorded: debug.log is a normal file,
+        // while the financial records stay in the local database.
         LogDebug.instance.info(
           'Transaksi ${widget.transactionId == null ? 'baru' : 'diubah'}: '
           '$_type.',
@@ -385,95 +361,6 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
     });
   }
 
-  Future<void> _openSound() async {
-    // Two sheets at once will fight over the microphone, so the tap repeats
-    // ignored as long as the first sheet is still open.
-    if (_soundOpen) return;
-    _soundOpen = true;
-
-    final results = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => _SheetSound(service: widget.machineSound),
-    );
-    _soundOpen = false;
-    if (results == null || results.isEmpty || !mounted) return;
-
-    // Read from the provider that has been displayed on this page. Providers who
-    // unwatched is null here, and the empty list is what it was
-    // making categories never fill (§4.31b).
-    final listWallet = ref.read(walletActiveProvider).value ?? const [];
-    final listCategory = ref.read(categoryAllProvider).value ?? const [];
-    // Note history is separated by type: remarks in the Expenses tab are not permitted
-    // use Entry or Transfer notes, so you can learn the categories
-    // remains accurate (§4.31f).
-    final historyNote =
-        ref
-            .read(
-              noteHistoryProvider((
-                type: _mode == ModeRecord.transfer
-                    ? TransactionRepository.typeTransfer
-                    : _type,
-                categoryId: null,
-              )),
-            )
-            .value ??
-        const <NoteHistory>[];
-    final oldNote = [for (final c in historyNote) c.note];
-
-    // Recognition is completely local: no AI calls, so the form is filled
-    // as soon as the recording is finished. Fixed unrecognized speech
-    // produces a blank instead of waiting for the network.
-    final parse = parseSpeech(
-      transcript: results,
-      typeStart: _type,
-      wallet: listWallet,
-      category: listCategory,
-      noteSaved: oldNote,
-      // Notes that have been recorded teach their own category: utterances that
-      // does not contain any keywords but remains populated if the record is known.
-      // The funds transfer record has no category, so it is skipped.
-      categoryNote: {
-        for (final c in historyNote)
-          if (c.categoryId != null) c.note.toLowerCase(): c.categoryId!,
-      },
-    );
-
-    if (parse.transfer && widget.transactionId != null) {
-      _remind('Transaksi lama tidak bisa diubah menjadi transfer.');
-      return;
-    }
-
-    setState(() {
-      _source = TransactionSource.sound;
-      _doubtful = false;
-
-      // The latest greeting replaces previous entries, including columns that are not
-      // called again — so that two records do not mix up two transactions.
-      if (parse.transfer) {
-        _mode = ModeRecord.transfer;
-        _fromId = parse.walletFromId;
-        _toId = parse.walletToId;
-      } else {
-        _mode = parse.type == TransactionType.income
-            ? ModeRecord.income
-            : ModeRecord.expense;
-        _walletId = parse.walletId;
-        // Speech only recognizes the name of the wallet; selecting it returns the source
-        // from savings to wallet so that you don't have two sources at once.
-        _goalId = null;
-        _categoryId = parse.categoryId;
-      }
-
-      _value = parse.amount ?? 0;
-      _amount.text = parse.amount == null
-          ? ''
-          : formatRupiah(parse.amount!, withSymbol: false);
-      _note.text = parse.note ?? '';
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final themeData = Theme.of(context);
@@ -503,19 +390,15 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
         title: Text(
           widget.transactionId == null ? 'Tambah Transaksi' : 'Ubah Transaksi',
         ),
-        actions: [
-          IconButton(
-            onPressed: _openSound,
-            icon: const Icon(Icons.mic_none),
-            tooltip: 'Input suara',
-          ),
-          if (widget.transactionId != null)
-            IconButton(
-              onPressed: _delete,
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Hapus transaksi',
-            ),
-        ],
+        actions: widget.transactionId != null
+            ? [
+                IconButton(
+                  onPressed: _delete,
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Hapus transaksi',
+                ),
+              ]
+            : null,
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -808,7 +691,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                   hintText: 'Misal: makan siang',
                 ),
                 // Notes do not follow the filling chain: can be typed at any time,
-                // including when voice input fills it before a category is selected.
+                // including before a category is selected.
               ),
               _SaranNote(
                 note: _note,
@@ -1968,413 +1851,6 @@ class _PlotNewCategory extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Voice recording sheet.
-///
-/// There's only one control: the microphone button. The recording stops itself after
-/// the user is silent, then the sheet is immediately closed and the form is filled in — user
-/// no need to press "Done" to save the speech. The only one
-/// another button is **Cancel**.
-class _SheetSound extends StatefulWidget {
-  const _SheetSound({this.service});
-
-  /// Replacement sound machine, just for testing.
-  final MachineSound? service;
-
-  @override
-  State<_SheetSound> createState() => _SheetSoundState();
-}
-
-class _SheetSoundState extends State<_SheetSound> {
-  // One machine for all applications: `initialize()` just once and status
-  // from the plugin does not change owner when the sheet is reopened.
-  late final MachineSound _service = widget.service ?? SpeechService.together;
-
-  /// Display security: the sound machine may not have time to report completion,
-  /// but the button should not continue to be visible recording. The value is the same as
-  /// [SpeechService.LimitListen] so that this guard just becomes a net
-  /// safety, instead of stopping the recording early.
-  static const Duration _limitRecord = SpeechService.limitListen;
-
-  String _text = '';
-  String? _error;
-  bool _record = false;
-  bool _ready = false;
-  Timer? _guard;
-
-  /// Prevents sheet from being closed twice: `berhenti()` also triggers completed status.
-  bool _closed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _prepare();
-  }
-
-  @override
-  void dispose() {
-    _guard?.cancel();
-    // Sessions that are still running must be released; without this the next session
-    // rejected identifier without news so the sheet feels unresponsive.
-    unawaited(_service.cancel());
-    super.dispose();
-  }
-
-  Future<void> _prepare({bool straightawayRecord = true}) async {
-    final ok = await _service.prepare(
-      momentDone: _momentRecordingDone,
-      momentError: _momentError,
-    );
-    if (!mounted) return;
-
-    setState(() {
-      _ready = ok;
-      // One text source: do not write a second sentence for the same failure.
-      if (!ok) _error = SpeechService.messageNotReady;
-    });
-
-    // The microphone immediately turns on: the user presses the mic button to speak,
-    // not for reading guides.
-    if (ok && straightawayRecord) await _start();
-  }
-
-  /// Pressing the button while recording stops the recording early; otherwise
-  /// is recording, a new recording starts.
-  Future<void> _tapMicro() async {
-    if (_record) {
-      await _service.stop();
-      return;
-    }
-    await _start();
-  }
-
-  Future<void> _start() async {
-    // Buttons should not stay still. If the sound machine is not ready, prepare it again
-    // once; If it still fails, the reason appears on the sheet.
-    if (!_ready) {
-      await _prepare(straightawayRecord: false);
-      if (!_ready) return;
-    }
-
-    setState(() {
-      _record = true;
-      _error = null;
-      _text = '';
-    });
-
-    _guard?.cancel();
-    _guard = Timer(_limitRecord, () {
-      if (!mounted || !_record) return;
-      unawaited(_service.stop());
-      _momentRecordingDone();
-    });
-
-    await _service.start((text) {
-      if (mounted) setState(() => _text = text);
-    });
-  }
-
-  /// The recording stops — either because of a pause, because of a timeout, or because
-  /// button is pressed again. The button always returns to the idle state.
-  void _momentRecordingDone() {
-    _guard?.cancel();
-    if (!mounted) return;
-    setState(() => _record = false);
-    _apply();
-  }
-
-  void _momentError(String message) {
-    _guard?.cancel();
-    if (!mounted) return;
-    setState(() {
-      _record = false;
-      _error = message;
-    });
-  }
-
-  /// Closing the sheet with final remarks; blank text rejected with message,
-  /// not silent.
-  void _apply() {
-    if (_closed) return;
-    final text = _text.trim();
-    if (text.isEmpty) {
-      if (_error == null) {
-        setState(
-          () => _error =
-              'Ucapan tidak terdengar. Ketuk mikrofon untuk mengulang.',
-        );
-      }
-      return;
-    }
-    _closed = true;
-    Navigator.of(context).pop(text);
-  }
-
-  Future<void> _cancel() async {
-    _closed = true;
-    _guard?.cancel();
-    await _service.cancel();
-    if (!mounted) return;
-    Navigator.of(context).pop();
-  }
-
-  /// Takes the user to the HP's Voice input screen.
-  ///
-  /// The voice recognition language can only be changed there; the application cannot
-  /// forcing a language that is not yet installed on the device.
-  Future<void> _openSettingsSound() async {
-    final open = await PermissionService().openSettingsSound();
-    if (!mounted || open) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Pengaturan suara tidak bisa dibuka dari sini.'),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final themeData = Theme.of(context);
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        Spacing.lg,
-        Spacing.lg,
-        Spacing.lg,
-        MediaQuery.of(context).viewInsets.bottom + Spacing.lg,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              _record ? 'Mendengarkan…' : 'Input suara',
-              textAlign: TextAlign.center,
-              style: themeData.textTheme.titleMedium,
-            ),
-            const SizedBox(height: Spacing.xs),
-            Text(
-              _record
-                  ? 'Sebutkan transaksinya. Berhenti sendiri saat kamu diam.'
-                  : 'Ketuk mikrofon lalu sebutkan transaksinya.',
-              textAlign: TextAlign.center,
-              style: themeData.textTheme.bodySmall,
-            ),
-            const SizedBox(height: Spacing.sm),
-            // Language requested to the voice engine. Displayed because when HP
-            // setting another language, Indonesian speech is recognized as a language
-            // that — and it can't be changed from within the app.
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.translate,
-                  size: 16,
-                  color: themeData.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: Spacing.xs),
-                Flexible(
-                  child: Text(
-                    'Bahasa: ${SpeechService.labelLanguage} '
-                    '(${SpeechService.language})',
-                    style: themeData.textTheme.bodySmall?.copyWith(
-                      color: themeData.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: Spacing.xs),
-                TextButton(
-                  onPressed: _openSettingsSound,
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
-                  ),
-                  child: const Text('Ubah'),
-                ),
-              ],
-            ),
-            const SizedBox(height: Spacing.sm),
-            Container(
-              constraints: const BoxConstraints(minHeight: 84),
-              padding: const EdgeInsets.all(Spacing.md),
-              decoration: BoxDecoration(
-                color: themeData.colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(Radii.control),
-                border: Border.all(color: themeData.colorScheme.outline),
-              ),
-              child: Text(
-                _text.isEmpty ? 'Belum ada ucapan.' : _text,
-                style: themeData.textTheme.bodyMedium?.copyWith(
-                  color: _text.isEmpty
-                      ? themeData.colorScheme.onSurfaceVariant
-                      : themeData.colorScheme.onSurface,
-                ),
-              ),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: Spacing.sm),
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: themeData.textTheme.bodySmall?.copyWith(
-                  color: themeData.colorScheme.error,
-                ),
-              ),
-            ],
-            const SizedBox(height: Spacing.lg),
-            Center(
-              child: _ButtonMicro(record: _record, onTap: _tapMicro),
-            ),
-            const SizedBox(height: Spacing.sm),
-            TextButton(onPressed: _cancel, child: const Text('Batal')),
-            const SizedBox(height: Spacing.md),
-            _ExampleSpeech(themeData: themeData),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Floating microphone button: the only control on the sound sheet.
-class _ButtonMicro extends StatelessWidget {
-  const _ButtonMicro({required this.record, required this.onTap});
-
-  final bool record;
-  final VoidCallback onTap;
-
-  static const double _diameter = 76;
-
-  @override
-  Widget build(BuildContext context) {
-    final themeData = Theme.of(context);
-    final color = record
-        ? themeData.colorScheme.error
-        : themeData.colorScheme.primary;
-
-    return Semantics(
-      button: true,
-      label: record ? 'Hentikan rekaman' : 'Mulai merekam',
-      child: Material(
-        color: color,
-        shape: const CircleBorder(),
-        elevation: 4,
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: _diameter,
-            height: _diameter,
-            child: Icon(
-              record ? Icons.graphic_eq : Icons.mic,
-              size: 34,
-              color: themeData.colorScheme.onPrimary,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Speech examples: patterns that the app recognizes.
-///
-/// Each example sits on its own card in larger letters, just so
-/// can be read while recording — not crammed blocks of italicized text.
-class _ExampleSpeech extends StatelessWidget {
-  const _ExampleSpeech({required this.themeData});
-
-  final ThemeData themeData;
-
-  static const List<(String, List<String>)> _example = [
-    (
-      'Pengeluaran',
-      [
-        'beli jajan cakwe 7000 pake bank jago',
-        'beli makan ayam sabana 15000 pake tunai',
-        'bayar langganan Spotify 25000 pake bank jago',
-      ],
-    ),
-    (
-      'Pemasukan',
-      [
-        'nerima uang dari ayah 1000000 ke bank jago',
-        'nerima uang makan punya teman 12000 ke tunai',
-        'dapet uang saku 250000 ke bank jago',
-      ],
-    ),
-    (
-      'Transfer',
-      [
-        'transfer 50000 dari bank jago ke tunai',
-        'transfer 12000 dari tunai ke BRI',
-        '25000 ditransfer dari BRI ke bank jago',
-        'dari bank jago ke tunai ditransfer 30000',
-      ],
-    ),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final gayaExample = themeData.textTheme.bodyLarge?.copyWith(height: 1.35);
-    final gayaGroup = themeData.textTheme.labelLarge?.copyWith(
-      color: themeData.colorScheme.primary,
-      letterSpacing: 0.6,
-    );
-
-    return Container(
-      padding: const EdgeInsets.all(Spacing.md),
-      decoration: BoxDecoration(
-        color: themeData.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(Radii.sheet),
-        border: Border.all(color: themeData.colorScheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.record_voice_over_outlined,
-                size: 18,
-                color: themeData.colorScheme.primary,
-              ),
-              const SizedBox(width: Spacing.sm),
-              Text('Contoh ucapan', style: themeData.textTheme.titleSmall),
-            ],
-          ),
-          for (final (group, example) in _example) ...[
-            const SizedBox(height: Spacing.md),
-            Text(group.toUpperCase(), style: gayaGroup),
-            for (final c in example)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(top: Spacing.xs),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: Spacing.md,
-                  vertical: Spacing.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: themeData.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(Radii.control),
-                ),
-                child: Text('“$c”', style: gayaExample),
-              ),
-          ],
-          const SizedBox(height: Spacing.md),
-          Text(
-            'Jumlah, dompet, dan catatan terisi otomatis. Kategori dipilih '
-            'dari nama yang kamu sebut, sisanya kamu tentukan sendiri.',
-            style: themeData.textTheme.bodyMedium?.copyWith(
-              color: themeData.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -20,7 +20,7 @@ android {
     compileSdk = 37
     // Pinned to the actually installed NDK. `flutter.ndkVersion` may
     // point to another version, and Gradle then stops with "NDK is not
-    // installed" when the sqlite3/sqlcipher hook needs to compile.
+    // installed" when the sqlite3 hook needs to compile.
     ndkVersion = "28.2.13676358"
 
     compileOptions {

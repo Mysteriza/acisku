@@ -1,6 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../../core/crypto/key_manager.dart';
+import '../../core/crypto/secure_keys.dart';
 import '../../core/settings/settings_repository.dart';
 import 'ai_source.dart';
 
@@ -11,8 +11,8 @@ import 'ai_source.dart';
 ///   confidential, but **does not participate in backup**: register without lock on device
 ///   new only displays sources that cannot be used.
 /// - **keys** in Android Keystore with name `ai_key_<id>_v1`, one per
-///   source. Own namespace so that the AI key cannot delete the key
-///   database or backup token.
+///   source. Own namespace so that the AI key cannot delete the backup
+///   token or PIN material.
 class SourceAiRepository {
   SourceAiRepository({required this.settings, FlutterSecureStorage? storage})
     : _storage = storage ?? const FlutterSecureStorage();

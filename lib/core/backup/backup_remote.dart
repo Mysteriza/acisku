@@ -50,8 +50,8 @@ abstract class StorageToken {
 
 /// Token storage in Android Keystore via `flutter_secure_storage`.
 ///
-/// Tokens have their own Keystore namespace, separate from database keys and
-/// PIN, so that failure in one does not delete the other.
+/// Tokens have their own Keystore namespace, separate from PIN and backup
+/// material, so that failure in one does not delete the other.
 /// `resetOnError: false` is used to make decryption failure an error, right?
 /// automatic cleaning that removes tokens without a trace.
 class SecureTokenStorage implements StorageToken {

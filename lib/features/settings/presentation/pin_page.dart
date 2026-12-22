@@ -190,8 +190,8 @@ class _PinPageState extends ConsumerState<PinPage> {
         content: const Text(
           'Mulai sekarang Acisku terbuka tanpa PIN, jadi siapa pun yang '
           'memegang perangkat ini bisa melihat catatan keuanganmu.\n\n'
-          'Sidik jari ikut dimatikan. Catatan tetap terenkripsi dan bisa '
-          'dinyalakan lagi kapan saja lewat halaman ini.',
+          'Sidik jari ikut dimatikan. PIN bisa dinyalakan lagi kapan saja '
+          'lewat halaman ini.',
         ),
         actions: [
           TextButton(
@@ -275,7 +275,7 @@ class _PinPageState extends ConsumerState<PinPage> {
         Text(
           _availablePin
               ? 'Acisku meminta PIN saat dibuka atau setelah ditinggalkan.'
-              : 'Acisku terbuka tanpa kunci. Catatan tetap terenkripsi.',
+              : 'Acisku terbuka tanpa kunci.',
           textAlign: TextAlign.center,
           style: themeData.textTheme.bodySmall,
         ),

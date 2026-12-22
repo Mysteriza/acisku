@@ -185,10 +185,9 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
       _onboardingDone = await repo.onboardingDone();
       _permissionNotYetRequested = !await repo.permissionRequested();
     } on DatabaseException {
-      // The database file exists but cannot be opened — the key in Keystore is lost
-      // (e.g. app data restored from another device, or lock removed
-      // without the file). Without this screen the application only displays the page
-      // empty with no way out.
+      // The database file exists but cannot be opened — for example an old
+      // encrypted file from a previous version or a corrupted file. Without
+      // this screen the application only displays an empty page with no way out.
       if (!mounted) return;
       setState(() => _stage = _Stage.error);
       return;
@@ -198,6 +197,13 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
       // and can be recovered, not lost with the key.
       if (!mounted) return;
       setState(() => _stage = _Stage.broken);
+      return;
+    } on Object catch (error, trace) {
+      // Keep the recovery screen reachable for any low-level database failure
+      // (for example an old SQLCipher file or an unreadable storage path).
+      LogDebug.instance.error('Gagal membaca data awal', error, trace);
+      if (!mounted) return;
+      setState(() => _stage = _Stage.error);
       return;
     }
 
@@ -233,20 +239,15 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
 
   /// Discards unreadable databases, then rebuilds from scratch.
   ///
-  /// Local data cannot be saved anymore (the key is lost), however
-  /// backups in the cloud can still be restored in the next onboarding step.
+  /// Local data cannot be saved anymore, however backups in the cloud can
+  /// still be restored in the next onboarding step.
   Future<void> _startFromEmpty() async {
     setState(() => _stage = _Stage.loading);
-    await ref.read(keyManagerProvider).deleteKeyDatabase();
     await _closeAndDeleteFile();
     await _check();
   }
 
-  /// Remove corrupted files without touching keys in Keystore.
-  ///
-  /// The key still matches the **new** file, so no need to regenerate it.
-  /// Old data remains unsaved, and recovery from backup is ongoing
-  /// as usual after the user opens the application with his PIN.
+  /// Remove corrupted files so a fresh database can be created.
   Future<void> _deleteDataBroken() async {
     setState(() => _stage = _Stage.loading);
     await _closeAndDeleteFile();
@@ -381,11 +382,9 @@ class _StageLoading extends StatelessWidget {
 
 /// Recovery screen when the local database cannot be opened.
 ///
-/// The cause is always the same: the database file exists, but it is locked on Android
-/// Keystore is no longer suitable (app data is restored from another device,
-/// The keystore is reset, or the key is deleted without the file). Local data does not
-/// can be saved, but the user must still have a way out — without
-/// This screen of the application only displays a blank page.
+/// The cause can be an old SQLCipher file from a previous version or a
+/// corrupted file. Local data cannot be read, but the user still needs a way
+/// out — without this screen the application only displays a blank page.
 class _ScreenErrorDatabase extends StatelessWidget {
   const _ScreenErrorDatabase({required this.onStartRepeat});
 
@@ -416,8 +415,8 @@ class _ScreenErrorDatabase extends StatelessWidget {
                 ),
                 const SizedBox(height: Spacing.sm),
                 Text(
-                  'Kunci database di perangkat ini sudah tidak cocok dengan '
-                  'berkasnya, jadi catatan di perangkat tidak bisa dibaca lagi. '
+                  'Berkas database di perangkat ini tidak bisa dibaca aplikasi '
+                  'versi ini, jadi catatan di perangkat tidak bisa dibuka lagi. '
                   'Mulai dari kosong akan menghapus berkas itu; cadangan di '
                   'cloud tetap bisa dipulihkan pada langkah berikutnya.',
                   textAlign: TextAlign.center,
@@ -440,13 +439,11 @@ class _ScreenErrorDatabase extends StatelessWidget {
   }
 }
 
-/// The screen when the lock matches but the file contents are corrupted.
+/// The screen when the file contents are corrupted.
 ///
 /// Corrupted files cannot be repaired from within the application, and saving them
-/// only makes the application fail to open every time it is run. Because it's one-
-/// the only way is to start from blank, then restore from backup.
-/// What's important: users are informed that their data is **not lost** during
-/// The backup exists, and the PIN remains valid because the Keystore key is not deleted.
+/// only makes the application fail to open every time it is run. The only way is
+/// to start from blank, then restore from backup. The PIN remains valid.
 class _ScreenDataBroken extends StatelessWidget {
   const _ScreenDataBroken({required this.onStartRepeat});
 

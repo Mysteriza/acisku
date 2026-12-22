@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The Acisku database is already SQLCipher-encrypted and its key is in the Android
-  Keystore. System backup cannot open either, so excluding the entire
-  app contents prevents encrypted files from spreading off the device
-  without any recovery benefit.
+  The Acisku database is a plain local SQLite file. Excluding the entire app
+  contents prevents financial data from being uploaded to system cloud backup
+  without encryption or recovery benefit.
 -->
 <data-extraction-rules>
     <cloud-backup>

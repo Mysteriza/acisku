@@ -25,15 +25,18 @@ Future<void> main() async {
   // Indonesian date is only used after the screen is open.
   unawaited(initializeDateFormatting(kLocaleId));
 
-  // Tapping reminders should land in the notes form, not Home.
-  // Launch details are only reported once, so they are read before the screen
-  // first; This init doesn't load timezone data yet. Failure here is not
-  // can hold the application open.
-  try {
-    await NotificationService().prepare();
-  } on Object catch (error, trace) {
-    log.error('Notifikasi gagal disiapkan', error, trace);
-  }
+  // Tapping reminders should land in the notes form, not Home. Preparing
+  // the notification plugin must not delay the lock screen: it runs in
+  // parallel, and MainShell waits for it before checking a pending action.
+  // Timezone data is not loaded here.
+  unawaited(
+    NotificationService().prepare().catchError((
+      Object error,
+      StackTrace trace,
+    ) {
+      log.error('Notifikasi gagal disiapkan', error, trace);
+    }),
+  );
 
   runApp(const ProviderScope(child: AciskuApp()));
 

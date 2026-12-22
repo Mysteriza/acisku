@@ -18,7 +18,6 @@ abstract final class TransactionType {
 
 abstract final class TransactionSource {
   static const manual = 'manual';
-  static const sound = 'voice';
 
   /// Difference set wallet balance. This line remains as a trace, however
   /// not cash flow: reports, daily summaries and Assistant context

@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import 'key_manager.dart';
+import 'random.dart';
+import 'secure_keys.dart';
 
 /// Results of one PIN attempt.
 class ResultsTryPin {

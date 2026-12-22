@@ -87,8 +87,8 @@ class LogDebug {
     // The error message may contain the amount amount of money: `DanaTidakCukupFailure` mentions
     // remaining funds, and `SqliteException` from `CHECK`/foreign key violations
     // includes all parameters `INSERT` — including amount and id.
-    // `debug.log` is a regular file in application storage, not a database
-    // is encrypted, and its contents can be copied via the Debug log screen. Project rules
+    // `debug.log` is a regular file in application storage, not encrypted, and
+    // its contents can be copied via the Debug log screen. Project rules
     // prohibits amount entry there, so valuable technical details remain
     // taken from the error type and stack trace, not from the message.
     final additional = error == null ? '' : ' · ${error.runtimeType}';

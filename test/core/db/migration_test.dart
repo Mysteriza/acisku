@@ -518,7 +518,7 @@ void main() {
       expect(t2.source, TransactionSource.adjustment);
       final t3 = transactions.firstWhere((t) => t.id == 't3');
       expect(t3.type, TransactionType.income);
-      expect(t3.source, TransactionSource.sound);
+      expect(t3.source, 'voice');
       final t4 = transactions.firstWhere((t) => t.id == 't4');
       expect(t4.walletId, isNull);
       expect(t4.goalId, 'g1');

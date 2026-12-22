@@ -744,45 +744,63 @@ WHERE deleted_at IS NULL
 /// The PRAGMAs are installed on each new connection, in this order.
 ///
 /// Separated from opening the database so that the layout can be tested against the database
-/// usual: `PRAGMA key` ignored SQLite without SQLCipher, while influence
-/// `journal_mode` and `synchronous` can be checked for real.
+/// usual: `journal_mode` and `synchronous` can be checked for real.
 ///
 /// WAL separates readers from writers: streams that watch tables no longer exist
 /// wait for the commit to complete, and one commit does not require two fsyncs. `NORMAL`
 /// secure with WAL — transactions remain atomic; the only sacrifice is endurance
 /// against power failure right after commit, not against damage
-/// databases. `cipher_memory_security` prevents keys and residual pages from being left behind
-/// in memory after use.
-List<String> pragmaStart(String pragmaKey) => [
-  'PRAGMA key = $pragmaKey;',
-  'PRAGMA cipher_memory_security = ON;',
+/// databases.
+List<String> pragmaStart() => [
   'PRAGMA journal_mode = WAL;',
   'PRAGMA synchronous = NORMAL;',
 ];
 
-/// Opens SQLCipher encrypted database.
-/// [pragmaKey] must be of the form `x'<hex 32 byte>'` of `KeyManager`.
+/// Opens the plain SQLite database, without encryption.
 ///
-/// Incorrect keys are not rejected by `PRAGMA key`; The new SQLCipher failed when
-/// first page read. Therefore, the scheme is immediately probed here so that
-/// the failure shows up as an obvious [DatabaseException], doesn't it
-/// "file is not a database" deep in the feature query.
-Future<AppDatabase> openDatabaseEncrypted({required String pragmaKey}) async {
+/// The scheme is immediately probed so that an unreadable file (for example an
+/// old SQLCipher database from before this branch) shows up as an obvious
+/// [DatabaseException], not "file is not a database" deep in a feature query.
+Future<AppDatabase> openDatabase() async {
   final dir = await getApplicationSupportDirectory();
   final file = File(p.join(dir.path, 'acisku.db'));
   final marker = File(p.join(dir.path, _nameMarkerSession));
   final alreadyAvailable = file.existsSync();
+  if (alreadyAvailable) {
+    // Plain SQLite files always start with this 16-byte header. An old SQLCipher
+    // file (or a corrupted file) does not, so reject it before Drift opens the
+    // connection — otherwise an invalid file can hang the background open path.
+    try {
+      final reader = await file.open(mode: FileMode.read);
+      try {
+        final header = await reader.read(16);
+        if (header.length != 16 ||
+            String.fromCharCodes(header) != 'SQLite format 3\u0000') {
+          throw const DatabaseException();
+        }
+      } finally {
+        await reader.close();
+      }
+    } on DatabaseException {
+      rethrow;
+    } on Object {
+      throw const DatabaseException();
+    }
+  }
   // A remaining marker means the previous session was not closed
   // neatly: the process is killed, the application crashes, or the device shuts down. Just
   // in that situation a integrity check is carried out, because of that check
   // reads the entire file and doesn't need to be paid every time the application is opened.
   final necessaryChecked = alreadyAvailable && marker.existsSync();
 
+  // Plain SQLite opens fast enough on the main isolate; keeping it here avoids
+  // spawning a background isolate on every app start and lets setup errors
+  // (for example an old encrypted file) propagate to the recovery screen.
   final db = AppDatabase(
-    NativeDatabase.createInBackground(
+    NativeDatabase(
       file,
       setup: (db) {
-        for (final sql in pragmaStart(pragmaKey)) {
+        for (final sql in pragmaStart()) {
           db.execute(sql);
         }
         db.select('SELECT count(*) FROM sqlite_master;');
@@ -792,10 +810,10 @@ Future<AppDatabase> openDatabaseEncrypted({required String pragmaKey}) async {
 
   try {
     await db.customSelect('SELECT count(*) FROM sqlite_master;').get();
-  } on SqliteException {
+  } on Object {
     await db.close();
-    // An old file with a new key means the key in Keystore is lost. Data
-    // not deleted: users can still restore from backup.
+    // An old encrypted file cannot be read by plain SQLite. Data is not
+    // deleted: users can still restore from backup.
     if (alreadyAvailable) throw const DatabaseException();
     rethrow;
   }
@@ -885,9 +903,8 @@ const List<String> _fileDatabase = [
 
 /// Removes the local database from storage.
 ///
-/// Required to be used when the database key is also deleted: files left behind are not
-/// will never be able to be opened again — the new key is different — and the app only
-/// will fail to open the database every time it is run.
+/// Used when the local data must be removed completely, for example when
+/// resetting from an unreadable database.
 Future<void> deleteFileDatabase() async {
   final dir = await getApplicationSupportDirectory();
   for (final name in _fileDatabase) {

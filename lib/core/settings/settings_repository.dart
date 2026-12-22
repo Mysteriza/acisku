@@ -10,7 +10,7 @@ abstract final class MetaKey {
   static const autoLockSecond = 'auto_lock_seconds';
   static const onboardingDone = 'onboarding_done';
 
-  /// Notification and microphone permissions have already been requested (may be denied).
+  /// Notification permission has already been requested (may be denied).
   static const permissionRequested = 'permission_requested';
   static const reminderActive = 'reminder_active';
   static const reminderHour = 'reminder_hour';

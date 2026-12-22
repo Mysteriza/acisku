@@ -1,4 +1,4 @@
-import 'package:acisku/core/crypto/key_manager.dart';
+import 'package:acisku/core/crypto/secure_keys.dart';
 import 'package:acisku/core/db/app_database.dart';
 import 'package:acisku/core/errors/failure.dart';
 import 'package:acisku/core/settings/settings_repository.dart';
@@ -345,7 +345,7 @@ void main() {
         expect(SourceAiRepository.nameKey('abc'), keySource);
         // This name must not conflict with the application's own keys.
         expect(keySource, isNot(SecureKeys.keyAi));
-        expect(keySource, isNot(SecureKeys.keyDatabase));
+        expect(keySource, isNot(SecureKeys.pinHash));
 
         await repo.saveKey('abc', 'rahasia');
 

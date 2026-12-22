@@ -1,6 +1,7 @@
 import 'package:acisku/core/backup/backup_crypto.dart';
-import 'package:acisku/core/crypto/key_manager.dart';
 import 'package:acisku/core/crypto/pin_hasher.dart';
+import 'package:acisku/core/crypto/random.dart';
+import 'package:acisku/core/crypto/secure_keys.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 

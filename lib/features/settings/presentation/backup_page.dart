@@ -236,7 +236,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
 
       // A copy of the current state is stored in memory only: enough for
       // undoes one step, and leaves no files containing data
-      // finances outside the encrypted database.
+      // finances outside the local database.
       final before = await service.payload();
       final results = await service.applyPreview(preview);
       if (!mounted) return;

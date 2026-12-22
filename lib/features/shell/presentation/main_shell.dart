@@ -64,7 +64,7 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         unawaited(_checkActionWidget());
-        _checkActionNotification();
+        unawaited(_checkActionNotificationReady());
         unawaited(_recordLogBank());
       }
     });
@@ -87,7 +87,7 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
       // Tapping the widget when the app is already running only gets here past
       // action flag: the activity receives a new intent, not a Dart flow.
       unawaited(_checkActionWidget());
-      _checkActionNotification();
+      unawaited(_checkActionNotificationReady());
       unawaited(_recordLogBank());
       final backup = _backup;
       if (backup != null) unawaited(backup.resume());
@@ -157,9 +157,15 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
   /// The framework only lives once the app is open, so tap that
   /// comes when locked keeps waiting until PIN is correct — not unlock
   /// form behind the lock screen.
-  void _checkActionNotification() {
+  Future<void> _checkActionNotificationReady() async {
+    try {
+      await NotificationService().prepare();
+    } on Object {
+      return;
+    }
+    if (!mounted) return;
     final action = NotificationService.actionWaiting();
-    if (!mounted || action == null) return;
+    if (action == null) return;
     NotificationService.finishAction();
     if (action == NotificationService.actionAdd) unawaited(_openAdd());
   }

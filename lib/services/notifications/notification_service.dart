@@ -67,40 +67,50 @@ class NotificationService {
 
   bool _ready = false;
   bool _timezoneReady = false;
+  Future<void>? _preparing;
 
   /// Setting up the plugin and reading the tap that opens the app.
   ///
-  /// Called since `main()`: launch details are only reported once, so
-  /// must be read before the first screen appears. Time zone data has not been touched
-  /// here — it's only needed when the reminder is scheduled.
-  Future<void> prepare() async {
-    if (_ready) return;
+  /// Called early from `main()` in parallel with the first frame so the lock
+  /// screen is not delayed. All callers share one initialization; launch
+  /// details are read only once. Time zone data is not touched here — it is
+  /// only needed when a reminder is scheduled.
+  Future<void> prepare() {
+    if (_ready) return Future<void>.value();
+    return _preparing ??= _doPrepare();
+  }
 
-    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
-    await _plugin.initialize(
-      settings: const InitializationSettings(android: android),
-      onDidReceiveNotificationResponse: (response) {
-        final action = _actionFromPayload(response.payload);
-        if (action == null) return;
-        _actionDelayed = action;
-        _knock.add(action);
-      },
-    );
-
+  Future<void> _doPrepare() async {
     try {
-      final launch = await _plugin.getNotificationAppLaunchDetails();
-      if (launch?.didNotificationLaunchApp ?? false) {
-        final action = _actionFromPayload(
-          launch?.notificationResponse?.payload,
-        );
-        if (action != null) _actionDelayed = action;
-      }
-    } on Object {
-      // Without details the application launch continues; most distant reminder
-      // tapping just opens Home as usual.
-    }
+      const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+      await _plugin.initialize(
+        settings: const InitializationSettings(android: android),
+        onDidReceiveNotificationResponse: (response) {
+          final action = _actionFromPayload(response.payload);
+          if (action == null) return;
+          _actionDelayed = action;
+          _knock.add(action);
+        },
+      );
 
-    _ready = true;
+      try {
+        final launch = await _plugin.getNotificationAppLaunchDetails();
+        if (launch?.didNotificationLaunchApp ?? false) {
+          final action = _actionFromPayload(
+            launch?.notificationResponse?.payload,
+          );
+          if (action != null) _actionDelayed = action;
+        }
+      } on Object {
+        // Without details the application launch continues; most distant reminder
+        // tapping just opens Home as usual.
+      }
+
+      _ready = true;
+    } on Object {
+      _preparing = null;
+      rethrow;
+    }
   }
 
   /// Time zone data is only needed when creating a schedule, not during the application

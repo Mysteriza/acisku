@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:acisku/core/backup/backup_crypto.dart';
-import 'package:acisku/core/crypto/key_manager.dart';
+import 'package:acisku/core/crypto/random.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The backup payload is AES-256-GCM encrypted with a PIN derived key.

@@ -1,6 +1,6 @@
 # Acisku
 
-Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di database SQLCipher, tanpa akun, iklan, atau pelacakan. PIN, biometrik, dan cadangan terenkripsi tersedia sebagai lapisan keamanan.
+Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di database SQLite biasa tanpa enkripsi, tanpa akun, iklan, atau pelacakan. Kunci aplikasi PIN/biometrik dan cadangan terenkripsi tetap tersedia sebagai lapisan keamanan. Versi ini memakai SQLite biasa tanpa enkripsi untuk mengecilkan dan mempercepat APK.
 
 [![Build APK](https://github.com/Mysteriza/acisku/actions/workflows/build-apk.yml/badge.svg?branch=main)](https://github.com/Mysteriza/acisku/actions/workflows/build-apk.yml)
 [![Rilis terbaru](https://img.shields.io/github/v/release/Mysteriza/acisku?label=unduh%20APK)](https://github.com/Mysteriza/acisku/releases/latest)
@@ -9,14 +9,13 @@ Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di d
 
 - **Dompet**: tunai, bank, e-wallet, dan dompet lain. Urutan kartu di Beranda bisa diatur, saldo awal dan saldo saat ini dapat diubah.
 - **Transaksi**: pemasukan, pengeluaran, dan transfer antar dompet. Riwayat mendukung pencarian, filter, dan subtotal harian.
-- **Input suara**: ucapan mengisi jumlah, jenis, dompet, kategori, dan catatan sekaligus. Penguraian berjalan lokal tanpa AI.
 - **Target tabungan**: target, tenggat, setoran, penarikan, dan riwayat. Dana bisa berasal dari dompet atau dicatat tanpa asal dompet. Saldo target dihitung ke Total Saldo seperti dompet; bisa dimatikan lewat **Pengaturan → Perhitungan**.
 - **Laporan**: periode harian, 7 hari, bulanan, dan rentang khusus; filter; tingkat tabungan; perbandingan periode; donut kategori; tren; dan pengeluaran terbesar.
 - **Asisten AI**: tanya jawab tentang keuangan memakai data lokal sebagai konteks. Asisten hanya membaca, tidak mengubah catatan.
 - **Notifikasi bank**: transaksi dari notifikasi bank dapat diubah menjadi catatan. Aplikasi hanya membaca notifikasi setelah izin diberikan.
 - **Pengingat**: pengingat harian dan ringkasan saldo tiap dompet, target tabungan, beserta totalnya pada jam pilihan.
 - **Widget layar utama**: ringkasan saldo dan tombol cepat untuk mencatat transaksi.
-- **Keamanan**: PIN 6 digit dengan Argon2id, biometrik, kunci otomatis, dan database terenkripsi.
+- **Keamanan**: PIN 6 digit dengan Argon2id, biometrik, dan kunci otomatis. Database lokal memakai SQLite biasa tanpa enkripsi; jangan simpan data sensitif di perangkat yang tidak terlindungi kunci layar.
 - **Cadangan**: cadangan terenkripsi ke server sendiri, otomatis atau manual. Otomatis berjalan setelah perubahan data (debounce 3 detik), saat aplikasi dibuka/kembali ke depan, saat aplikasi ditinggalkan/ditutup, saat koneksi pulih, dan dicoba ulang dengan backoff bila gagal. Backup hanya terkirim bila isi berubah dan membutuhkan PIN aktif serta token terpasang; bila belum, statusnya ditampilkan di Pengaturan dan halaman Cadangan.
 
 ## Tangkapan layar
@@ -45,7 +44,9 @@ Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di d
 
 Saat aplikasi diperbarui di perangkat, database lokal v1–v6 dimigrasikan otomatis ke skema Inggris v7 dalam satu transaksi, termasuk nilai enum, kunci `app_meta`, pengaturan tema, pengingat, dan kunci cadangan. Data lokal tetap utuh.
 
-Cadangan server format lama (`schemaVersion` di bawah 4) sengaja tidak dipulihkan. Setelah update, buat cadangan baru agar cadangan lama di server ditimpa oleh cadangan berformat baru. Token cadangan, kunci database, PIN, dan kunci API lama tetap dipertahankan lewat migrasi penyimpanan aman.
+Cadangan server format lama (`schemaVersion` di bawah 4) sengaja tidak dipulihkan. Setelah update, buat cadangan baru agar cadangan lama di server ditimpa oleh cadangan berformat baru. Token cadangan, PIN, dan kunci API lama tetap dipertahankan lewat migrasi penyimpanan aman.
+
+Versi ini mengganti SQLCipher dengan SQLite biasa tanpa enkripsi. Berkas database terenkripsi dari versi sebelumnya tidak dapat dibaca langsung: aplikasi menampilkan layar pemulihan, pilih mulai dari kosong lalu pulihkan data dari cadangan terenkripsi.
 
 ## Kebutuhan
 
@@ -132,7 +133,7 @@ Key disimpan di Android Keystore dan tidak ikut ke cadangan. Tanpa key, Asisten 
 lib/
   core/        database, kripto, cadangan, tema, format, widget bersama
   features/    beranda, transaksi, laporan, dompet, kategori, target, asisten
-  services/    AI, suara, notifikasi, widget, izin
+  services/    AI, notifikasi, widget, izin
 android/       konfigurasi Android dan widget native
 docs/          tangkapan layar
 ```

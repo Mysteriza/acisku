@@ -7,9 +7,8 @@ import '../../../services/permissions/permission_service.dart';
 /// Onboarding step to request system permissions required by Acisku.
 ///
 /// Only permissions that actually have dialogs on Android are requested here:
-/// notifications (for reminders) and microphone (for voice recording). Both
-/// still passable — my Acis runs full without both, just a reminder
-/// and inactive voice input.
+/// notifications (for reminders). This step is still skippable — Acisku runs
+/// without notifications, only reminders stay inactive.
 class PermissionPage extends ConsumerStatefulWidget {
   const PermissionPage({super.key, required this.onDone, this.permission});
 
@@ -28,12 +27,11 @@ class _PermissionPageState extends ConsumerState<PermissionPage> {
 
   bool _busy = false;
   bool? _notification;
-  bool? _microphone;
 
-  /// Both permissions have been granted: this step is complete and the button changes
-  /// to "Next". Without this, the only button remaining is
+  /// Notification permission has been granted: this step is complete and the
+  /// button changes to "Next". Without this, the only button remaining is
   /// "Skip", which is misleading after the user has just allowed everything.
-  bool get _done => _notification == true && _microphone == true;
+  bool get _done => _notification == true;
 
   @override
   void initState() {
@@ -54,12 +52,11 @@ class _PermissionPageState extends ConsumerState<PermissionPage> {
 
     setState(() {
       _notification = status.notification;
-      _microphone = status.microphone;
     });
 
-    // It's all allowed: there's nothing left to ask, so
-    // this step is skipped immediately without waiting for a tap.
-    if (status.notification && status.microphone) {
+    // It's allowed: there's nothing left to ask, so this step is skipped
+    // immediately without waiting for a tap.
+    if (status.notification) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.onDone();
       });
@@ -74,13 +71,8 @@ class _PermissionPageState extends ConsumerState<PermissionPage> {
     // the other closed before it could be read.
     final notification = await _permission.requestNotification();
     if (!mounted) return;
-    setState(() => _notification = notification);
-
-    final microphone = await _permission.requestMicrophone();
-    if (!mounted) return;
-
     setState(() {
-      _microphone = microphone;
+      _notification = notification;
       _busy = false;
     });
   }
@@ -118,7 +110,7 @@ class _PermissionPageState extends ConsumerState<PermissionPage> {
             ),
             const SizedBox(height: Spacing.xs),
             Text(
-              'Acisku hanya meminta izin yang benar-benar dipakai. Keduanya '
+              'Acisku hanya meminta izin yang benar-benar dipakai. Izin ini '
               'bisa dilewati dan dinyalakan lagi kapan saja lewat pengaturan '
               'Android.',
               textAlign: TextAlign.center,
@@ -130,13 +122,6 @@ class _PermissionPageState extends ConsumerState<PermissionPage> {
               title: 'Notifikasi',
               description: 'Untuk pengingat harian mencatat transaksi.',
               status: _notification,
-            ),
-            const SizedBox(height: Spacing.sm),
-            _RowPermission(
-              icon: Icons.mic_none,
-              title: 'Mikrofon',
-              description: 'Untuk mencatat transaksi dengan suara.',
-              status: _microphone,
             ),
             const SizedBox(height: Spacing.xl),
             FilledButton(
@@ -159,7 +144,7 @@ class _PermissionPageState extends ConsumerState<PermissionPage> {
                 child: const Text('Lewati untuk sekarang'),
               ),
             ],
-            if (_notification == false || _microphone == false) ...[
+            if (_notification == false) ...[
               const SizedBox(height: Spacing.sm),
               Text(
                 'Izin yang ditolak tidak bisa diminta ulang dari aplikasi. '
