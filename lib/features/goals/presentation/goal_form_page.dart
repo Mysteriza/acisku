@@ -40,7 +40,9 @@ class _GoalFormPageState extends ConsumerState<GoalFormPage> {
         onPressed: () => showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
-          builder: (_) => const _SheetTarget(),
+          useSafeArea: true,
+          showDragHandle: true,
+          builder: (_) => const SafeArea(top: false, child: _SheetTarget()),
         ),
         icon: const Icon(Icons.add),
         label: const Text('Target'),
@@ -199,75 +201,79 @@ class _CardTarget extends ConsumerWidget {
               style: themeData.textTheme.bodySmall,
             ),
             const SizedBox(height: Spacing.xs),
-            Wrap(
-              spacing: Spacing.xs,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                TextButton(
-                  onPressed: () =>
-                      showFundTarget(context, goal, collected: collected),
-                  child: const Text('Tambah'),
-                ),
-                TextButton(
-                  onPressed: collected <= 0
-                      ? null
-                      : () => showFundTarget(
+                Expanded(
+                  child: Wrap(
+                    spacing: Spacing.xs,
+                    children: [
+                      TextButton(
+                        onPressed: () =>
+                            showFundTarget(context, goal, collected: collected),
+                        child: const Text('Tambah'),
+                      ),
+                      TextButton(
+                        onPressed: collected <= 0
+                            ? null
+                            : () => showFundTarget(
+                                context,
+                                goal,
+                                direction: FundDirection.outflow,
+                                collected: collected,
+                              ),
+                        child: const Text('Tarik'),
+                      ),
+                      TextButton(
+                        onPressed: () => showHistoryTarget(context, goal),
+                        child: const Text('Riwayat'),
+                      ),
+                      TextButton(
+                        onPressed: () => showFundTarget(
                           context,
                           goal,
-                          direction: FundDirection.outflow,
+                          direction: FundDirection.set,
                           collected: collected,
                         ),
-                  child: const Text('Tarik'),
-                ),
-                TextButton(
-                  onPressed: () => showHistoryTarget(context, goal),
-                  child: const Text('Riwayat'),
-                ),
-                TextButton(
-                  onPressed: () => showFundTarget(
-                    context,
-                    goal,
-                    direction: FundDirection.set,
-                    collected: collected,
+                        child: const Text('Setel saldo'),
+                      ),
+                    ],
                   ),
-                  child: const Text('Setel saldo'),
+                ),
+                IconButton(
+                  tooltip: 'Hapus target',
+                  onPressed: () async {
+                    final repo = await ref.read(goalRepositoryProvider.future);
+                    // Returned funds are calculated per wallet so users know
+                    // where the money went before deleting.
+                    final back = await repo.fundBackPerWallet(goal.id);
+                    final totalBack = back.values.fold<int>(0, (a, b) => a + b);
+                    final withoutOrigin = collected - totalBack;
+
+                    if (!context.mounted) return;
+                    final yakin = await confirmSimple(
+                      context,
+                      title: 'Hapus target?',
+                      message: [
+                        if (totalBack > 0)
+                          '${formatRupiah(totalBack)} kembali ke '
+                              '${back.length} dompet asalnya.',
+                        if (withoutOrigin > 0)
+                          '${formatRupiah(withoutOrigin)} berasal dari dana tanpa '
+                              'asal dompet, jadi tidak kembali ke dompet mana pun.',
+                        'Riwayat target ini ikut dihapus.',
+                      ].join(' '),
+                    );
+                    if (!yakin) return;
+                    await repo.delete(goal.id);
+                    await syncWidget(ref);
+                  },
+                  icon: Icon(
+                    Icons.delete_outline,
+                    color: themeData.colorScheme.error,
+                  ),
                 ),
               ],
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                tooltip: 'Hapus target',
-                onPressed: () async {
-                  final repo = await ref.read(goalRepositoryProvider.future);
-                  // Returned funds are calculated per wallet so users know
-                  // where the money went before deleting.
-                  final back = await repo.fundBackPerWallet(goal.id);
-                  final totalBack = back.values.fold<int>(0, (a, b) => a + b);
-                  final withoutOrigin = collected - totalBack;
-
-                  if (!context.mounted) return;
-                  final yakin = await confirmSimple(
-                    context,
-                    title: 'Hapus target?',
-                    message: [
-                      if (totalBack > 0)
-                        '${formatRupiah(totalBack)} kembali ke '
-                            '${back.length} dompet asalnya.',
-                      if (withoutOrigin > 0)
-                        '${formatRupiah(withoutOrigin)} berasal dari dana tanpa '
-                            'asal dompet, jadi tidak kembali ke dompet mana pun.',
-                      'Riwayat target ini ikut dihapus.',
-                    ].join(' '),
-                  );
-                  if (!yakin) return;
-                  await repo.delete(goal.id);
-                  await syncWidget(ref);
-                },
-                icon: Icon(
-                  Icons.delete_outline,
-                  color: themeData.colorScheme.error,
-                ),
-              ),
             ),
           ],
         ),
@@ -360,6 +366,7 @@ class _SheetTargetState extends ConsumerState<_SheetTarget> {
                 helperText:
                     'Isi bila sudah punya sebagian dananya. Tidak memotong '
                     'saldo dompet.',
+                helperMaxLines: 2,
               ),
             ),
             const SizedBox(height: Spacing.sm),

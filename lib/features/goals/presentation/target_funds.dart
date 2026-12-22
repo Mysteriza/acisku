@@ -34,8 +34,12 @@ Future<bool> showFundTarget(
   final results = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    builder: (_) =>
-        _SheetFund(goal: goal, direction: direction, collected: collected),
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => SafeArea(
+      top: false,
+      child: _SheetFund(goal: goal, direction: direction, collected: collected),
+    ),
   );
   return results == true;
 }
@@ -45,7 +49,8 @@ Future<void> showHistoryTarget(BuildContext context, SavingsGoal goal) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _SheetHistory(goal: goal),
+    useSafeArea: true,
+    builder: (_) => SafeArea(top: false, child: _SheetHistory(goal: goal)),
   );
 }
 

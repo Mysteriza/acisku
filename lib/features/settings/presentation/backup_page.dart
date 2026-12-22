@@ -360,7 +360,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                 Text(
                   'Cadangan dikirim otomatis setelah ada perubahan data, saat '
                   'aplikasi ditutup, saat aplikasi dibuka kembali, dan saat '
-                  'koneksi pulih — selama PIN aktif dan Token terpasang. '
+                  'koneksi pulih, selama PIN aktif dan Token terpasang. '
                   'Gagal jaringan dicoba ulang otomatis. Tarik Beranda ke bawah '
                   'untuk mengirim sekarang; pengiriman dilewati bila tidak ada '
                   'perubahan sejak backup terakhir.',
@@ -398,6 +398,9 @@ class _BackupPageState extends ConsumerState<BackupPage> {
                       ),
                       TextButton(
                         onPressed: _busy ? null : _deleteToken,
+                        style: TextButton.styleFrom(
+                          foregroundColor: themeData.colorScheme.error,
+                        ),
                         child: const Text('Hapus'),
                       ),
                     ],

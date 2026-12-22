@@ -27,8 +27,12 @@ Future<String?> showFormWallet(
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
-    builder: (_) =>
-        FormWallet(start: start, balanceMomentThis: balanceMomentThis),
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => SafeArea(
+      top: false,
+      child: FormWallet(start: start, balanceMomentThis: balanceMomentThis),
+    ),
   );
 }
 

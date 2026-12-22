@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'metrics.dart';
@@ -118,6 +119,9 @@ ThemeData _base({
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: background,
+      systemOverlayStyle: scheme.brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,

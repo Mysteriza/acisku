@@ -1,4 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:intl/intl.dart';
@@ -236,6 +237,15 @@ class ReportsPage extends ConsumerWidget {
             )
           : DateTimeRange(start: oldRange.start, end: oldRange.end),
       locale: const Locale('id', 'ID'),
+      builder: (context, child) {
+        final overlay = Theme.of(context).brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlay.copyWith(statusBarColor: Colors.transparent),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
     );
     if (chosen == null || !context.mounted) return;
 
@@ -255,129 +265,136 @@ class ReportsPage extends ConsumerWidget {
     final saved = await showModalBottomSheet<FilterReport>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) {
-          final wallets = ref.watch(walletAllProvider);
-          final listCategory = ref.watch(categoryAllProvider);
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: StatefulBuilder(
+          builder: (ctx, setState) {
+            final wallets = ref.watch(walletAllProvider);
+            final listCategory = ref.watch(categoryAllProvider);
 
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              Spacing.lg,
-              0,
-              Spacing.lg,
-              MediaQuery.of(ctx).viewInsets.bottom + Spacing.lg,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Filter', style: Theme.of(ctx).textTheme.titleMedium),
-                  const SizedBox(height: Spacing.md),
-                  Text('Tipe', style: Theme.of(ctx).textTheme.labelMedium),
-                  const SizedBox(height: Spacing.xs),
-                  Wrap(
-                    spacing: Spacing.sm,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('Semua'),
-                        selected: type == null,
-                        onSelected: (_) => setState(() => type = null),
-                      ),
-                      for (final t in ['expense', 'income'])
-                        ChoiceChip(
-                          label: Text(
-                            t == 'expense' ? 'Pengeluaran' : 'Pemasukan',
-                          ),
-                          selected: type == t,
-                          onSelected: (_) => setState(() => type = t),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: Spacing.md),
-                  Text('Dompet', style: Theme.of(ctx).textTheme.labelMedium),
-                  const SizedBox(height: Spacing.xs),
-                  wallets.maybeWhen(
-                    data: (list) => Wrap(
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                Spacing.lg,
+                0,
+                Spacing.lg,
+                MediaQuery.of(ctx).viewInsets.bottom + Spacing.lg,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Filter', style: Theme.of(ctx).textTheme.titleMedium),
+                    const SizedBox(height: Spacing.md),
+                    Text('Tipe', style: Theme.of(ctx).textTheme.labelMedium),
+                    const SizedBox(height: Spacing.xs),
+                    Wrap(
                       spacing: Spacing.sm,
-                      runSpacing: Spacing.sm,
                       children: [
                         ChoiceChip(
                           label: const Text('Semua'),
-                          selected: selectedWalletId == null,
-                          onSelected: (_) =>
-                              setState(() => selectedWalletId = null),
+                          selected: type == null,
+                          onSelected: (_) => setState(() => type = null),
                         ),
-                        for (final d in list)
+                        for (final t in ['expense', 'income'])
                           ChoiceChip(
-                            label: Text(d.name),
-                            selected: selectedWalletId == d.id,
-                            onSelected: (_) =>
-                                setState(() => selectedWalletId = d.id),
-                          ),
-                      ],
-                    ),
-                    orElse: () => const SizedBox.shrink(),
-                  ),
-                  const SizedBox(height: Spacing.md),
-                  Text('Kategori', style: Theme.of(ctx).textTheme.labelMedium),
-                  const SizedBox(height: Spacing.xs),
-                  listCategory.maybeWhen(
-                    data: (list) => Wrap(
-                      spacing: Spacing.sm,
-                      runSpacing: Spacing.sm,
-                      children: [
-                        for (final k in list)
-                          FilterChip(
-                            label: Text(k.name),
-                            selected: category.contains(k.id),
-                            onSelected: (select) => setState(() {
-                              if (select) {
-                                category.add(k.id);
-                              } else {
-                                category.remove(k.id);
-                              }
-                            }),
-                          ),
-                      ],
-                    ),
-                    orElse: () => const SizedBox.shrink(),
-                  ),
-                  const SizedBox(height: Spacing.lg),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => setState(() {
-                            type = null;
-                            selectedWalletId = null;
-                            category.clear();
-                          }),
-                          child: const Text('Bersihkan'),
-                        ),
-                      ),
-                      const SizedBox(width: Spacing.md),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () => Navigator.pop(
-                            ctx,
-                            FilterReport(
-                              walletId: selectedWalletId,
-                              type: type,
-                              categoryIds: category.toList(),
+                            label: Text(
+                              t == 'expense' ? 'Pengeluaran' : 'Pemasukan',
                             ),
+                            selected: type == t,
+                            onSelected: (_) => setState(() => type = t),
                           ),
-                          child: const Text('Terapkan'),
-                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Spacing.md),
+                    Text('Dompet', style: Theme.of(ctx).textTheme.labelMedium),
+                    const SizedBox(height: Spacing.xs),
+                    wallets.maybeWhen(
+                      data: (list) => Wrap(
+                        spacing: Spacing.sm,
+                        runSpacing: Spacing.sm,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('Semua'),
+                            selected: selectedWalletId == null,
+                            onSelected: (_) =>
+                                setState(() => selectedWalletId = null),
+                          ),
+                          for (final d in list)
+                            ChoiceChip(
+                              label: Text(d.name),
+                              selected: selectedWalletId == d.id,
+                              onSelected: (_) =>
+                                  setState(() => selectedWalletId = d.id),
+                            ),
+                        ],
                       ),
-                    ],
-                  ),
-                ],
+                      orElse: () => const SizedBox.shrink(),
+                    ),
+                    const SizedBox(height: Spacing.md),
+                    Text(
+                      'Kategori',
+                      style: Theme.of(ctx).textTheme.labelMedium,
+                    ),
+                    const SizedBox(height: Spacing.xs),
+                    listCategory.maybeWhen(
+                      data: (list) => Wrap(
+                        spacing: Spacing.sm,
+                        runSpacing: Spacing.sm,
+                        children: [
+                          for (final k in list)
+                            FilterChip(
+                              label: Text(k.name),
+                              selected: category.contains(k.id),
+                              onSelected: (select) => setState(() {
+                                if (select) {
+                                  category.add(k.id);
+                                } else {
+                                  category.remove(k.id);
+                                }
+                              }),
+                            ),
+                        ],
+                      ),
+                      orElse: () => const SizedBox.shrink(),
+                    ),
+                    const SizedBox(height: Spacing.lg),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => setState(() {
+                              type = null;
+                              selectedWalletId = null;
+                              category.clear();
+                            }),
+                            child: const Text('Bersihkan'),
+                          ),
+                        ),
+                        const SizedBox(width: Spacing.md),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () => Navigator.pop(
+                              ctx,
+                              FilterReport(
+                                walletId: selectedWalletId,
+                                type: type,
+                                categoryIds: category.toList(),
+                              ),
+                            ),
+                            child: const Text('Terapkan'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
 
@@ -482,7 +499,7 @@ class _ReportContent extends StatelessWidget {
               Expanded(
                 child: _Metric(
                   label: 'Tingkat tabungan',
-                  value: savings == null ? '—' : '$savings%',
+                  value: savings == null ? '-' : '$savings%',
                   color: savings == null
                       ? themeData.colorScheme.onSurfaceVariant
                       : (savings < 0

@@ -548,7 +548,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           TextButton(
             onPressed: _deleteAccount,
             child: Text(
-              'Hapus seluruh data dan cadangan',
+              'Hapus seluruh data di perangkat',
               style: TextStyle(color: themeData.colorScheme.error),
             ),
           ),

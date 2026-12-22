@@ -627,6 +627,8 @@ Kalau sebuah kata tidak menambah informasi, hapus.
     - Dikunci `test/features/font_scale_test.dart`, yang menjalankan Beranda,
       Tambah Transaksi, Riwayat, dan Laporan pada skala 1,0 / 1,5 / 2,0.
 
+36. **Konsistensi komponen minor (2026-12-23).** Semua modal bottom sheet wajib memakai `useSafeArea: true`, dibungkus `SafeArea(top: false)` agar tidak menabrak status bar maupun gesture bar, dan menampilkan `showDragHandle: true` bila bisa digulir/di-resize. Aksi di dalam banner error wajib memakai warna `onErrorContainer` yang kontras; nominal di daftar memakai angka tabular; status bar route full-screen mengikuti `systemOverlayStyle` tema terang/gelap. Teks kosong harus sesuai konteks tanggal (bukan selalu "hari ini"), dan label aksi destruktif tidak boleh menjanjikan hal yang tidak dilakukan (mis. "hapus cadangan" padahal cadangan server tidak dihapus).
+
 ## 5. Aturan data & perhitungan
 
 0. **Status sembunyikan saldo dan urutan dompet disimpan, bukan state layar.**

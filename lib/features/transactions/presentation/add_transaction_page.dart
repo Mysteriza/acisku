@@ -843,12 +843,16 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _AllNote(
-        type: widget.type,
-        categoryId: widget.categoryId,
-        labelCategory: (id) => _category(id)?.name,
-        onManage: _manage,
-        startSearch: typing.trim(),
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        top: false,
+        child: _AllNote(
+          type: widget.type,
+          categoryId: widget.categoryId,
+          labelCategory: (id) => _category(id)?.name,
+          onManage: _manage,
+          startSearch: typing.trim(),
+        ),
       ),
     );
     if (option == null || !mounted) return;
@@ -866,6 +870,7 @@ class _SaranNoteState extends ConsumerState<_SaranNote> {
       context: context,
       useSafeArea: true,
       builder: (context) => SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

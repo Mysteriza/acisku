@@ -9,6 +9,7 @@ import '../../../core/format/format.dart';
 import '../../../core/format/rupiah_input_formatter.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/metrics.dart';
 import '../data/transaction_repository.dart';
 import 'add_transaction_page.dart';
@@ -162,170 +163,174 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     final results = await showModalBottomSheet<FilterHistory>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) {
-          final wallets = ref.watch(walletAllProvider);
-          final listCategory = ref.watch(categoryAllProvider);
-          final themeData = Theme.of(ctx);
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: StatefulBuilder(
+          builder: (ctx, setState) {
+            final wallets = ref.watch(walletAllProvider);
+            final listCategory = ref.watch(categoryAllProvider);
+            final themeData = Theme.of(ctx);
 
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              Spacing.lg,
-              0,
-              Spacing.lg,
-              MediaQuery.of(ctx).viewInsets.bottom + Spacing.lg,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Filter', style: themeData.textTheme.titleMedium),
-                  const SizedBox(height: Spacing.md),
-                  Text('Tipe', style: themeData.textTheme.labelMedium),
-                  const SizedBox(height: Spacing.xs),
-                  Wrap(
-                    spacing: Spacing.sm,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('Semua'),
-                        selected: type == null,
-                        onSelected: (_) => setState(() => type = null),
-                      ),
-                      ChoiceChip(
-                        label: const Text('Pengeluaran'),
-                        selected: type == TransactionType.expense,
-                        onSelected: (_) =>
-                            setState(() => type = TransactionType.expense),
-                      ),
-                      ChoiceChip(
-                        label: const Text('Pemasukan'),
-                        selected: type == TransactionType.income,
-                        onSelected: (_) =>
-                            setState(() => type = TransactionType.income),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Spacing.md),
-                  Text('Dompet', style: themeData.textTheme.labelMedium),
-                  const SizedBox(height: Spacing.xs),
-                  wallets.maybeWhen(
-                    data: (list) => Wrap(
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                Spacing.lg,
+                0,
+                Spacing.lg,
+                MediaQuery.of(ctx).viewInsets.bottom + Spacing.lg,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Filter', style: themeData.textTheme.titleMedium),
+                    const SizedBox(height: Spacing.md),
+                    Text('Tipe', style: themeData.textTheme.labelMedium),
+                    const SizedBox(height: Spacing.xs),
+                    Wrap(
                       spacing: Spacing.sm,
-                      runSpacing: Spacing.sm,
                       children: [
                         ChoiceChip(
                           label: const Text('Semua'),
-                          selected: selectedWalletId == null,
+                          selected: type == null,
+                          onSelected: (_) => setState(() => type = null),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Pengeluaran'),
+                          selected: type == TransactionType.expense,
                           onSelected: (_) =>
-                              setState(() => selectedWalletId = null),
+                              setState(() => type = TransactionType.expense),
                         ),
-                        for (final d in list)
+                        ChoiceChip(
+                          label: const Text('Pemasukan'),
+                          selected: type == TransactionType.income,
+                          onSelected: (_) =>
+                              setState(() => type = TransactionType.income),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Spacing.md),
+                    Text('Dompet', style: themeData.textTheme.labelMedium),
+                    const SizedBox(height: Spacing.xs),
+                    wallets.maybeWhen(
+                      data: (list) => Wrap(
+                        spacing: Spacing.sm,
+                        runSpacing: Spacing.sm,
+                        children: [
                           ChoiceChip(
-                            label: Text(d.name),
-                            selected: selectedWalletId == d.id,
+                            label: const Text('Semua'),
+                            selected: selectedWalletId == null,
                             onSelected: (_) =>
-                                setState(() => selectedWalletId = d.id),
+                                setState(() => selectedWalletId = null),
                           ),
-                      ],
+                          for (final d in list)
+                            ChoiceChip(
+                              label: Text(d.name),
+                              selected: selectedWalletId == d.id,
+                              onSelected: (_) =>
+                                  setState(() => selectedWalletId = d.id),
+                            ),
+                        ],
+                      ),
+                      orElse: () => const SizedBox.shrink(),
                     ),
-                    orElse: () => const SizedBox.shrink(),
-                  ),
-                  const SizedBox(height: Spacing.md),
-                  Text('Kategori', style: themeData.textTheme.labelMedium),
-                  const SizedBox(height: Spacing.xs),
-                  listCategory.maybeWhen(
-                    data: (list) => Wrap(
-                      spacing: Spacing.sm,
-                      runSpacing: Spacing.sm,
+                    const SizedBox(height: Spacing.md),
+                    Text('Kategori', style: themeData.textTheme.labelMedium),
+                    const SizedBox(height: Spacing.xs),
+                    listCategory.maybeWhen(
+                      data: (list) => Wrap(
+                        spacing: Spacing.sm,
+                        runSpacing: Spacing.sm,
+                        children: [
+                          for (final k in list)
+                            FilterChip(
+                              label: Text(k.name),
+                              selected: category.contains(k.id),
+                              onSelected: (select) => setState(() {
+                                if (select) {
+                                  category.add(k.id);
+                                } else {
+                                  category.remove(k.id);
+                                }
+                              }),
+                            ),
+                        ],
+                      ),
+                      orElse: () => const SizedBox.shrink(),
+                    ),
+                    const SizedBox(height: Spacing.md),
+                    Text(
+                      'Rentang nominal',
+                      style: themeData.textTheme.labelMedium,
+                    ),
+                    const SizedBox(height: Spacing.xs),
+                    Row(
                       children: [
-                        for (final k in list)
-                          FilterChip(
-                            label: Text(k.name),
-                            selected: category.contains(k.id),
-                            onSelected: (select) => setState(() {
-                              if (select) {
-                                category.add(k.id);
-                              } else {
-                                category.remove(k.id);
-                              }
-                            }),
-                          ),
-                      ],
-                    ),
-                    orElse: () => const SizedBox.shrink(),
-                  ),
-                  const SizedBox(height: Spacing.md),
-                  Text(
-                    'Rentang nominal',
-                    style: themeData.textTheme.labelMedium,
-                  ),
-                  const SizedBox(height: Spacing.xs),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: bottom,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: const [RupiahInputFormatter()],
-                          decoration: const InputDecoration(
-                            labelText: 'Minimum',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: Spacing.md),
-                      Expanded(
-                        child: TextField(
-                          controller: top,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: const [RupiahInputFormatter()],
-                          decoration: const InputDecoration(
-                            labelText: 'Maksimum',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: Spacing.lg),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => setState(() {
-                            type = null;
-                            selectedWalletId = null;
-                            category.clear();
-                            bottom.clear();
-                            top.clear();
-                          }),
-                          child: const Text('Bersihkan'),
-                        ),
-                      ),
-                      const SizedBox(width: Spacing.md),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () => Navigator.pop(
-                            ctx,
-                            FilterHistory(
-                              word: ref.read(_filterProvider).word,
-                              type: type,
-                              walletId: selectedWalletId,
-                              categoryIds: category.toList(),
-                              minAmount: parseRupiah(bottom.text),
-                              maxAmount: parseRupiah(top.text),
+                        Expanded(
+                          child: TextField(
+                            controller: bottom,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: const [RupiahInputFormatter()],
+                            decoration: const InputDecoration(
+                              labelText: 'Minimum',
                             ),
                           ),
-                          child: const Text('Terapkan'),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        const SizedBox(width: Spacing.md),
+                        Expanded(
+                          child: TextField(
+                            controller: top,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: const [RupiahInputFormatter()],
+                            decoration: const InputDecoration(
+                              labelText: 'Maksimum',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Spacing.lg),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => setState(() {
+                              type = null;
+                              selectedWalletId = null;
+                              category.clear();
+                              bottom.clear();
+                              top.clear();
+                            }),
+                            child: const Text('Bersihkan'),
+                          ),
+                        ),
+                        const SizedBox(width: Spacing.md),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () => Navigator.pop(
+                              ctx,
+                              FilterHistory(
+                                word: ref.read(_filterProvider).word,
+                                type: type,
+                                walletId: selectedWalletId,
+                                categoryIds: category.toList(),
+                                minAmount: parseRupiah(bottom.text),
+                                maxAmount: parseRupiah(top.text),
+                              ),
+                            ),
+                            child: const Text('Terapkan'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
 
@@ -558,7 +563,7 @@ class _ListDay extends ConsumerWidget {
         if (row.isEmpty) {
           return Center(
             child: Text(
-              'Tidak ada transaksi pada hari ini.',
+              'Tidak ada transaksi pada tanggal ini.',
               style: themeData.textTheme.bodySmall,
             ),
           );
@@ -750,7 +755,7 @@ class _RowHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeData = Theme.of(context);
-    final gaya = themeData.textTheme.labelMedium;
+    final gaya = themeData.textTheme.labelMedium ?? const TextStyle();
 
     return Padding(
       padding: const EdgeInsets.only(top: Spacing.lg, bottom: Spacing.xs),
@@ -765,14 +770,16 @@ class _RowHead extends StatelessWidget {
           if (head.inflow > 0)
             Text(
               '+${formatRupiah(head.inflow)}',
-              style: gaya?.copyWith(color: themeData.colorScheme.primary),
+              style: gaya
+                  .copyWith(color: themeData.colorScheme.primary)
+                  .tabular,
             ),
           if (head.inflow > 0 && head.outflow > 0)
             const SizedBox(width: Spacing.sm),
           if (head.outflow > 0)
             Text(
               '−${formatRupiah(head.outflow)}',
-              style: gaya?.copyWith(color: themeData.colorScheme.error),
+              style: gaya.copyWith(color: themeData.colorScheme.error).tabular,
             ),
         ],
       ),

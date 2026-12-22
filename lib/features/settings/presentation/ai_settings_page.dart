@@ -48,7 +48,8 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => const _SheetSource(),
+      showDragHandle: true,
+      builder: (_) => const SafeArea(top: false, child: _SheetSource()),
     );
     if (results == null || !mounted) return;
 
@@ -71,7 +72,8 @@ class _AiSettingsPageState extends ConsumerState<AiSettingsPage> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _SheetSource(start: source),
+      showDragHandle: true,
+      builder: (_) => SafeArea(top: false, child: _SheetSource(start: source)),
     );
     if (results == null || !mounted) return;
 

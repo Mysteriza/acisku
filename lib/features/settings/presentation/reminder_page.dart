@@ -181,7 +181,8 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _SheetReminder(start: start),
+      showDragHandle: true,
+      builder: (_) => SafeArea(top: false, child: _SheetReminder(start: start)),
     );
     if (results == null) return;
 
@@ -362,6 +363,9 @@ class _WarningPrecision extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: onActivate,
+              style: TextButton.styleFrom(
+                foregroundColor: themeData.colorScheme.onErrorContainer,
+              ),
               child: const Text('Izinkan'),
             ),
           ),

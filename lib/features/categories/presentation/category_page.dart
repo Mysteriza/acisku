@@ -69,7 +69,12 @@ class _CategoryPageState extends ConsumerState<CategoryPage>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _SheetCategory(type: type, start: start),
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        top: false,
+        child: _SheetCategory(type: type, start: start),
+      ),
     );
   }
 }
@@ -82,7 +87,9 @@ Future<String?> addCategory(BuildContext context, {required String type}) {
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _SheetCategory(type: type),
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => SafeArea(top: false, child: _SheetCategory(type: type)),
   );
 }
 
@@ -96,7 +103,12 @@ class _ListCategory extends ConsumerWidget {
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        builder: (_) => _SheetCategory(type: k.type, start: k),
+        useSafeArea: true,
+        showDragHandle: true,
+        builder: (_) => SafeArea(
+          top: false,
+          child: _SheetCategory(type: k.type, start: k),
+        ),
       );
 
   @override

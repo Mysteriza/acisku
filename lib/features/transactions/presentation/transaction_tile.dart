@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/db/tables.dart';
 import '../../../core/format/format.dart';
 import '../../../core/format/icons.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/metrics.dart';
 import '../data/transaction_repository.dart';
 
@@ -103,10 +104,9 @@ class TransactionTile extends StatelessWidget {
               adjustment
                   ? '±${formatRupiah(row.transaction.amount)}'
                   : formatRupiahMarked(row.transaction.amount, income: income),
-              style: themeData.textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
+              style: (themeData.textTheme.bodyLarge ?? const TextStyle())
+                  .copyWith(fontWeight: FontWeight.w600, color: color)
+                  .tabular,
             ),
           ],
         ),
