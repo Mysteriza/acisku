@@ -6,6 +6,7 @@ import '../../../core/format/format.dart';
 import '../../../core/format/rupiah_input_formatter.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/delete_confirmation.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
@@ -297,7 +298,7 @@ class _SheetHistoryState extends ConsumerState<_SheetHistory> {
                         style: themeData.textTheme.titleMedium,
                       ),
                       Text(
-                        'Menghapus catatan mengembalikan dananya ke dompet asal.',
+                        'Hapus catatan untuk membatalkan transaksinya.',
                         style: themeData.textTheme.bodySmall,
                       ),
                     ],
@@ -357,25 +358,44 @@ class _SheetHistoryState extends ConsumerState<_SheetHistory> {
                     final time = DateTime.fromMillisecondsSinceEpoch(
                       b.deposit.occurredAt,
                     );
+                    final note = b.deposit.note ?? '';
+                    final transferOut = note.startsWith('Transfer ke ');
+                    final transferIn = note.startsWith('Transfer dari ');
+                    final transfer = transferOut || transferIn;
+                    final title = transferOut
+                        ? 'Transfer keluar'
+                        : transferIn
+                        ? 'Transfer masuk'
+                        : inflow
+                        ? 'Setoran'
+                        : 'Penarikan';
 
                     return _CardDeposit(
-                      title: inflow ? 'Setoran' : 'Penarikan',
+                      title: title,
                       amount: amount,
                       inflow: inflow,
                       description: [
                         '${formatDateComplete(time)} · ${formatHour(time)}',
                         if (b.walletName != null) b.walletName!,
-                        if (b.deposit.note != null &&
-                            b.deposit.note!.isNotEmpty)
-                          b.deposit.note!,
-                        if (b.deposit.walletId == null && b.deposit.amount >= 0)
+                        if (note.isNotEmpty) note,
+                        if (!transfer &&
+                            b.deposit.walletId == null &&
+                            b.deposit.amount >= 0)
                           'tanpa asal dompet',
                       ].join(' · '),
+                      icon: transfer
+                          ? Icons.swap_horiz_rounded
+                          : inflow
+                          ? Icons.south_west
+                          : Icons.north_east,
                       onDelete: () async {
                         final yakin = await confirmSimple(
                           context,
                           title: 'Hapus catatan ini?',
-                          message: inflow
+                          message: transfer
+                              ? 'Kedua catatan transfer (target asal dan '
+                                    'tujuan) ikut dihapus.'
+                              : inflow
                               ? 'Dana setoran dikeluarkan dari target. Bila '
                                     'bersumber dari dompet, saldo dompet '
                                     'dikembalikan.'
@@ -409,6 +429,7 @@ class _CardDeposit extends StatelessWidget {
     required this.inflow,
     required this.description,
     required this.onDelete,
+    this.icon,
   });
 
   final String title;
@@ -416,6 +437,7 @@ class _CardDeposit extends StatelessWidget {
   final bool inflow;
   final String description;
   final VoidCallback onDelete;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -425,35 +447,62 @@ class _CardDeposit extends StatelessWidget {
         : themeData.colorScheme.error;
 
     return Container(
-      padding: const EdgeInsets.all(Spacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        Spacing.md,
+        Spacing.sm,
+        Spacing.xs,
+        Spacing.sm,
+      ),
       decoration: BoxDecoration(
         color: themeData.colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(Radii.card),
         border: Border.all(color: themeData.colorScheme.outline),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            inflow ? Icons.south_west : Icons.north_east,
-            size: 20,
-            color: color,
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(
+              icon ?? (inflow ? Icons.south_west : Icons.north_east),
+              size: 20,
+              color: color,
+            ),
           ),
           const SizedBox(width: Spacing.md),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: themeData.textTheme.bodyMedium),
-                Text(description, style: themeData.textTheme.bodySmall),
-              ],
-            ),
-          ),
-          const SizedBox(width: Spacing.sm),
-          Text(
-            '${inflow ? '+' : '-'}${formatRupiah(amount)}',
-            style: themeData.textTheme.bodyMedium?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: themeData.textTheme.bodyMedium,
+                        ),
+                      ),
+                      const SizedBox(width: Spacing.xs),
+                      Text(
+                        '${inflow ? '+' : '-'}${formatRupiah(amount)}',
+                        style:
+                            (themeData.textTheme.bodyMedium ??
+                                    const TextStyle())
+                                .copyWith(
+                                  color: color,
+                                  fontWeight: FontWeight.w600,
+                                )
+                                .tabular,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(description, style: themeData.textTheme.bodySmall),
+                ],
+              ),
             ),
           ),
           IconButton(

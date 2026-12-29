@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/backup/auto_backup.dart';
 import '../../../core/db/app_database.dart';
-import '../../../core/debug/log_debug.dart';
+import '../../../core/debug/app_log.dart';
 import '../../../core/format/format.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/app_lock_controller.dart';
@@ -48,6 +48,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   bool _debug = false;
   bool _includeTarget = true;
   DateTime? _lastBackup;
+  DateTime? _lastLocalBackup;
+  String _backupDestination = 'cloud';
+  bool _hasLocalFolder = false;
 
   /// Backup failure messages that will not restore themselves (e.g. token
   /// revoked). `null` means there are no issues to display.
@@ -100,7 +103,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     if (!mounted || status == null || status.accessNotification) return;
 
     await _saveReadBank(false);
-    LogDebug.instance.warning('Akses notifikasi dicabut; pembacaan bank mati.');
+    AppLog.instance.warning(AppLogArea.settings, 'bank_access_revoked');
     if (!mounted) return;
     setState(() => _readBank = false);
   }
@@ -118,7 +121,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   Future<void> _setReadBank(bool value) async {
     if (!value) {
       await _saveReadBank(false);
-      LogDebug.instance.info('Baca notifikasi bank dimatikan.');
+      AppLog.instance.info(AppLogArea.settings, 'bank_reader_disabled');
       if (mounted) setState(() => _readBank = false);
       return;
     }
@@ -141,17 +144,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     }
 
     await _saveReadBank(true);
-    LogDebug.instance.info('Baca notifikasi bank dinyalakan.');
+    AppLog.instance.info(AppLogArea.settings, 'bank_reader_enabled');
     if (mounted) setState(() => _readBank = true);
   }
 
   Future<void> _setDebug(bool value) async {
-    await LogDebug.instance.setActive(value);
-    await HomeWidgetService.setDebugActive(LogDebug.instance.active);
+    await AppLog.instance.setActive(value);
+    await HomeWidgetService.setDebugActive(AppLog.instance.active);
     final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setDebugActive(LogDebug.instance.active);
+    await repo.setDebugActive(AppLog.instance.active);
     if (!mounted) return;
-    setState(() => _debug = LogDebug.instance.active);
+    setState(() => _debug = AppLog.instance.active);
   }
 
   Future<void> _loadPreferences() async {
@@ -169,6 +172,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     // the same as one of the options displayed.
     if (lock != saved) await repo.setAutoLockSecond(lock);
     final lastBackup = await repo.backupLast();
+    final lastLocalBackup = await repo.localBackupLast();
+    final destination = await repo.backupDestination();
+    final localFolder = await repo.localBackupFolder();
     final failedBackup = await repo.backupFailed();
     final blockedBackup = await repo.backupBlocked();
     final pinActive = await ref.read(pinHasherProvider).isConfigured();
@@ -185,6 +191,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       _biometric = bio;
       _autoLock = lock;
       _lastBackup = lastBackup;
+      _lastLocalBackup = lastLocalBackup;
+      _backupDestination = destination;
+      _hasLocalFolder = localFolder != null && localFolder.isNotEmpty;
       _backupFailed = failedBackup?.message;
       _backupBlocked = blockedBackup;
       _pinActive = pinActive;
@@ -196,8 +205,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   }
 
   Future<void> _setIncludeTarget(bool value) async {
-    LogDebug.instance.info(
-      '[setelan] target tabungan di Total Saldo: ${value ? 'ya' : 'tidak'}.',
+    AppLog.instance.info(
+      AppLogArea.settings,
+      'include_targets_changed',
+      fields: {'active': value},
     );
     setState(() => _includeTarget = value);
     ref.read(includeTargetsInTotalProvider.notifier).state = value;
@@ -207,7 +218,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   }
 
   Future<void> _setTheme(ThemeMode mode) async {
-    LogDebug.instance.info('[setelan] tema ${mode.name}.');
+    AppLog.instance.info(
+      AppLogArea.settings,
+      'theme_changed',
+      fields: {'mode': mode.name},
+    );
     ref.read(themeProvider.notifier).state = mode;
     final repo = await ref.read(settingsRepositoryProvider.future);
     await repo.setTheme(switch (mode) {
@@ -227,14 +242,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       );
       return;
     }
-    LogDebug.instance.info('[setelan] biometrik ${value ? 'nyala' : 'mati'}.');
+    AppLog.instance.info(
+      AppLogArea.settings,
+      'biometric_changed',
+      fields: {'active': value},
+    );
     setState(() => _biometric = value);
     final repo = await ref.read(settingsRepositoryProvider.future);
     await repo.setBiometricActive(value);
   }
 
   Future<void> _setAutoLock(int second) async {
-    LogDebug.instance.info('[setelan] kunci otomatis $second detik.');
+    AppLog.instance.info(
+      AppLogArea.settings,
+      'auto_lock_changed',
+      fields: {'duration_s': second},
+    );
     setState(() => _autoLock = second);
     final repo = await ref.read(settingsRepositoryProvider.future);
     await repo.setAutoLockSecond(second);
@@ -459,6 +482,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                 ? 'Otomatis nonaktif: $_backupBlocked'
                 : _backupFailed != null
                 ? 'Cadangan gagal: $_backupFailed'
+                : _backupDestination == 'local'
+                ? !_hasLocalFolder
+                      ? 'Cadangan lokal: folder belum dipilih'
+                      : _lastLocalBackup == null
+                      ? 'Belum pernah backup lokal'
+                      : 'Terakhir backup lokal: '
+                            '${formatDateComplete(_lastLocalBackup!)} · '
+                            '${formatHour(_lastLocalBackup!)}'
                 : _lastBackup == null
                 ? 'Belum pernah backup ke cloud'
                 : 'Terakhir backup: '

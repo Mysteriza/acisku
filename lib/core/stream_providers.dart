@@ -147,3 +147,13 @@ final historyTargetProvider =
       final repo = await ref.watch(goalRepositoryProvider.future);
       yield* repo.watchHistory(key.goalId, limit: key.limit);
     });
+
+/// Cross-date transaction search used by the global search page.
+final transactionSearchProvider = StreamProvider.autoDispose
+    .family<List<RowTransaction>, ({String word, int limit})>((
+      ref,
+      key,
+    ) async* {
+      final repo = await ref.watch(transactionRepositoryProvider.future);
+      yield* repo.search(word: key.word, limit: key.limit);
+    });

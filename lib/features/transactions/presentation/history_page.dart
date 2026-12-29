@@ -94,7 +94,10 @@ final _earliestProvider = FutureProvider.autoDispose<DateTime?>((ref) async {
 /// Two modes: swipe by day (default) and current cross-date search results
 /// there are keywords or filters.
 class HistoryPage extends ConsumerStatefulWidget {
-  const HistoryPage({super.key});
+  const HistoryPage({super.key, this.initialQuery});
+
+  /// Optional search text used when opened from global search.
+  final String? initialQuery;
 
   @override
   ConsumerState<HistoryPage> createState() => _HistoryPageState();
@@ -109,6 +112,15 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
   void initState() {
     super.initState();
     _scroll.addListener(_loadAgainWhenInEnd);
+    final initial = widget.initialQuery?.trim() ?? '';
+    if (initial.isNotEmpty) {
+      _search.text = initial;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(_filterProvider.notifier).state = FilterHistory(word: initial);
+        ref.read(_limitProvider.notifier).state = _sizePage;
+      });
+    }
   }
 
   @override

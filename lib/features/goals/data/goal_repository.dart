@@ -2,7 +2,9 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/db/app_database.dart';
-import '../../../core/debug/log_debug.dart';
+import '../../../core/debug/app_log.dart';
+import '../../../core/errors/failure.dart';
+import '../../../core/format/format.dart';
 
 /// Progress of one savings target, referred to via target ID.
 typedef GoalProgress = ({
@@ -118,8 +120,25 @@ WHERE g.deleted_at IS NULL
     required String icon,
     required int color,
   }) async {
-    LogDebug.instance.info(
-      '[aksi] simpan target (${id == null ? 'baru' : 'ubah'}).',
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) {
+      throw ArgumentError.value(
+        name,
+        'name',
+        'Nama target tidak boleh kosong.',
+      );
+    }
+    if (targetAmount <= 0) {
+      throw ArgumentError.value(
+        targetAmount,
+        'targetAmount',
+        'Nominal target harus lebih besar dari nol.',
+      );
+    }
+    AppLog.instance.info(
+      AppLogArea.action,
+      'goal_saved',
+      fields: {'operation': id == null ? 'create' : 'update'},
     );
     final now = DateTime.now().millisecondsSinceEpoch;
 
@@ -130,7 +149,7 @@ WHERE g.deleted_at IS NULL
           .insert(
             SavingGoalsCompanion.insert(
               id: fresh,
-              name: name,
+              name: cleanName,
               targetAmount: targetAmount,
               deadline: Value(deadline?.millisecondsSinceEpoch),
               icon: Value(icon),
@@ -144,7 +163,7 @@ WHERE g.deleted_at IS NULL
 
     await (_db.update(_db.savingGoals)..where((t) => t.id.equals(id))).write(
       SavingGoalsCompanion(
-        name: Value(name),
+        name: Value(cleanName),
         targetAmount: Value(targetAmount),
         deadline: Value(deadline?.millisecondsSinceEpoch),
         icon: Value(icon),
@@ -168,14 +187,28 @@ WHERE g.deleted_at IS NULL
     String? note,
     DateTime? occurredAt,
   }) async {
-    LogDebug.instance.info('[aksi] tambah dana target.');
-    await _recordDeposit(
-      goalId: goalId,
-      walletId: walletId,
-      amount: amount,
-      note: note,
-      occurredAt: occurredAt,
-    );
+    if (amount <= 0) {
+      throw ArgumentError.value(
+        amount,
+        'amount',
+        'Nominal harus lebih dari 0.',
+      );
+    }
+    AppLog.instance.info(AppLogArea.action, 'goal_fund_added');
+    await _db.transaction(() async {
+      await _requireActiveGoal(goalId);
+      if (walletId != null) await _requireActiveWallet(walletId);
+      final stamps = _timestamps(occurredAt);
+      await _insertContribution(
+        goalId: goalId,
+        walletId: walletId,
+        amount: amount,
+        note: note,
+        occurredAt: stamps.time,
+        createdAt: stamps.now,
+      );
+      await _updateAchieved(goalId);
+    });
   }
 
   /// Withdraw funds from the target and return them to the wallet.
@@ -190,18 +223,99 @@ WHERE g.deleted_at IS NULL
     String? note,
     DateTime? occurredAt,
   }) async {
-    LogDebug.instance.info('[aksi] tarik dana target.');
-    if (amount <= 0) return;
-    await _recordDeposit(
-      goalId: goalId,
-      walletId: walletId,
-      amount: -amount,
-      note: note,
-      occurredAt: occurredAt,
-    );
+    if (amount <= 0) {
+      throw ArgumentError.value(
+        amount,
+        'amount',
+        'Nominal harus lebih dari 0.',
+      );
+    }
+    AppLog.instance.info(AppLogArea.action, 'goal_fund_withdrawn');
+    await _db.transaction(() async {
+      final goal = await _requireActiveGoal(goalId);
+      if (walletId != null) await _requireActiveWallet(walletId);
+      final collected = await _balanceCollected(goalId);
+      if (amount > collected) {
+        throw FundNotEnoughFailure(
+          'Dana terkumpul di ${goal.name} hanya ${formatRupiah(collected)}. '
+          'Tidak bisa menarik lebih dari itu.',
+        );
+      }
+      final stamps = _timestamps(occurredAt);
+      await _insertContribution(
+        goalId: goalId,
+        walletId: walletId,
+        amount: -amount,
+        note: note,
+        occurredAt: stamps.time,
+        createdAt: stamps.now,
+      );
+      await _updateAchieved(goalId);
+    });
   }
 
-  /// Set total savings to [Newbalance].
+  /// Move funds from one savings goal to another without touching any wallet.
+  ///
+  /// Both sides are written as contribution rows in one transaction: a negative
+  /// deposit on the source and a positive deposit on the destination. Wallet
+  /// balances therefore stay unchanged because the money never leaves savings.
+  Future<void> transferFund({
+    required String fromGoalId,
+    required String toGoalId,
+    required int amount,
+    String? note,
+    DateTime? occurredAt,
+  }) async {
+    if (amount <= 0) {
+      throw ArgumentError.value(
+        amount,
+        'amount',
+        'Nominal harus lebih dari 0.',
+      );
+    }
+    if (fromGoalId == toGoalId) {
+      throw ArgumentError('Target asal dan tujuan harus berbeda.');
+    }
+    AppLog.instance.info(AppLogArea.action, 'goal_fund_transferred');
+
+    final stamps = _timestamps(occurredAt);
+
+    await _db.transaction(() async {
+      final from = await _requireActiveGoal(fromGoalId);
+      final to = await _requireActiveGoal(toGoalId);
+      final collected = await _balanceCollected(fromGoalId);
+      if (collected < amount) {
+        throw FundNotEnoughFailure(
+          'Dana terkumpul di ${from.name} hanya ${formatRupiah(collected)}. '
+          'Tidak bisa mentransfer lebih dari itu.',
+        );
+      }
+
+      final noteText = note?.trim();
+      await _insertContribution(
+        goalId: fromGoalId,
+        amount: -amount,
+        note: noteText == null || noteText.isEmpty
+            ? 'Transfer ke ${to.name}'
+            : 'Transfer ke ${to.name} · $noteText',
+        occurredAt: stamps.time,
+        createdAt: stamps.now,
+      );
+      await _insertContribution(
+        goalId: toGoalId,
+        amount: amount,
+        note: noteText == null || noteText.isEmpty
+            ? 'Transfer dari ${from.name}'
+            : 'Transfer dari ${from.name} · $noteText',
+        occurredAt: stamps.time,
+        createdAt: stamps.now,
+      );
+      await _updateAchieved(fromGoalId);
+      await _updateAchieved(toGoalId);
+    });
+  }
+
+  /// Set total savings to [newBalance].
   ///
   /// The difference is recorded as one adjustment line without wallet, so
   /// the balance of any wallet does not change.
@@ -209,76 +323,178 @@ WHERE g.deleted_at IS NULL
     required String goalId,
     required int newBalance,
   }) async {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final difference = newBalance - await _balanceCollected(goalId);
-    if (difference == 0) return;
-
-    await _recordDeposit(
-      goalId: goalId,
-      amount: difference,
-      note: 'Penyesuaian saldo',
-      now: now,
-    );
-  }
-
-  Future<void> _recordDeposit({
-    required String goalId,
-    required int amount,
-    String? walletId,
-    String? note,
-    DateTime? occurredAt,
-    int? now,
-  }) async {
-    final timeNow = now ?? DateTime.now().millisecondsSinceEpoch;
-    final time = (occurredAt ?? DateTime.now()).millisecondsSinceEpoch;
-
+    if (newBalance < 0) {
+      throw ArgumentError.value(
+        newBalance,
+        'newBalance',
+        'Saldo target tidak boleh minus.',
+      );
+    }
     await _db.transaction(() async {
-      await _db
-          .into(_db.savingContributions)
-          .insert(
-            SavingContributionsCompanion.insert(
-              id: _uuid.v4(),
-              goalId: goalId,
-              walletId: Value(walletId),
-              amount: amount,
-              note: Value(note),
-              occurredAt: time,
-              createdAt: timeNow,
-              updatedAt: timeNow,
-            ),
-          );
+      await _requireActiveGoal(goalId);
+      final difference = newBalance - await _balanceCollected(goalId);
+      if (difference == 0) return;
+      final stamps = _timestamps(null);
+      await _insertContribution(
+        goalId: goalId,
+        amount: difference,
+        note: 'Penyesuaian saldo',
+        occurredAt: stamps.time,
+        createdAt: stamps.now,
+      );
       await _updateAchieved(goalId);
     });
   }
 
+  Future<SavingsGoal> _requireActiveGoal(String goalId) async {
+    final goal =
+        await (_db.select(_db.savingGoals)
+              ..where((t) => t.id.equals(goalId) & t.deletedAt.isNull()))
+            .getSingleOrNull();
+    if (goal == null) throw ArgumentError('Target tidak ditemukan.');
+    return goal;
+  }
+
+  Future<void> _requireActiveWallet(String walletId) async {
+    final wallet =
+        await (_db.select(_db.wallets)
+              ..where((t) => t.id.equals(walletId) & t.deletedAt.isNull()))
+            .getSingleOrNull();
+    if (wallet == null) throw ArgumentError('Dompet tidak ditemukan.');
+  }
+
+  ({int now, int time}) _timestamps(DateTime? occurredAt) {
+    final current = DateTime.now();
+    return (
+      now: current.millisecondsSinceEpoch,
+      time: (occurredAt ?? current).millisecondsSinceEpoch,
+    );
+  }
+
+  Future<void> _insertContribution({
+    required String goalId,
+    String? walletId,
+    required int amount,
+    String? note,
+    required int occurredAt,
+    required int createdAt,
+  }) async {
+    await _db
+        .into(_db.savingContributions)
+        .insert(
+          SavingContributionsCompanion.insert(
+            id: _uuid.v4(),
+            goalId: goalId,
+            walletId: Value(walletId),
+            amount: amount,
+            note: Value(note),
+            occurredAt: occurredAt,
+            createdAt: createdAt,
+            updatedAt: createdAt,
+          ),
+        );
+  }
+
   /// Deleting one deposit. The money automatically goes back to the original wallet because
   /// the wallet balance simply adds up the deposits that have not yet been removed.
+  ///
+  /// A transfer row is written in pairs. Cancelling either side also cancels the
+  /// partner row in the same transaction so the savings ledger stays balanced.
   Future<void> deleteDeposit(String id) async {
-    LogDebug.instance.info('[aksi] hapus setoran target.');
+    AppLog.instance.info(AppLogArea.action, 'goal_contribution_deleted');
     final now = DateTime.now().millisecondsSinceEpoch;
     final deposit = await (_db.select(
       _db.savingContributions,
     )..where((t) => t.id.equals(id))).getSingleOrNull();
     if (deposit == null) return;
 
+    final note = deposit.note ?? '';
+    final transferOut = deposit.amount < 0 && note.startsWith('Transfer ke ');
+    final transferIn = deposit.amount > 0 && note.startsWith('Transfer dari ');
+    final isTransfer = transferOut || transferIn;
+
     await _db.transaction(() async {
+      final ids = <String>[id];
+      final goalIds = <String>{deposit.goalId};
+
+      if (isTransfer) {
+        final partner = await _findTransferPartner(
+          deposit,
+          outgoing: transferOut,
+        );
+        if (partner != null) {
+          ids.add(partner.id);
+          goalIds.add(partner.goalId);
+        }
+      }
+
       await (_db.update(
         _db.savingContributions,
-      )..where((t) => t.id.equals(id))).write(
+      )..where((t) => t.id.isIn(ids))).write(
         SavingContributionsCompanion(
           deletedAt: Value(now),
           updatedAt: Value(now),
         ),
       );
-      await _updateAchieved(deposit.goalId);
+      for (final goalId in goalIds) {
+        await _updateAchieved(goalId);
+      }
     });
   }
 
+  Future<SavingsContribution?> _findTransferPartner(
+    SavingsContribution deposit, {
+    required bool outgoing,
+  }) async {
+    final candidates =
+        await (_db.select(_db.savingContributions)..where(
+              (t) =>
+                  t.deletedAt.isNull() &
+                  t.createdAt.equals(deposit.createdAt) &
+                  t.occurredAt.equals(deposit.occurredAt) &
+                  t.amount.equals(-deposit.amount),
+            ))
+            .get();
+    for (final candidate in candidates) {
+      if (candidate.id == deposit.id || candidate.goalId == deposit.goalId) {
+        continue;
+      }
+      final candidateNote = candidate.note ?? '';
+      final reciprocal = outgoing
+          ? candidateNote.startsWith('Transfer dari ')
+          : candidateNote.startsWith('Transfer ke ');
+      if (reciprocal) return candidate;
+    }
+    return null;
+  }
+
+  /// Whether the target has any active transfer contribution.
+  Future<bool> hasTransfers(String goalId) async {
+    final row =
+        await (_db.select(_db.savingContributions)
+              ..where(
+                (t) =>
+                    t.goalId.equals(goalId) &
+                    t.deletedAt.isNull() &
+                    (t.note.like('Transfer ke %') |
+                        t.note.like('Transfer dari %')),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
   /// Aligns the "achieved" marker with the current collected total.
+  ///
+  /// Public so transaction changes sourced from a target (expense, edit, or
+  /// delete) can keep the same marker consistent without duplicating SQL.
+  Future<void> refreshAchieved(String goalId) => _updateAchieved(goalId);
+
   Future<void> _updateAchieved(String goalId) async {
     final target = await (_db.select(
       _db.savingGoals,
-    )..where((t) => t.id.equals(goalId))).getSingle();
+    )..where((t) => t.id.equals(goalId))).getSingleOrNull();
+    if (target == null) return;
     final collected = await _balanceCollected(goalId);
     final achieved = collected >= target.targetAmount;
 
@@ -301,7 +517,7 @@ WHERE g.deleted_at IS NULL
   /// Current savings balance: active deposits minus paid expenses
   /// from this target.
   ///
-  /// The old name `_totalKontribusi` is no longer appropriate: since spending can
+  /// The old name `_totalKontribusi` is no longer appropriate: since spending can be
   /// sourced from savings, the deposit figure alone does not represent remaining funds
   /// there is.
   Future<int> _balanceCollected(String goalId) async {
@@ -333,16 +549,35 @@ SELECT
   /// **Walletless** deposits do not affect any wallets in the first place
   /// (the money is considered to be owned outside the wallet), so there is nothing
   /// returned; the row remains marked deleted along with the target.
-  /// Both are done in one transaction: failure in the middle means no
-  /// something has changed.
+  /// **Transfers touching the target are cancelled on both sides** so the
+  /// other target does not keep money created or lose money consumed by a
+  /// deleted counterpart. Both are done in one transaction.
   Future<void> delete(String id) async {
-    LogDebug.instance.info('[aksi] hapus target.');
+    AppLog.instance.info(AppLogArea.action, 'goal_deleted');
     final now = DateTime.now().millisecondsSinceEpoch;
 
     await _db.transaction(() async {
+      final active = await (_db.select(
+        _db.savingContributions,
+      )..where((t) => t.goalId.equals(id) & t.deletedAt.isNull())).get();
+      final ids = <String>{for (final row in active) row.id};
+      final affectedGoals = <String>{id};
+
+      for (final row in active) {
+        final note = row.note ?? '';
+        final outgoing = row.amount < 0 && note.startsWith('Transfer ke ');
+        final incoming = row.amount > 0 && note.startsWith('Transfer dari ');
+        if (!outgoing && !incoming) continue;
+        final partner = await _findTransferPartner(row, outgoing: outgoing);
+        if (partner != null) {
+          ids.add(partner.id);
+          affectedGoals.add(partner.goalId);
+        }
+      }
+
       await (_db.update(
         _db.savingContributions,
-      )..where((t) => t.goalId.equals(id) & t.deletedAt.isNull())).write(
+      )..where((t) => t.id.isIn(ids))).write(
         SavingContributionsCompanion(
           deletedAt: Value(now),
           updatedAt: Value(now),
@@ -352,6 +587,9 @@ SELECT
       await (_db.update(_db.savingGoals)..where((t) => t.id.equals(id))).write(
         SavingGoalsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
       );
+      for (final goalId in affectedGoals.where((goalId) => goalId != id)) {
+        await _updateAchieved(goalId);
+      }
     });
   }
 

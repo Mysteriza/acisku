@@ -120,15 +120,17 @@ class _StackBalanceState extends State<BalanceCarousel> {
             itemCount: amount,
             padEnds: false,
             onPageChanged: (page) => setState(() => _page = page),
-            itemBuilder: (context, i) => Padding(
-              padding: const EdgeInsets.only(
-                right: Spacing.sm,
-                bottom: _spaceShadow,
-              ),
-              child: _CardFront(
-                content: widget.card[i],
-                hidden: widget.hidden,
-                onToggleHide: widget.onToggleHide,
+            itemBuilder: (context, i) => RepaintBoundary(
+              child: Padding(
+                padding: const EdgeInsets.only(
+                  right: Spacing.sm,
+                  bottom: _spaceShadow,
+                ),
+                child: _CardFront(
+                  content: widget.card[i],
+                  hidden: widget.hidden,
+                  onToggleHide: widget.onToggleHide,
+                ),
               ),
             ),
           ),
@@ -263,7 +265,7 @@ class _CardFront extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: Spacing.xs),
-                _amount(themeData, top),
+                _amount(context, themeData, top),
                 if (content.description != null && !concise)
                   Text(
                     content.description!,
@@ -343,14 +345,27 @@ class _CardFront extends StatelessWidget {
   /// the start of the animation exactly overlaps the small numbers on the card at the back — no
   /// there are two numbers that seem to be fighting for space — and the right edge of the text isn't
   /// never dropped out of the card in the middle of the trip.
-  Widget _amount(ThemeData themeData, Color top) {
+  Widget _amount(BuildContext context, ThemeData themeData, Color top) {
     final text = hidden ? 'Rp••••••' : formatRupiah(content.amount);
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
-      child: Text(
-        text,
-        style: themeData.textTheme.displaySmall?.copyWith(color: top),
+      child: AnimatedSwitcher(
+        duration: motionDuration(context, Motion.standard),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.97, end: 1).animate(animation),
+            child: child,
+          ),
+        ),
+        child: Text(
+          text,
+          key: ValueKey(text),
+          style: themeData.textTheme.displaySmall?.copyWith(color: top),
+        ),
       ),
     );
   }

@@ -3,9 +3,10 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/db/tables.dart';
-import '../../../core/debug/log_debug.dart';
+import '../../../core/debug/app_log.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/format/format.dart';
+import '../../goals/data/goal_repository.dart';
 
 /// The transaction line is complete with category and source of funds, so that the UI doesn't
 /// need additional query per row.
@@ -120,7 +121,8 @@ class TransactionRepository {
       query.where(
         _db.transactions.note.like(pola) |
             _db.categories.name.like(pola) |
-            _db.wallets.name.like(pola),
+            _db.wallets.name.like(pola) |
+            _db.savingGoals.name.like(pola),
       );
     }
 
@@ -212,7 +214,11 @@ class TransactionRepository {
   ///
   /// The line remains; only the notes are left blank.
   Future<int> deleteNote(String note, {required String type}) async {
-    LogDebug.instance.info('[aksi] hapus catatan ($type).');
+    AppLog.instance.info(
+      AppLogArea.action,
+      'note_deleted',
+      fields: {'type': type},
+    );
     final now = DateTime.now().millisecondsSinceEpoch;
 
     if (_moveFund(type)) {
@@ -327,8 +333,10 @@ LIMIT ?
     required DateTime occurredAt,
     String source = TransactionSource.manual,
   }) async {
-    LogDebug.instance.info(
-      '[aksi] simpan transaksi $type${id == null ? ' baru' : ' (ubah)'}.',
+    AppLog.instance.info(
+      AppLogArea.action,
+      'transaction_saved',
+      fields: {'operation': id == null ? 'create' : 'update', 'type': type},
     );
     if (amount <= 0) {
       throw ArgumentError.value(
@@ -355,6 +363,8 @@ LIMIT ?
     final time = occurredAt.millisecondsSinceEpoch;
 
     return _db.transaction(() async {
+      final previous = id == null ? null : await searchOne(id);
+      if (walletId != null) await _requireActiveWallet(walletId);
       if (goalId != null) {
         final available = await fundSavings(goalId, exceptTransaction: id);
         if (amount > available) {
@@ -384,6 +394,9 @@ LIMIT ?
                 updatedAt: now,
               ),
             );
+        if (goalId != null) {
+          await GoalRepository(_db).refreshAchieved(goalId);
+        }
         return fresh;
       }
 
@@ -399,6 +412,11 @@ LIMIT ?
           updatedAt: Value(now),
         ),
       );
+      final goals = GoalRepository(_db);
+      if (previous?.goalId != null && previous!.goalId != goalId) {
+        await goals.refreshAchieved(previous.goalId!);
+      }
+      if (goalId != null) await goals.refreshAchieved(goalId);
       return id;
     });
   }
@@ -433,11 +451,17 @@ SELECT
   }
 
   Future<void> delete(String id) async {
-    LogDebug.instance.info('[aksi] hapus transaksi.');
+    AppLog.instance.info(AppLogArea.action, 'transaction_deleted');
     final now = DateTime.now().millisecondsSinceEpoch;
-    await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
-      TransactionsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
-    );
+    await _db.transaction(() async {
+      final previous = await searchOne(id);
+      await (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
+        TransactionsCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+      );
+      if (previous?.goalId != null) {
+        await GoalRepository(_db).refreshAchieved(previous!.goalId!);
+      }
+    });
   }
 
   Future<String> saveTransfer({
@@ -448,8 +472,10 @@ SELECT
     String? note,
     required DateTime occurredAt,
   }) async {
-    LogDebug.instance.info(
-      '[aksi] simpan transfer${id == null ? ' baru' : ' (ubah)'}.',
+    AppLog.instance.info(
+      AppLogArea.action,
+      'wallet_transfer_saved',
+      fields: {'operation': id == null ? 'create' : 'update'},
     );
     // Transfers to the same wallet do not change any balance, however
     // leaving behind two confusing lines of history. UI has rejected it;
@@ -472,36 +498,66 @@ SELECT
     final now = DateTime.now().millisecondsSinceEpoch;
     final time = occurredAt.millisecondsSinceEpoch;
 
-    if (id == null) {
-      final fresh = _uuid.v4();
-      await _db
-          .into(_db.transfers)
-          .insert(
-            TransfersCompanion.insert(
-              id: fresh,
-              fromWalletId: fromWalletId,
-              toWalletId: toWalletId,
-              amount: amount,
-              note: Value(note),
-              occurredAt: time,
-              createdAt: now,
-              updatedAt: now,
-            ),
-          );
-      return fresh;
-    }
+    return _db.transaction(() async {
+      final wallets =
+          await (_db.select(_db.wallets)..where(
+                (t) =>
+                    t.id.isIn([fromWalletId, toWalletId]) &
+                    t.deletedAt.isNull() &
+                    t.archived.equals(false),
+              ))
+              .get();
+      if (wallets.length < 2) {
+        throw const TransferFailure('Dompet asal atau tujuan tidak ditemukan.');
+      }
 
-    await (_db.update(_db.transfers)..where((t) => t.id.equals(id))).write(
-      TransfersCompanion(
-        fromWalletId: Value(fromWalletId),
-        toWalletId: Value(toWalletId),
-        amount: Value(amount),
-        note: Value(note),
-        occurredAt: Value(time),
-        updatedAt: Value(now),
-      ),
-    );
-    return id;
+      if (id == null) {
+        final fresh = _uuid.v4();
+        await _db
+            .into(_db.transfers)
+            .insert(
+              TransfersCompanion.insert(
+                id: fresh,
+                fromWalletId: fromWalletId,
+                toWalletId: toWalletId,
+                amount: amount,
+                note: Value(note),
+                occurredAt: time,
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+        return fresh;
+      }
+
+      await (_db.update(_db.transfers)..where((t) => t.id.equals(id))).write(
+        TransfersCompanion(
+          fromWalletId: Value(fromWalletId),
+          toWalletId: Value(toWalletId),
+          amount: Value(amount),
+          note: Value(note),
+          occurredAt: Value(time),
+          updatedAt: Value(now),
+        ),
+      );
+      return id;
+    });
+  }
+
+  Future<void> _requireActiveWallet(String walletId) async {
+    final wallet =
+        await (_db.select(_db.wallets)..where(
+              (t) =>
+                  t.id.equals(walletId) &
+                  t.deletedAt.isNull() &
+                  t.archived.equals(false),
+            ))
+            .getSingleOrNull();
+    if (wallet == null) {
+      throw const TransferFailure(
+        'Dompet sumber tidak ditemukan atau sudah dihapus.',
+      );
+    }
   }
 
   /// The earliest transaction date is used as a sliding day limit.
@@ -519,7 +575,7 @@ SELECT
 
   /// Permanently delete all transactions (reset, not soft delete).
   Future<void> deleteAll() async {
-    LogDebug.instance.info('[aksi] hapus semua transaksi.');
+    AppLog.instance.info(AppLogArea.action, 'transactions_deleted');
     await _db.delete(_db.transactions).go();
     await _db.delete(_db.transfers).go();
   }

@@ -6,21 +6,24 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/db/tables.dart';
-import '../../../core/debug/log_debug.dart';
+import '../../../core/debug/app_log.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/format/format.dart';
-import '../../../core/format/icons.dart';
-import '../../../core/format/rupiah_input_formatter.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
-import '../../../core/widgets/components.dart';
 import '../../../core/widgets/delete_confirmation.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 import '../../categories/presentation/category_page.dart';
 import '../../goals/data/goal_repository.dart';
 import '../../wallets/presentation/wallet_sheet.dart';
+import '../data/asset_transfer.dart';
 import '../data/transaction_repository.dart';
+import 'widgets/transaction_account_section.dart';
+import 'widgets/transaction_amount_field.dart';
+import 'widgets/transaction_category_picker.dart';
+import 'widgets/transaction_note_section.dart';
+import 'widgets/transaction_transfer_section.dart';
 
 /// The initial form form is used when a transaction comes from a bank notification.
 ///
@@ -50,12 +53,20 @@ enum ModeRecord { expense, income, transfer }
 
 /// Form to add and change transactions.
 class AddTransactionPage extends ConsumerStatefulWidget {
-  const AddTransactionPage({super.key, this.transactionId, this.prefix});
+  const AddTransactionPage({
+    super.key,
+    this.transactionId,
+    this.prefix,
+    this.transferFromGoalId,
+  });
 
   final String? transactionId;
 
   /// Initial entry for new transactions; ignored when modifying old transactions.
   final PrefixTransaction? prefix;
+
+  /// Opens the transfer tab with this savings target already selected as source.
+  final String? transferFromGoalId;
 
   @override
   ConsumerState<AddTransactionPage> createState() => _AddTransactionPageState();
@@ -83,9 +94,9 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
   String? _goalId;
   String? _categoryId;
 
-  /// Origin and destination wallets for transfer mode.
-  String? _fromId;
-  String? _toId;
+  /// Origin and destination accounts for transfer mode.
+  TransferAccountRef? _fromAccount;
+  TransferAccountRef? _toAccount;
 
   DateTime _time = DateTime.now();
   String _source = TransactionSource.manual;
@@ -105,12 +116,12 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
   bool get _sourceChosen => _walletId != null || _goalId != null;
   bool get _categoryChosen => _categoryId != null;
 
-  /// Transfers only require an amount and two different wallets.
+  /// Transfers only require an amount and two different accounts.
   bool get _valid => _mode == ModeRecord.transfer
       ? _amountFilled &&
-            _fromId != null &&
-            _toId != null &&
-            _fromId != _toId &&
+            _fromAccount != null &&
+            _toAccount != null &&
+            _fromAccount != _toAccount &&
             !_busy
       : _amountFilled && _sourceChosen && _categoryChosen && !_busy;
 
@@ -121,6 +132,10 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
     _focusNote.addListener(_momentFocusNote);
     if (widget.transactionId != null) _load();
     _usePrefix();
+    if (widget.transactionId == null && widget.transferFromGoalId != null) {
+      _mode = ModeRecord.transfer;
+      _fromAccount = TransferAccountRef.savingGoal(widget.transferFromGoalId!);
+    }
   }
 
   @override
@@ -264,20 +279,23 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
     setState(() => _busy = true);
 
     try {
-      final repo = await ref.read(transactionRepositoryProvider.future);
       final note = _note.text.trim().isEmpty ? null : _note.text.trim();
-      final moveWallet = _mode == ModeRecord.transfer;
+      final moveAccount = _mode == ModeRecord.transfer;
 
-      if (moveWallet) {
-        await repo.saveTransfer(
-          fromWalletId: _fromId!,
-          toWalletId: _toId!,
+      if (moveAccount) {
+        final transferRepo = await ref.read(
+          assetTransferRepositoryProvider.future,
+        );
+        await transferRepo.transfer(
+          from: _fromAccount!,
+          to: _toAccount!,
           amount: _value,
           note: note,
           occurredAt: _time,
         );
-        LogDebug.instance.info('Transfer antar dompet disimpan.');
+        AppLog.instance.info(AppLogArea.action, 'asset_transfer_saved');
       } else {
+        final repo = await ref.read(transactionRepositoryProvider.future);
         await repo.save(
           id: widget.transactionId,
           type: _type,
@@ -291,9 +309,13 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
         );
         // The nominal is deliberately not recorded: debug.log is a normal file,
         // while the financial records stay in the local database.
-        LogDebug.instance.info(
-          'Transaksi ${widget.transactionId == null ? 'baru' : 'diubah'}: '
-          '$_type.',
+        AppLog.instance.info(
+          AppLogArea.action,
+          'transaction_saved',
+          fields: {
+            'operation': widget.transactionId == null ? 'create' : 'update',
+            'type': _type,
+          },
         );
       }
       await syncWidget(ref);
@@ -301,7 +323,7 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
       if (!mounted) return;
       final message = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
-      if (moveWallet) {
+      if (moveAccount) {
         message.showSnackBar(
           const SnackBar(content: Text('Transfer tersimpan.')),
         );
@@ -310,15 +332,24 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
       // The message from the data layer is in Indonesian and states the reason
       // (eg. remaining savings funds), so there is no need to change the general message.
       // The log only records the type: the message contains the amount of money, whereas
-      // regular file debug.log (see LogDebug.error).
-      LogDebug.instance.error('Transaksi gagal disimpan: ${e.runtimeType}');
+      // regular file debug.log (see AppLog.error).
+      AppLog.instance.error(
+        AppLogArea.action,
+        'transaction_save_failed',
+        error: e,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.message)));
         setState(() => _busy = false);
       }
     } on Object catch (e, trace) {
-      LogDebug.instance.error('Transaksi gagal disimpan', e, trace);
+      AppLog.instance.error(
+        AppLogArea.action,
+        'transaction_save_failed',
+        error: e,
+        trace: trace,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Transaksi gagal disimpan. Coba lagi.')),
@@ -326,6 +357,43 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
         setState(() => _busy = false);
       }
     }
+  }
+
+  /// Validates the filling chain before a category can be selected.
+  void _chooseCategory(String id) {
+    if (!_amountFilled) {
+      _remind('Isi nominal dulu sebelum memilih kategori.');
+      return;
+    }
+    if (!_sourceChosen) {
+      _remind('Pilih sumber dana dulu, lalu kategori.');
+      return;
+    }
+    setState(() => _categoryId = id);
+  }
+
+  /// Opens a searchable sheet with every category when the on-page grid is
+  /// limited to the first few tiles.
+  Future<void> _openAllCategories() async {
+    if (!_amountFilled) {
+      _remind('Isi nominal dulu sebelum memilih kategori.');
+      return;
+    }
+    if (!_sourceChosen) {
+      _remind('Pilih sumber dana dulu, lalu kategori.');
+      return;
+    }
+    final type = _type;
+    final all = [
+      for (final k in ref.read(categoryAllProvider).value ?? const <Category>[])
+        if (k.type == type) k,
+    ];
+    final chosen = await showCategoryPickerSheet(
+      context,
+      list: all,
+      active: _categoryId,
+    );
+    if (chosen != null && mounted) setState(() => _categoryId = chosen);
   }
 
   /// Create a new category from within the form then select it when chained
@@ -350,10 +418,11 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
 
     setState(() {
       if (_mode == ModeRecord.transfer) {
-        if (_fromId == null) {
-          _fromId = fresh;
-        } else if (_toId == null && _fromId != fresh) {
-          _toId = fresh;
+        final walletRef = TransferAccountRef.wallet(fresh);
+        if (_fromAccount == null) {
+          _fromAccount = walletRef;
+        } else if (_toAccount == null && _fromAccount != walletRef) {
+          _toAccount = walletRef;
         }
       } else {
         _walletId = fresh;
@@ -367,11 +436,8 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
     // One category list for the entire page, filtered by type below.
     final category = ref.watch(categoryAllProvider);
     final wallet = ref.watch(walletActiveProvider);
-    // Savings are only offered as a source of expenses; in Input mode
-    // and Transfer list is not used.
-    final savings = _mode == ModeRecord.expense
-        ? (ref.watch(targetProvider).value ?? const <SavingsGoal>[])
-        : const <SavingsGoal>[];
+    // Savings targets can be an expense source and a transfer account.
+    final savings = ref.watch(targetProvider).value ?? const <SavingsGoal>[];
     final remainingSavings = {
       for (final p
           in ref.watch(progressTargetProvider).value ?? const <GoalProgress>[])
@@ -506,79 +572,28 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
             ),
           ],
           const SizedBox(height: Spacing.lg),
-          SoftCard(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Spacing.lg,
-              vertical: Spacing.md,
-            ),
-            child: Column(
-              children: [
-                Text(
-                  'JUMLAH',
-                  style: themeData.textTheme.labelSmall?.copyWith(
-                    letterSpacing: 1.1,
-                    color: themeData.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _amount,
-                        keyboardType: TextInputType.number,
-                        textAlign: TextAlign.center,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          const RupiahInputFormatter(),
-                        ],
-                        style: themeData.textTheme.displaySmall,
-                        // This card has become a stuffing box. Giving theme
-                        // enabledBorder and filled, so both should be
-                        // explicit shutdown; `border` is not enough.
-                        decoration: const InputDecoration(
-                          hintText: '0',
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          errorBorder: InputBorder.none,
-                          disabledBorder: InputBorder.none,
-                          filled: false,
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                        onChanged: (text) {
-                          final value = parseRupiah(text) ?? 0;
-                          // Wallet and category options are intentionally NOT included
-                          // cleared when nominal changes — including when
-                          // the user deletes the numbers to retype them.
-                          // Clearing it makes the option disappear silently
-                          // and the Save button dies without explanation.
-                          setState(() => _value = value);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+          TransactionAmountField(
+            controller: _amount,
+            onChanged: (value) => setState(() => _value = value),
           ),
           const SizedBox(height: Spacing.xl),
           if (_mode == ModeRecord.transfer)
-            _WalletTransfer(
+            TransactionTransferForm(
               wallet: wallet,
               balanceWallet: balanceWallet,
-              from: _fromId,
-              to: _toId,
-              onFrom: (id) => setState(() {
-                _fromId = id;
-                if (_toId == id) _toId = null;
+              savings: savings,
+              collectedByGoal: remainingSavings,
+              from: _fromAccount,
+              to: _toAccount,
+              onFrom: (account) => setState(() {
+                _fromAccount = account;
+                if (_toAccount == account) _toAccount = null;
               }),
-              onTo: (id) => setState(() => _toId = id),
+              onTo: (account) => setState(() => _toAccount = account),
               onCreateWallet: _createWallet,
             )
           else ...[
-            _SourceFund(
+            TransactionSourceSelector(
               wallet: wallet,
               balanceWallet: balanceWallet,
               savings: savings,
@@ -639,78 +654,35 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
             const SizedBox(height: Spacing.xl),
             Text('Kategori', style: themeData.textTheme.labelMedium),
             const SizedBox(height: Spacing.sm),
-            category.when(
-              loading: () => const LinearProgressIndicator(),
-              error: (_, _) => const Text('Kategori tidak dapat dimuat.'),
-              data: (all) => GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: Spacing.sm,
-                crossAxisSpacing: Spacing.sm,
-                childAspectRatio: 3.4,
-                children: [
-                  for (final k in all)
-                    if (k.type == _type)
-                      _PlotCategory(
-                        category: k,
-                        active: _categoryId == k.id,
-                        onTap: () {
-                          if (!_amountFilled) {
-                            _remind(
-                              'Isi nominal dulu sebelum memilih kategori.',
-                            );
-                            return;
-                          }
-                          if (!_sourceChosen) {
-                            _remind('Pilih sumber dana dulu, lalu kategori.');
-                            return;
-                          }
-                          setState(() => _categoryId = k.id);
-                        },
-                      ),
-                  _PlotNewCategory(onTap: _addCategory),
-                ],
-              ),
+            TransactionCategoryGrid(
+              category: category,
+              type: _type,
+              activeId: _categoryId,
+              onChoose: _chooseCategory,
+              onMore: _openAllCategories,
+              onCreate: _addCategory,
             ),
           ],
           const SizedBox(height: Spacing.xl),
           // The note + suggestion block is scrolled as one unit: scrolling
           // stops when the bottom edge of this block touches the edge of the viewport, so
           // suggestions remain visible without leaving empty space beneath them.
-          Column(
+          TransactionNoteSection(
             key: _keyNote,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: _note,
-                focusNode: _focusNote,
-                maxLength: 200,
-                decoration: const InputDecoration(
-                  labelText: 'Catatan (opsional)',
-                  hintText: 'Misal: makan siang',
-                ),
-                // Notes do not follow the filling chain: can be typed at any time,
-                // including before a category is selected.
-              ),
-              _SaranNote(
-                note: _note,
-                type: _mode == ModeRecord.transfer
-                    ? TransactionRepository.typeTransfer
-                    : _type,
-                categoryId: _mode == ModeRecord.transfer ? null : _categoryId,
-                listCategory: category.value ?? const [],
-                onSelect: (text, categoryId) => setState(() {
-                  _note.text = text;
-                  // Categories are only filled in if they don't already exist: when the category already exists
-                  // selected, the list is already filtered, so there's no need
-                  // changed.
-                  if (_categoryId == null && categoryId != null) {
-                    _categoryId = categoryId;
-                  }
-                }),
-              ),
-            ],
+            controller: _note,
+            focusNode: _focusNote,
+            type: _mode == ModeRecord.transfer
+                ? TransactionRepository.typeTransfer
+                : _type,
+            categoryId: _mode == ModeRecord.transfer ? null : _categoryId,
+            listCategory: category.value ?? const [],
+            onSelect: (text, categoryId) => setState(() {
+              _note.text = text;
+              // Categories are only filled in if one has not been selected yet.
+              if (_categoryId == null && categoryId != null) {
+                _categoryId = categoryId;
+              }
+            }),
           ),
           const SizedBox(height: Spacing.sm),
           OutlinedButton.icon(
@@ -720,1142 +692,6 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
           ),
           const SizedBox(height: Spacing.xl),
         ],
-      ),
-    );
-  }
-}
-
-/// The one keyword to one record rule.
-///
-/// Used suggestion panel (for sorting) and "All notes" sheet (for
-/// filter), so that a keyword does not have two different meanings in two
-/// place. The ranking: matches at the beginning of the text, then at the beginning of the word, then in the middle
-/// said.
-class _MatcherNote {
-  _MatcherNote(String typing)
-    : key = typing.trim().toLowerCase(),
-      _prefixWord = RegExp(
-        '(^|\\s)${RegExp.escape(typing.trim().toLowerCase())}',
-      );
-
-  /// Keywords that have been tidied up; empty means no filter.
-  final String key;
-
-  final RegExp _prefixWord;
-
-  bool get empty => key.isEmpty;
-
-  /// `0` beginning of text, `1` beginning of word, `2` middle of word, `-1` do not match.
-  ///
-  /// Empty keywords are assumed to match everything so that the caller does not
-  /// need to branch for that situation.
-  int ranking(String note) {
-    if (key.isEmpty) return 0;
-    final text = note.toLowerCase();
-    if (text.startsWith(key)) return 0;
-    if (_prefixWord.hasMatch(text)) return 1;
-    if (text.contains(key)) return 2;
-    return -1;
-  }
-}
-
-/// Quick fill of previously used notes.
-///
-/// The list is taken from transaction history **that type only**, so please note
-/// Expenditures, Income and Transfers never mix. If category
-/// once selected, the list narrows down to that category; if not, that's all.
-class _SaranNote extends ConsumerStatefulWidget {
-  const _SaranNote({
-    required this.note,
-    required this.type,
-    required this.categoryId,
-    required this.listCategory,
-    required this.onSelect,
-  });
-
-  /// Note column being filled in; used to sort suggestions.
-  final TextEditingController note;
-
-  /// Currently open transaction type: `pengeluaran`, `pemasukan`, or
-  /// `TransactionRepository.tipeTransfer`.
-  final String type;
-  final String? categoryId;
-  final List<Category> listCategory;
-  final void Function(String note, String? categoryId) onSelect;
-
-  @override
-  ConsumerState<_SaranNote> createState() => _SaranNoteState();
-}
-
-class _SaranNoteState extends ConsumerState<_SaranNote> {
-  /// The number of chips that appear before all are requested.
-  static const int _visibleStart = 10;
-
-  Category? _category(String? id) {
-    if (id == null) return null;
-    for (final k in widget.listCategory) {
-      if (k.id == id) return k;
-    }
-    return null;
-  }
-
-  /// Suggestions that match the contents of the column, most relevant first.
-  ///
-  /// When a column is empty, the list is returned as is (most recent). I see
-  /// there are typings, **only** notes containing those typings are suggested:
-  /// displays unrelated notes while the user types
-  /// To make the correct suggestion, you have to look for it by shifting the series.
-  ///
-  /// The original (latest) order is used for matches with the same rank.
-  List<NoteHistory> _filterOut(List<NoteHistory> list, _MatcherNote search) {
-    if (search.empty) return list;
-
-    final suitable = <({int ranking, int sortOrder, NoteHistory note})>[];
-    for (var i = 0; i < list.length; i++) {
-      final ranking = search.ranking(list[i].note);
-      if (ranking < 0) continue;
-      suitable.add((ranking: ranking, sortOrder: i, note: list[i]));
-    }
-
-    // The original order is used for notes of the same rank, so the suggestion is not
-    // varies between beats.
-    suitable.sort(
-      (a, b) => a.ranking != b.ranking
-          ? a.ranking.compareTo(b.ranking)
-          : a.sortOrder.compareTo(b.sortOrder),
-    );
-    return [for (final c in suitable) c.note];
-  }
-
-  /// `true` if the column contents are exactly the same as one saved record.
-  ///
-  /// That situation occurs after the user taps on a suggestion. Recommend
-  /// Newly used notes are useless, and filter by text
-  /// which is already intact makes the pill row suddenly empty even though the user isn't
-  /// looking for anything.
-  bool _alreadyIntact(List<NoteHistory> list, _MatcherNote search) {
-    if (search.empty) return false;
-    return list.any((c) => c.note.toLowerCase() == search.key);
-  }
-
-  Future<void> _openAll(String typing) async {
-    final option = await showModalBottomSheet<NoteHistory>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => SafeArea(
-        top: false,
-        child: _AllNote(
-          type: widget.type,
-          categoryId: widget.categoryId,
-          labelCategory: (id) => _category(id)?.name,
-          onManage: _manage,
-          startSearch: typing.trim(),
-        ),
-      ),
-    );
-    if (option == null || !mounted) return;
-    widget.onSelect(option.note, option.categoryId);
-  }
-
-  /// Change or delete a record.
-  ///
-  /// Notes are not separate entities: changing them means changing their text
-  /// on all transactions that use it, and deleting it means
-  /// clear the note. Because both touch history, amounts
-  /// Affected transactions are mentioned first.
-  Future<void> _manage(NoteHistory c) async {
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      useSafeArea: true,
-      builder: (context) => SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Ubah catatan'),
-              subtitle: Text(c.note),
-              onTap: () => Navigator.of(context).pop('ubah'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('Hapus catatan'),
-              subtitle: const Text(
-                'Transaksinya tetap ada, catatannya dikosongkan.',
-              ),
-              onTap: () => Navigator.of(context).pop('hapus'),
-            ),
-            const SizedBox(height: Spacing.sm),
-          ],
-        ),
-      ),
-    );
-    if (!mounted || action == null) return;
-
-    if (action == 'ubah') {
-      await _editNote(c);
-    } else {
-      await _deleteNote(c);
-    }
-  }
-
-  Future<void> _editNote(NoteHistory c) async {
-    final fresh = await showDialog<String>(
-      context: context,
-      builder: (_) => _DialogEditNote(start: c.note),
-    );
-    if (!mounted || fresh == null || fresh.isEmpty || fresh == c.note) return;
-
-    final repo = await ref.read(transactionRepositoryProvider.future);
-    final amount = await repo.replaceNote(
-      previous: c.note,
-      fresh: fresh,
-      type: widget.type,
-    );
-    if (!mounted) return;
-
-    // Columns that currently contain old text are also updated, so that they are saved
-    // no different from what it looks like.
-    if (widget.note.text.trim() == c.note) {
-      widget.onSelect(fresh, c.categoryId);
-    }
-    if (amount > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Catatan diubah pada $amount transaksi.')),
-      );
-    }
-  }
-
-  Future<void> _deleteNote(NoteHistory c) async {
-    final repo = await ref.read(transactionRepositoryProvider.future);
-    final amount = await repo.amountNote(c.note, type: widget.type);
-    if (!mounted) return;
-
-    // Use mutual confirmation so that the form of the dialogue is the same as
-    // other deletions in this app.
-    final yakin = await confirmSimple(
-      context,
-      title: 'Hapus catatan "${c.note}"?',
-      message: amount == 0
-          ? 'Catatan ini tidak dipakai transaksi mana pun.'
-          : 'Dipakai $amount transaksi. Catatannya dikosongkan; nominal, '
-                'dompet, kategori, dan tanggalnya tidak berubah.',
-    );
-    if (!yakin || !mounted) return;
-
-    await repo.deleteNote(c.note, type: widget.type);
-    if (!mounted) return;
-    if (widget.note.text.trim() == c.note) {
-      widget.note.text = '';
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final themeData = Theme.of(context);
-    final saran =
-        ref
-            .watch(
-              noteHistoryProvider((
-                type: widget.type,
-                categoryId: widget.categoryId,
-              )),
-            )
-            .value ??
-        const <NoteHistory>[];
-    if (saran.isEmpty) return const SizedBox.shrink();
-
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: widget.note,
-      builder: (context, value, _) {
-        final search = _MatcherNote(value.text);
-        final filtering = !search.empty && !_alreadyIntact(saran, search);
-        final suitable = filtering ? _filterOut(saran, search) : saran;
-        // With no results, the series is not cleared: the user decides to choose
-        // manual still requires the pill to be tapped. What is displayed is a note
-        // latest, with one line of information to make it clear the pills are not results
-        // search.
-        final withoutResults = filtering && suitable.isEmpty;
-        final sort = withoutResults ? saran : suitable;
-        final visible = sort.take(_visibleStart).toList();
-
-        return Padding(
-          padding: const EdgeInsets.only(top: Spacing.sm),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                filtering && !withoutResults
-                    ? 'Saran catatan'
-                    : 'Catatan terakhir',
-                style: themeData.textTheme.labelSmall?.copyWith(
-                  color: themeData.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              if (withoutResults) ...[
-                const SizedBox(height: Spacing.xs),
-                Text(
-                  'Tidak ada catatan yang cocok. Berikut catatan terbaru.',
-                  style: themeData.textTheme.bodySmall?.copyWith(
-                    color: themeData.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-              const SizedBox(height: Spacing.xs),
-              // One line shifted sideways. The height follows the content,
-              // not a fixed number: with enlarged system letters, the pill is
-              // higher will be cut if the row is pegged. Because
-              // only ten pills appear, all can be built at once
-              // without significant costs.
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (var i = 0; i < visible.length; i++) ...[
-                      if (i > 0) const SizedBox(width: Spacing.sm),
-                      GestureDetector(
-                        // Long press = manage notes. The regular beat remains
-                        // fill in the fields, so there are no extra buttons.
-                        onLongPress: () => _manage(visible[i]),
-                        child: ActionChip(
-                          avatar: _avatar(visible[i]),
-                          label: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 160),
-                            child: Text(
-                              visible[i].note,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          onPressed: () => widget.onSelect(
-                            visible[i].note,
-                            visible[i].categoryId,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              TextButton(
-                onPressed: () => _openAll(withoutResults ? '' : search.key),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
-                ),
-                child: Text(
-                  filtering && !withoutResults
-                      ? 'Cari "${search.key}" di semua catatan (${saran.length})'
-                      : 'Semua catatan (${saran.length})',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  /// The category icon that note belongs to.
-  ///
-  /// Always displayed, including when a category is selected: hides it
-  /// makes the display change itself just because one pill is tapped, and the icon
-  /// still useful as a context marker for each note. Pills without icons too
-  /// makes the row look uneven, so there's always a replacement icon.
-  Widget _avatar(NoteHistory c) {
-    final category = _category(c.categoryId);
-
-    // Uncategorized fund transfer records.
-    if (c.categoryId == null) {
-      return const CircleAvatar(
-        backgroundColor: Color(0x1AFFFFFF),
-        child: Icon(Icons.swap_horiz, size: 14),
-      );
-    }
-
-    // The category has been deleted but the record is still saved as history.
-    if (category == null) {
-      return const CircleAvatar(
-        backgroundColor: Color(0x1AFFFFFF),
-        child: Icon(Icons.label_outline, size: 14),
-      );
-    }
-
-    return CircleAvatar(
-      backgroundColor: Color(category.color).withValues(alpha: 0.16),
-      child: Icon(
-        iconFrom(category.icon),
-        size: 14,
-        color: Color(category.color),
-      ),
-    );
-  }
-}
-
-/// Change note dialog.
-///
-/// The controller belongs to the dialog, not the caller: if the caller does
-/// throw it away, the field still rebuilds during the close and Flutter animations
-/// throws "controller used after being disposed".
-class _DialogEditNote extends StatefulWidget {
-  const _DialogEditNote({required this.start});
-
-  final String start;
-
-  @override
-  State<_DialogEditNote> createState() => _DialogEditNoteState();
-}
-
-class _DialogEditNoteState extends State<_DialogEditNote> {
-  late final TextEditingController _text = TextEditingController(
-    text: widget.start,
-  );
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Ubah catatan'),
-      content: TextField(
-        controller: _text,
-        autofocus: true,
-        maxLength: 200,
-        decoration: const InputDecoration(labelText: 'Catatan'),
-        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(_text.text.trim()),
-          child: const Text('Simpan'),
-        ),
-      ],
-    );
-  }
-}
-
-/// Complete list of notes, searchable, scrollable and manageable.
-///
-/// Watch the provider yourself so that the results of changes/deletion are immediately visible without
-/// close the sheet.
-class _AllNote extends ConsumerStatefulWidget {
-  const _AllNote({
-    required this.type,
-    required this.categoryId,
-    required this.labelCategory,
-    required this.onManage,
-    this.startSearch = '',
-  });
-
-  final String type;
-  final String? categoryId;
-  final String? Function(String? categoryId) labelCategory;
-  final Future<void> Function(NoteHistory note) onManage;
-
-  /// Keywords that have been typed in the notes column, in order to open this sheet
-  /// continuing the same search, not starting from zero.
-  final String startSearch;
-
-  @override
-  ConsumerState<_AllNote> createState() => _AllNoteState();
-}
-
-class _AllNoteState extends ConsumerState<_AllNote> {
-  late final TextEditingController _column = TextEditingController(
-    text: widget.startSearch,
-  );
-  late String _search = widget.startSearch;
-
-  @override
-  void dispose() {
-    _column.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final themeData = Theme.of(context);
-    final all =
-        ref
-            .watch(
-              noteHistoryProvider((
-                type: widget.type,
-                categoryId: widget.categoryId,
-              )),
-            )
-            .value ??
-        const <NoteHistory>[];
-    // Same matching rules as the suggestion panel, so one keyword
-    // means the same in both places.
-    final search = _MatcherNote(_search);
-    final results = [
-      for (final c in all)
-        if (search.ranking(c.note) >= 0) c,
-    ];
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        Spacing.lg,
-        Spacing.md,
-        Spacing.lg,
-        MediaQuery.of(context).viewInsets.bottom + Spacing.md,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Semua catatan', style: themeData.textTheme.titleMedium),
-          const SizedBox(height: Spacing.sm),
-          TextField(
-            controller: _column,
-            autofocus: false,
-            decoration: const InputDecoration(
-              labelText: 'Cari catatan',
-              prefixIcon: Icon(Icons.search),
-            ),
-            onChanged: (value) => setState(() => _search = value),
-          ),
-          const SizedBox(height: Spacing.sm),
-          Flexible(
-            child: results.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(Spacing.lg),
-                    child: Text(
-                      'Tidak ada catatan yang cocok.',
-                      textAlign: TextAlign.center,
-                      style: themeData.textTheme.bodySmall,
-                    ),
-                  )
-                : ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: results.length,
-                    itemBuilder: (context, i) {
-                      final c = results[i];
-                      final name = widget.labelCategory(c.categoryId);
-                      return ListTile(
-                        dense: true,
-                        // ListTile's default leaves another 16 dp out of the box
-                        // touch 48 dp, so that the three dots appear indented
-                        // middle and not aligned right with other columns. Side
-                        // right closed; the touch box remains 48 dp and
-                        // stays attached to the edge, so there are no touch targets
-                        // which is shrinking.
-                        contentPadding: const EdgeInsetsDirectional.only(
-                          start: Spacing.lg,
-                          end: Spacing.xs,
-                        ),
-                        title: Text(
-                          c.note,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: name == null ? null : Text(name),
-                        trailing: IconButton(
-                          tooltip: 'Ubah atau hapus catatan',
-                          icon: const Icon(Icons.more_vert),
-                          onPressed: () => widget.onManage(c),
-                        ),
-                        onTap: () => Navigator.of(context).pop(c),
-                        onLongPress: () => widget.onManage(c),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Invitation to make a wallet when the wallet doesn't exist yet.
-///
-/// Without a wallet, transactions can't be stored — so it's a blank state here
-/// must provide a way out, not just information. The old guide said
-/// "make a wallet first on Home", even though Home doesn't have wallet creation;
-/// this button directly opens the actual wallet form.
-class _NotYetAvailableWallet extends StatelessWidget {
-  const _NotYetAvailableWallet({required this.onCreate, this.message});
-
-  final VoidCallback onCreate;
-  final String? message;
-
-  @override
-  Widget build(BuildContext context) {
-    final themeData = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(Spacing.md),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(Radii.control),
-        border: Border.all(color: themeData.colorScheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.account_balance_wallet_outlined,
-                size: 18,
-                color: themeData.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: Spacing.sm),
-              Expanded(
-                child: Text(
-                  message ??
-                      'Belum ada dompet. Dompet dipakai untuk mencatat ke mana '
-                          'uang masuk dan keluar.',
-                  style: themeData.textTheme.bodySmall,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Spacing.sm),
-          FilledButton.icon(
-            onPressed: onCreate,
-            icon: const Icon(Icons.add),
-            label: const Text('Buat dompet'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Two wallet rows for transfers: origin and destination.
-///
-/// The wallet that has been selected as the origin no longer appears at the destination, so
-/// it is not possible to transfer funds to the same wallet.
-/// List of sources of funds: wallet, and on expenses, savings target.
-///
-/// The form is a row of labels, not a row of chips. Long names don't cut it
-/// line, the balance of each source is visible, and wallets are no longer mixed with targets
-/// savings without explanation.
-///
-/// The group can be folded. The wallet is open for almost all transactions
-/// get paid from there; savings targets folded because they were only used occasionally
-/// as a source of expenditure. That way the list doesn't force scrolling
-/// long before getting to the categories.
-class _SourceFund extends StatefulWidget {
-  const _SourceFund({
-    required this.wallet,
-    required this.balanceWallet,
-    required this.savings,
-    required this.remainingSavings,
-    required this.walletId,
-    required this.goalId,
-    required this.onCreateWallet,
-    required this.onSelectWallet,
-    required this.onSelectSavings,
-  });
-
-  final AsyncValue<List<Wallet>> wallet;
-  final Map<String, int> balanceWallet;
-  final List<SavingsGoal> savings;
-  final Map<String, int> remainingSavings;
-  final String? walletId;
-  final String? goalId;
-  final VoidCallback onCreateWallet;
-  final ValueChanged<Wallet> onSelectWallet;
-  final ValueChanged<SavingsGoal> onSelectSavings;
-
-  @override
-  State<_SourceFund> createState() => _SourceFundState();
-}
-
-class _SourceFundState extends State<_SourceFund> {
-  bool _walletOpen = true;
-  late bool _savingsOpen = widget.goalId != null;
-
-  @override
-  void didUpdateWidget(covariant _SourceFund previous) {
-    super.didUpdateWidget(previous);
-    // The source of savings can be selected from voting or old transactions;
-    // the group must be open so that its choices are visible.
-    if (widget.goalId != null && widget.goalId != previous.goalId) {
-      _savingsOpen = true;
-    }
-  }
-
-  // When open there are enough of them: the name of the option is already on the line, and
-  // repeating it at the head of the group makes the name appear twice. Moment
-  // folded, the name of the choice is the only clue remaining.
-  String _summaryWallet(List<Wallet> list, bool open) {
-    final amount = list.length == 1 ? '1 dompet' : '${list.length} dompet';
-    if (open) return amount;
-    for (final d in list) {
-      if (d.id == widget.walletId) return d.name;
-    }
-    return amount;
-  }
-
-  String _summarySavings(bool open) {
-    final amount = widget.savings.length == 1
-        ? '1 target'
-        : '${widget.savings.length} target';
-    if (open) return amount;
-    for (final t in widget.savings) {
-      if (t.id == widget.goalId) {
-        return t.name.isNotEmpty ? t.name : 'Tabungan';
-      }
-    }
-    return amount;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final themeData = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Sumber dana', style: themeData.textTheme.labelMedium),
-        const SizedBox(height: Spacing.sm),
-        widget.wallet.when(
-          loading: () => const LinearProgressIndicator(),
-          error: (_, _) => const Text('Sumber dana tidak dapat dimuat.'),
-          data: (list) {
-            if (list.isEmpty) {
-              return _NotYetAvailableWallet(onCreate: widget.onCreateWallet);
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _GroupSource(
-                  title: 'Dompet',
-                  summary: _summaryWallet(list, _walletOpen),
-                  open: _walletOpen,
-                  onToggle: () => setState(() => _walletOpen = !_walletOpen),
-                  card: _CardOption(
-                    row: [
-                      for (final d in list)
-                        _RowSource(
-                          name: d.name,
-                          icon: iconFrom(d.icon),
-                          color: Color(d.color),
-                          description: widget.balanceWallet[d.id] == null
-                              ? null
-                              : formatRupiah(widget.balanceWallet[d.id]!),
-                          active: widget.walletId == d.id,
-                          onTap: () => widget.onSelectWallet(d),
-                        ),
-                    ],
-                  ),
-                ),
-                if (widget.savings.isNotEmpty) ...[
-                  const SizedBox(height: Spacing.sm),
-                  _GroupSource(
-                    title: 'Target tabungan',
-                    summary: _summarySavings(_savingsOpen),
-                    open: _savingsOpen,
-                    onToggle: () =>
-                        setState(() => _savingsOpen = !_savingsOpen),
-                    card: _CardOption(
-                      row: [
-                        for (final t in widget.savings)
-                          _RowSource(
-                            name: t.name.isNotEmpty ? t.name : 'Tabungan',
-                            icon: iconFrom(t.icon),
-                            color: Color(t.color),
-                            description: formatRupiah(
-                              widget.remainingSavings[t.id] ?? 0,
-                            ),
-                            active: widget.goalId == t.id,
-                            onTap: () => widget.onSelectSavings(t),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-/// One group of collapsible options, with a summary at the head.
-class _GroupSource extends StatelessWidget {
-  const _GroupSource({
-    required this.title,
-    required this.summary,
-    required this.open,
-    required this.onToggle,
-    required this.card,
-  });
-
-  final String title;
-
-  /// Short content when folded: name of active option, or number of sources.
-  final String summary;
-  final bool open;
-  final VoidCallback onToggle;
-  final Widget card;
-
-  @override
-  Widget build(BuildContext context) {
-    final themeData = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          button: true,
-          expanded: open,
-          child: InkWell(
-            onTap: onToggle,
-            borderRadius: BorderRadius.circular(Radii.control),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: Spacing.targetTouch),
-              padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
-              child: Row(
-                children: [
-                  Text(title, style: themeData.textTheme.labelMedium),
-                  const SizedBox(width: Spacing.sm),
-                  Expanded(
-                    child: Text(
-                      summary,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.end,
-                      style: themeData.textTheme.bodySmall,
-                    ),
-                  ),
-                  const SizedBox(width: Spacing.xs),
-                  Icon(
-                    open ? Icons.expand_less : Icons.expand_more,
-                    size: 20,
-                    color: themeData.colorScheme.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (open)
-          Padding(
-            padding: const EdgeInsets.only(top: Spacing.xs),
-            child: card,
-          ),
-      ],
-    );
-  }
-}
-
-/// The card contains rows of options separated by thin lines.
-class _CardOption extends StatelessWidget {
-  const _CardOption({required this.row});
-
-  final List<Widget> row;
-
-  @override
-  Widget build(BuildContext context) {
-    final themeData = Theme.of(context);
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(Radii.sheet),
-        border: Border.all(color: themeData.colorScheme.outline),
-      ),
-      child: Column(
-        children: [
-          for (var i = 0; i < row.length; i++) ...[
-            if (i > 0) const Divider(height: 1),
-            row[i],
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// One row of options: colored icon, name, number description, select mark.
-///
-/// Select markers use the same language as the category tiles (background
-/// `primaryContainer` and check `primary`), so one screen doesn't have two
-/// meaning "chosen".
-class _RowSource extends StatelessWidget {
-  const _RowSource({
-    required this.name,
-    required this.icon,
-    required this.color,
-    required this.active,
-    required this.onTap,
-    this.description,
-  });
-
-  final String name;
-  final IconData icon;
-  final Color color;
-  final String? description;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final themeData = Theme.of(context);
-    return Semantics(
-      selected: active,
-      button: true,
-      child: Material(
-        color: active
-            ? themeData.colorScheme.primaryContainer
-            : Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(
-              minHeight: Spacing.targetTouch + 8,
-            ),
-            padding: const EdgeInsets.symmetric(
-              horizontal: Spacing.md,
-              vertical: Spacing.sm,
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, size: 16, color: color),
-                ),
-                const SizedBox(width: Spacing.md),
-                Expanded(
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: themeData.textTheme.bodyMedium,
-                  ),
-                ),
-                if (description != null) ...[
-                  const SizedBox(width: Spacing.sm),
-                  Text(
-                    description!,
-                    maxLines: 1,
-                    style: themeData.textTheme.labelMedium,
-                  ),
-                ],
-                const SizedBox(width: Spacing.sm),
-                // Fixed width so that numbers in all rows are aligned to the right.
-                SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: active
-                      ? Icon(
-                          Icons.check,
-                          size: 18,
-                          color: themeData.colorScheme.primary,
-                        )
-                      : null,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _WalletTransfer extends StatelessWidget {
-  const _WalletTransfer({
-    required this.wallet,
-    required this.balanceWallet,
-    required this.from,
-    required this.to,
-    required this.onFrom,
-    required this.onTo,
-    required this.onCreateWallet,
-  });
-
-  final AsyncValue<List<Wallet>> wallet;
-  final Map<String, int> balanceWallet;
-  final String? from;
-  final String? to;
-  final ValueChanged<String> onFrom;
-  final ValueChanged<String> onTo;
-  final VoidCallback onCreateWallet;
-
-  @override
-  Widget build(BuildContext context) {
-    final themeData = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Dari dompet', style: themeData.textTheme.labelMedium),
-        const SizedBox(height: Spacing.sm),
-        _series(chosen: from, onSelect: onFrom),
-        const SizedBox(height: Spacing.xl),
-        Text('Ke dompet', style: themeData.textTheme.labelMedium),
-        const SizedBox(height: Spacing.sm),
-        _series(chosen: to, onSelect: onTo, except: from),
-      ],
-    );
-  }
-
-  Widget _series({
-    required String? chosen,
-    required ValueChanged<String> onSelect,
-    String? except,
-  }) {
-    return wallet.when(
-      loading: () => const LinearProgressIndicator(),
-      error: (_, _) => const Text('Dompet tidak dapat dimuat.'),
-      data: (list) {
-        if (list.length < 2) {
-          return _NotYetAvailableWallet(
-            onCreate: onCreateWallet,
-            message: list.isEmpty
-                ? 'Belum ada dompet. Transfer butuh dua dompet.'
-                : 'Transfer butuh dua dompet. Buat satu dompet lagi untuk '
-                      'melanjutkan.',
-          );
-        }
-        return _CardOption(
-          row: [
-            for (final d in list)
-              if (d.id != except)
-                _RowSource(
-                  name: d.name,
-                  icon: iconFrom(d.icon),
-                  color: Color(d.color),
-                  description: balanceWallet[d.id] == null
-                      ? null
-                      : formatRupiah(balanceWallet[d.id]!),
-                  active: chosen == d.id,
-                  onTap: () => onSelect(d.id),
-                ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// Two-column category grid with icon badges and select marks.
-class _PlotCategory extends StatelessWidget {
-  const _PlotCategory({
-    required this.category,
-    required this.active,
-    required this.onTap,
-  });
-
-  final Category category;
-  final bool active;
-
-  /// `null` means the plot cannot be used yet; the plot appears dim.
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final themeData = Theme.of(context);
-    final color = Color(category.color);
-
-    return Opacity(
-      // Plots that have not been used appear dim, not just silent.
-      opacity: onTap == null ? 0.45 : 1,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(Radii.control),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
-          decoration: BoxDecoration(
-            color: active
-                ? themeData.colorScheme.primaryContainer
-                : themeData.colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(Radii.control),
-            border: Border.all(
-              color: active
-                  ? themeData.colorScheme.primary
-                  : themeData.colorScheme.outline,
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.16),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(iconFrom(category.icon), size: 15, color: color),
-              ),
-              const SizedBox(width: Spacing.sm),
-              Expanded(
-                child: Text(
-                  category.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: themeData.textTheme.bodySmall,
-                ),
-              ),
-              if (active)
-                Icon(
-                  Icons.check,
-                  size: 16,
-                  color: themeData.colorScheme.primary,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The "New category" tile at the end of the category list.
-class _PlotNewCategory extends StatelessWidget {
-  const _PlotNewCategory({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final themeData = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Radii.control),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: Spacing.sm),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(Radii.control),
-          border: Border.all(color: themeData.colorScheme.outline),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.add,
-              size: 18,
-              color: themeData.colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: Spacing.sm),
-            Expanded(
-              child: Text(
-                'Kategori baru',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: themeData.textTheme.bodySmall,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

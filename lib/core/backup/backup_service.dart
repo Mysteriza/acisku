@@ -10,6 +10,7 @@ import '../errors/failure.dart';
 import '../settings/settings_repository.dart';
 import 'backup_crypto.dart';
 import 'backup_remote.dart';
+import 'local_backup_storage.dart';
 
 /// Backup format version. Increased when load order changes and version
 /// old can no longer be restored as is.
@@ -133,11 +134,20 @@ class ResultsRecovery {
 /// designate wallets and categories via foreign keys: recover transactions without
 /// the wallet will just fail on new devices.
 class BackupService {
-  BackupService(this._db, this._remote, this._settings);
+  BackupService(
+    this._db,
+    this._remote,
+    this._settings, {
+    LocalBackupStorage? localStorage,
+  }) : _local = localStorage ?? MethodChannelLocalBackupStorage();
 
   final AppDatabase _db;
   final BackupRemote _remote;
   final SettingsRepository _settings;
+  final LocalBackupStorage _local;
+
+  /// Number of newest local backup files kept in the chosen folder.
+  static const int localBackupRetention = 5;
 
   // ── Tokens ─────────────────────────── ────────────────────────────
 
@@ -238,9 +248,8 @@ class BackupService {
     final amount = (content['transactions']! as List).length;
     final last = await _settings.backupLast();
 
-    // The database is empty and there has never been a backup: nothing whatsoever
-    // worth sending, so don't create an empty backup on the server.
-    if (amount == 0 && last == null) {
+    // No money records and no history: nothing worth backing up yet.
+    if (_hasNoMoneyData(content) && last == null) {
       return const ResultsBackup(
         status: StatusBackup.notChanged,
         amountTransaction: 0,
@@ -279,6 +288,23 @@ class BackupService {
     );
   }
 
+  /// True when the database has no wallets, targets, or money movement rows.
+  ///
+  /// Seeded categories and preferences alone are not useful backup content;
+  /// a wallet or target without transactions is real data and must be saved.
+  bool _hasNoMoneyData(Map<String, Object?> content) {
+    List<Object?> rows(String key) {
+      final value = content[key];
+      return value is List ? value : const [];
+    }
+
+    return rows('transactions').isEmpty &&
+        rows('wallets').isEmpty &&
+        rows('transfers').isEmpty &&
+        rows('savingGoals').isEmpty &&
+        rows('savingContributions').isEmpty;
+  }
+
   /// Stable content fingerprint: only the table content, no content creation timestamp.
   Future<String> _fingerprint(Map<String, Object?> payload) async {
     final material = jsonEncode({
@@ -292,6 +318,178 @@ class BackupService {
   Future<BackupInfo?> backupLatest() async {
     final list = await _remote.list();
     return list.isEmpty ? null : list.first;
+  }
+
+  // ── Local backup ─────────────────────── ────────────────────────
+
+  Future<String> destination() => _settings.backupDestination();
+
+  Future<void> setDestination(String value) =>
+      _settings.setBackupDestination(value);
+
+  /// Persisted folder URI, or `null` when the user has not chosen one.
+  Future<String?> localFolder() async {
+    final uri = await _settings.localBackupFolder();
+    return uri == null || uri.isEmpty ? null : uri;
+  }
+
+  Future<String?> localFolderName() async {
+    final folder = await localFolder();
+    if (folder == null) return null;
+    return _local.folderName(folder);
+  }
+
+  /// Opens the system folder picker and saves the granted folder.
+  Future<String?> pickLocalFolder() async {
+    final uri = await _local.pickFolder();
+    if (uri == null) return null;
+    await _settings.setLocalBackupFolder(uri);
+    return _local.folderName(uri);
+  }
+
+  Future<DateTime?> lastBackedUpLocal() => _settings.localBackupLast();
+
+  /// Encrypts the current data and writes one new file inside the local folder.
+  ///
+  /// Works fully offline and never touches the cloud server or network token.
+  Future<ResultsBackup> backupLocal({required BackupKey key}) async {
+    final content = await payload();
+    final fingerprint = await _fingerprint(content);
+    final amount = (content['transactions']! as List).length;
+    final last = await _settings.localBackupLast();
+
+    if (_hasNoMoneyData(content) && last == null) {
+      return const ResultsBackup(
+        status: StatusBackup.notChanged,
+        amountTransaction: 0,
+        time: null,
+      );
+    }
+    if (await _settings.fingerprintBackupLocal() == fingerprint) {
+      return ResultsBackup(
+        status: StatusBackup.notChanged,
+        amountTransaction: amount,
+        time: last,
+      );
+    }
+
+    final folder = await localFolder();
+    if (folder == null) {
+      throw const LocalBackupFailure(
+        'Folder cadangan lokal belum dipilih.',
+        permanent: true,
+      );
+    }
+
+    final now = DateTime.now();
+    String two(int value, [int width = 2]) =>
+        value.toString().padLeft(width, '0');
+    final fileName =
+        'acisku-backup-${now.year}${two(now.month)}${two(now.day)}-'
+        '${two(now.hour)}${two(now.minute)}${two(now.second)}-'
+        '${two(now.millisecond, 3)}.json';
+    final envelope = jsonEncode(await wrapBackup(content, key));
+
+    try {
+      await _local.write(
+        folderUri: folder,
+        fileName: fileName,
+        content: envelope,
+      );
+      await _pruneLocal(folder);
+    } on LocalBackupFailure catch (e) {
+      if (e.permanent) await _settings.setBackupFailed(e.message);
+      rethrow;
+    }
+
+    await _settings.setLocalBackupLast(now);
+    await _settings.setFingerprintBackupLocal(fingerprint);
+    await _settings.deleteBackupFailed();
+
+    return ResultsBackup(
+      status: StatusBackup.sent,
+      amountTransaction: amount,
+      time: now,
+    );
+  }
+
+  Future<void> _pruneLocal(String folder) async {
+    try {
+      final files = [...await _local.list(folder)]
+        ..sort((a, b) => b.name.compareTo(a.name));
+      for (final old in files.skip(localBackupRetention)) {
+        await _local.delete(old.id);
+      }
+    } on Object {
+      // Cleanup failure must not invalidate a backup that was just written.
+    }
+  }
+
+  /// Local backup files newest first.
+  Future<List<BackupInfo>> localBackups() async {
+    final folder = await localFolder();
+    if (folder == null) return const [];
+    final files = [...await _local.list(folder)]
+      ..sort((a, b) => b.name.compareTo(a.name));
+    return [
+      for (final file in files)
+        BackupInfo(id: file.id, time: file.modified, size: file.size),
+    ];
+  }
+
+  Future<BackupInfo?> backupLatestLocal() async {
+    final list = await localBackups();
+    return list.isEmpty ? null : list.first;
+  }
+
+  Future<Map<String, dynamic>> _fetchLocal(String fileUri) async {
+    final text = await _local.read(fileUri);
+    try {
+      final content = jsonDecode(text);
+      if (content is Map<String, dynamic>) return content;
+      if (content is Map) return content.cast<String, dynamic>();
+    } on FormatException {
+      // Fall through to the safe message below.
+    }
+    throw const LocalBackupFailure('Berkas cadangan lokal tidak dikenali.');
+  }
+
+  Future<bool> necessaryPinLocal(
+    BackupInfo backup, {
+    ({List<int> hash, List<int> salt})? material,
+  }) async {
+    final raw = await _fetchLocal(backup.id);
+    _makesureEncrypted(raw);
+    final pinSalt = pinSaltEnvelope(raw);
+    if (material != null &&
+        pinSalt != null &&
+        _sameBytes(material.salt, pinSalt)) {
+      return false;
+    }
+    return true;
+  }
+
+  Future<PreviewRecovery> openPreviewLocal(
+    BackupInfo backup, {
+    String? pin,
+    ({List<int> hash, List<int> salt})? material,
+  }) async {
+    final raw = await _fetchLocal(backup.id);
+    final content = await _openWhenEncrypted(raw, pin, material: material);
+    int amount(String key) {
+      final row = content[key];
+      return row is List ? row.length : 0;
+    }
+
+    return PreviewRecovery(
+      backup: backup,
+      content: content,
+      amountTransaction: amount('transactions'),
+      amountWallet: amount('wallets'),
+      amountCategory: amount('categories'),
+      amountTarget: amount('savingGoals'),
+      parameterPin: parameterPinEnvelope(raw),
+    );
   }
 
   // ── Recovery ───────────────────────── ──────────────────────────
@@ -343,13 +541,24 @@ class BackupService {
   }
 
   /// Replaces the contents of the database with the preview that has been opened.
-  Future<ResultsRecovery> applyPreview(PreviewRecovery preview) async {
+  ///
+  /// [fromCloud] keeps the fingerprint of the source so the next backup skips
+  /// unchanged data, while the other destination is marked stale and will
+  /// upload its own copy next time.
+  Future<ResultsRecovery> applyPreview(
+    PreviewRecovery preview, {
+    bool fromCloud = true,
+  }) async {
     final amount = await restore(preview.content);
+    final fingerprint = await _fingerprint(await payload());
 
-    // The local data is now the same as the backup on the server, so it's local
-    // equalized: pull Home after recovery does not resend that data
-    // same. The last backup time was intentionally not changed.
-    await _settings.setFingerprintBackup(await _fingerprint(await payload()));
+    if (fromCloud) {
+      await _settings.setFingerprintBackup(fingerprint);
+      await _settings.clearFingerprintBackupLocal();
+    } else {
+      await _settings.setFingerprintBackupLocal(fingerprint);
+      await _settings.clearFingerprintBackup();
+    }
 
     return ResultsRecovery(
       amountTransaction: amount,
@@ -458,6 +667,7 @@ class BackupService {
     required List<Map<String, dynamic>> category,
     required List<Map<String, dynamic>> transfer,
     required List<Map<String, dynamic>> target,
+    required List<Map<String, dynamic>> contribution,
     required bool complete,
   }) {
     RemoteBackupFailure broken(String cause) => RemoteBackupFailure(
@@ -564,8 +774,58 @@ class BackupService {
     }
 
     for (final t in target) {
+      if (t['id'] is! String || (t['id'] as String).isEmpty) {
+        throw broken('target tabungan tanpa id.');
+      }
       if (!isValidAmount(t['target_amount'])) {
         throw broken('target tabungan harus lebih besar dari nol.');
+      }
+    }
+
+    final activeContribution = <String, int>{};
+    for (final k in contribution) {
+      if (k['id'] is! String || (k['id'] as String).isEmpty) {
+        throw broken('catatan target tanpa id.');
+      }
+      final goalId = k['goal_id'];
+      if (goalId is! String || (complete && !idTarget.contains(goalId))) {
+        throw broken('catatan target menunjuk target yang tidak ada.');
+      }
+      final walletId = k['wallet_id'];
+      if (walletId != null &&
+          (walletId is! String || (complete && !idWallet.contains(walletId)))) {
+        throw broken('catatan target menunjuk dompet yang tidak ada.');
+      }
+      final amount = k['amount'];
+      if (amount is! int || amount == 0) {
+        throw broken('nominal catatan target tidak boleh nol.');
+      }
+      if (k['deleted_at'] == null) {
+        activeContribution[goalId] = (activeContribution[goalId] ?? 0) + amount;
+      }
+    }
+
+    if (complete) {
+      // Each active target balance must be non-negative after subtracting
+      // expenses paid from savings. A negative balance is impossible data.
+      final spentFromGoal = <String, int>{};
+      for (final t in transaction) {
+        final goalId = t['goal_id'];
+        if (goalId is String &&
+            t['deleted_at'] == null &&
+            t['type'] == TransactionType.expense) {
+          final amount = t['amount'];
+          if (amount is int) {
+            spentFromGoal[goalId] = (spentFromGoal[goalId] ?? 0) + amount;
+          }
+        }
+      }
+      for (final goalId in idTarget) {
+        final balance =
+            (activeContribution[goalId] ?? 0) - (spentFromGoal[goalId] ?? 0);
+        if (balance < 0) {
+          throw broken('saldo target tabungan tidak boleh minus.');
+        }
       }
     }
   }
@@ -611,6 +871,7 @@ class BackupService {
       category: category,
       transfer: transfer,
       target: target,
+      contribution: contribution,
       complete: complete,
     );
 

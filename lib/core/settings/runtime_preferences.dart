@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../services/notifications/notification_service.dart';
 import '../../services/widget_bridge/home_widget_service.dart';
-import '../debug/log_debug.dart';
+import '../debug/app_log.dart';
 import '../providers.dart';
 import '../stream_providers.dart';
 
@@ -72,10 +72,10 @@ Future<void> applySwitchAndroid(WidgetRef ref) async {
   await HomeWidgetService.setReadBank(bank);
 
   final debugSaved = await repo.debugSaved();
-  final debug = debugSaved ?? LogDebug.instance.active;
+  final debug = debugSaved ?? AppLog.instance.active;
   if (debugSaved == null) await repo.setDebugActive(debug);
-  if (debug != LogDebug.instance.active) {
-    await LogDebug.instance.setActive(debug);
+  if (debug != AppLog.instance.active) {
+    await AppLog.instance.setActive(debug);
   }
   await HomeWidgetService.setDebugActive(debug);
 }

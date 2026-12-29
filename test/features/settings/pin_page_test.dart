@@ -138,7 +138,7 @@ void main() {
     await type(tester, '123456');
 
     expect(find.text('Matikan PIN?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Matikan PIN'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Matikan PIN'));
     await tester.pumpAndSettle();
 
     expect(hasher.pin, isNull);

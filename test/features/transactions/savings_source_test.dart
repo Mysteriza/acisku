@@ -172,6 +172,32 @@ void main() {
     expect(await balanceWallet(), 100000);
   });
 
+  test('pengeluaran dari tabungan memperbarui status tercapai', () async {
+    final extraGoal = await target.save(
+      name: 'Dana Darurat',
+      targetAmount: 100000,
+      icon: 'shield',
+      color: 0xFF1E6B4E,
+    );
+    await target.addFund(goalId: extraGoal, amount: 100000);
+    var row = await target.watchActive().first;
+    expect(row.firstWhere((g) => g.id == extraGoal).achievedAt, isNotNull);
+
+    final id = await transaction.save(
+      type: TransactionType.expense,
+      amount: 40000,
+      goalId: extraGoal,
+      categoryId: category,
+      occurredAt: DateTime(2026, 3, 10),
+    );
+    row = await target.watchActive().first;
+    expect(row.firstWhere((g) => g.id == extraGoal).achievedAt, isNull);
+
+    await transaction.delete(id);
+    row = await target.watchActive().first;
+    expect(row.firstWhere((g) => g.id == extraGoal).achievedAt, isNotNull);
+  });
+
   test('pemasukan tidak boleh bersumber tabungan', () async {
     await expectLater(
       transaction.save(

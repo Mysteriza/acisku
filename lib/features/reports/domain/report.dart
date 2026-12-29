@@ -1,3 +1,14 @@
+/// Report filters. `null` means all.
+class FilterReport {
+  const FilterReport({this.walletId, this.type, this.categoryIds = const []});
+
+  final String? walletId;
+  final String? type;
+  final List<String> categoryIds;
+
+  bool get empty => walletId == null && type == null && categoryIds.isEmpty;
+}
+
 /// One spending slice per category.
 class RowCategory {
   const RowCategory({

@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/app_database.dart';
-import '../../../core/debug/log_debug.dart';
+import '../../../core/debug/app_log.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/app_lock_controller.dart';
@@ -16,6 +16,7 @@ import 'lock_page.dart';
 import 'permission_page.dart';
 import 'pin_setup_page.dart';
 import 'restore_initial_page.dart';
+import 'starter_page.dart';
 import 'token_page.dart';
 
 enum _Stage {
@@ -27,6 +28,7 @@ enum _Stage {
   restore,
   permission,
   backup,
+  starter,
   ready,
 }
 
@@ -82,7 +84,11 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Noted before the gate: background activity still needs to be visible
     // even if the application is locked or the PIN is not active.
-    LogDebug.instance.info('[siklus] ${_nameStatus(state)}');
+    AppLog.instance.info(
+      AppLogArea.lock,
+      'lifecycle_changed',
+      fields: {'state': state.name},
+    );
 
     // Only valid as long as the application is open. If the stage is `terkunci`,
     // don't touch anything: reassigning the same stage will build
@@ -103,14 +109,6 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     }
   }
 
-  static String _nameStatus(AppLifecycleState state) => switch (state) {
-    AppLifecycleState.resumed => 'aplikasi ke depan',
-    AppLifecycleState.inactive => 'aplikasi tidak aktif',
-    AppLifecycleState.paused => 'aplikasi ke latar',
-    AppLifecycleState.hidden => 'aplikasi tersembunyi',
-    AppLifecycleState.detached => 'aplikasi dilepas',
-  };
-
   /// The "Auto lock" setting is read when needed, so change it in
   /// Settings take effect immediately without needing to reopen the app.
   Future<Duration> _readPause() async {
@@ -127,12 +125,14 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     if (!mounted || outflow == null || outflow != _outflowOn) return;
 
     if (pause <= Duration.zero) {
-      LogDebug.instance.info('[kunci] jeda nol, terkunci saat ditinggalkan.');
+      AppLog.instance.info(AppLogArea.lock, 'lock_immediate');
       _lockNow();
       return;
     }
-    LogDebug.instance.info(
-      '[kunci] dijadwalkan dalam ${pause.inSeconds} detik.',
+    AppLog.instance.info(
+      AppLogArea.lock,
+      'lock_scheduled',
+      fields: {'duration_s': pause.inSeconds},
     );
     _timerKey = Timer(pause, () {
       if (_outflowOn != outflow) return;
@@ -153,18 +153,20 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
       outflowOn: outflow,
       backOn: DateTime.now(),
     );
-    LogDebug.instance.info(
-      '[kunci] kembali setelah ${DateTime.now().difference(outflow).inSeconds} '
-      'detik, ${keyRepeat ? 'terkunci' : 'tetap terbuka'}.',
+    AppLog.instance.info(
+      AppLogArea.lock,
+      'lifecycle_resumed',
+      fields: {
+        'duration_s': DateTime.now().difference(outflow).inSeconds,
+        'result': keyRepeat ? 'locked' : 'open',
+      },
     );
     if (keyRepeat) _lockNow();
   }
 
   void _lockNow() {
     if (!mounted || _stage != _Stage.ready) return;
-    LogDebug.instance.info(
-      '[kunci] terkunci, halaman di atas Beranda ditutup.',
-    );
+    AppLog.instance.info(AppLogArea.lock, 'app_locked');
     // The backup key is only alive as long as the session is open; once the app is locked,
     // the key is discarded and the PIN will be requested again when backing up.
     ref.read(backupKeyProvider.notifier).forget();
@@ -201,7 +203,12 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     } on Object catch (error, trace) {
       // Keep the recovery screen reachable for any low-level database failure
       // (for example an old SQLCipher file or an unreadable storage path).
-      LogDebug.instance.error('Gagal membaca data awal', error, trace);
+      AppLog.instance.error(
+        AppLogArea.lock,
+        'initial_read_failed',
+        error: error,
+        trace: trace,
+      );
       if (!mounted) return;
       setState(() => _stage = _Stage.error);
       return;
@@ -273,7 +280,7 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
   }
 
   void _afterOpen() {
-    LogDebug.instance.info('[kunci] terbuka.');
+    AppLog.instance.info(AppLogArea.lock, 'app_unlocked');
     // The pending lock (timer) is cancelled: the application is already open, so
     // should not lock again just because of the remaining time from the previous session.
     _timerKey?.cancel();
@@ -323,6 +330,7 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
   Future<void> _afterPermission() async {
     final repo = await ref.read(settingsRepositoryProvider.future);
     await repo.setPermissionRequested(true);
+    _permissionNotYetRequested = false;
     if (!mounted) return;
     setState(() => _stage = _onboardingDone ? _Stage.ready : _Stage.backup);
   }
@@ -334,6 +342,12 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
     await repo.setOnboardingDone(true);
     _onboardingDone = true;
     if (mounted) setState(() => _stage = _Stage.ready);
+  }
+
+  /// User skipped restoring: offer the short interactive starter step first.
+  /// Onboarding is only marked done once the starter is finished or skipped.
+  void _afterBackupSkipped() {
+    setState(() => _stage = _Stage.starter);
   }
 
   @override
@@ -358,7 +372,11 @@ class _OnboardingGateState extends ConsumerState<OnboardingGate>
         onCancel: () => setState(() => _stage = _Stage.createPin),
       ),
       _Stage.permission => PermissionPage(onDone: _afterPermission),
-      _Stage.backup => TokenBackupPage(onDone: _afterBackup),
+      _Stage.backup => TokenBackupPage(
+        onDone: _afterBackup,
+        onSkipped: _afterBackupSkipped,
+      ),
+      _Stage.starter => StarterPage(onDone: _afterBackup),
       _Stage.ready => const MainShell(),
     };
   }

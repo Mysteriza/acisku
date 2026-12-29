@@ -23,6 +23,17 @@ abstract final class MetaKey {
   static const backupLast = 'backup_last';
   static const fingerprintBackup = 'backup_fingerprint_v1';
 
+  /// Backup destination: `cloud` (default) or `local`.
+  static const backupDestination = 'backup_destination';
+
+  /// Device-local folder URI and bookkeeping for local backups.
+  ///
+  /// Deliberately excluded from backup: a folder permission belongs to this
+  /// device and would be invalid on another device.
+  static const localBackupFolder = 'local_backup_folder_v1';
+  static const localBackupLast = 'local_backup_last';
+  static const fingerprintBackupLocal = 'local_backup_fingerprint_v1';
+
   /// Backup failure that will not recover itself, as JSON
   /// (`message`, `time`).
   ///
@@ -292,6 +303,42 @@ class SettingsRepository {
       _write(MetaKey.autoBackupBlocked, reason);
 
   Future<void> deleteBackupBlocked() => _write(MetaKey.autoBackupBlocked, '');
+
+  // Local backup destination
+  Future<String> backupDestination() async =>
+      await _read(MetaKey.backupDestination) ?? 'cloud';
+
+  Future<void> setBackupDestination(String value) =>
+      _write(MetaKey.backupDestination, value);
+
+  Future<String?> localBackupFolder() => _read(MetaKey.localBackupFolder);
+
+  Future<void> setLocalBackupFolder(String uri) =>
+      _write(MetaKey.localBackupFolder, uri);
+
+  Future<void> deleteLocalBackupFolder() =>
+      _write(MetaKey.localBackupFolder, '');
+
+  Future<DateTime?> localBackupLast() async {
+    final value = await _readInt(MetaKey.localBackupLast);
+    if (value <= 0) return null;
+    return DateTime.fromMillisecondsSinceEpoch(value);
+  }
+
+  Future<void> setLocalBackupLast(DateTime time) =>
+      _write(MetaKey.localBackupLast, '${time.millisecondsSinceEpoch}');
+
+  Future<String?> fingerprintBackupLocal() =>
+      _read(MetaKey.fingerprintBackupLocal);
+
+  Future<void> setFingerprintBackupLocal(String value) =>
+      _write(MetaKey.fingerprintBackupLocal, value);
+
+  Future<void> clearFingerprintBackup() =>
+      _write(MetaKey.fingerprintBackup, '');
+
+  Future<void> clearFingerprintBackupLocal() =>
+      _write(MetaKey.fingerprintBackupLocal, '');
 
   // AI Source
   Future<String?> sourceAi() => _read(MetaKey.sourceAi);

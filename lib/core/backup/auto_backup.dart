@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../db/app_database.dart';
-import '../debug/log_debug.dart';
+import '../debug/app_log.dart';
 import '../errors/failure.dart';
 import '../providers.dart';
 import '../security/backup_key.dart';
@@ -260,11 +260,31 @@ class BackupAutomatically {
         if (_started) _attachDatabase(db);
       }
       final service = await _ref.read(backupServiceProvider.future);
-      if (!await service.haveToken()) {
+      final local = await service.destination() == 'local';
+
+      if (local) {
+        if (await service.localFolder() == null) {
+          final hasHistory = await service.lastBackedUpLocal() != null;
+          await _setBlocked(
+            hasHistory ? 'folder cadangan lokal belum dipilih' : null,
+          );
+          _dirty = false;
+          AppLog.instance.info(
+            AppLogArea.backup,
+            'auto_backup_skipped',
+            fields: {'reason': 'local_folder_missing'},
+          );
+          return false;
+        }
+      } else if (!await service.haveToken()) {
         final hasHistory = await service.lastBackedUp() != null;
         await _setBlocked(hasHistory ? 'token cadangan belum diatur' : null);
         _dirty = false;
-        LogDebug.instance.info('Backup otomatis dilewati: token belum diatur.');
+        AppLog.instance.info(
+          AppLogArea.backup,
+          'auto_backup_skipped',
+          fields: {'reason': 'token_missing'},
+        );
         return false;
       }
 
@@ -272,53 +292,52 @@ class BackupAutomatically {
       if (key == null) {
         await _setBlocked('PIN belum aktif');
         _dirty = false;
-        LogDebug.instance.info('Backup otomatis dilewati: PIN belum aktif.');
+        AppLog.instance.info(
+          AppLogArea.backup,
+          'auto_backup_skipped',
+          fields: {'reason': 'pin_inactive'},
+        );
         return false;
       }
 
       await _setBlocked(null);
-      if (_started) {
+      if (!local && _started) {
         try {
           if (!_ref.read(connectionProvider).online.value) {
             _dirty = true;
-            LogDebug.instance.info('Backup otomatis menunggu koneksi.');
+            AppLog.instance.info(
+              AppLogArea.backup,
+              'auto_backup_waiting_offline',
+            );
             return false;
           }
         } on Object {
           // Connection state unavailable: try the upload anyway.
         }
       }
-      final results = await service.backup(key: key);
+      final results = local
+          ? await service.backupLocal(key: key)
+          : await service.backup(key: key);
       _failures = 0;
       _retryTimer?.cancel();
       _retryTimer = null;
       _dirty = false;
-      LogDebug.instance.info(
-        'Backup otomatis: ${results.status.name}, '
-        '${results.amountTransaction} transaksi.',
+      AppLog.instance.info(
+        AppLogArea.backup,
+        'auto_backup_finished',
+        fields: {
+          'destination': local ? 'local' : 'cloud',
+          'status': results.status.name,
+          'count': results.amountTransaction,
+        },
       );
       return results.status == StatusBackup.sent;
     } on RemoteBackupFailure catch (e, trace) {
-      LogDebug.instance.error('Backup otomatis gagal', e, trace);
-      if (e.permanent) {
-        // Token rejected or misconfigured: retrying cannot fix it. The next
-        // open/resume or a newly saved token triggers another attempt.
-        _failures = 0;
-        _dirty = false;
-        _retryTimer?.cancel();
-        _retryTimer = null;
-        return false;
-      }
-      _failures++;
-      _dirty = true;
-      _armRetry();
-      return false;
+      return _handleFailure(permanent: e.permanent, error: e, trace: trace);
+    } on LocalBackupFailure catch (e, trace) {
+      return _handleFailure(permanent: e.permanent, error: e, trace: trace);
     } on Object catch (e, trace) {
-      _failures++;
-      _dirty = true;
-      LogDebug.instance.error('Backup otomatis gagal', e, trace);
-      _armRetry();
-      return false;
+      return _handleFailure(permanent: false, error: e, trace: trace);
     } finally {
       _running = false;
       if (_changedDuringRun) {
@@ -330,6 +349,34 @@ class BackupAutomatically {
         }
       }
     }
+  }
+
+  Future<bool> _handleFailure({
+    required bool permanent,
+    required Object error,
+    required StackTrace trace,
+  }) async {
+    AppLog.instance.error(
+      AppLogArea.backup,
+      'auto_backup_failed',
+      error: error,
+      trace: trace,
+      fields: {'permanent': permanent},
+    );
+    if (permanent) {
+      // Token rejected, folder revoked, or PIN key unavailable: retrying
+      // cannot fix it. The next open/resume or a settings change triggers
+      // another attempt.
+      _failures = 0;
+      _dirty = false;
+      _retryTimer?.cancel();
+      _retryTimer = null;
+      return false;
+    }
+    _failures++;
+    _dirty = true;
+    _armRetry();
+    return false;
   }
 
   Future<void> _setBlocked(String? reason) async {

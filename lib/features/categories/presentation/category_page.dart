@@ -10,6 +10,7 @@ import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/components.dart';
 import '../../../core/widgets/delete_confirmation.dart';
+import '../../../core/widgets/icon_picker.dart';
 
 /// Manage categories in two tabs: Expenses and Income.
 ///
@@ -94,10 +95,22 @@ Future<String?> addCategory(BuildContext context, {required String type}) {
 }
 
 /// List of categories for a single type, complete with swipe-to-delete.
-class _ListCategory extends ConsumerWidget {
+///
+/// Rows are staged 20 at a time and built lazily so a heavily customized
+/// category list does not accumulate every card on screen.
+class _ListCategory extends ConsumerStatefulWidget {
   const _ListCategory({required this.type});
 
   final String type;
+
+  @override
+  ConsumerState<_ListCategory> createState() => _ListCategoryState();
+}
+
+class _ListCategoryState extends ConsumerState<_ListCategory> {
+  static const int _stage = 20;
+
+  int _limit = _stage;
 
   Future<void> _edit(BuildContext context, Category k) =>
       showModalBottomSheet<void>(
@@ -112,7 +125,7 @@ class _ListCategory extends ConsumerWidget {
       );
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final category = ref.watch(categoryAllProvider);
     final themeData = Theme.of(context);
 
@@ -121,7 +134,7 @@ class _ListCategory extends ConsumerWidget {
       error: (_, _) =>
           const Center(child: Text('Kategori tidak dapat dimuat.')),
       data: (all) {
-        final list = all.where((k) => k.type == type).toList();
+        final list = all.where((k) => k.type == widget.type).toList();
         if (list.isEmpty) {
           return const Padding(
             padding: EdgeInsets.all(Spacing.lg),
@@ -133,44 +146,65 @@ class _ListCategory extends ConsumerWidget {
           );
         }
 
-        return ListView(
+        final visible = list.take(_limit).toList();
+        final hasMore = list.length > visible.length;
+
+        return ListView.builder(
           padding: const EdgeInsets.fromLTRB(
             Spacing.lg,
             Spacing.lg,
             Spacing.lg,
             96,
           ),
-          children: [
-            Text(
-              'Geser baris ke kiri untuk menghapus.',
-              style: themeData.textTheme.bodySmall,
-            ),
-            const SizedBox(height: Spacing.md),
-            for (final k in list)
-              Padding(
-                padding: const EdgeInsets.only(bottom: Spacing.sm),
-                child: SwipeDelete(
-                  itemKey: ValueKey('kategori-${k.id}'),
-                  confirm: () => confirmSimple(
-                    context,
-                    title: 'Hapus kategori?',
-                    message:
-                        'Transaksi lama tetap tersimpan, tetapi "${k.name}" '
-                        'hilang dari pilihan baru.',
-                  ),
-                  delete: () async {
-                    final repo = await ref.read(
-                      categoryRepositoryProvider.future,
-                    );
-                    await repo.delete(k.id);
-                  },
-                  child: _RowCategory(
-                    k: k,
-                    onEdit: (ctx, _, {start}) => _edit(ctx, start ?? k),
+          itemCount: 1 + visible.length + (hasMore ? 1 : 0),
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: Spacing.md),
+                child: Text(
+                  'Geser baris ke kiri untuk menghapus.',
+                  style: themeData.textTheme.bodySmall,
+                ),
+              );
+            }
+            final itemIndex = index - 1;
+            if (itemIndex >= visible.length) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: Spacing.sm),
+                  child: TextButton.icon(
+                    onPressed: () => setState(() => _limit += _stage),
+                    icon: const Icon(Icons.expand_more, size: 18),
+                    label: Text('Muat $_stage kategori lagi'),
                   ),
                 ),
+              );
+            }
+            final k = visible[itemIndex];
+            return Padding(
+              padding: const EdgeInsets.only(bottom: Spacing.sm),
+              child: SwipeDelete(
+                itemKey: ValueKey('kategori-${k.id}'),
+                confirm: () => confirmSimple(
+                  context,
+                  title: 'Hapus kategori?',
+                  message:
+                      'Transaksi lama tetap tersimpan, tetapi "${k.name}" '
+                      'hilang dari pilihan baru.',
+                ),
+                delete: () async {
+                  final repo = await ref.read(
+                    categoryRepositoryProvider.future,
+                  );
+                  await repo.delete(k.id);
+                },
+                child: _RowCategory(
+                  k: k,
+                  onEdit: (ctx, _, {start}) => _edit(ctx, start ?? k),
+                ),
               ),
-          ],
+            );
+          },
         );
       },
     );
@@ -239,7 +273,6 @@ class _SheetCategoryState extends ConsumerState<_SheetCategory> {
   late final TextEditingController _name;
   late String _icon;
   late int _color;
-  bool _iconOpen = false;
   bool _colorOpen = false;
   String? _error;
 
@@ -313,26 +346,12 @@ class _SheetCategoryState extends ConsumerState<_SheetCategory> {
                 errorText: _error,
               ),
             ),
-            const SizedBox(height: Spacing.sm),
-            PartFold(
-              title: 'Ikon',
-              summary: 'Ketuk untuk memilih',
-              preview: PlotIcon(
-                icon: _icon,
-                active: true,
-                onTap: () => setState(() => _iconOpen = !_iconOpen),
-              ),
-              open: _iconOpen,
-              onToggle: () => setState(() => _iconOpen = !_iconOpen),
-              child: SelectorIcon(
-                active: _icon,
-                onSelect: (name) => setState(() {
-                  _icon = name;
-                  _iconOpen = false;
-                }),
-              ),
+            const SizedBox(height: Spacing.md),
+            IconPickerField(
+              icon: _icon,
+              onChanged: (name) => setState(() => _icon = name),
             ),
-            const SizedBox(height: Spacing.sm),
+            const SizedBox(height: Spacing.md),
             PartFold(
               title: 'Warna',
               summary: hexColor(_color),

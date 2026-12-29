@@ -6,7 +6,6 @@ import '../../../core/backup/backup_crypto.dart';
 import '../../../core/backup/backup_remote.dart';
 import '../../../core/backup/backup_service.dart';
 import '../../../core/crypto/random.dart';
-import '../../../core/debug/log_debug.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/backup_key.dart';
@@ -26,7 +25,7 @@ Future<BackupKey?> fetchKeyBackup(
   WidgetRef ref, {
   String reason =
       'Perangkat ini tidak memakai PIN. Masukkan PIN untuk mengunci cadangan. '
-      'PIN tidak ikut terkirim ke server.',
+      'PIN tidak dikirim ke mana pun.',
 }) async {
   final saved = ref.read(backupKeyProvider);
   if (saved != null) return saved;
@@ -62,16 +61,14 @@ Future<BackupKey?> fetchKeyBackup(
 Future<ResultsRecovery> restoreWithPin(
   BuildContext context,
   WidgetRef ref, {
-  required BackupService service,
   required BackupInfo backup,
 }) async {
-  final preview = await previewWithPin(
-    context,
-    ref,
-    service: service,
-    backup: backup,
-  );
-  return service.applyPreview(preview);
+  final useCase = await ref.read(backupUseCaseProvider.future);
+  if (!context.mounted) {
+    throw const RemoteBackupFailure('Pemulihan dibatalkan.');
+  }
+  final preview = await previewWithPin(context, ref, backup: backup);
+  return useCase.applyPreview(preview, local: false);
 }
 
 /// Download and open a single backup without replacing local data.
@@ -82,13 +79,19 @@ Future<ResultsRecovery> restoreWithPin(
 Future<PreviewRecovery> previewWithPin(
   BuildContext context,
   WidgetRef ref, {
-  required BackupService service,
   required BackupInfo backup,
+  bool local = false,
 }) async {
   final material = await ref.read(pinHasherProvider).backupMaterial();
+  final useCase = await ref.read(backupUseCaseProvider.future);
 
   String? pin;
-  if (await service.necessaryPin(backup, material: material)) {
+  final needsPin = await useCase.necessaryPin(
+    backup,
+    local: local,
+    material: material,
+  );
+  if (needsPin) {
     if (!context.mounted) {
       throw const RemoteBackupFailure('Pemulihan dibatalkan.');
     }
@@ -102,35 +105,22 @@ Future<PreviewRecovery> previewWithPin(
       throw const RemoteBackupFailure('Pemulihan dibatalkan.');
     }
   }
-
-  try {
-    final preview = await service.openPreview(
-      backup,
-      pin: pin,
-      material: material,
-    );
-    LogDebug.instance.info(
-      'Pratinjau pemulihan: ${preview.amountTransaction} transaksi, '
-      'PIN ${pin == null ? 'dari perangkat' : 'diketik'}.',
-    );
-    return preview;
-  } on Object catch (e, trace) {
-    LogDebug.instance.error('Pratinjau pemulihan gagal', e, trace);
-    rethrow;
-  }
+  return useCase.openPreview(
+    backup,
+    local: local,
+    pin: pin,
+    material: material,
+  );
 }
 
-/// Manual backup to the cloud, instantly without confirmation dialog.
+/// Manual backup to the selected destination (cloud or local folder).
 ///
 /// Pulling Home down is already a user intent, so the "want
 /// backups?" just add one tap. If the contents of the database have not changed since
 /// last backup, delivery skipped and the message mentions that.
 ///
-/// Returns the result when the sending is running; `null` if failed.
-Future<ResultsBackup?> backupManualToCloud(
-  BuildContext context,
-  WidgetRef ref,
-) async {
+/// Returns the result when the backup is running; `null` if failed.
+Future<ResultsBackup?> backupManual(BuildContext context, WidgetRef ref) async {
   final messenger = ScaffoldMessenger.of(context);
   void message(String text) {
     messenger
@@ -145,23 +135,19 @@ Future<ResultsBackup?> backupManualToCloud(
   }
 
   try {
-    final service = await ref.read(backupServiceProvider.future);
-    final results = await service.backup(key: key);
-
-    LogDebug.instance.info(
-      'Backup: ${results.status.name}, ${results.amountTransaction} transaksi.',
-    );
+    final useCase = await ref.read(backupUseCaseProvider.future);
+    final local = await useCase.destination() == 'local';
+    final results = await useCase.backupNow(key: key);
     message(switch (results.status) {
-      StatusBackup.sent => 'Backup berhasil!',
+      StatusBackup.sent =>
+        local ? 'Backup lokal berhasil!' : 'Backup berhasil!',
       StatusBackup.notChanged => 'Tidak ada yang perlu dicadangkan.',
     });
     return results;
   } on AciskuFailure catch (e) {
-    LogDebug.instance.error('Backup gagal', e.message);
     message(e.message);
     return null;
-  } on Object catch (e, trace) {
-    LogDebug.instance.error('Backup gagal', e, trace);
+  } on Object {
     message('Backup gagal. Coba lagi nanti.');
     return null;
   }

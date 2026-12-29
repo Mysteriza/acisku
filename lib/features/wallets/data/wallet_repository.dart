@@ -2,7 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/db/app_database.dart';
-import '../../../core/debug/log_debug.dart';
+import '../../../core/debug/app_log.dart';
 
 /// Wallet access. The repository is the only door to the table.
 class WalletRepository {
@@ -44,8 +44,10 @@ class WalletRepository {
     required String icon,
     required int color,
   }) async {
-    LogDebug.instance.info(
-      '[aksi] simpan dompet (${id == null ? 'baru' : 'ubah'}).',
+    AppLog.instance.info(
+      AppLogArea.action,
+      'wallet_saved',
+      fields: {'operation': id == null ? 'create' : 'update'},
     );
     final now = DateTime.now().millisecondsSinceEpoch;
     final sortOrder = await _orderFollowing();
@@ -88,7 +90,11 @@ class WalletRepository {
   /// Entire write in one transaction: a half-finished sequence will
   /// makes cards in Home jump around when re-reading.
   Future<void> saveOrder(List<String> ids) async {
-    LogDebug.instance.info('[aksi] urutkan dompet (${ids.length}).');
+    AppLog.instance.info(
+      AppLogArea.action,
+      'wallet_order_saved',
+      fields: {'count': ids.length},
+    );
     await _db.transaction(() async {
       for (var i = 0; i < ids.length; i++) {
         await (_db.update(_db.wallets)..where((t) => t.id.equals(ids[i])))
@@ -106,7 +112,7 @@ class WalletRepository {
   /// Soft delete. Transaction history remains intact and still counts on reports
   /// historical, but the wallet is missing from the new option.
   Future<void> delete(String id) async {
-    LogDebug.instance.info('[aksi] hapus dompet.');
+    AppLog.instance.info(AppLogArea.action, 'wallet_deleted');
     final now = DateTime.now().millisecondsSinceEpoch;
     await (_db.update(_db.wallets)..where((t) => t.id.equals(id))).write(
       WalletsCompanion(deletedAt: Value(now), updatedAt: Value(now)),

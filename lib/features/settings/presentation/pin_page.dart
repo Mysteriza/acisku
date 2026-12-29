@@ -4,10 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/backup/auto_backup.dart';
-import '../../../core/debug/log_debug.dart';
+import '../../../core/debug/app_log.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/backup_key.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/delete_confirmation.dart';
 import '../../../core/widgets/pin_pad.dart';
 
 enum _Mode { selecting, verifyReplace, verifyTurnitoff, newPin, repeat }
@@ -162,8 +163,9 @@ class _PinPageState extends ConsumerState<PinPage> {
     final hasher = ref.read(pinHasherProvider);
     await hasher.setPin(_newPin);
     await hasher.resetFailed();
-    LogDebug.instance.info(
-      '[keamanan] PIN ${_availablePin ? 'diperbarui' : 'diaktifkan'}.',
+    AppLog.instance.info(
+      AppLogArea.security,
+      _availablePin ? 'pin_updated' : 'pin_enabled',
     );
     // The session backup key was derived from the previous PIN (or from a PIN
     // typed only for one manual backup); derive the next backup from the new
@@ -183,33 +185,22 @@ class _PinPageState extends ConsumerState<PinPage> {
   }
 
   Future<void> _requestConfirmTurnitoff() async {
-    final yakin = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Matikan PIN?'),
-        content: const Text(
+    final yakin = await confirmSimple(
+      context,
+      title: 'Matikan PIN?',
+      message:
           'Mulai sekarang Acisku terbuka tanpa PIN, jadi siapa pun yang '
           'memegang perangkat ini bisa melihat catatan keuanganmu.\n\n'
           'Sidik jari ikut dimatikan. PIN bisa dinyalakan lagi kapan saja '
           'lewat halaman ini.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Matikan PIN'),
-          ),
-        ],
-      ),
+      labelYa: 'Matikan PIN',
+      icon: Icons.lock_open,
     );
-    if (yakin != true || !mounted) return;
+    if (!yakin || !mounted) return;
 
     setState(() => _busy = true);
     await ref.read(pinHasherProvider).delete();
-    LogDebug.instance.info('[keamanan] PIN dimatikan.');
+    AppLog.instance.info(AppLogArea.security, 'pin_disabled');
     // Without a stored PIN automatic backup can no longer derive its key.
     ref.read(backupKeyProvider.notifier).forget();
     final repo = await ref.read(settingsRepositoryProvider.future);

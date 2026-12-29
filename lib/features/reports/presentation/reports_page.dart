@@ -11,7 +11,6 @@ import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/components.dart';
 import '../../transactions/presentation/add_transaction_page.dart';
-import '../data/report_repository.dart';
 import '../domain/period.dart';
 import '../domain/report.dart';
 
@@ -35,12 +34,8 @@ final _reportProvider = FutureProvider.autoDispose<Report>((ref) async {
   // never released during application life (IndexedStack), so without triggering
   // These stale numbers persist until the user changes the period.
   await ref.watch(revisionReportProvider.future);
-  final repo = await ref.watch(reportRepositoryProvider.future);
-
-  return repo.compute(
-    range: computeRange(period, special: special),
-    filter: filter,
-  );
+  final useCase = await ref.watch(reportUseCaseProvider.future);
+  return useCase.compute(period: period, filter: filter, special: special);
 });
 
 /// Financial reports: summary of figures, period comparisons, donut categories,

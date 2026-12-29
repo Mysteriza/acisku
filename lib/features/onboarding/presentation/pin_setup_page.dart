@@ -5,6 +5,7 @@ import '../../../core/backup/backup_crypto.dart';
 import '../../../core/providers.dart';
 import '../../../core/security/backup_key.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/delete_confirmation.dart';
 import '../../../core/widgets/pin_pad.dart';
 
 /// Creation of a 6 digit PIN. May be skipped, with explicit warning.
@@ -99,27 +100,16 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
   }
 
   Future<void> _skip() async {
-    final yakin = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Lewati PIN?'),
-        content: const Text(
+    final yakin = await confirmSimple(
+      context,
+      title: 'Lewati PIN?',
+      message:
           'Tanpa PIN, siapa pun yang memegang perangkat ini bisa membuka '
           'Acisku dan melihat seluruh catatan keuangan Anda.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Tetap lewati'),
-          ),
-        ],
-      ),
+      labelYa: 'Tetap lewati',
+      icon: Icons.lock_open,
     );
-    if (yakin == true) widget.onDone();
+    if (yakin) widget.onDone();
   }
 
   @override

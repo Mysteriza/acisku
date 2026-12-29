@@ -4,9 +4,10 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'core/debug/log_debug.dart';
+import 'core/debug/app_log.dart';
 import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/metrics.dart';
 import 'features/onboarding/presentation/onboarding_gate.dart';
 
 /// Application framework.
@@ -38,6 +39,8 @@ class AciskuApp extends ConsumerWidget {
       theme: buildLightTheme(),
       darkTheme: buildDarkTheme(),
       themeMode: ref.watch(themeProvider),
+      themeAnimationDuration: Motion.standard,
+      themeAnimationCurve: Curves.easeOutCubic,
       home: const OnboardingGate(),
     );
   }

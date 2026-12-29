@@ -4,17 +4,6 @@ import '../../../core/db/app_database.dart';
 import '../domain/period.dart';
 import '../domain/report.dart';
 
-/// Report filters. `null` means all.
-class FilterReport {
-  const FilterReport({this.walletId, this.type, this.categoryIds = const []});
-
-  final String? walletId;
-  final String? type;
-  final List<String> categoryIds;
-
-  bool get empty => walletId == null && type == null && categoryIds.isEmpty;
-}
-
 /// Report aggregation.
 ///
 /// Totals, per category, and largest expenses are calculated in SQL so that

@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/debug/log_debug.dart';
+import '../../../core/debug/app_log.dart';
 import '../../../core/theme/metrics.dart';
 
 /// Fill in `debug.log` as is.
@@ -16,7 +16,7 @@ class DebugLogPage extends StatefulWidget {
 }
 
 class _DebugLogPageState extends State<DebugLogPage> {
-  final LogDebug _log = LogDebug.instance;
+  final AppLog _log = AppLog.instance;
 
   bool _loading = true;
   String _location = '';

@@ -28,11 +28,41 @@ class _RecordingService extends BackupService {
   _RecordingService(super.db, super.remote, super.settings);
 
   int backupCalls = 0;
+  int localBackupCalls = 0;
   int tokenCalls = 0;
   int transientFailures = 0;
   int permanentFailures = 0;
   bool haveTokenValue = true;
   DateTime? lastBackup;
+  DateTime? lastBackupLocal;
+  String destinationValue = 'cloud';
+  bool localFolderConfigured = true;
+
+  @override
+  Future<String> destination() async => destinationValue;
+
+  @override
+  Future<String?> localFolder() async =>
+      localFolderConfigured ? 'content://acisku/tree/folder' : null;
+
+  @override
+  Future<DateTime?> lastBackedUpLocal() async => lastBackupLocal;
+
+  @override
+  Future<ResultsBackup> backupLocal({required BackupKey key}) async {
+    localBackupCalls++;
+    if (transientFailures > 0) {
+      transientFailures--;
+      throw const RemoteBackupFailure('Jaringan terputus.');
+    }
+    final now = DateTime.now();
+    lastBackupLocal = now;
+    return ResultsBackup(
+      status: StatusBackup.sent,
+      amountTransaction: 1,
+      time: now,
+    );
+  }
 
   @override
   Future<bool> haveToken() async {
@@ -237,6 +267,42 @@ void main() {
       expect(await SettingsRepository(db).backupBlocked(), isNull);
     },
   );
+
+  test('mode lokal tidak butuh token atau koneksi internet', () async {
+    service.destinationValue = 'local';
+    service.haveTokenValue = false;
+    connection.online.value = false;
+    final auto = make(key: _key());
+    await auto.start();
+
+    expect(service.localBackupCalls, 1);
+    expect(service.backupCalls, 0);
+    expect(service.tokenCalls, 0);
+    expect(await SettingsRepository(db).backupBlocked(), isNull);
+  });
+
+  test('mode lokal tanpa folder ditandai blocked bila ada riwayat', () async {
+    service.destinationValue = 'local';
+    service.localFolderConfigured = false;
+    service.lastBackupLocal = DateTime(2026, 12, 5);
+    final auto = make(key: _key());
+    await auto.start();
+
+    expect(service.localBackupCalls, 0);
+    expect(
+      await SettingsRepository(db).backupBlocked(),
+      contains('folder cadangan lokal'),
+    );
+  });
+
+  test('mode lokal tanpa PIN tetap blocked', () async {
+    service.destinationValue = 'local';
+    final auto = make();
+    await auto.start();
+
+    expect(service.localBackupCalls, 0);
+    expect(await SettingsRepository(db).backupBlocked(), 'PIN belum aktif');
+  });
 
   test('tanpa token dan tanpa riwayat tidak dianggap blocked', () async {
     service.haveTokenValue = false;

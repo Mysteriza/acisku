@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/debug/log_debug.dart';
+import '../../core/debug/app_log.dart';
 import '../../core/providers.dart';
 import '../../core/stream_providers.dart';
 import '../notifications/notification_service.dart';
@@ -28,13 +28,18 @@ Future<void> syncWidget(WidgetRef ref) async {
   try {
     await _refresh(ref).timeout(_limitRefresh);
   } on TimeoutException {
-    LogDebug.instance.warning(
-      'Widget gagal disegarkan: tidak menjawab dalam '
-      '${_limitRefresh.inSeconds} detik.',
+    AppLog.instance.warning(
+      AppLogArea.widget,
+      'widget_refresh_timeout',
+      fields: {'duration_s': _limitRefresh.inSeconds},
     );
   } on Object catch (error) {
     // Note it down, not ignore it: stale widgets are still worth noting.
-    LogDebug.instance.warning('Widget gagal disegarkan: ${error.runtimeType}');
+    AppLog.instance.warning(
+      AppLogArea.widget,
+      'widget_refresh_failed',
+      fields: {'type': error.runtimeType.toString()},
+    );
   }
 }
 

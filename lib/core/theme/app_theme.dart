@@ -202,7 +202,54 @@ ThemeData _base({
     // InkSparkle reads as a bright white flash on a dark surface,
     // So it was replaced by Ripple which uses the theme ink color.
     splashFactory: InkRipple.splashFactory,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: AciskuPageTransitionsBuilder(),
+        TargetPlatform.iOS: AciskuPageTransitionsBuilder(),
+        TargetPlatform.linux: AciskuPageTransitionsBuilder(),
+        TargetPlatform.macOS: AciskuPageTransitionsBuilder(),
+        TargetPlatform.windows: AciskuPageTransitionsBuilder(),
+      },
+    ),
   );
+}
+
+/// Short fade and slight rise for page transitions.
+///
+/// Flutter already schedules frames at the display refresh rate (60/120Hz);
+/// this transition stays on opacity/transform so it is cheap on both. It
+/// returns the child directly when the system disables animations.
+class AciskuPageTransitionsBuilder extends PageTransitionsBuilder {
+  const AciskuPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (route.isFirst ||
+        (MediaQuery.maybeOf(context)?.disableAnimations ?? false)) {
+      return child;
+    }
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.025),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      ),
+    );
+  }
 }
 
 /// Acisku color, copied exactly from `DESIGN.md`.

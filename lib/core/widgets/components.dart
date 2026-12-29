@@ -239,38 +239,6 @@ class PlotIcon extends StatelessWidget {
   }
 }
 
-/// A scrollable grid of icons.
-class SelectorIcon extends StatelessWidget {
-  const SelectorIcon({
-    super.key,
-    required this.active,
-    required this.onSelect,
-    this.list = iconAvailable,
-  });
-
-  final String active;
-  final ValueChanged<String> onSelect;
-  final List<String> list;
-
-  @override
-  Widget build(BuildContext context) {
-    // Wrap, not scrolling: all options are visible at once and not
-    // there are icons hidden off-screen.
-    return Wrap(
-      spacing: Spacing.sm,
-      runSpacing: Spacing.sm,
-      children: [
-        for (final name in list)
-          PlotIcon(
-            icon: name,
-            active: name == active,
-            onTap: () => onSelect(name),
-          ),
-      ],
-    );
-  }
-}
-
 /// Default colors that can be used by wallets and categories.
 ///
 /// Users are not limited to this list; [Color Selector] provides a selector
@@ -680,7 +648,7 @@ class PartFold extends StatelessWidget {
                   ),
                   AnimatedRotation(
                     turns: open ? 0.5 : 0,
-                    duration: Motion.standard,
+                    duration: motionDuration(context, Motion.standard),
                     curve: Curves.easeOut,
                     child: Icon(
                       Icons.expand_more,
@@ -692,7 +660,7 @@ class PartFold extends StatelessWidget {
             ),
           ),
           AnimatedSize(
-            duration: Motion.standard,
+            duration: motionDuration(context, Motion.standard),
             curve: Curves.easeOut,
             alignment: Alignment.topCenter,
             child: open
@@ -804,6 +772,84 @@ class ContentWidth extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: max),
         child: child,
+      ),
+    );
+  }
+}
+
+/// Subtle fade-and-rise entrance used for lists and cards.
+///
+/// Motion is short (220ms plus a tiny stagger capped by [Motion.staggerMaxItem])
+/// and respects the system "remove animations" accessibility setting.
+class Reveal extends StatelessWidget {
+  const Reveal({super.key, required this.child, this.index = 0});
+
+  final Widget child;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) return child;
+    final capped = index.clamp(0, Motion.staggerMaxItem);
+    final duration =
+        Motion.standard +
+        Duration(milliseconds: Motion.stagger.inMilliseconds * capped);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, (1 - value) * 8),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Progress bar that eases to a new value instead of jumping.
+class SmoothProgressBar extends StatelessWidget {
+  const SmoothProgressBar({
+    super.key,
+    required this.value,
+    this.minHeight = 6,
+    this.color,
+    this.backgroundColor,
+  });
+
+  final double value;
+  final double minHeight;
+  final Color? color;
+  final Color? backgroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final clamped = value.clamp(0.0, 1.0);
+    final bar = ClipRRect(
+      borderRadius: BorderRadius.circular(Radii.small),
+      child: LinearProgressIndicator(
+        value: clamped,
+        minHeight: minHeight,
+        color: color,
+        backgroundColor: backgroundColor,
+      ),
+    );
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) return bar;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: clamped),
+      duration: Motion.number,
+      curve: Curves.easeOutCubic,
+      builder: (context, animated, _) => ClipRRect(
+        borderRadius: BorderRadius.circular(Radii.small),
+        child: LinearProgressIndicator(
+          value: animated,
+          minHeight: minHeight,
+          color: color,
+          backgroundColor: backgroundColor,
+        ),
       ),
     );
   }

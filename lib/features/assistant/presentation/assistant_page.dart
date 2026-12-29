@@ -4,7 +4,7 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/debug/log_debug.dart';
+import '../../../core/debug/app_log.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/format/format.dart';
 import '../../../core/providers.dart';
@@ -156,7 +156,7 @@ ORDER BY t.occurred_at DESC LIMIT 20
     _scrollToBottom();
 
     try {
-      LogDebug.instance.info('[ai] kirim pertanyaan.');
+      AppLog.instance.info(AppLogArea.ai, 'question_sent');
       final rotation = await ref.read(rotationAiProvider.future);
 
       // AI source rotates: problematic key skipped, next source
@@ -174,8 +174,10 @@ ORDER BY t.occurred_at DESC LIMIT 20
 
       if (!mounted) return;
       final source = answer.source;
-      LogDebug.instance.info(
-        '[ai] jawaban dari ${source?.provider.name ?? 'sumber lama'}.',
+      AppLog.instance.info(
+        AppLogArea.ai,
+        'answer_received',
+        fields: {'provider': source?.provider.name ?? 'legacy'},
       );
       setState(() {
         _message.add(
@@ -189,7 +191,7 @@ ORDER BY t.occurred_at DESC LIMIT 20
         _busy = false;
       });
     } on AciskuFailure catch (e) {
-      LogDebug.instance.error('[ai] gagal', e);
+      AppLog.instance.error(AppLogArea.ai, 'request_failed', error: e);
       if (!mounted) return;
       setState(() {
         _message.add(ChatMessage.error(e.message));

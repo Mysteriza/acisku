@@ -9,6 +9,8 @@ import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
 import '../../../core/widgets/components.dart';
+import '../../../core/widgets/delete_confirmation.dart';
+import '../../../core/widgets/icon_picker.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 import '../data/balance_adjustment.dart';
 
@@ -56,23 +58,11 @@ Future<bool> confirmDeleteWallet(
     if (amount == 0 && balance == 0) 'Dompet ini akan dihapus dari daftar.',
   ];
 
-  return showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Hapus dompet?'),
-      content: Text(part.join(' ')),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Batal'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Hapus'),
-        ),
-      ],
-    ),
-  ).then((value) => value == true);
+  return confirmSimple(
+    context,
+    title: 'Hapus dompet?',
+    message: part.join(' '),
+  );
 }
 
 /// Add/change wallet form.
@@ -95,7 +85,6 @@ class _FormWalletState extends ConsumerState<FormWallet> {
   late String _icon;
   late int _color;
   bool _busy = false;
-  bool _iconOpen = false;
   bool _colorOpen = false;
 
   bool get _isNew => widget.start == null;
@@ -209,7 +198,7 @@ class _FormWalletState extends ConsumerState<FormWallet> {
               maxLength: 40,
               decoration: const InputDecoration(labelText: 'Nama dompet'),
             ),
-            const SizedBox(height: Spacing.sm),
+            const SizedBox(height: Spacing.md),
             DropdownButtonFormField<String>(
               initialValue: _type,
               isExpanded: true,
@@ -256,25 +245,11 @@ class _FormWalletState extends ConsumerState<FormWallet> {
                 ),
               ),
             const SizedBox(height: Spacing.lg),
-            PartFold(
-              title: 'Ikon',
-              summary: 'Ketuk untuk memilih',
-              preview: PlotIcon(
-                icon: _icon,
-                active: true,
-                onTap: () => setState(() => _iconOpen = !_iconOpen),
-              ),
-              open: _iconOpen,
-              onToggle: () => setState(() => _iconOpen = !_iconOpen),
-              child: SelectorIcon(
-                active: _icon,
-                onSelect: (name) => setState(() {
-                  _icon = name;
-                  _iconOpen = false;
-                }),
-              ),
+            IconPickerField(
+              icon: _icon,
+              onChanged: (name) => setState(() => _icon = name),
             ),
-            const SizedBox(height: Spacing.sm),
+            const SizedBox(height: Spacing.md),
             PartFold(
               title: 'Warna',
               summary: hexColor(_color),

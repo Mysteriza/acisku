@@ -240,27 +240,42 @@ void main() {
   testWidgets('tab transfer tersedia dan menggantikan dompet + kategori', (
     tester,
   ) async {
+    await WalletRepository(db).save(
+      name: 'Tunai',
+      type: 'cash',
+      initialBalance: 100000,
+      icon: 'wallet',
+      color: 0xFF1E6B4E,
+    );
+    await WalletRepository(db).save(
+      name: 'Bank',
+      type: 'bank',
+      initialBalance: 200000,
+      icon: 'bank',
+      color: 0xFF1E6B4E,
+    );
     await install(tester);
 
     expect(find.text('Pengeluaran'), findsOneWidget);
     expect(find.text('Pemasukan'), findsOneWidget);
     expect(find.text('Transfer'), findsOneWidget);
     expect(find.text('Kategori'), findsOneWidget);
-    expect(find.text('Dari dompet'), findsNothing);
+    expect(find.text('Dari'), findsNothing);
 
     await tester.tap(find.text('Transfer'));
     await tester.pumpAndSettle();
 
-    // Transfer selects two wallets, no category.
-    expect(find.text('Dari dompet'), findsOneWidget);
-    expect(find.text('Ke dompet'), findsOneWidget);
+    // Transfer selects two accounts, no category.
+    expect(find.text('Dari'), findsOneWidget);
+    expect(find.text('Ke'), findsOneWidget);
+    expect(find.text('Dompet'), findsNWidgets(2));
     expect(find.text('Kategori'), findsNothing);
     expect(find.text('Simpan Transfer'), findsOneWidget);
 
     await tester.tap(find.text('Pengeluaran'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Dari dompet'), findsNothing);
+    expect(find.text('Dari'), findsNothing);
     expect(find.text('Kategori'), findsOneWidget);
     expect(find.text('Simpan Transaksi'), findsOneWidget);
 

@@ -1,3 +1,5 @@
+import 'package:material_ui/material_ui.dart';
+
 /// Number tokens for layout and motion, following `DESIGN.md`.
 abstract final class Spacing {
   static const double xs = 4;
@@ -43,6 +45,7 @@ abstract final class AddButton {
 abstract final class Motion {
   static const Duration press = Duration(milliseconds: 90);
   static const Duration standard = Duration(milliseconds: 220);
+  static const Duration chip = Duration(milliseconds: 180);
   static const Duration page = Duration(milliseconds: 300);
   static const Duration sheet = Duration(milliseconds: 260);
   static const Duration number = Duration(milliseconds: 400);
@@ -50,4 +53,12 @@ abstract final class Motion {
 
   /// Animated item borders when the list first appears.
   static const int staggerMaxItem = 8;
+}
+
+/// Returns [duration] unless the system asks to reduce or disable motion.
+Duration motionDuration(BuildContext context, Duration duration) {
+  if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+    return Duration.zero;
+  }
+  return duration;
 }

@@ -17,11 +17,15 @@ import '../../settings/presentation/backup_actions.dart';
 /// inside build — one tap is enough: take the latest backup from the last server
 /// restore, such as restoring chats on WhatsApp from backup.
 class TokenBackupPage extends ConsumerStatefulWidget {
-  const TokenBackupPage({super.key, required this.onDone});
+  const TokenBackupPage({super.key, required this.onDone, this.onSkipped});
 
   /// Called after a successful restore, or when the user skips a step
   /// this. Either way, this step cannot derail onboarding.
   final VoidCallback onDone;
+
+  /// Called when the user starts without restoring; fresh installs use this to
+  /// open the starter wallet step. Falls back to [onDone] when omitted.
+  final VoidCallback? onSkipped;
 
   @override
   ConsumerState<TokenBackupPage> createState() => _TokenBackupPageState();
@@ -76,12 +80,12 @@ class _TokenBackupPageState extends ConsumerState<TokenBackupPage> {
     });
 
     try {
-      final service = await ref.read(backupServiceProvider.future);
+      final useCase = await ref.read(backupUseCaseProvider.future);
       if (necessaryToken) {
-        await service.saveTokenVerified(text);
+        await useCase.saveTokenVerified(text);
       }
 
-      final latest = await service.backupLatest();
+      final latest = await useCase.latestBackup(local: false);
       if (!mounted) return;
 
       if (latest == null) {
@@ -95,12 +99,7 @@ class _TokenBackupPageState extends ConsumerState<TokenBackupPage> {
         return;
       }
 
-      final results = await restoreWithPin(
-        context,
-        ref,
-        service: service,
-        backup: latest,
-      );
+      final results = await restoreWithPin(context, ref, backup: latest);
       if (!mounted) return;
 
       // Messenger is fetched before the screen changes and before any waiting
@@ -135,7 +134,7 @@ class _TokenBackupPageState extends ConsumerState<TokenBackupPage> {
     }
   }
 
-  void _skip() => widget.onDone();
+  void _skip() => (widget.onSkipped ?? widget.onDone)();
 
   @override
   Widget build(BuildContext context) {

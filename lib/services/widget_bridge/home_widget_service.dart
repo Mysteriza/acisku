@@ -37,7 +37,7 @@ class HomeWidgetService {
 
   /// Debugging mode switch mirror for Android side.
   ///
-  /// `LogDebug` marks the file passing mode in the application storage, whereas
+  /// `AppLog` marks the file passing mode in the application storage, whereas
   /// `BankNotificationService` runs without Flutter engine. This value is
   /// Read it before writing activity notes.
   static const String keyDebugActive = 'w_debug';

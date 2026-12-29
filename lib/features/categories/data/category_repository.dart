@@ -2,7 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/db/app_database.dart';
-import '../../../core/debug/log_debug.dart';
+import '../../../core/debug/app_log.dart';
 
 /// Category access. Default categories should not be deleted.
 class CategoryRepository {
@@ -27,8 +27,10 @@ class CategoryRepository {
     required String icon,
     required int color,
   }) async {
-    LogDebug.instance.info(
-      '[aksi] simpan kategori $type (${id == null ? 'baru' : 'ubah'}).',
+    AppLog.instance.info(
+      AppLogArea.action,
+      'category_saved',
+      fields: {'operation': id == null ? 'create' : 'update', 'type': type},
     );
     final now = DateTime.now().millisecondsSinceEpoch;
 
@@ -89,7 +91,7 @@ class CategoryRepository {
   /// so history and reports remain unchanged, while categories disappear from
   /// new choice.
   Future<void> delete(String id) async {
-    LogDebug.instance.info('[aksi] hapus kategori.');
+    AppLog.instance.info(AppLogArea.action, 'category_deleted');
     final now = DateTime.now().millisecondsSinceEpoch;
     await (_db.update(_db.categories)..where((t) => t.id.equals(id))).write(
       CategoriesCompanion(deletedAt: Value(now), updatedAt: Value(now)),

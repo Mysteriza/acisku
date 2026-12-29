@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/backup/auto_backup.dart';
-import '../../../core/debug/log_debug.dart';
+import '../../../core/debug/app_log.dart';
 import '../../../core/network/connectivity_service.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/metrics.dart';
@@ -108,8 +108,12 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
   /// runs (bank notification reader) to `debug.log`.
   Future<void> _recordLogBank() async {
     final row = await HomeWidgetService.fetchLogBank();
-    for (final content in row) {
-      LogDebug.instance.info('[bank] $content');
+    if (row.isNotEmpty) {
+      AppLog.instance.info(
+        AppLogArea.bank,
+        'notification_logs_received',
+        fields: {'count': row.length},
+      );
     }
   }
 
@@ -206,9 +210,14 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
 
     final walletId = candidate.walletSuitable(wallet);
     // Nominals are not logged: normal file debug.log.
-    LogDebug.instance.info(
-      'Kandidat bank ${candidate.app}: ${candidate.type}, dompet '
-      '${walletId == null ? 'tidak cocok' : 'cocok'}.',
+    AppLog.instance.info(
+      AppLogArea.bank,
+      'candidate_prepared',
+      fields: {
+        'provider': candidate.app,
+        'type': candidate.type,
+        'result': walletId == null ? 'unmatched' : 'matched',
+      },
     );
 
     unawaited(
@@ -261,6 +270,7 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
       context,
       title: 'Keluar dari Acisku?',
       labelYa: 'Keluar',
+      destructive: false,
     );
     if (!outflow) return;
 
@@ -318,14 +328,21 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
                 child: SizedBox(
                   width: _sizeButton,
                   height: _sizeButton,
-                  child: FloatingActionButton(
-                    onPressed: _openAdd,
-                    tooltip: 'Catat transaksi',
-                    backgroundColor: themeData.colorScheme.primary,
-                    foregroundColor: themeData.colorScheme.onPrimary,
-                    elevation: 3,
-                    shape: const CircleBorder(),
-                    child: const Icon(Icons.add, size: 32),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0.86, end: 1),
+                    duration: motionDuration(context, Motion.standard),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, scale, child) =>
+                        Transform.scale(scale: scale, child: child),
+                    child: FloatingActionButton(
+                      onPressed: _openAdd,
+                      tooltip: 'Catat transaksi',
+                      backgroundColor: themeData.colorScheme.primary,
+                      foregroundColor: themeData.colorScheme.onPrimary,
+                      elevation: 3,
+                      shape: const CircleBorder(),
+                      child: const Icon(Icons.add, size: 32),
+                    ),
                   ),
                 ),
               )
@@ -420,17 +437,40 @@ class _ItemNav extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(active ? iconActive : icon, size: 22, color: color),
+              AnimatedSwitcher(
+                duration: motionDuration(context, Motion.chip),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    scale: Tween<double>(
+                      begin: 0.86,
+                      end: 1,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: Icon(
+                  active ? iconActive : icon,
+                  key: ValueKey(active),
+                  size: 22,
+                  color: color,
+                ),
+              ),
               const SizedBox(height: 2),
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: themeData.textTheme.labelMedium?.copyWith(
-                    color: color,
-                    fontSize: 11,
-                  ),
+                child: AnimatedDefaultTextStyle(
+                  duration: motionDuration(context, Motion.chip),
+                  curve: Curves.easeOut,
+                  style:
+                      themeData.textTheme.labelMedium?.copyWith(
+                        color: color,
+                        fontSize: 11,
+                      ) ??
+                      TextStyle(color: color, fontSize: 11),
+                  child: Text(label, maxLines: 1),
                 ),
               ),
             ],

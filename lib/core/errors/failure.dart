@@ -46,6 +46,21 @@ class RemoteBackupFailure extends AciskuFailure {
   final bool permanent;
 }
 
+/// A transfer between accounts cannot be executed safely.
+///
+/// Covers missing accounts, the same source and destination, and invalid
+/// amounts. The message is safe to show directly in the form.
+class TransferFailure extends AciskuFailure {
+  const TransferFailure(super.message);
+}
+
+/// Local backup folder or file operation failed.
+class LocalBackupFailure extends AciskuFailure {
+  const LocalBackupFailure(super.message, {this.permanent = false});
+
+  final bool permanent;
+}
+
 /// Savings funds are not sufficient for required expenses.
 ///
 /// Separated from general errors so that the form can display the remaining funds

@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/categories/data/category_repository.dart';
 import '../features/goals/data/goal_repository.dart';
+import '../features/reports/application/report_use_case.dart';
 import '../features/reports/data/report_repository.dart';
+import '../features/transactions/data/asset_transfer.dart';
 import '../features/transactions/data/transaction_repository.dart';
 import '../features/wallets/data/balance_adjustment.dart';
 import '../features/wallets/data/wallet_repository.dart';
@@ -15,6 +17,7 @@ import '../services/ai/ai_source_repository.dart';
 import 'backup/auto_backup.dart';
 import 'backup/backup_remote.dart';
 import 'backup/backup_service.dart';
+import 'backup/backup_use_case.dart';
 import 'crypto/pin_hasher.dart';
 import 'db/app_database.dart';
 import 'network/connectivity_service.dart';
@@ -53,6 +56,11 @@ final backupServiceProvider = FutureProvider<BackupService>((ref) async {
   final db = await ref.watch(appDatabaseProvider.future);
   final settings = await ref.watch(settingsRepositoryProvider.future);
   return BackupService(db, ref.watch(backupRemoteProvider), settings);
+});
+
+/// Backup use-case shared by settings, onboarding, and pull-to-refresh.
+final backupUseCaseProvider = FutureProvider<BackupUseCase>((ref) async {
+  return BackupUseCase(await ref.watch(backupServiceProvider.future));
 });
 
 /// Opening the database must fail fast: Riverpod 3 retries failed providers by
@@ -143,8 +151,21 @@ final goalRepositoryProvider = FutureProvider<GoalRepository>((ref) async {
   return GoalRepository(await ref.watch(appDatabaseProvider.future));
 });
 
+/// Moves money between any two active accounts: wallets or savings targets.
+final assetTransferRepositoryProvider = FutureProvider<AssetTransferRepository>(
+  (ref) async {
+    return AssetTransferRepository(await ref.watch(appDatabaseProvider.future));
+  },
+);
+
 final reportRepositoryProvider = FutureProvider<ReportRepository>((ref) async {
   return ReportRepository(await ref.watch(appDatabaseProvider.future));
+});
+
+/// Report use-case shared by the Reports page provider.
+final reportUseCaseProvider = FutureProvider<ReportUseCase>((ref) async {
+  final repo = await ref.watch(reportRepositoryProvider.future);
+  return ReportUseCase(repo);
 });
 
 /// Active theme. Loaded from the database after the first screen appears, so

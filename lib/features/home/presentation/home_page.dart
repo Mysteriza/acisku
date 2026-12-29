@@ -14,6 +14,7 @@ import '../../../core/widgets/components.dart';
 import '../../goals/data/goal_repository.dart';
 import '../../goals/presentation/goal_form_page.dart';
 import '../../goals/presentation/target_funds.dart';
+import '../../search/presentation/search_page.dart';
 import '../../settings/presentation/backup_actions.dart';
 import '../../transactions/presentation/add_transaction_page.dart';
 import '../../transactions/presentation/history_page.dart';
@@ -124,7 +125,19 @@ class _HomePageState extends ConsumerState<HomePage> {
         textBaseline: TextBaseline.alphabetic,
         children: [
           Text('Acisku', style: themeData.textTheme.headlineSmall),
-          const SizedBox(width: Spacing.md),
+          IconButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                settings: const RouteSettings(name: 'Cari'),
+                builder: (_) => const SearchPage(),
+              ),
+            ),
+            tooltip: 'Cari',
+            icon: const Icon(Icons.search, size: 22),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          ),
+          const SizedBox(width: Spacing.xs),
           Expanded(
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -173,7 +186,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     return RefreshIndicator(
       onRefresh: () async {
-        await backupManualToCloud(context, ref);
+        await backupManual(context, ref);
       },
       child: ListView(
         // Lists that are short in content can still be withdrawn.
@@ -328,6 +341,7 @@ class _ListTarget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final themeData = Theme.of(context);
     final target = ref.watch(targetProvider);
     final progress = ref.watch(progressTargetProvider);
 
@@ -347,6 +361,9 @@ class _ListTarget extends ConsumerWidget {
             p.goalId: p.collected,
         };
         final width = _widthCard(context);
+        const visibleLimit = 5;
+        final visible = list.take(visibleLimit).toList();
+        final hiddenCount = list.length - visible.length;
 
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -354,17 +371,57 @@ class _ListTarget extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (var i = 0; i < list.length; i++) ...[
+              for (var i = 0; i < visible.length; i++) ...[
                 if (i > 0) const SizedBox(width: Spacing.sm),
                 SizedBox(
                   width: width,
-                  child: _CardTarget(
-                    target: list[i],
-                    collected: map[list[i].id] ?? 0,
-                    onTap: () => showFundTarget(
-                      context,
-                      list[i],
-                      collected: map[list[i].id] ?? 0,
+                  child: Reveal(
+                    index: i,
+                    child: _CardTarget(
+                      target: visible[i],
+                      collected: map[visible[i].id] ?? 0,
+                      onTap: () => showFundTarget(
+                        context,
+                        visible[i],
+                        collected: map[visible[i].id] ?? 0,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              if (hiddenCount > 0) ...[
+                const SizedBox(width: Spacing.sm),
+                SizedBox(
+                  width: 156,
+                  child: SoftCard(
+                    padding: const EdgeInsets.all(Spacing.md),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        settings: const RouteSettings(name: 'Target tabungan'),
+                        builder: (_) => const GoalFormPage(),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.savings_outlined,
+                          size: 22,
+                          color: themeData.colorScheme.primary,
+                        ),
+                        const SizedBox(height: Spacing.sm),
+                        Text(
+                          'Lihat semua target',
+                          style: themeData.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$hiddenCount target lainnya',
+                          style: themeData.textTheme.bodySmall,
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -454,10 +511,7 @@ class _CardTarget extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Spacing.sm),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(Radii.small),
-            child: LinearProgressIndicator(value: percent, minHeight: 6),
-          ),
+          SmoothProgressBar(value: percent, minHeight: 6),
           const SizedBox(height: Spacing.xs),
           Text(
             '${formatRupiah(collected)} dari '
@@ -511,19 +565,39 @@ class _ListTransaction extends ConsumerWidget {
           );
         }
 
+        const visibleLimit = 5;
+        final visible = kas.take(visibleLimit).toList();
+        final hiddenCount = kas.length - visible.length;
+
         return Column(
           children: [
-            for (final b in kas)
-              TransactionTile(
-                row: b,
-                // The line on Home also opens the change form, the same as in
-                // History. Without this the line appears to be compressible but silent.
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        AddTransactionPage(transactionId: b.transaction.id),
-                    fullscreenDialog: true,
+            for (final (index, b) in visible.indexed)
+              Reveal(
+                index: index,
+                child: TransactionTile(
+                  row: b,
+                  // The line on Home also opens the change form, the same as in
+                  // History. Without this the line appears to be compressible but silent.
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          AddTransactionPage(transactionId: b.transaction.id),
+                      fullscreenDialog: true,
+                    ),
                   ),
+                ),
+              ),
+            if (hiddenCount > 0)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      settings: const RouteSettings(name: 'Riwayat'),
+                      builder: (_) => const HistoryPage(),
+                    ),
+                  ),
+                  child: Text('Lihat semua ${kas.length} transaksi'),
                 ),
               ),
           ],

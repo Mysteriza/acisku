@@ -10,6 +10,7 @@ import '../../../core/providers.dart';
 import '../../../core/security/backup_key.dart';
 import '../../../core/settings/runtime_preferences.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/delete_confirmation.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 
 /// Restore a backup on a new device, before the PIN is created.
@@ -92,31 +93,21 @@ class _RestoreStartPageState extends ConsumerState<RestoreStartPage> {
   /// as well as a spare key. Therefore the only way out is to start
   /// from nothing — and it should be said as it is, not hidden.
   Future<void> _forgetPin() async {
-    final startEmpty = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('PIN lama tidak bisa dipulihkan'),
-        content: const Text(
+    final startEmpty = await confirmSimple(
+      context,
+      title: 'PIN lama tidak bisa dipulihkan',
+      message:
           'Cadangan dikunci oleh PIN yang dipakai saat mencadangkannya. Acisku '
           'tidak menyimpan salinan PIN atau kunci cadangan itu, jadi data di '
           'cloud tidak bisa dibuka tanpa PIN tersebut.\n\n'
           'Yang bisa dilakukan: coba PIN lain, atau mulai dari kosong dengan PIN '
           'baru. Cadangan lama tetap tersimpan di server.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Coba lagi'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Mulai dari kosong'),
-          ),
-        ],
-      ),
+      labelYa: 'Mulai dari kosong',
+      labelNo: 'Coba lagi',
+      icon: Icons.warning_amber_rounded,
     );
 
-    if (startEmpty == true && mounted) widget.onCancel();
+    if (startEmpty && mounted) widget.onCancel();
   }
 
   Future<void> _restore() async {
@@ -141,12 +132,12 @@ class _RestoreStartPageState extends ConsumerState<RestoreStartPage> {
     });
 
     try {
-      final service = await ref.read(backupServiceProvider.future);
+      final useCase = await ref.read(backupUseCaseProvider.future);
       if (necessaryToken) {
-        await service.saveTokenVerified(textToken);
+        await useCase.saveTokenVerified(textToken);
       }
 
-      final latest = await service.backupLatest();
+      final latest = await useCase.latestBackup(local: false);
       if (!mounted) return;
       if (latest == null) {
         setState(() {
@@ -162,7 +153,7 @@ class _RestoreStartPageState extends ConsumerState<RestoreStartPage> {
       // The PIN is always available on this screen, so the envelope can be opened immediately
       // without separate checks — neither do old backups without envelopes
       // use this PIN to open anything, only as an application PIN.
-      final results = await service.restoreBackup(latest, pin: pin);
+      final results = await useCase.restoreWithTypedPin(latest, pin: pin);
       if (!mounted) return;
 
       final messenger = ScaffoldMessenger.of(context);

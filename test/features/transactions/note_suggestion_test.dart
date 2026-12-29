@@ -451,7 +451,7 @@ void main() {
 
     // Confirmation states the consequences first.
     expect(find.textContaining('Dipakai'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Hapus'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
     await tester.pumpAndSettle();
 
     expect(find.widgetWithText(ActionChip, 'Makanan 13'), findsNothing);

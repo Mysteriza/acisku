@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../core/debug/log_debug.dart';
+import '../../../core/debug/app_log.dart';
 import '../../../core/providers.dart';
 import '../../../core/settings/reminder.dart';
 import '../../../core/stream_providers.dart';
@@ -101,8 +101,10 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
     await _scheduleitSummary();
     if (!mounted) return;
     setState(() => _summaryActive = value);
-    LogDebug.instance.info(
-      '[ringkasan] ${value ? 'dinyalakan' : 'dimatikan'}.',
+    AppLog.instance.info(
+      AppLogArea.settings,
+      'nightly_summary_changed',
+      fields: {'active': value},
     );
   }
 
@@ -153,9 +155,13 @@ class _ReminderPageState extends ConsumerState<ReminderPage>
     }
 
     await repo.setReminderList(fresh);
-    LogDebug.instance.info(
-      '[pengingat] disimpan: ${fresh.length} jadwal, '
-      '${fresh.where((p) => p.active).length} aktif.',
+    AppLog.instance.info(
+      AppLogArea.settings,
+      'reminder_saved',
+      fields: {
+        'count': fresh.length,
+        'active': fresh.where((p) => p.active).length,
+      },
     );
     await _service.scheduleitList(fresh);
 
