@@ -77,8 +77,37 @@ void main() {
 
     expect(notes, contains('## v1.2.0'));
     expect(notes, contains('### Fitur baru'));
-    expect(notes, contains('- pencarian global(search) (abcdef1)'));
+    expect(notes, contains('- pencarian global (abcdef1)'));
     expect(notes, contains('### Perbaikan'));
     expect(notes, contains('perbaiki restore lokal'));
+  });
+
+  test('catatan rilis pengguna menyembunyikan commit internal', () {
+    final notes = renderReleaseNotes(
+      version: '1.2.1',
+      commits: const [
+        ReleaseCommit(
+          hash: 'abcdef1234',
+          subject: 'feat: tambah fitur',
+          type: 'feat',
+          description: 'tambah fitur',
+        ),
+        ReleaseCommit(
+          hash: '1234567890',
+          subject: 'ci: ubah workflow',
+          type: 'ci',
+          description: 'ubah workflow',
+        ),
+        ReleaseCommit(
+          hash: 'fedcba0987',
+          subject: 'chore(release): v1.2.1',
+          type: 'chore',
+          description: 'v1.2.1',
+        ),
+      ],
+    );
+    expect(notes, contains('tambah fitur'));
+    expect(notes, isNot(contains('ubah workflow')));
+    expect(notes, isNot(contains('v1.2.1 (')));
   });
 }

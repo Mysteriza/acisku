@@ -106,7 +106,10 @@ String nextVersion(
   return '$major.$minor.$patch+$build';
 }
 
-/// Conventional release notes grouped by change type.
+/// User-facing release notes grouped by change type.
+///
+/// Internal commits (ci, chore, test, docs) are left out so the GitHub
+/// Releases changelog stays readable for regular users.
 String renderReleaseNotes({
   required String version,
   required Iterable<ReleaseCommit> commits,
@@ -117,12 +120,8 @@ String renderReleaseNotes({
   const sections = <String, String>{
     'feat': 'Fitur baru',
     'fix': 'Perbaikan',
-    'perf': 'Performa',
-    'refactor': 'Refactor',
-    'docs': 'Dokumentasi',
-    'ci': 'CI',
-    'chore': 'Pemeliharaan',
-    'test': 'Tes',
+    'perf': 'Peningkatan performa',
+    'refactor': 'Perubahan internal',
   };
   var wroteAny = false;
   for (final entry in sections.entries) {
@@ -135,12 +134,11 @@ String renderReleaseNotes({
       ..writeln('### ${entry.value}')
       ..writeln();
     for (final commit in selected) {
-      final scope = commit.scope == null ? '' : '(${commit.scope})';
       final marker = commit.breaking ? '**BREAKING** ' : '';
       final text = commit.description.isEmpty
           ? commit.subject
           : commit.description;
-      buffer.writeln('- $marker$text$scope (${commit.hash.substring(0, 7)})');
+      buffer.writeln('- $marker$text (${commit.hash.substring(0, 7)})');
     }
     buffer.writeln();
   }
@@ -156,10 +154,7 @@ String renderReleaseNotes({
   }
   if (!wroteAny && breaking.isEmpty) {
     buffer
-      ..writeln(
-        'Tidak ada perubahan yang dikenali sebagai Conventional '
-        'Commit yang memicu rilis versi.',
-      )
+      ..writeln('Pembaruan internal dan dokumentasi.')
       ..writeln();
   }
   return buffer.toString();
@@ -251,6 +246,7 @@ void writePubspecVersion(String version) {
 
 Future<void> main(List<String> args) async {
   var apply = false;
+  var notesOnly = false;
   var tag = false;
   var commit = false;
   var push = false;
@@ -264,6 +260,8 @@ Future<void> main(List<String> args) async {
     switch (arg) {
       case '--apply':
         apply = true;
+      case '--notes-only':
+        notesOnly = true;
       case '--tag':
         tag = true;
       case '--commit':
@@ -294,6 +292,7 @@ Pemakaian: dart run tool/release.dart [opsi]
 
 Opsi:
   --from-tag <ref>       Hitung commit setelah ref (default: tag semver/latest)
+  --notes-only           Cetak hanya catatan rilis (untuk workflow GitHub)
   --bump <jenis>         Paksa none|patch|minor|major
   --build-number <n>     Ganti build number di pubspec.yaml
   --apply                Tulis versi baru ke pubspec.yaml dan catatan rilis
@@ -321,8 +320,14 @@ Tanpa --apply, skrip hanya menampilkan rencana (dry-run).
 
   final base = detectBaseRef(explicit: baseRef);
   final commits = readCommits(baseRef: base);
-  final bump = forcedBump ?? calculateBump(commits);
   final current = readPubspecVersion();
+  if (notesOnly) {
+    stdout.write(
+      renderReleaseNotes(version: current.split('+').first, commits: commits),
+    );
+    return;
+  }
+  final bump = forcedBump ?? calculateBump(commits);
   if (bump == VersionBump.none && forcedBump == null) {
     stdout.writeln(
       'Tidak ada commit feat/fix/perf/BREAKING setelah '

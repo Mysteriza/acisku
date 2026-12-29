@@ -93,7 +93,7 @@ dart run tool/release.dart --from-tag latest
 dart run tool/release.dart --from-tag latest --apply --commit --tag --push
 ```
 
-Opsi lain: `--bump none|patch|minor|major`, `--build-number 2063`, `--notes <path>`, dan `--help`. Repo tidak memakai `CHANGELOG.md`; catatan rilis GitHub dibuat dari riwayat commit.
+Opsi lain: `--bump none|patch|minor|major`, `--build-number 2063`, `--notes <path>`, `--notes-only`, dan `--help`. Repo tidak memakai `CHANGELOG.md`; workflow GitHub membuat catatan rilis berbahasa Indonesia dari Conventional Commits (fitur, perbaikan, performa) dan menyembunyikan commit internal seperti CI atau chore.
 
 ## Build APK
 

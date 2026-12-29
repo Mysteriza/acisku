@@ -93,19 +93,20 @@ jobs:
 
       - name: Build release notes
         run: |
+          VERSION="$(sed -n 's/^version: //p' pubspec.yaml)"
+          VERSION_NAME="${VERSION%%+*}"
           {
-            echo "APK arm64 dari commit \`${GITHUB_SHA}\`."
+            echo "### Pembaruan Acisku v${VERSION_NAME}"
+            echo
             echo "Dibangun: $(date -u '+%Y-%m-%d %H:%M UTC')"
             echo
-            echo "### Perubahan terbaru"
-            if git rev-parse -q --verify "refs/tags/latest^{commit}" >/dev/null && [ -n "$(git log --format=%h latest..HEAD)" ]; then
-              git log --reverse --pretty='- %s (%h)' latest..HEAD
+            if git rev-parse -q --verify "refs/tags/latest^{commit}" >/dev/null; then
+              dart tool/release.dart --from-tag latest --notes-only
             else
-              git log -n 10 --reverse --pretty='- %s (%h)' HEAD
+              dart tool/release.dart --notes-only
             fi
             echo
-            echo
-            echo "Ditandatangani kunci debug; gunakan untuk pemasangan baru."
+            echo "APK arm64 siap dipasang. Unduh berkas \`acisku.apk\` di bawah ini."
           } > release-notes.md
           cat release-notes.md
 
