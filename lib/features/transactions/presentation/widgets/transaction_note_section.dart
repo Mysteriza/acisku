@@ -467,10 +467,15 @@ class _DialogEditNoteState extends State<_DialogEditNote> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
+          style: TextButton.styleFrom(
+            minimumSize: const Size(64, Spacing.targetTouch),
+            padding: const EdgeInsets.symmetric(horizontal: Spacing.md),
+          ),
           child: const Text('Batal'),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_text.text.trim()),
+          style: dialogButtonStyle(context),
           child: const Text('Simpan'),
         ),
       ],

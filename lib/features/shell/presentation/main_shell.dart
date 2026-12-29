@@ -271,6 +271,7 @@ class _ShellPrimaryState extends ConsumerState<MainShell>
       title: 'Keluar dari Acisku?',
       labelYa: 'Keluar',
       destructive: false,
+      icon: Icons.logout_rounded,
     );
     if (!outflow) return;
 

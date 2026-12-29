@@ -146,14 +146,27 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
         maxAmount: previous.maxAmount,
       );
       ref.read(_limitProvider.notifier).state = _sizePage;
+      _scrollToTop();
     });
+  }
+
+  void _scrollToTop() {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   void _loadAgainWhenInEnd() {
     if (!_scroll.hasClients) return;
     final position = _scroll.position;
+    if (position.maxScrollExtent <= 0) return;
     if (position.pixels < position.maxScrollExtent - 200) return;
-    ref.read(_limitProvider.notifier).state += _sizePage;
+    final results = ref.read(_resultsProvider);
+    if (results.isLoading) return;
+    final rows = results.value;
+    if (rows == null) return;
+    final limit = ref.read(_limitProvider);
+    // All rows that match the filter have already been loaded.
+    if (rows.length < limit) return;
+    ref.read(_limitProvider.notifier).state = limit + _sizePage;
   }
 
   Future<void> _openFilter() async {
@@ -352,6 +365,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     if (results == null) return;
     ref.read(_filterProvider.notifier).state = results;
     ref.read(_limitProvider.notifier).state = _sizePage;
+    _scrollToTop();
   }
 
   @override
@@ -632,6 +646,10 @@ class _ResultsSearch extends ConsumerWidget {
     final themeData = Theme.of(context);
 
     return results.when(
+      // Loading more rows keeps the current list mounted so the scroll
+      // position survives pagination instead of jumping back to the top.
+      skipLoadingOnReload: true,
+      skipLoadingOnRefresh: true,
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (_, _) => const Center(child: Text('Riwayat tidak dapat dimuat.')),
       data: (row) {

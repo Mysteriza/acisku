@@ -53,7 +53,7 @@ Dokumentasi yang boleh ada di repo hanya `README.md` dan `AGENTS.md`. Screenshot
 ### 3b. Dialog destruktif
 
 1. Semua konfirmasi hapus memakai `confirmSimple` / `confirmDelete` dari `lib/core/widgets/delete_confirmation.dart`.
-2. Tombol konfirmasi destruktif **wajib** memakai `destructiveButtonStyle`: tombol terisi warna `colorScheme.error` dengan teks `onError`, ikon peringatan/hapus, dan label spesifik (mis. "Hapus", "Hapus permanen", "Pulihkan"). Tombol Batal tetap netral (`TextButton`).
+2. Tombol konfirmasi destruktif **wajib** memakai `destructiveButtonStyle`/`dialogButtonStyle(destructive: true)`: tombol terisi warna `colorScheme.error` dengan teks `onError`, ikon peringatan/hapus, dan label spesifik (mis. "Hapus", "Hapus permanen", "Pulihkan"). Tombol Batal tetap netral (`TextButton`). Tombol aksi di dalam `AlertDialog` wajib memakai `dialogButtonStyle` agar lebarnya terbatas dan dua tombol tampil berdampingan, bukan bertumpuk penuh karena `minimumSize` global.
 3. Merah hanya untuk konfirmasi destruktif. Aksi biasa memakai warna aksen utama. Pertanyaan non-destruktif (mis. keluar aplikasi) memakai `destructive: false`.
 4. Aksi sangat berbahaya memakai `confirmDelete` dua lapis; tombol "Hapus permanen" baru aktif setelah kata kunci diketik persis.
 5. Jangan memakai warna sebagai satu-satunya penanda: label harus tetap spesifik dan ikon membantu pengguna buta warna.
@@ -79,7 +79,7 @@ Dokumentasi yang boleh ada di repo hanya `README.md` dan `AGENTS.md`. Screenshot
 
 1. Kelola Target: 10 target per halaman.
 2. Riwayat setoran target: 30 baris per tahap dengan tombol "Muat 30 catatan lagi".
-3. Pencarian riwayat transaksi: 50 baris per tahap, muat lagi saat mendekati ujung.
+3. Pencarian riwayat transaksi: 50 baris per tahap, muat lagi saat mendekati ujung tanpa melepas `ListView` atau mengembalikan posisi scroll ke atas; pencarian/filter baru mereset scroll ke atas.
 4. Halaman Kategori: 20 baris per tahap dengan tombol muat lagi.
 5. Beranda: maksimal 5 transaksi hari itu (+ tombol "Lihat semua N transaksi") dan maksimal 5 kartu target (+ "Lihat semua target").
 6. Grid kategori di Tambah Transaksi: maksimal 8 kategori + tile "Semua (N)" yang membuka sheet pencarian dengan `ListView.builder`.
@@ -88,7 +88,7 @@ Dokumentasi yang boleh ada di repo hanya `README.md` dan `AGENTS.md`. Screenshot
 
 ### 3h. Pencarian global & onboarding
 
-1. Tombol cari di Beranda membuka `SearchPage`; pencarian mencakup transaksi, catatan, target tabungan, dompet, dan kategori, dengan debounce 200 ms dan hasil per grup.
+1. Tombol cari di Beranda berada di sisi kanan header sebagai target sentuh 48 dp berbentuk kartu kecil sejajar judul; tombol membuka `SearchPage`. Pencarian mencakup transaksi, catatan, target tabungan, dompet, dan kategori, dengan debounce 200 ms dan hasil per grup.
 2. Pencarian transaksi di `TransactionRepository.search` wajib mencakup nama target tabungan selain catatan, kategori, dan dompet.
 3. Instalasi baru yang melewati pemulihan cadangan masuk ke `StarterPage`: membuat dompet pertama dan transaksi contoh opsional yang bisa diubah/dimatikan. Jangan membuat data contoh diam-diam; pengguna bisa melewati langkah ini.
 4. Onboarding hanya ditandai selesai setelah starter selesai/dilewati; jalur restore tidak menampilkan starter.
@@ -166,7 +166,7 @@ Dokumentasi yang boleh ada di repo hanya `README.md` dan `AGENTS.md`. Screenshot
    - Jangan menulis `TextEditingController` lalu membuangnya di pemanggil dialog; controller milik dialog.
 7. Fitur yang sudah dihapus tidak boleh dihidupkan kembali tanpa permintaan baru: input suara/mikrofon, SQLCipher, layar konfigurasi widget, tombol transfer lama di kartu saldo.
 8. Uji alur uang lengkap di emulator memakai `flutter test integration_test/money_flow_test.dart -d emulator-5554` sebelum rilis.
-9. Rilis versi memakai `dart run tool/release.dart` (Conventional Commits, dry-run default). Jangan menambah `CHANGELOG.md`; catatan rilis ditulis ke `build/release-notes.md` (gitignored). Skrip tidak boleh dijalankan dengan `--push` tanpa izin pemilik.
+9. Rilis versi memakai `dart run tool/release.dart` (Conventional Commits, dry-run default). Jangan menambah `CHANGELOG.md`; catatan rilis ditulis ke `build/release-notes.md` (gitignored). Workflow GitHub memakai `--notes-only` untuk catatan rilis pengguna. Skrip tidak boleh dijalankan dengan `--push` tanpa izin pemilik.
 
 ---
 

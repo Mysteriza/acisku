@@ -116,15 +116,52 @@ class _HomePageState extends ConsumerState<HomePage> {
     ];
   }
 
-  /// Home Header: title, date, time and offline status.
+  /// Home Header: brand and live date/time on the left, search on the right.
+  ///
+  /// The search button sits on its own trailing edge instead of squeezing
+  /// between the title and the date, so both sides keep the same outer padding
+  /// and the 48 dp touch target stays centered with the two-line left block.
   Widget _head(ThemeData themeData) {
+    final now = DateTime.now();
     return Padding(
       padding: const EdgeInsets.fromLTRB(Spacing.lg, Spacing.sm, Spacing.lg, 0),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text('Acisku', style: themeData.textTheme.headlineSmall),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Acisku',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: themeData.textTheme.headlineSmall,
+                ),
+                const SizedBox(height: Spacing.xs),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: Spacing.sm,
+                  runSpacing: Spacing.xs,
+                  children: [
+                    Text(
+                      '${formatDateShort(now)} ${now.year}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: themeData.textTheme.bodySmall?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    // The seconds are also displayed so that the clock looks alive.
+                    const _HourRunning(),
+                    const _BadgeOffline(),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: Spacing.md),
           IconButton(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -134,29 +171,14 @@ class _HomePageState extends ConsumerState<HomePage> {
             ),
             tooltip: 'Cari',
             icon: const Icon(Icons.search, size: 22),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          ),
-          const SizedBox(width: Spacing.xs),
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Flexible(
-                  child: Text(
-                    '${formatDateShort(DateTime.now())} '
-                    '${DateTime.now().year}',
-                    textAlign: TextAlign.end,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: themeData.textTheme.bodySmall,
-                  ),
-                ),
-                const SizedBox(width: Spacing.sm),
-                // The seconds are also displayed so that the clock looks alive.
-                const _HourRunning(),
-                const _BadgeOffline(),
-              ],
+            style: IconButton.styleFrom(
+              backgroundColor: themeData.colorScheme.surfaceContainerLow,
+              foregroundColor: themeData.colorScheme.onSurface,
+              side: BorderSide(color: themeData.colorScheme.outline),
+              minimumSize: const Size(Spacing.targetTouch, Spacing.targetTouch),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Radii.control),
+              ),
             ),
           ),
         ],
