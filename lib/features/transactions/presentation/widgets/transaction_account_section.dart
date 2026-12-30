@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/db/app_database.dart';
 import '../../../../core/format/format.dart';
 import '../../../../core/format/icons.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/metrics.dart';
+import '../../../../core/widgets/components.dart';
 
 /// Invitation to make a wallet when the wallet doesn't exist yet.
 ///
@@ -191,12 +193,14 @@ class TransactionSourceSelectorState extends State<TransactionSourceSelector> {
 
   @override
   Widget build(BuildContext context) {
-    final themeData = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Sumber dana', style: themeData.textTheme.labelMedium),
-        const SizedBox(height: Spacing.sm),
+        const SectionHeading(
+          title: 'Sumber dana',
+          subtitle: 'Pilih dompet atau tabungan yang dipakai',
+          icon: Icons.account_balance_wallet_outlined,
+        ),
         widget.wallet.when(
           loading: () => const LinearProgressIndicator(),
           error: (_, _) => const Text('Sumber dana tidak dapat dimuat.'),
@@ -323,7 +327,12 @@ class CollapsibleAccountGroup extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: Spacing.xs),
               child: Row(
                 children: [
-                  Text(title, style: themeData.textTheme.labelMedium),
+                  Text(
+                    title,
+                    style: themeData.textTheme.titleSmall?.copyWith(
+                      color: themeData.colorScheme.onSurface,
+                    ),
+                  ),
                   const SizedBox(width: Spacing.sm),
                   Expanded(
                     child: Text(
@@ -448,7 +457,9 @@ class AccountOptionRow extends StatelessWidget {
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: themeData.textTheme.bodyMedium,
+                    style: themeData.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
                 if (description != null) ...[
@@ -456,7 +467,7 @@ class AccountOptionRow extends StatelessWidget {
                   Text(
                     description!,
                     maxLines: 1,
-                    style: themeData.textTheme.labelMedium,
+                    style: themeData.textTheme.labelMedium?.tabular,
                   ),
                 ],
                 const SizedBox(width: Spacing.sm),

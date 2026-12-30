@@ -16,7 +16,7 @@ class _BioUji extends BiometricService {
   Future<bool> available() async => true;
 
   @override
-  Future<bool> request() async {
+  Future<bool> request({String reason = 'Buka Acisku'}) async {
     call += 1;
     return false;
   }

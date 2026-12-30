@@ -34,10 +34,6 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
   bool _stageConfirm = false;
   bool _busy = false;
 
-  /// Fingerprint is turned on once when the PIN is created; sole control in
-  /// lock screen is the icon in the left slot of number 0. Users who don't want to
-  /// using it can be turned off via Settings.
-  static const bool _biometric = true;
   String? _error;
 
   String get _active => _stageConfirm ? _second : _first;
@@ -76,9 +72,6 @@ class _PinSetupPageState extends ConsumerState<PinSetupPage> {
     setState(() => _busy = true);
     await ref.read(pinHasherProvider).setPin(_first);
     await ref.read(pinHasherProvider).resetFailed();
-    await ref
-        .read(settingsRepositoryProvider.future)
-        .then((repo) => repo.setBiometricActive(_biometric));
     // The backup key is prepared now from the newly created PIN hash, in order
     // the first backup doesn't ask for the PIN again.
     final material = await ref.read(pinHasherProvider).backupMaterial();

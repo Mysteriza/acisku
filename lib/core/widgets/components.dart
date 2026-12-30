@@ -7,6 +7,81 @@ import '../format/format.dart';
 import '../format/icons.dart';
 import '../theme/metrics.dart';
 
+/// Structured heading for a form or settings section.
+///
+/// Gives every group a clear primary title, optional helper subtitle and an
+/// icon so users can tell section headers (for example "Dari" and "Ke") apart
+/// from the smaller option-group labels inside them.
+class SectionHeading extends StatelessWidget {
+  const SectionHeading({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.icon,
+    this.trailing,
+    this.padding = const EdgeInsets.only(bottom: Spacing.sm),
+  });
+
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final Widget? trailing;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final themeData = Theme.of(context);
+    final scheme = themeData.colorScheme;
+
+    return Padding(
+      padding: padding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (icon != null) ...[
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(Radii.control),
+                border: Border.all(color: scheme.outline),
+              ),
+              child: Icon(icon, size: 19, color: scheme.primary),
+            ),
+            const SizedBox(width: Spacing.md),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: themeData.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle!,
+                    style: themeData.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
 /// Section header: title on left, text action on right.
 class HeadSection extends StatelessWidget {
   const HeadSection({

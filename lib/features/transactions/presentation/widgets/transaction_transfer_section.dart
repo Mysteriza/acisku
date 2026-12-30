@@ -5,6 +5,7 @@ import '../../../../core/db/app_database.dart';
 import '../../../../core/format/format.dart';
 import '../../../../core/format/icons.dart';
 import '../../../../core/theme/metrics.dart';
+import '../../../../core/widgets/components.dart';
 import '../../data/asset_transfer.dart';
 import 'transaction_account_section.dart';
 
@@ -35,7 +36,6 @@ class TransactionTransferForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final themeData = Theme.of(context);
     final walletList = wallet.value ?? const <Wallet>[];
     final totalAccounts = walletList.length + savings.length;
 
@@ -53,8 +53,11 @@ class TransactionTransferForm extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Dari', style: themeData.textTheme.labelMedium),
-        const SizedBox(height: Spacing.sm),
+        const SectionHeading(
+          title: 'Dari',
+          subtitle: 'Sumber dana yang akan dikurangi',
+          icon: Icons.call_made_rounded,
+        ),
         _AccountPicker(
           wallet: wallet,
           balanceWallet: balanceWallet,
@@ -66,8 +69,11 @@ class TransactionTransferForm extends StatelessWidget {
           onCreateWallet: onCreateWallet,
         ),
         const SizedBox(height: Spacing.xl),
-        Text('Ke', style: themeData.textTheme.labelMedium),
-        const SizedBox(height: Spacing.sm),
+        const SectionHeading(
+          title: 'Ke',
+          subtitle: 'Akun tujuan yang akan menerima dana',
+          icon: Icons.call_received_rounded,
+        ),
         _AccountPicker(
           wallet: wallet,
           balanceWallet: balanceWallet,

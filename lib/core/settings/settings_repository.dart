@@ -52,7 +52,6 @@ abstract final class MetaKey {
   /// restoring this list on another device only results in that source
   /// can't be used.
   static const sourceAi = 'ai_sources_v1';
-  static const balanceHidden = 'balance_hidden';
 
   /// Are the savings target funds added to the Total Balance?
   static const includeTargetsInTotal = 'include_targets_in_total';
@@ -87,7 +86,6 @@ class SettingsRepository {
     MetaKey.theme,
     MetaKey.autoLockSecond,
     MetaKey.biometricActive,
-    MetaKey.balanceHidden,
     MetaKey.reminderList,
     MetaKey.summaryNightActive,
     MetaKey.summaryNightHour,
@@ -345,10 +343,6 @@ class SettingsRepository {
   Future<void> setSourceAi(String json) => _write(MetaKey.sourceAi, json);
 
   // Persistent session preferences are saved as they are useful between openings
-  Future<bool> balanceHidden() =>
-      _readBool(MetaKey.balanceHidden, defaultValue: false);
-  Future<void> setBalanceHidden(bool value) =>
-      _writeBool(MetaKey.balanceHidden, value);
 
   // Total calculation: savings target is calculated like a wallet by default.
   Future<bool> includeTargetsInTotal() =>

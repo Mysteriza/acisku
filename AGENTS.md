@@ -44,7 +44,7 @@ Dokumentasi yang boleh ada di repo hanya `README.md` dan `AGENTS.md`. Screenshot
 1. Copy UI **Bahasa Indonesia** yang jelas untuk orang awam. Kode, identifier, komentar kode, dan key database memakai **bahasa Inggris**.
 2. Pakai token `Spacing`, `Radii`, `Motion`, dan warna `AciskuPalette`/`ColorScheme`. Jangan hardcode warna baru.
 3. **Tidak boleh ada field yang menempel.** Jarak vertikal minimal `Spacing.md` (12 dp) antar field, picker, dropdown, atau kartu input. Helper/counter tidak boleh membuat field berikutnya menempel. Periksa juga form dompet, kategori, target, backup, dan bottom sheet.
-4. Tidak ada teks penting terpotong tanpa sengaja; nominal uang memakai angka tabular dan `FittedBox` bila perlu. Semua target sentuh minimal 48 dp.
+4. Tidak ada teks penting terpotong tanpa sengaja; nominal uang memakai angka tabular dan `FittedBox` bila perlu. Semua target sentuh minimal 48 dp. Hierarki teks memakai token `textTheme`: `headlineSmall` untuk judul layar, `titleMedium` (16 w700) untuk judul bagian, `titleSmall` (14 w600) untuk judul grup opsi, `bodyLarge`/`bodyMedium` untuk isi dan baris daftar, `bodySmall`/`labelMedium` untuk keterangan. Section utama formulir/pengaturan wajib memakai `SectionHeading` (ikon + judul + deskripsi) agar tidak sama gayanya dengan judul grup di dalamnya (mis. "Dari"/"Ke" vs "Dompet"/"Target tabungan"). Tombol aksi di `AlertDialog` memakai `dialogButtonStyle`; daftar pengaturan dikelompokkan per bagian dalam kartu dengan jarak antar bagian `Spacing.xl`.
 5. Semua modal bottom sheet memakai `useSafeArea: true`, `showDragHandle: true`, dan dibungkus `SafeArea(top: false)`.
 6. Light mode dan dark mode sama-sama wajib nyaman dibaca. Kontras teks/ikon minimal WCAG AA; banner error memakai `onErrorContainer`; jangan memakai warna neon.
 7. Keadaan kosong harus menjelaskan penyebab dan memberi jalan keluar (tombol aksi yang benar-benar ada di layar itu).
@@ -118,7 +118,7 @@ Dokumentasi yang boleh ada di repo hanya `README.md` dan `AGENTS.md`. Screenshot
 ## 4. Aturan Data & Perhitungan Uang
 
 1. **Uang selalu integer rupiah** (tanpa float). Total Saldo = jumlah saldo dompet aktif + dana terkumpul target aktif bila opsi Hitung tabungan di Total Saldo menyala.
-2. **Rumus saldo dompet**: `initial_balance + pemasukan − pengeluaran + transfer masuk − transfer keluar − setoran target aktif (wallet_id terisi)`. Semua query agregat menghormati `deleted_at IS NULL` dan dompet aktif/archived.
+2. **Rumus saldo dompet**: `initial_balance + pemasukan − pengeluaran + transfer masuk − transfer keluar − setoran target aktif (wallet_id terisi)`. Semua query agregat menghormati `deleted_at IS NULL` dan dompet aktif/archived. Nominal kartu saldo di Beranda default disembunyikan (termasuk badge Masuk/Keluar); status sembunyi hanya berlaku untuk kartu saldo, sedangkan nominal transaksi di Beranda/Riwayat tetap tampil normal.
 3. **Rumus dana target**: `SUM(saving_contributions.amount WHERE deleted_at IS NULL) − SUM(expense transaksi dari target WHERE deleted_at IS NULL)`. Dana target **tidak boleh minus**.
 4. Semua operasi uang wajib satu transaksi database dan memvalidasi di dalam transaksi:
    - nominal wajib > 0;
@@ -142,6 +142,7 @@ Dokumentasi yang boleh ada di repo hanya `README.md` dan `AGENTS.md`. Screenshot
 2. PIN tidak diminta saat mencadangkan: kunci diturunkan dari hash PIN tersimpan via HKDF-SHA256; PIN hanya diminta saat restore di perangkat tanpa hash yang cocok.
 3. Cadangan (cloud dan lokal) wajib terenkripsi amplop AES-256-GCM; tolak amplop tanpa format/versi yang benar. KDF parameter dari sumber luar divalidasi batasnya.
 4. Token cadangan dan API key AI disimpan di Android Keystore (namespace terpisah), tidak pernah masuk log/cadangan, dan hanya ditampilkan lewat `SecretField` dengan PIN.
+4a. Sakelar "Buka dengan sidik jari" memakai `BiometricSwitchTile`: wajib nonaktif dan bernilai mati saat PIN belum diatur; saat PIN aktif, menyalakannya wajib memeriksa ketersediaan biometrik dan meminta dialog autentikasi sidik jari lebih dulu. Hanya hasil verifikasi sukses yang menyimpan preferensi; batal/gagal tidak mengubah apa pun. Mematikan PIN wajib mengosongkan preferensi biometrik dan menonaktifkan sakelar.
 5. `android:allowBackup="false"`, `fullBackupContent="false"`, `dataExtractionRules`, `usesCleartextTraffic="false"`, dan `networkSecurityConfig` wajib dipertahankan. Jangan memakai `FLAG_SECURE` di layar mana pun.
 6. Deep link widget diverifikasi nonce instalasi (`WidgetAction`). Activity yang diekspor tidak boleh menjalankan aksi sensitif tanpa validasi.
 7. Operasi file lokal memakai SAF dengan izin persisten; batasi ukuran baca 16 MB; jangan pernah mencatat isi cadangan atau path sensitif ke log.

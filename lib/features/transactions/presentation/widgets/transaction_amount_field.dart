@@ -28,9 +28,8 @@ class TransactionAmountField extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            'JUMLAH',
-            style: themeData.textTheme.labelSmall?.copyWith(
-              letterSpacing: 1.1,
+            'Nominal',
+            style: themeData.textTheme.labelMedium?.copyWith(
               color: themeData.colorScheme.onSurfaceVariant,
             ),
           ),

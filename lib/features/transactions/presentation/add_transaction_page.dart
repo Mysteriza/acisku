@@ -12,6 +12,7 @@ import '../../../core/format/format.dart';
 import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/components.dart';
 import '../../../core/widgets/delete_confirmation.dart';
 import '../../../services/widget_bridge/widget_sync.dart';
 import '../../categories/presentation/category_page.dart';
@@ -652,8 +653,13 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage>
                 ),
               ),
             const SizedBox(height: Spacing.xl),
-            Text('Kategori', style: themeData.textTheme.labelMedium),
-            const SizedBox(height: Spacing.sm),
+            SectionHeading(
+              title: 'Kategori',
+              subtitle: _mode == ModeRecord.income
+                  ? 'Pilih sumber pemasukan'
+                  : 'Pilih jenis pengeluaran',
+              icon: Icons.category_outlined,
+            ),
             TransactionCategoryGrid(
               category: category,
               type: _type,

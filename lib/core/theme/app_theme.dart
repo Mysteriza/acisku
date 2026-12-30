@@ -98,6 +98,7 @@ ThemeData _base({
   final cornerControl = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(Radii.control),
   );
+  final textTheme = buildTextTheme(tinta: tinta, tintaDim: tintaDim);
 
   return ThemeData(
     useMaterial3: true,
@@ -106,7 +107,17 @@ ThemeData _base({
     splashColor: tinta.withValues(alpha: 0.10),
     highlightColor: Colors.transparent,
     hoverColor: tinta.withValues(alpha: 0.04),
-    textTheme: buildTextTheme(tinta: tinta, tintaDim: tintaDim),
+    textTheme: textTheme,
+    listTileTheme: ListTileThemeData(
+      titleTextStyle: textTheme.bodyLarge?.copyWith(
+        fontWeight: FontWeight.w600,
+        color: tinta,
+      ),
+      subtitleTextStyle: textTheme.bodySmall?.copyWith(color: tintaDim),
+      leadingAndTrailingTextStyle: textTheme.bodySmall?.copyWith(
+        color: tintaDim,
+      ),
+    ),
     // Depth is built from surface lines and colors, not shadows.
     cardTheme: CardThemeData(
       elevation: 0,
@@ -126,10 +137,7 @@ ThemeData _base({
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: buildTextTheme(
-        tinta: tinta,
-        tintaDim: tintaDim,
-      ).headlineSmall,
+      titleTextStyle: textTheme.headlineSmall,
     ),
     dividerTheme: DividerThemeData(color: line, thickness: 1, space: 1),
     filledButtonTheme: FilledButtonThemeData(
@@ -137,7 +145,7 @@ ThemeData _base({
         backgroundColor: accent,
         foregroundColor: onAccent,
         minimumSize: const Size.fromHeight(Spacing.targetTouch),
-        textStyle: buildTextTheme(tinta: tinta, tintaDim: tintaDim).labelLarge,
+        textStyle: textTheme.labelLarge,
         shape: cornerControl,
       ),
     ),
@@ -320,15 +328,30 @@ TextTheme buildTextTheme({required Color tinta, required Color tintaDim}) {
     ).tabular,
     // Screen title.
     headlineSmall: basic(size: 24, berat: FontWeight.w700, spaceLetters: -0.4),
-    // Sexy title.
-    titleMedium: basic(size: 15, berat: FontWeight.w600),
+    // Primary section title and dialog title.
+    titleMedium: basic(size: 16, berat: FontWeight.w700, heightRow: 1.25),
+    // Secondary group title (for example Dompet / Target tabungan groups).
+    titleSmall: basic(size: 14, berat: FontWeight.w600, heightRow: 1.25),
     // Contents.
     bodyMedium: basic(size: 15, berat: FontWeight.w400, heightRow: 1.45),
-    // Amount on the list (largest expense, transaction line).
-    bodyLarge: basic(size: 16, berat: FontWeight.w400, heightRow: 1.4),
-    bodySmall: basic(size: 12, berat: FontWeight.w400, color: tintaDim),
+    // Emphasized list title and empty-state title.
+    bodyLarge: basic(size: 16, berat: FontWeight.w500, heightRow: 1.4),
+    // Supporting descriptions.
+    bodySmall: basic(
+      size: 12,
+      berat: FontWeight.w400,
+      heightRow: 1.35,
+      color: tintaDim,
+    ),
     // Labels and descriptions.
     labelMedium: basic(size: 13, berat: FontWeight.w500, color: tintaDim),
+    // Small captions and badges.
+    labelSmall: basic(
+      size: 12,
+      berat: FontWeight.w600,
+      heightRow: 1.2,
+      color: tintaDim,
+    ),
     // Button.
     labelLarge: basic(size: 15, berat: FontWeight.w600),
   );

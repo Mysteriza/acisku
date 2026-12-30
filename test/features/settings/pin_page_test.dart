@@ -129,7 +129,10 @@ void main() {
     expect(hasher.pin, '123456');
   });
 
-  testWidgets('PIN benar lalu konfirmasi mematikan PIN', (tester) async {
+  testWidgets('PIN benar lalu konfirmasi mematikan PIN dan sidik jari', (
+    tester,
+  ) async {
+    await SettingsRepository(db).setBiometricActive(true);
     await openPage(tester);
 
     await tester.tap(find.text('Matikan PIN'));
@@ -142,6 +145,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(hasher.pin, isNull);
+    expect(await SettingsRepository(db).biometricActive(), isFalse);
   });
 
   testWidgets('ganti PIN menyimpan PIN baru setelah PIN lama benar', (

@@ -8,10 +8,11 @@ import '../../../core/db/app_database.dart';
 import '../../../core/debug/app_log.dart';
 import '../../../core/format/format.dart';
 import '../../../core/providers.dart';
-import '../../../core/security/app_lock_controller.dart';
 import '../../../core/security/backup_key.dart';
 import '../../../core/settings/runtime_preferences.dart';
 import '../../../core/theme/metrics.dart';
+import '../../../core/widgets/biometric_switch.dart';
+import '../../../core/widgets/components.dart';
 import '../../../core/widgets/delete_confirmation.dart';
 import '../../../services/notifications/notification_service.dart';
 import '../../../services/permissions/permission_service.dart';
@@ -165,7 +166,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       ref.read(themeProvider.notifier).state = themeModeFrom(value);
     }
 
-    final bio = await repo.biometricActive();
+    var bio = await repo.biometricActive();
     final saved = await repo.autoLockSecond();
     final lock = _keyNearest(saved);
     // Old settings are tidied up once here, so that the values are always saved
@@ -178,6 +179,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     final failedBackup = await repo.backupFailed();
     final blockedBackup = await repo.backupBlocked();
     final pinActive = await ref.read(pinHasherProvider).isConfigured();
+    // Biometric unlock without an active PIN is invalid. Clear stale values
+    // so the switch always reflects the real PIN prerequisite.
+    if (!pinActive && bio) {
+      await repo.setBiometricActive(false);
+      bio = false;
+    }
     final includeTargets = await repo.includeTargetsInTotal();
     ref.read(includeTargetsInTotalProvider.notifier).state = includeTargets;
 
@@ -233,21 +240,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   }
 
   Future<void> _setBiometric(bool value) async {
-    if (value && !await ref.read(biometricServiceProvider).available()) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Perangkat ini belum punya biometrik terdaftar.'),
-        ),
-      );
-      return;
-    }
+    if (value && !_pinActive) return;
     AppLog.instance.info(
       AppLogArea.settings,
       'biometric_changed',
       fields: {'active': value},
     );
-    setState(() => _biometric = value);
+    if (mounted) setState(() => _biometric = value);
     final repo = await ref.read(settingsRepositoryProvider.future);
     await repo.setBiometricActive(value);
   }
@@ -344,6 +343,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   @override
   Widget build(BuildContext context) {
     final themeData = Theme.of(context);
+    final scheme = themeData.colorScheme;
     final mode = ref.watch(themeProvider);
 
     return Scaffold(
@@ -356,232 +356,324 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           Spacing.xxl + 64,
         ),
         children: [
-          _Title('Tampilan', themeData),
-          SegmentedButton<ThemeMode>(
-            segments: const [
-              ButtonSegment(value: ThemeMode.system, label: Text('Sistem')),
-              ButtonSegment(value: ThemeMode.light, label: Text('Terang')),
-              ButtonSegment(value: ThemeMode.dark, label: Text('Gelap')),
+          _SettingsGroup(
+            title: 'Tampilan',
+            subtitle: 'Atur tema terang, gelap, atau ikuti sistem',
+            icon: Icons.palette_outlined,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(Spacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Tema aplikasi',
+                      style: themeData.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: Spacing.sm),
+                    SegmentedButton<ThemeMode>(
+                      segments: const [
+                        ButtonSegment(
+                          value: ThemeMode.system,
+                          label: Text('Sistem'),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.light,
+                          label: Text('Terang'),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.dark,
+                          label: Text('Gelap'),
+                        ),
+                      ],
+                      selected: {mode},
+                      onSelectionChanged: (option) => _setTheme(option.first),
+                    ),
+                  ],
+                ),
+              ),
             ],
-            selected: {mode},
-            onSelectionChanged: (option) => _setTheme(option.first),
-          ),
-          const SizedBox(height: Spacing.lg),
-
-          _Title('Privasi', themeData),
-          _Link(
-            icon: Icons.pin_outlined,
-            title: 'PIN aplikasi',
-            description: _pinActive
-                ? 'Aktif · bisa diganti atau dimatikan'
-                : 'Tidak aktif · Acisku terbuka tanpa kunci',
-            onTap: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  settings: const RouteSettings(name: 'PIN aplikasi'),
-                  builder: (_) => const PinPage(),
-                ),
-              );
-              if (mounted) await _loadPreferences();
-            },
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            // The text color is written explicitly: the disabled switch makes
-            // ListTile dims the text until it's hard to read, though
-            // the description actually explains how to activate it.
-            title: Text(
-              'Buka dengan sidik jari',
-              style: themeData.textTheme.bodyMedium,
-            ),
-            subtitle: Text(
-              _pinActive
-                  ? 'PIN tetap dipakai sebagai cadangan.'
-                  : 'Aktifkan PIN dulu untuk memakai sidik jari.',
-              style: themeData.textTheme.bodySmall?.copyWith(
-                color: themeData.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            value: _biometric,
-            onChanged: _load && _pinActive ? _setBiometric : null,
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Kunci otomatis'),
-            subtitle: const Text('Saat aplikasi ditinggalkan.'),
-            trailing: DropdownButton<int>(
-              value: _autoLock,
-              isDense: true,
-              // DropdownButton carries its own underscore; here all
-              // the other control is without a line, so the line is discarded.
-              underline: const SizedBox.shrink(),
-              onChanged: _load ? (value) => _setAutoLock(value ?? 0) : null,
-              items: const [
-                DropdownMenuItem(value: 0, child: Text('Segera')),
-                DropdownMenuItem(value: 15, child: Text('15 detik')),
-                DropdownMenuItem(value: 30, child: Text('30 detik')),
-                DropdownMenuItem(value: 60, child: Text('1 menit')),
-                DropdownMenuItem(value: 120, child: Text('2 menit')),
-                DropdownMenuItem(value: 180, child: Text('3 menit')),
-              ],
-            ),
-          ),
-          const SizedBox(height: Spacing.lg),
-
-          _Title('Perhitungan', themeData),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Hitung tabungan di Total Saldo'),
-            subtitle: Text(
-              _includeTarget
-                  ? 'Saldo target tabungan ikut dijumlahkan, seperti dompet.'
-                  : 'Total hanya dari saldo dompet.',
-            ),
-            value: _includeTarget,
-            onChanged: _load ? _setIncludeTarget : null,
-          ),
-          const SizedBox(height: Spacing.lg),
-
-          _Title('Data', themeData),
-          _Link(
-            icon: Icons.account_balance_wallet_outlined,
-            title: 'Dompet',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                settings: const RouteSettings(name: 'Dompet'),
-                builder: (_) => const WalletPage(),
-              ),
-            ),
-          ),
-          _Link(
-            icon: Icons.category_outlined,
-            title: 'Kategori',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                settings: const RouteSettings(name: 'Kategori'),
-                builder: (_) => const CategoryPage(),
-              ),
-            ),
-          ),
-          _Link(
-            icon: Icons.savings_outlined,
-            title: 'Target tabungan',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                settings: const RouteSettings(name: 'Target tabungan'),
-                builder: (_) => const GoalFormPage(),
-              ),
-            ),
-          ),
-          _Link(
-            icon: Icons.backup_outlined,
-            title: 'Cadangan dan pemulihan',
-            // Permanent failure takes precedence: "last backup 3 days ago"
-            // sounds normal, but since then every backup has been rejected.
-            description: _backupBlocked != null
-                ? 'Otomatis nonaktif: $_backupBlocked'
-                : _backupFailed != null
-                ? 'Cadangan gagal: $_backupFailed'
-                : _backupDestination == 'local'
-                ? !_hasLocalFolder
-                      ? 'Cadangan lokal: folder belum dipilih'
-                      : _lastLocalBackup == null
-                      ? 'Belum pernah backup lokal'
-                      : 'Terakhir backup lokal: '
-                            '${formatDateComplete(_lastLocalBackup!)} · '
-                            '${formatHour(_lastLocalBackup!)}'
-                : _lastBackup == null
-                ? 'Belum pernah backup ke cloud'
-                : 'Terakhir backup: '
-                      '${formatDateComplete(_lastBackup!)} · '
-                      '${formatHour(_lastBackup!)}',
-            onTap: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  settings: const RouteSettings(name: 'Cadangan'),
-                  builder: (_) => const BackupPage(),
-                ),
-              );
-              // Reserve times may change from that page.
-              if (mounted) await _loadPreferences();
-            },
-          ),
-          _Link(
-            icon: Icons.notifications_outlined,
-            title: 'Pengingat harian',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                settings: const RouteSettings(name: 'Pengingat'),
-                builder: (_) => const ReminderPage(),
-              ),
-            ),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Baca notifikasi bank'),
-            subtitle: Text(
-              _readBank
-                  ? 'Transaksi Jago dan BRI ditawarkan untuk dicatat.'
-                  : 'Tawarkan pencatatan dari notifikasi Jago dan BRI.',
-            ),
-            value: _readBank,
-            onChanged: _load ? _setReadBank : null,
-          ),
-          const SizedBox(height: Spacing.lg),
-
-          _Title('Lanjutan', themeData),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Mode debugging'),
-            subtitle: const Text(
-              'Catat setiap kejadian dan galat ke debug.log. Matikan untuk '
-              'pemakaian sehari-hari.',
-            ),
-            value: _debug,
-            onChanged: _setDebug,
-          ),
-          _Link(
-            icon: Icons.bug_report_outlined,
-            title: 'Log debug',
-            description: _debug
-                ? 'Terbuka untuk dibaca dan disalin'
-                : 'Nyalakan Mode debugging untuk mulai mencatat',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                settings: const RouteSettings(name: 'Log debug'),
-                builder: (_) => const DebugLogPage(),
-              ),
-            ),
-          ),
-          const SizedBox(height: Spacing.lg),
-
-          _Title('Asisten AI', themeData),
-          _Link(
-            icon: Icons.auto_awesome_outlined,
-            title: 'Sumber AI',
-            description: 'Google AI, Groq, OpenRouter, DeepSeek',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                settings: const RouteSettings(name: 'Sumber AI'),
-                builder: (_) => const AiSettingsPage(),
-              ),
-            ),
           ),
           const SizedBox(height: Spacing.xl),
 
-          TextButton(
-            onPressed: _resetData,
-            child: Text(
-              'Reset seluruh catatan',
-              style: TextStyle(color: themeData.colorScheme.error),
-            ),
+          _SettingsGroup(
+            title: 'Keamanan',
+            subtitle: 'Kunci aplikasi dan pembukaan dengan sidik jari',
+            icon: Icons.shield_outlined,
+            children: [
+              _Link(
+                icon: Icons.pin_outlined,
+                title: 'PIN aplikasi',
+                description: _pinActive
+                    ? 'Aktif · bisa diganti atau dimatikan'
+                    : 'Tidak aktif · Acisku terbuka tanpa kunci',
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      settings: const RouteSettings(name: 'PIN aplikasi'),
+                      builder: (_) => const PinPage(),
+                    ),
+                  );
+                  if (mounted) await _loadPreferences();
+                },
+              ),
+              BiometricSwitchTile(
+                pinActive: _pinActive,
+                value: _pinActive && _biometric,
+                enabled: _load,
+                onChanged: _setBiometric,
+              ),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: Spacing.md,
+                ),
+                leading: Icon(
+                  Icons.timer_outlined,
+                  color: scheme.onSurfaceVariant,
+                ),
+                title: const Text('Kunci otomatis'),
+                subtitle: const Text('Saat aplikasi ditinggalkan.'),
+                trailing: DropdownButton<int>(
+                  value: _autoLock,
+                  isDense: true,
+                  // DropdownButton carries its own underscore; here all
+                  // the other control is without a line, so the line is discarded.
+                  underline: const SizedBox.shrink(),
+                  onChanged: _load ? (value) => _setAutoLock(value ?? 0) : null,
+                  items: const [
+                    DropdownMenuItem(value: 0, child: Text('Segera')),
+                    DropdownMenuItem(value: 15, child: Text('15 detik')),
+                    DropdownMenuItem(value: 30, child: Text('30 detik')),
+                    DropdownMenuItem(value: 60, child: Text('1 menit')),
+                    DropdownMenuItem(value: 120, child: Text('2 menit')),
+                    DropdownMenuItem(value: 180, child: Text('3 menit')),
+                  ],
+                ),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: _deleteAccount,
-            child: Text(
-              'Hapus seluruh data di perangkat',
-              style: TextStyle(color: themeData.colorScheme.error),
-            ),
+          const SizedBox(height: Spacing.xl),
+
+          _SettingsGroup(
+            title: 'Perhitungan',
+            subtitle: 'Cara Total Saldo dihitung',
+            icon: Icons.calculate_outlined,
+            children: [
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: Spacing.md,
+                ),
+                secondary: Icon(
+                  Icons.savings_outlined,
+                  color: scheme.onSurfaceVariant,
+                ),
+                title: const Text('Hitung tabungan di Total Saldo'),
+                subtitle: Text(
+                  _includeTarget
+                      ? 'Saldo target tabungan ikut dijumlahkan, seperti dompet.'
+                      : 'Total hanya dari saldo dompet.',
+                ),
+                value: _includeTarget,
+                onChanged: _load ? _setIncludeTarget : null,
+              ),
+            ],
+          ),
+          const SizedBox(height: Spacing.xl),
+
+          _SettingsGroup(
+            title: 'Data',
+            subtitle: 'Kelola catatan, cadangan, dan pengingat',
+            icon: Icons.inventory_2_outlined,
+            children: [
+              _Link(
+                icon: Icons.account_balance_wallet_outlined,
+                title: 'Dompet',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    settings: const RouteSettings(name: 'Dompet'),
+                    builder: (_) => const WalletPage(),
+                  ),
+                ),
+              ),
+              _Link(
+                icon: Icons.category_outlined,
+                title: 'Kategori',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    settings: const RouteSettings(name: 'Kategori'),
+                    builder: (_) => const CategoryPage(),
+                  ),
+                ),
+              ),
+              _Link(
+                icon: Icons.savings_outlined,
+                title: 'Target tabungan',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    settings: const RouteSettings(name: 'Target tabungan'),
+                    builder: (_) => const GoalFormPage(),
+                  ),
+                ),
+              ),
+              _Link(
+                icon: Icons.backup_outlined,
+                title: 'Cadangan dan pemulihan',
+                // Permanent failure takes precedence: "last backup 3 days ago"
+                // sounds normal, but since then every backup has been rejected.
+                description: _backupBlocked != null
+                    ? 'Otomatis nonaktif: $_backupBlocked'
+                    : _backupFailed != null
+                    ? 'Cadangan gagal: $_backupFailed'
+                    : _backupDestination == 'local'
+                    ? !_hasLocalFolder
+                          ? 'Cadangan lokal: folder belum dipilih'
+                          : _lastLocalBackup == null
+                          ? 'Belum pernah backup lokal'
+                          : 'Terakhir backup lokal: '
+                                '${formatDateComplete(_lastLocalBackup!)} · '
+                                '${formatHour(_lastLocalBackup!)}'
+                    : _lastBackup == null
+                    ? 'Belum pernah backup ke cloud'
+                    : 'Terakhir backup: '
+                          '${formatDateComplete(_lastBackup!)} · '
+                          '${formatHour(_lastBackup!)}',
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      settings: const RouteSettings(name: 'Cadangan'),
+                      builder: (_) => const BackupPage(),
+                    ),
+                  );
+                  // Reserve times may change from that page.
+                  if (mounted) await _loadPreferences();
+                },
+              ),
+              _Link(
+                icon: Icons.notifications_outlined,
+                title: 'Pengingat harian',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    settings: const RouteSettings(name: 'Pengingat'),
+                    builder: (_) => const ReminderPage(),
+                  ),
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: Spacing.md,
+                ),
+                secondary: Icon(
+                  Icons.notifications_active_outlined,
+                  color: scheme.onSurfaceVariant,
+                ),
+                title: const Text('Baca notifikasi bank'),
+                subtitle: Text(
+                  _readBank
+                      ? 'Transaksi Jago dan BRI ditawarkan untuk dicatat.'
+                      : 'Tawarkan pencatatan dari notifikasi Jago dan BRI.',
+                ),
+                value: _readBank,
+                onChanged: _load ? _setReadBank : null,
+              ),
+            ],
+          ),
+          const SizedBox(height: Spacing.xl),
+
+          _SettingsGroup(
+            title: 'Lanjutan',
+            subtitle: 'Alat bantu dan pemeriksaan masalah',
+            icon: Icons.tune_outlined,
+            children: [
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: Spacing.md,
+                ),
+                secondary: Icon(
+                  Icons.bug_report_outlined,
+                  color: scheme.onSurfaceVariant,
+                ),
+                title: const Text('Mode debugging'),
+                subtitle: const Text(
+                  'Catat setiap kejadian dan galat ke debug.log. Matikan untuk '
+                  'pemakaian sehari-hari.',
+                ),
+                value: _debug,
+                onChanged: _setDebug,
+              ),
+              _Link(
+                icon: Icons.article_outlined,
+                title: 'Log debug',
+                description: _debug
+                    ? 'Terbuka untuk dibaca dan disalin'
+                    : 'Nyalakan Mode debugging untuk mulai mencatat',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    settings: const RouteSettings(name: 'Log debug'),
+                    builder: (_) => const DebugLogPage(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Spacing.xl),
+
+          _SettingsGroup(
+            title: 'Asisten AI',
+            subtitle: 'Sumber layanan untuk menjawab pertanyaan keuangan',
+            icon: Icons.auto_awesome_outlined,
+            children: [
+              _Link(
+                icon: Icons.auto_awesome_outlined,
+                title: 'Sumber AI',
+                description: 'Google AI, Groq, OpenRouter, DeepSeek',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    settings: const RouteSettings(name: 'Sumber AI'),
+                    builder: (_) => const AiSettingsPage(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Spacing.xl),
+
+          _SettingsGroup(
+            title: 'Hapus data',
+            subtitle: 'Tindakan berikut tidak bisa dibatalkan',
+            icon: Icons.delete_outline,
+            children: [
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: Spacing.md,
+                ),
+                leading: Icon(Icons.restart_alt, color: scheme.error),
+                title: Text(
+                  'Reset seluruh catatan',
+                  style: TextStyle(
+                    color: scheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onTap: _resetData,
+              ),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: Spacing.md,
+                ),
+                leading: Icon(
+                  Icons.delete_forever_outlined,
+                  color: scheme.error,
+                ),
+                title: Text(
+                  'Hapus seluruh data di perangkat',
+                  style: TextStyle(
+                    color: scheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onTap: _deleteAccount,
+              ),
+            ],
           ),
         ],
       ),
@@ -589,17 +681,42 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   }
 }
 
-class _Title extends StatelessWidget {
-  const _Title(this.text, this.themeData);
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup({
+    required this.title,
+    required this.icon,
+    required this.children,
+    this.subtitle,
+  });
 
-  final String text;
-  final ThemeData themeData;
+  final String title;
+  final String? subtitle;
+  final IconData icon;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Spacing.sm),
-      child: Text(text, style: themeData.textTheme.titleMedium),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeading(title: title, subtitle: subtitle, icon: icon),
+        SoftCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0)
+                  const Divider(
+                    height: 1,
+                    indent: Spacing.md,
+                    endIndent: Spacing.md,
+                  ),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -619,15 +736,18 @@ class _Link extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final themeData = Theme.of(context);
     return ListTile(
-      contentPadding: EdgeInsets.zero,
-      // Without this the icon stands 8 px further in than the section title.
-      minLeadingWidth: 0,
+      contentPadding: const EdgeInsets.symmetric(horizontal: Spacing.md),
+      minLeadingWidth: 24,
       horizontalTitleGap: Spacing.md,
-      leading: Icon(icon),
+      leading: Icon(icon, color: themeData.colorScheme.onSurfaceVariant),
       title: Text(title),
       subtitle: description == null ? null : Text(description!),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: Icon(
+        Icons.chevron_right,
+        color: themeData.colorScheme.onSurfaceVariant,
+      ),
       onTap: onTap,
     );
   }

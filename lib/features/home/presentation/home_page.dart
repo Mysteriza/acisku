@@ -32,28 +32,12 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   DateTime _day = DateTime.now();
-  bool _hide = false;
+  bool _hide = true;
 
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_loadHide());
-  }
-
-  /// The nominal hide option persists between sessions. Without this, every
-  /// When the application is opened, the balance is visible again even though it was previously hidden.
-  Future<void> _loadHide() async {
-    final repo = await ref.read(settingsRepositoryProvider.future);
-    final hide = await repo.balanceHidden();
-    if (!mounted) return;
-    setState(() => _hide = hide);
-  }
-
-  Future<void> _toggleHide() async {
-    final fresh = !_hide;
-    setState(() => _hide = fresh);
-    final repo = await ref.read(settingsRepositoryProvider.future);
-    await repo.setBalanceHidden(fresh);
+  /// Balance cards start hidden on every open. The eye button only reveals
+  /// them for this session; today's transaction list is never hidden.
+  void _toggleHide() {
+    setState(() => _hide = !_hide);
   }
 
   void _slideDay(int delta) {
@@ -90,8 +74,12 @@ class _HomePageState extends ConsumerState<HomePage> {
         color: themeData.colorScheme.primary,
         icon: 'wallet',
         description: includeTargets ? 'Dompet + tabungan' : 'Seluruh dompet',
-        detailLeft: 'Masuk ${formatRupiah(summary?.inflow ?? 0)}',
-        detailRight: 'Keluar ${formatRupiah(summary?.outflow ?? 0)}',
+        detailLeft: _hide
+            ? 'Masuk Rp••••••'
+            : 'Masuk ${formatRupiah(summary?.inflow ?? 0)}',
+        detailRight: _hide
+            ? 'Keluar Rp••••••'
+            : 'Keluar ${formatRupiah(summary?.outflow ?? 0)}',
         // Today's in/out numbers are displayed as a badge: user
         // read it as fast as the main nominal, so it shouldn't be a small text.
         highlightDetail: true,
@@ -270,7 +258,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             ],
           ),
           const SizedBox(height: Spacing.xs),
-          _ListTransaction(day: _day, hidden: _hide),
+          _ListTransaction(day: _day),
           const SizedBox(height: Spacing.xl),
           HeadSection(
             title: 'Target Tabungan',
@@ -549,10 +537,9 @@ class _CardTarget extends StatelessWidget {
 }
 
 class _ListTransaction extends ConsumerWidget {
-  const _ListTransaction({required this.day, required this.hidden});
+  const _ListTransaction({required this.day});
 
   final DateTime day;
-  final bool hidden;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -578,15 +565,6 @@ class _ListTransaction extends ConsumerWidget {
             title: 'Belum ada transaksi',
           );
         }
-        if (hidden) {
-          return SoftCard(
-            child: Text(
-              'Nominal disembunyikan.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          );
-        }
-
         const visibleLimit = 5;
         final visible = kas.take(visibleLimit).toList();
         final hiddenCount = kas.length - visible.length;

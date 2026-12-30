@@ -31,11 +31,11 @@ class BiometricService {
   /// participates in waiting when an application loses focus (e.g. system dialog or
   /// notifications that cover the screen), so the future is hanging and
   /// fingerprint button feels unresponsive.
-  Future<bool> request() async {
+  Future<bool> request({String reason = 'Buka Acisku'}) async {
     messageError = null;
     try {
       return await _auth.authenticate(
-        localizedReason: 'Buka Acisku',
+        localizedReason: reason,
         biometricOnly: true,
         persistAcrossBackgrounding: false,
       );

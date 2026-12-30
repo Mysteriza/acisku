@@ -464,7 +464,6 @@ WHERE amount > 0 AND from_wallet_id <> to_wallet_id
     'backup_sidik_v1' => 'backup_fingerprint_v1',
     'backup_gagal_v1' => 'backup_failed_v1',
     'sumber_ai_v1' => 'ai_sources_v1',
-    'saldo_tersembunyi' => 'balance_hidden',
     'sertakan_target_di_total' => 'include_targets_in_total',
     'privasi_asisten_v1' => 'assistant_privacy_v1',
     'baca_bank_aktif' => 'read_bank_active',

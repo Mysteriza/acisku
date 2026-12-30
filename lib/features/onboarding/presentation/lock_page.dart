@@ -122,6 +122,7 @@ class _LockPageState extends ConsumerState<LockPage>
   }
 
   Future<bool> _prepareBiometric() async {
+    if (!await ref.read(pinHasherProvider).isConfigured()) return false;
     final settings = await ref.read(settingsRepositoryProvider.future);
     if (!await settings.biometricActive()) return false;
     if (!await ref.read(biometricServiceProvider).available()) return false;

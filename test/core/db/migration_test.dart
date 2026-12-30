@@ -458,7 +458,6 @@ void main() {
       final failedJson = jsonEncode({'pesan': 'Token salah', 'waktu': 123});
       for (final (key, value) in [
         ('tema', 'gelap'),
-        ('saldo_tersembunyi', '1'),
         ('sertakan_target_di_total', '0'),
         ('pengingat_daftar_v1', reminderJson),
         ('sumber_ai_v1', aiJson),
@@ -531,7 +530,6 @@ void main() {
 
       final repo = SettingsRepository(db);
       expect(await repo.theme(), 'dark');
-      expect(await repo.balanceHidden(), isTrue);
       expect(await repo.includeTargetsInTotal(), isFalse);
 
       final reminders = await repo.reminderList();
