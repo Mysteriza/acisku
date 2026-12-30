@@ -7,7 +7,7 @@ Acisku adalah pencatat keuangan pribadi untuk Android. Data tersimpan lokal di p
 
 ## Fitur
 
-- **Dompet**: tunai, bank, e-wallet, dan dompet lain. Urutan kartu di Beranda bisa diatur, saldo awal dan saldo saat ini dapat diubah. Nominal di kartu saldo disembunyikan secara default dan hanya terbuka selama sesi setelah tombol mata ditekan; nominal di daftar transaksi hari ini tetap tampil normal.
+- **Dompet**: tunai, bank, e-wallet, dan dompet lain. Urutan kartu di Beranda bisa diatur, saldo awal dan saldo saat ini dapat diubah. Nominal utama di kartu saldo disembunyikan secara default dan hanya terbuka selama sesi setelah tombol mata ditekan, dengan posisi serta ukuran teks yang tetap stabil; badge Masuk/Keluar dan nominal di daftar transaksi hari ini tetap tampil normal.
 - **Transaksi**: pemasukan, pengeluaran, dan transfer terpadu antar akun. Tab **Transfer** di Tambah Transaksi mendukung dompet→dompet, dompet→target tabungan, target→dompet, dan target→target. Form Tambah Transaksi dipecah menjadi komponen kecil (nominal, catatan, sumber dana, kategori, transfer). Riwayat mendukung pencarian, filter, dan subtotal harian.
 - **Pencarian global**: tombol cari di Beranda mencari transaksi, catatan, target tabungan, dompet, dan kategori sekaligus, dengan debounce dan hasil per grup. Transaksi juga bisa dicari lewat nama target tabungannya.
 - **Onboarding interaktif**: instalasi baru yang melewati pemulihan cadangan mendapat langkah singkat untuk membuat dompet pertama dan opsional transaksi contoh yang bisa diubah atau dimatikan sebelum disimpan.

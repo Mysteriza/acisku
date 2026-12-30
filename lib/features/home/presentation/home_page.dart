@@ -74,12 +74,8 @@ class _HomePageState extends ConsumerState<HomePage> {
         color: themeData.colorScheme.primary,
         icon: 'wallet',
         description: includeTargets ? 'Dompet + tabungan' : 'Seluruh dompet',
-        detailLeft: _hide
-            ? 'Masuk Rp••••••'
-            : 'Masuk ${formatRupiah(summary?.inflow ?? 0)}',
-        detailRight: _hide
-            ? 'Keluar Rp••••••'
-            : 'Keluar ${formatRupiah(summary?.outflow ?? 0)}',
+        detailLeft: 'Masuk ${formatRupiah(summary?.inflow ?? 0)}',
+        detailRight: 'Keluar ${formatRupiah(summary?.outflow ?? 0)}',
         // Today's in/out numbers are displayed as a badge: user
         // read it as fast as the main nominal, so it shouldn't be a small text.
         highlightDetail: true,

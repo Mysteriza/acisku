@@ -346,25 +346,20 @@ class _CardFront extends StatelessWidget {
   /// there are two numbers that seem to be fighting for space — and the right edge of the text isn't
   /// never dropped out of the card in the middle of the trip.
   Widget _amount(BuildContext context, ThemeData themeData, Color top) {
-    final text = hidden ? 'Rp••••••' : formatRupiah(content.amount);
+    final visible = formatRupiah(content.amount);
+    const masked = 'Rp••••••';
+    final style = themeData.textTheme.displaySmall?.copyWith(color: top);
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
-      child: AnimatedSwitcher(
-        duration: motionDuration(context, Motion.standard),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.97, end: 1).animate(animation),
-            child: child,
-          ),
-        ),
-        child: Text(
-          text,
-          key: ValueKey(text),
-          style: themeData.textTheme.displaySmall?.copyWith(color: top),
+      child: Semantics(
+        label: hidden ? 'Nominal disembunyikan' : visible,
+        excludeSemantics: true,
+        child: _MaskedText(
+          visible: visible,
+          masked: masked,
+          hidden: hidden,
+          style: style,
         ),
       ),
     );
@@ -453,6 +448,47 @@ class _Detail extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Renders either [visible] or [masked] inside one fixed layout box.
+///
+/// Both texts stay in the Stack and only their opacity changes. That keeps the
+/// width, font scale and left position of "Rp" identical when the eye button
+/// is toggled, instead of letting FittedBox re-scale or re-center the text.
+class _MaskedText extends StatelessWidget {
+  const _MaskedText({
+    required this.visible,
+    required this.masked,
+    required this.hidden,
+    required this.style,
+  });
+
+  final String visible;
+  final String masked;
+  final bool hidden;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = motionDuration(context, Motion.standard);
+    return Stack(
+      alignment: Alignment.centerLeft,
+      children: [
+        AnimatedOpacity(
+          opacity: hidden ? 0 : 1,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          child: Text(visible, maxLines: 1, style: style),
+        ),
+        AnimatedOpacity(
+          opacity: hidden ? 1 : 0,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          child: Text(masked, maxLines: 1, style: style),
+        ),
+      ],
     );
   }
 }

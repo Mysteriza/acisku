@@ -55,7 +55,8 @@ void main() {
     }
 
     expect(find.textContaining('Rp••••••'), findsWidgets);
-    expect(find.textContaining('Keluar Rp••••••'), findsOneWidget);
+    expect(find.text('Masuk Rp0'), findsOneWidget);
+    expect(find.text('Keluar Rp25.000'), findsOneWidget);
     expect(find.text('Nominal disembunyikan.'), findsNothing);
     expect(find.text('-Rp25.000'), findsOneWidget);
     expect(find.textContaining('Makan siang'), findsOneWidget);

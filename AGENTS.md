@@ -118,7 +118,7 @@ Dokumentasi yang boleh ada di repo hanya `README.md` dan `AGENTS.md`. Screenshot
 ## 4. Aturan Data & Perhitungan Uang
 
 1. **Uang selalu integer rupiah** (tanpa float). Total Saldo = jumlah saldo dompet aktif + dana terkumpul target aktif bila opsi Hitung tabungan di Total Saldo menyala.
-2. **Rumus saldo dompet**: `initial_balance + pemasukan − pengeluaran + transfer masuk − transfer keluar − setoran target aktif (wallet_id terisi)`. Semua query agregat menghormati `deleted_at IS NULL` dan dompet aktif/archived. Nominal kartu saldo di Beranda default disembunyikan (termasuk badge Masuk/Keluar); status sembunyi hanya berlaku untuk kartu saldo, sedangkan nominal transaksi di Beranda/Riwayat tetap tampil normal.
+2. **Rumus saldo dompet**: `initial_balance + pemasukan − pengeluaran + transfer masuk − transfer keluar − setoran target aktif (wallet_id terisi)`. Semua query agregat menghormati `deleted_at IS NULL` dan dompet aktif/archived. Nominal utama kartu saldo di Beranda default disembunyikan; badge Masuk/Keluar dan nominal transaksi di Beranda/Riwayat tetap tampil normal. Tampilan hide/show nominal kartu memakai dua layer teks dalam satu kotak layout tetap (`_MaskedText`) agar posisi teks Rp dan ukuran font tidak berubah saat di-toggle.
 3. **Rumus dana target**: `SUM(saving_contributions.amount WHERE deleted_at IS NULL) − SUM(expense transaksi dari target WHERE deleted_at IS NULL)`. Dana target **tidak boleh minus**.
 4. Semua operasi uang wajib satu transaksi database dan memvalidasi di dalam transaksi:
    - nominal wajib > 0;
