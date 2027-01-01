@@ -1,7 +1,7 @@
 name: acisku
 description: "Acisku — pencatat keuangan pribadi yang offline."
 publish_to: 'none'
-version: 1.2.3+2066
+version: 1.2.4+2067
 
 environment:
   sdk: ^3.13.7
