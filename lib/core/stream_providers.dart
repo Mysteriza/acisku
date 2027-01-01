@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/db/app_database.dart';
 import '../core/providers.dart';
 import '../features/goals/data/goal_repository.dart';
+import '../features/transactions/data/day_feed.dart';
 import '../features/transactions/data/transaction_repository.dart';
 import 'stream/change_debouncer.dart';
 
@@ -92,6 +93,15 @@ final transactionDayProvider =
       final repo = await ref.watch(transactionRepositoryProvider.future);
       yield* repo.watchDay(day);
     });
+
+/// One day of transactions and account transfers, ready for Home and History.
+final dayFeedProvider = StreamProvider.family<List<DayEntry>, DateTime>((
+  ref,
+  day,
+) async* {
+  final repo = await ref.watch(dayFeedRepositoryProvider.future);
+  yield* repo.watchDay(day);
+});
 
 /// Notes that have been used, for quick filling and for studying
 /// category.

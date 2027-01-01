@@ -11,9 +11,11 @@ import '../../../core/providers.dart';
 import '../../../core/stream_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/metrics.dart';
+import '../data/day_feed.dart';
 import '../data/transaction_repository.dart';
 import 'add_transaction_page.dart';
 import 'transaction_tile.dart';
+import 'transfer_tile.dart';
 
 /// The number of rows loaded in one go when browsing search results.
 const int _sizePage = 50;
@@ -577,16 +579,16 @@ class _ListDay extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final transaction = ref.watch(transactionDayProvider(day));
+    final feed = ref.watch(dayFeedProvider(day));
     final summary = ref.watch(summaryDayProvider(day));
     final themeData = Theme.of(context);
 
-    return transaction.when(
+    return feed.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (_, _) =>
           const Center(child: Text('Transaksi tidak dapat dimuat.')),
-      data: (row) {
-        if (row.isEmpty) {
+      data: (entries) {
+        if (entries.isEmpty) {
           return Center(
             child: Text(
               'Tidak ada transaksi pada tanggal ini.',
@@ -604,7 +606,7 @@ class _ListDay extends ConsumerWidget {
             Spacing.lg,
             Spacing.xxl,
           ),
-          itemCount: row.length + 1,
+          itemCount: entries.length + 1,
           itemBuilder: (_, i) {
             if (i == 0) {
               return _RowHead(
@@ -615,17 +617,20 @@ class _ListDay extends ConsumerWidget {
                 ),
               );
             }
-            final b = row[i - 1];
-            return TransactionTile(
-              row: b,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  settings: const RouteSettings(name: 'Ubah transaksi'),
-                  builder: (_) =>
-                      AddTransactionPage(transactionId: b.transaction.id),
+            final entry = entries[i - 1];
+            return switch (entry) {
+              TransactionEntry(:final row) => TransactionTile(
+                row: row,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    settings: const RouteSettings(name: 'Ubah transaksi'),
+                    builder: (_) =>
+                        AddTransactionPage(transactionId: row.transaction.id),
+                  ),
                 ),
               ),
-            );
+              TransferEntry() => TransferTile(entry: entry),
+            };
           },
         );
       },

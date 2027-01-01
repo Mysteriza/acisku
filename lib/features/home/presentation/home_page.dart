@@ -16,9 +16,11 @@ import '../../goals/presentation/goal_form_page.dart';
 import '../../goals/presentation/target_funds.dart';
 import '../../search/presentation/search_page.dart';
 import '../../settings/presentation/backup_actions.dart';
+import '../../transactions/data/day_feed.dart';
 import '../../transactions/presentation/add_transaction_page.dart';
 import '../../transactions/presentation/history_page.dart';
 import '../../transactions/presentation/transaction_tile.dart';
+import '../../transactions/presentation/transfer_tile.dart';
 import '../../wallets/presentation/wallet_sheet.dart';
 import 'balance_carousel.dart';
 
@@ -539,21 +541,23 @@ class _ListTransaction extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final transaction = ref.watch(transactionDayProvider(day));
+    final feed = ref.watch(dayFeedProvider(day));
 
-    return transaction.when(
+    return feed.when(
       loading: () => const Padding(
         padding: EdgeInsets.all(Spacing.lg),
         child: Center(child: CircularProgressIndicator()),
       ),
       error: (_, _) => const Text('Transaksi tidak dapat dimuat.'),
-      data: (row) {
+      data: (all) {
         // The balance adjustment line is not a cash flow. It's still in History,
         // but the Homepage displays money in/out for that day only so that
         // the register and the In/Out badge on the balance card do not conflict.
         final kas = [
-          for (final b in row)
-            if (b.transaction.source != TransactionSource.adjustment) b,
+          for (final entry in all)
+            if (entry is! TransactionEntry ||
+                entry.row.transaction.source != TransactionSource.adjustment)
+              entry,
         ];
         if (kas.isEmpty) {
           return const EmptySection(
@@ -567,21 +571,25 @@ class _ListTransaction extends ConsumerWidget {
 
         return Column(
           children: [
-            for (final (index, b) in visible.indexed)
+            for (final (index, entry) in visible.indexed)
               Reveal(
                 index: index,
-                child: TransactionTile(
-                  row: b,
-                  // The line on Home also opens the change form, the same as in
-                  // History. Without this the line appears to be compressible but silent.
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          AddTransactionPage(transactionId: b.transaction.id),
-                      fullscreenDialog: true,
+                child: switch (entry) {
+                  TransactionEntry(:final row) => TransactionTile(
+                    row: row,
+                    // The line on Home also opens the change form, the same as in
+                    // History. Without this the line appears to be compressible but silent.
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AddTransactionPage(
+                          transactionId: row.transaction.id,
+                        ),
+                        fullscreenDialog: true,
+                      ),
                     ),
                   ),
-                ),
+                  TransferEntry() => TransferTile(entry: entry),
+                },
               ),
             if (hiddenCount > 0)
               Align(

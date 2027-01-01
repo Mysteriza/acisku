@@ -564,8 +564,22 @@ SELECT
   Future<DateTime?> dateEarliest() async {
     final results = await _db
         .customSelect(
-          'SELECT MIN(occurred_at) AS awal FROM transactions WHERE deleted_at IS NULL',
-          readsFrom: {_db.transactions},
+          '''
+SELECT MIN(occurred_at) AS awal FROM (
+  SELECT occurred_at FROM transactions WHERE deleted_at IS NULL
+  UNION ALL
+  SELECT occurred_at FROM transfers WHERE deleted_at IS NULL
+  UNION ALL
+  SELECT occurred_at FROM saving_contributions
+  WHERE deleted_at IS NULL
+    AND (
+      wallet_id IS NOT NULL
+      OR note LIKE 'Transfer ke %'
+      OR note LIKE 'Transfer dari %'
+    )
+)
+''',
+          readsFrom: {_db.transactions, _db.transfers, _db.savingContributions},
         )
         .getSingle();
     final value = results.data['awal'];

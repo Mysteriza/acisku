@@ -69,7 +69,7 @@ Dokumentasi yang boleh ada di repo hanya `README.md` dan `AGENTS.md`. Screenshot
 
 ### 3d. Transfer terpadu
 
-1. **Satu pintu transfer: tab Transfer di Tambah Transaksi** (`AddTransactionPage`). Tab ini mendukung semua pasangan akun: dompet→dompet, dompet→target, target→dompet, target→target.
+1. **Satu pintu transfer: tab Transfer di Tambah Transaksi** (`AddTransactionPage`). Tab ini mendukung semua pasangan akun: dompet→dompet, dompet→target, target→dompet, target→target. Semua pindah saldo wajib muncul di feed harian (`DayFeedRepository`) untuk **Transaksi Hari Ini** dan Riwayat harian; transfer target→target ditulis dua baris kontribusi tetapi ditampilkan satu baris.
 2. Semua logika transfer lewat `AssetTransferRepository` (`lib/features/transactions/data/asset_transfer.dart`) dan provider `assetTransferRepositoryProvider`.
 3. Tombol **Transfer** di kartu Kelola Target adalah pintasan yang membuka `AddTransactionPage(transferFromGoalId: ...)` dengan tab Transfer dan sumber sudah terpilih. Jangan membuat lembar transfer target terpisah yang menduplikasi UI/logika.
 4. UI transfer memakai grup akun yang bisa dilipat (Dompet / Target tabungan), menampilkan saldo/dana terkumpul, dan tidak mengizinkan akun asal = tujuan.

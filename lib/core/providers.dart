@@ -7,6 +7,7 @@ import '../features/goals/data/goal_repository.dart';
 import '../features/reports/application/report_use_case.dart';
 import '../features/reports/data/report_repository.dart';
 import '../features/transactions/data/asset_transfer.dart';
+import '../features/transactions/data/day_feed.dart';
 import '../features/transactions/data/transaction_repository.dart';
 import '../features/wallets/data/balance_adjustment.dart';
 import '../features/wallets/data/wallet_repository.dart';
@@ -145,6 +146,13 @@ final transactionRepositoryProvider = FutureProvider<TransactionRepository>((
   ref,
 ) async {
   return TransactionRepository(await ref.watch(appDatabaseProvider.future));
+});
+
+/// Unified daily ledger: transactions plus all account transfers.
+final dayFeedRepositoryProvider = FutureProvider<DayFeedRepository>((
+  ref,
+) async {
+  return DayFeedRepository(await ref.watch(appDatabaseProvider.future));
 });
 
 final goalRepositoryProvider = FutureProvider<GoalRepository>((ref) async {
